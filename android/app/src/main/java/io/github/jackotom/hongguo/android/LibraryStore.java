@@ -43,8 +43,10 @@ final class LibraryStore {
     }
     static JSONObject series(JSONObject input) throws JSONException {
         if (input == null) throw new JSONException("缺少剧集");
-        String id = text(input, "seriesId", 30), title = text(input, "title", 200);
-        if (!id.matches("[0-9]{6,30}") || title.isEmpty()) throw new JSONException("剧集信息无效");
+        // Hongguo keeps numeric ids; restored sources carry "<sourceId>:<key>" series ids
+        // that must stay out of every Hongguo-only lookup (history, downloads, playback).
+        String id = text(input, "seriesId", 300), title = text(input, "title", 200);
+        if (!id.matches("[0-9]{6,30}") && !id.matches("[a-z0-9][a-z0-9_-]{0,31}:.{1,256}") || title.isEmpty()) throw new JSONException("剧集信息无效");
         JSONObject result = new JSONObject().put("seriesId", id).put("title", title)
             .put("coverUrl", text(input, "coverUrl", 4096)).put("description", text(input, "description", 8000))
             .put("episodeCount", Math.max(0, Math.min(10000, input.optInt("episodeCount"))))
@@ -62,7 +64,8 @@ final class LibraryStore {
     static JSONObject episode(JSONObject input) throws JSONException {
         if (input == null) throw new JSONException("缺少分集");
         Object rawVid = input.opt("vid"), rawIndex = input.opt("index");
-        if (!(rawVid instanceof String) || !((String) rawVid).matches("[0-9]{1,30}") || !(rawIndex instanceof Number)) throw new JSONException("分集信息无效");
+        if (!(rawVid instanceof String) || !(((String) rawVid).matches("[0-9]{1,30}")
+            || ((String) rawVid).matches("[A-Za-z0-9][A-Za-z0-9_:.-]{0,255}")) || !(rawIndex instanceof Number)) throw new JSONException("分集信息无效");
         String vid = (String) rawVid;
         double value = ((Number) rawIndex).doubleValue();
         if (!Double.isFinite(value) || value != Math.rint(value) || value < 1 || value > 10000) throw new JSONException("分集信息无效");

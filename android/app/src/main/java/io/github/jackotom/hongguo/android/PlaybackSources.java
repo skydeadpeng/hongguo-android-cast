@@ -3,6 +3,7 @@ package io.github.jackotom.hongguo.android;
 import java.io.*;
 import java.lang.ref.WeakReference;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.*;
 import java.util.concurrent.*;
 import org.json.*;
@@ -101,6 +102,7 @@ final class PlaybackSources {
     }
     /** Initial play must have the same web-preflight fallback as native next-episode. */
     static Plan registerInitial(JSONObject input,String sid,String vid,String quality) throws Exception {
+        if (input!=null&&"source".equals(input.optString("source"))) return registerExternal(input,sid,vid,quality);
         requireIdentity(sid,vid);
         String requestedQuality=MediaQuality.normalize(quality);
         if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("播放准备已取消");
@@ -269,9 +271,41 @@ final class PlaybackSources {
     static Plan resolvePlayback(String sid,String vid,String quality,int ceiling,boolean fresh,boolean failedWeb) throws Exception {
         return resolvePlayback(sid,vid,quality,ceiling,fresh,failedWeb,null);
     }
+    /** Restored sources resolve every episode through their lane; one loopback proxy
+     *  address per episode. Hongguo identity checks never see these ids. */
+    private static volatile SourceService sharedSource;
+    static void share(SourceService service) { sharedSource=service; }
+    static void unshare(SourceService service) { if (sharedSource==service) sharedSource=null; }
+    static boolean isExternalSid(String sid) { return sid!=null&&sid.matches("[a-z0-9][a-z0-9_-]{0,31}:.{1,256}"); }
+    private static Plan resolveExternal(String sid,String vid,String requested,int ceiling) throws Exception {
+        SourceService service=sharedSource;
+        if (service==null) throw new IOException("来源播放通道不可用");
+        int split=sid.indexOf(':');
+        String session=service.openPlaybackSession(sid.substring(0,split),sid.substring(split+1),vid);
+        String url=SourceMediaProxy.openBySessionId(session);
+        Plan plan=new Plan(url,null,"","","source",vid,sid,requested,0,0,requested,Collections.emptyList(),ceiling);
+        synchronized(plans) { plans.put(planKey(plan.url,plan.requestedQuality),plan); while(plans.size()>128) plans.remove(plans.keySet().iterator().next()); }
+        return plan;
+    }
+    private static Plan registerExternal(JSONObject input,String sid,String vid,String quality) throws Exception {
+        if (sid==null||vid==null||!isExternalSid(sid)) throw new IOException("来源剧集信息无效");
+        String host="";
+        try { URI address=new URI(input.optString("url")); host=address.getHost()==null?"":address.getHost(); }
+        catch (URISyntaxException error) { throw new IOException("来源播放地址无效"); }
+        if (!"127.0.0.1".equals(host)&&!"localhost".equals(host)) throw new IOException("来源播放地址无效");
+        String requested=MediaQuality.normalize(quality);
+        Plan plan=new Plan(input.optString("url"),null,"","","source",vid,sid,requested,0,0,requested,Collections.emptyList(),0);
+        synchronized(plans) { plans.put(planKey(plan.url,plan.requestedQuality),plan); while(plans.size()>128) plans.remove(plans.keySet().iterator().next()); }
+        return plan;
+    }
     /** The explicit strategy belongs only to this playback plan, never the URL index or bridge JSON. */
     static Plan resolvePlayback(String sid,String vid,String quality,int ceiling,boolean fresh,boolean failedWeb,NativeLookup lookup) throws Exception {
-        String requested=MediaQuality.normalize(quality);requireIdentity(sid,vid);
+        String requested=MediaQuality.normalize(quality);
+        if (isExternalSid(sid)) {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("播放恢复已取消");
+            return resolveExternal(sid,vid,requested,ceiling);
+        }
+        requireIdentity(sid,vid);
         if(ceiling<0||ceiling>16384)throw new IllegalArgumentException("播放清晰度边界无效");
         if(ceiling==0&&(requested.equals("480p")||requested.equals("360p")))ceiling=defaultPlaybackCeiling(requested);
         if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("播放恢复已取消");

@@ -20,6 +20,7 @@ final class NativeBridge {
     private volatile boolean closed;
     private final LibraryStore store;
     private final DownloadManager downloads;
+    private final SourceService sources;
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16));
     // Page races have their own bounded lane and never queue behind media preparation.
     private final ThreadPoolExecutor httpWorker = new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(8));
@@ -34,8 +35,14 @@ final class NativeBridge {
     private final ThreadPoolExecutor searchWorker = new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
     // Login/cloud control never occupies source or media request workers.
     private final ThreadPoolExecutor accountWorker = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
-    private static final Set<String> METHODS = new HashSet<>(Arrays.asList("getInfo", "httpGet", "cancelHttp", "appRequest", "appDeviceIdentity", "appEpisodeList", "appRegisteredModel", "appResolveResult", "getLibrary", "getSeriesHistory", "removeHistory", "clearHistory", "toggleFavorite", "play", "download", "getDownloads", "deleteDownload", "playDownload", "getPlaybackCache", "clearPlaybackCache", "getPlaybackOptions", "setPlaybackOptions", "getSearchHistory", "addSearchHistory", "removeSearchHistory", "clearSearchHistory", "searchQuery", "openExternal", "resetPlaybackIdentity", "getAccount", "officialSendCode", "officialLoginSMS", "officialVerifyMFA", "officialCancelLogin", "officialLogout", "officialSync", "officialImportGuest", "officialWebQrcode", "officialWebPoll", "officialWebLogout", "officialWebCancel", "getAnnouncements", "searchNewReleases", "homeFeed", "mergeDownloads", "getMergedVideos", "deleteMergedVideo", "playMergedVideo"));
-    NativeBridge(MainActivity activity) { this.activity = activity; store = new LibraryStore(activity); downloads = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE); }
+    private static final Set<String> METHODS = new HashSet<>(Arrays.asList("getInfo", "httpGet", "cancelHttp", "appRequest", "appDeviceIdentity", "appEpisodeList", "appRegisteredModel", "appResolveResult", "getLibrary", "getSeriesHistory", "removeHistory", "clearHistory", "toggleFavorite", "play", "download", "getDownloads", "deleteDownload", "playDownload", "getPlaybackCache", "clearPlaybackCache", "getPlaybackOptions", "setPlaybackOptions", "getSearchHistory", "addSearchHistory", "removeSearchHistory", "clearSearchHistory", "searchQuery", "openExternal", "resetPlaybackIdentity", "getAccount", "officialSendCode", "officialLoginSMS", "officialVerifyMFA", "officialCancelLogin", "officialLogout", "officialSync", "officialImportGuest", "officialWebQrcode", "officialWebPoll", "officialWebLogout", "officialWebCancel", "getAnnouncements", "searchNewReleases", "homeFeed", "mergeDownloads", "getMergedVideos", "deleteMergedVideo", "playMergedVideo", "sourceService"));
+    NativeBridge(MainActivity activity) {
+        this.activity = activity;
+        store = new LibraryStore(activity);
+        downloads = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
+        sources = new SourceService(activity);
+        PlaybackSources.share(sources);
+    }
     @JavascriptInterface public void postMessage(String message) {
         if (message == null || message.length() > 256 * 1024 || message.getBytes(StandardCharsets.UTF_8).length > 256 * 1024) return;
         final JSONObject request;
@@ -402,7 +409,8 @@ final class NativeBridge {
             case "removeSearchHistory": respond(id, store.removeSearchHistory(params), null); break;
             case "clearSearchHistory": respond(id, store.clearSearchHistory(), null); break;
             case "searchQuery": respond(id, SearchClient.search(activity, params), null); break;
-            case "getInfo": respond(id, new JSONObject().put("version", BuildConfig.VERSION_NAME).put("isTv", BuildConfig.IS_TV).put("platform", "android").put("sourceService", false), null); break;
+            case "getInfo": respond(id, new JSONObject().put("version", BuildConfig.VERSION_NAME).put("isTv", BuildConfig.IS_TV).put("platform", "android").put("sourceService", true), null); break;
+            case "sourceService": sourceService(id, params); break;
             case "resetPlaybackIdentity": {
                 boolean discarded = RegisteredPlaybackModel.resetSharedIdentity();
                 respond(id, new JSONObject().put("reset", true).put("discarded", discarded), null);
@@ -734,5 +742,27 @@ final class NativeBridge {
     private static String callbackScript(JSONObject response) {
         return "window.__androidResponse && window.__androidResponse(" + response.toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029") + ")";
     }
-    void close() { closed = true; closeRegisteredModels(); closeHttp(); worker.shutdownNow(); downloadWorker.shutdownNow(); searchWorker.shutdownNow(); accountWorker.shutdownNow(); try { AccountSync.get().cancelLogin(); } catch (Exception ignored) { } }
+    /** Source catalog lane: display data and opaque ids only; playback comes back as a
+     *  loopback proxy URL the ordinary player consumes. */
+    private void sourceService(Object id, JSONObject params) {
+        sources.submit(params, new SourceService.Reply() {
+            @Override public void success(Object value, String session) {
+                if (closed || !activity.trusted()) return;
+                if (session != null) {
+                    if (!SourcePlaybackSessions.isPending(session)) { respond(id, null, "来源播放已取消"); return; }
+                    String playbackUrl;
+                    try {
+                        playbackUrl = SourceMediaProxy.openBySessionId(session);
+                        if (!(value instanceof JSONObject)) value = new JSONObject();
+                        ((JSONObject) value).put("playbackUrl", playbackUrl);
+                    }
+                    catch (Exception error) { SourcePlaybackSessions.close(session); respond(id, null, "来源播放通道未建立"); return; }
+                }
+                respond(id, value, null);
+            }
+            @Override public void failure(String code, String message) { respondHttpError(id, message, code); }
+        });
+    }
+
+    void close() { closed = true; PlaybackSources.unshare(sources); sources.close(); SourceMediaProxy.shutdownIfIdle(); closeRegisteredModels(); closeHttp(); worker.shutdownNow(); downloadWorker.shutdownNow(); searchWorker.shutdownNow(); accountWorker.shutdownNow(); try { AccountSync.get().cancelLogin(); } catch (Exception ignored) { } }
 }

@@ -102,6 +102,26 @@ final class SourceService {
         return result;
     }
 
+    /** Blocking opener for the player's resolver lane: awaits one play reply and returns
+     *  the pending playback session id (claimed by SourceMediaProxy). */
+    String openPlaybackSession(String sourceId, String seriesId, String episodeId) throws Exception {
+        if (closed) throw new IOException("来源服务已关闭");
+        java.util.concurrent.atomic.AtomicReference<String> session = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<String> failure = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.Semaphore done = new java.util.concurrent.Semaphore(0);
+        JSONObject params = new JSONObject().put("operation", "play").put("sourceId", sourceId)
+            .put("seriesId", seriesId).put("episodeId", episodeId);
+        submit(params, new Reply() {
+            @Override public void success(Object value, String playbackSession) { session.set(playbackSession); done.release(); }
+            @Override public void failure(String code, String message) { failure.set(message == null || message.isEmpty() ? code : message); done.release(); }
+        });
+        if (!done.tryAcquire(65, TimeUnit.SECONDS)) throw new IOException("来源分集取源超时");
+        if (failure.get() != null) throw new IOException(failure.get());
+        String playbackSession = session.get();
+        if (playbackSession == null || playbackSession.isEmpty()) throw new IOException("来源分集取源未完成");
+        return playbackSession;
+    }
+
     /** Called on the main thread; network, parsing and modules never execute here. */
     void submit(JSONObject params, Reply reply) {
         if (closed) { reply.failure("ERR_CANCELED", "来源页已关闭"); return; }

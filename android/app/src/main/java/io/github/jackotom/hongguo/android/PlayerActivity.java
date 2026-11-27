@@ -38,6 +38,7 @@ public final class PlayerActivity extends Activity {
     private FrameLayout playerRoot;
     private MediaPlayer mediaPlayer;
     private String quality = "auto", actualQuality = "auto", protectedQuality = "auto";
+    private boolean externalSource;
     private final Set<PreparedMedia> pendingMedia = new HashSet<>();
     private float requestedSpeed = 1f, actualSpeed = Float.NaN;
     private int videoWidth, videoHeight, qualitySerial;
@@ -131,6 +132,9 @@ public final class PlayerActivity extends Activity {
         try {
             store = new LibraryStore(this); cache = PlaybackCache.get(this);
             series = LibraryStore.series(new JSONObject(getIntent().getStringExtra("series"))); queueSeries = series;
+            // Restored sources play through the loopback proxy with one fixed address;
+            // Hongguo-only features (history, danmaku, quality ladder, cast) stay off.
+            externalSource = !series.optString("seriesId").matches("[0-9]{6,30}");
             JSONObject selected = LibraryStore.episode(new JSONObject(getIntent().getStringExtra("episode")));
             String descriptor = getIntent().getStringExtra("playlist");
             if (descriptor != null && !descriptor.isEmpty()) {
@@ -165,7 +169,8 @@ public final class PlayerActivity extends Activity {
             String initial = state == null ? getIntent().getStringExtra("url") : null;
             loadAt(current, initial, position, restored && state.getBoolean("userPaused", false));
             main.post(tick);
-            if (!BuildConfig.IS_TV) {
+            if (!BuildConfig.IS_TV && !externalSource) {
+                // A loopback proxy address cannot be cast to another device.
                 castBound = bindService(new Intent(this, DlnaCastService.class), castConnection, BIND_AUTO_CREATE);
                 browserCastBound = bindService(new Intent(this, BrowserCastService.class), browserCastConnection, BIND_AUTO_CREATE);
             }
@@ -192,7 +197,7 @@ public final class PlayerActivity extends Activity {
             public boolean playing() { return active && prepared && !completed && !userPaused && !buffering && !dragging && !casting() && !castWasActive && video != null && video.isPlaying(); }
         });
         root.addView(danmakuOverlay, new FrameLayout.LayoutParams(-1, -1));
-        danmaku = new DanmakuController(this, main, danmakuOverlay, value -> { danmakuNotice = value; updateDanmakuButton(); });
+        if (!externalSource) danmaku = new DanmakuController(this, main, danmakuOverlay, value -> { danmakuNotice = value; updateDanmakuButton(); });
         top = new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(dp(8), dp(8), dp(8), dp(8)); top.setBackgroundColor(0xbb101014);
         back = button("‹ 返回", this::exitPlayer);
         top.addView(back, new LinearLayout.LayoutParams(dp(86), dp(48)));
@@ -236,8 +241,8 @@ public final class PlayerActivity extends Activity {
         qualityButton = button("清晰度 自动", this::selectQuality); speedButton = button("倍速 1×", this::selectSpeed);
         options.addView(qualityButton, new LinearLayout.LayoutParams(0, dp(46), 1));
         options.addView(speedButton, new LinearLayout.LayoutParams(0, dp(46), 1));
-        danmakuButton = button("弹幕 关", this::toggleDanmaku);
-        options.addView(danmakuButton, new LinearLayout.LayoutParams(0, dp(46), 1)); updateDanmakuButton();
+        danmakuButton = externalSource ? null : button("弹幕 关", this::toggleDanmaku);
+        if (danmakuButton != null) { options.addView(danmakuButton, new LinearLayout.LayoutParams(0, dp(46), 1)); updateDanmakuButton(); }
         content.addView(options); phoneOptions = BuildConfig.IS_TV ? null : options;
         root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         setContentView(root);
@@ -314,7 +319,7 @@ public final class PlayerActivity extends Activity {
         addPhoneButton(mediaOptions, qualityButton, layout.buttonHeight, layout.optionColumns == 2);
         addPhoneButton(mediaOptions, speedButton, layout.buttonHeight, layout.optionColumns == 2);
         phoneOptions.addView(mediaOptions, new LinearLayout.LayoutParams(-1, -2));
-        addPhoneButton(phoneOptions, danmakuButton, layout.buttonHeight, false);
+        if (danmakuButton != null) addPhoneButton(phoneOptions, danmakuButton, layout.buttonHeight, false);
         top.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         phoneContent.measure(View.MeasureSpec.makeMeasureSpec(contentWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int maxHeight = layout.controlsHeight(availableHeight, (int) Math.ceil(phoneContent.getMeasuredHeight() / density),
@@ -380,8 +385,8 @@ public final class PlayerActivity extends Activity {
         if (castButton != null) { castButton.setText("投屏"); castButton.setContentDescription("选择 DLNA 电视投屏"); }
         previous.setEnabled(current > 0); next.setEnabled(current + 1 < queue.size());
         toggle.setEnabled(prepared); toggle.setText(prepared && video.isPlaying() ? "暂停" : completed ? "重播" : "播放");
-        qualityButton.setEnabled(prepared && !offline && !softActive);
-        qualityButton.setText(offline ? "本地 · 清晰度不可切" : softActive ? "软解播放 · 清晰度不可切" : "清晰度 " + qualityLabel(quality) + (quality.equals(actualQuality) ? "" : " · 当前 " + qualityLabel(actualQuality)) + (qualitySwitch == null ? "" : " · 准备中"));
+        qualityButton.setEnabled(prepared && !offline && !softActive && !externalSource);
+        qualityButton.setText(externalSource ? "来源画质 · 不可切" : offline ? "本地 · 清晰度不可切" : softActive ? "软解播放 · 清晰度不可切" : "清晰度 " + qualityLabel(quality) + (quality.equals(actualQuality) ? "" : " · 当前 " + qualityLabel(actualQuality)) + (qualitySwitch == null ? "" : " · 准备中"));
         qualityButton.setContentDescription(qualityButton.getText());
         speedButton.setEnabled(prepared && !softActive);
         speedButton.setText(Float.isNaN(actualSpeed) ? prepared ? "倍速 设备未确认" : "倍速 待确认" : "倍速 " + rateLabel(actualSpeed));
@@ -390,6 +395,8 @@ public final class PlayerActivity extends Activity {
         updateControlsState();
     }
     private void recordProgress(JSONObject selectedSeries, JSONObject selectedEpisode, long position) {
+        // Restored sources never enter Hongguo history; their ids are not numeric.
+        if (externalSource) return;
         store.history(selectedSeries, selectedEpisode, position, video == null ? 0 : Math.max(0, video.getDuration()));
         lastProgressSavedAt = SystemClock.elapsedRealtime();
     }
@@ -831,7 +838,7 @@ public final class PlayerActivity extends Activity {
         Toast.makeText(this, "保留当前播放；" + qualityLabel(job.quality) + " 切换未成功：" + (reason == null ? "对应片源暂未取得" : reason), Toast.LENGTH_LONG).show();
     }
     private void selectQuality() {
-        if (!prepared || offline) return;
+        if (!prepared || offline || externalSource) return;
         String[] values = { "auto", "720p", "1080p" }, labels = { "自动 · 可用片源", "720p · 实际短边至少 720", "1080p · 实际短边至少 1080" };
         int selected = Arrays.asList(values).indexOf(quality);
         showPlayerDialog(new AlertDialog.Builder(this).setTitle("清晰度 · 先准备，成功后切换").setSingleChoiceItems(labels, selected, (dialog, which) -> {
@@ -1519,6 +1526,7 @@ public final class PlayerActivity extends Activity {
         cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false; destroyed = true; ++generation; discardPendingMedia(); main.removeCallbacksAndMessages(null);
         if (video != null) video.stopPlayback(); releaseCurrent(); closeLocalWindow(); resolver.shutdownNow(); cacheWorker.shutdownNow();
         if (registeredPlayer) { registeredPlayer = false; LIVE_PLAYERS.decrementAndGet(); }
+        if (externalSource) SourceMediaProxy.shutdownIfIdle();
         super.onDestroy();
     }
 }
