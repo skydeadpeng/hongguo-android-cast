@@ -785,7 +785,8 @@ final class SourceModuleRuntime {
         JSONObject index=new JSONObject(new String(readAsset(context,"index.json",32*1024),StandardCharsets.UTF_8));
         if(index.optInt("format")!=1) throw new Failure("SOURCE_INVALID","捆绑来源索引无效");
         JSONArray rows=index.getJSONArray("modules");
-        if(rows.length()!=IDS.size()) throw new Failure("SOURCE_INVALID","捆绑来源索引无效");
+        // Modules return incrementally; an empty index is a valid skeleton state.
+        // Uniqueness and the allow-list stay absolute.
         Map<String,JSONObject> result=new LinkedHashMap<>();
         for(int i=0;i<rows.length();i++) {
             JSONObject row=rows.getJSONObject(i);

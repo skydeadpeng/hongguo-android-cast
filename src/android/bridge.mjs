@@ -9,6 +9,7 @@ const METHODS = new Set([
   'appRequest', 'appDeviceIdentity', 'appEpisodeList', 'appRegisteredModel', 'appResolveResult', 'getPlaybackOptions', 'setPlaybackOptions',
   'getSearchHistory', 'addSearchHistory', 'removeSearchHistory', 'clearSearchHistory', 'searchQuery',
   'resetPlaybackIdentity',
+  'sourceService',
 ]);
 const pending = new Map();
 let sequence = 0;

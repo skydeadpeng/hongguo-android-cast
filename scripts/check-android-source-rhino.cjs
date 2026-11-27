@@ -18,6 +18,11 @@ try {
   // Modules return incrementally; verify exactly the ids the built bundle carries.
   const built = JSON.parse(fs.readFileSync(path.join(temporary, 'source-modules', 'index.json'), 'utf8'));
   const ids = built.modules.map(entry => entry.id);
+  if (!ids.length) {
+    console.log('ANDROID_SOURCE_RHINO_PASS modules=0 (empty bundle)');
+    process.exitCode = 0;
+    return;
+  }
   const result = spawnSync(java, ['-classpath', jar, source, path.join(temporary, 'source-modules'), ...ids], { stdio: 'inherit', timeout: 90000 });
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;

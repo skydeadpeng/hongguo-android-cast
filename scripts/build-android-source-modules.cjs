@@ -143,9 +143,10 @@ function forRhino(js, id = 'source') {
 
 function build(assetsRoot, bundle = BUNDLE) {
   const index = JSON.parse(fs.readFileSync(path.join(bundle, 'index.json'), 'utf8'));
-  // Modules return incrementally, one verified source at a time: any subset is fine,
-  // but ids must stay on the allow-list, unique, and file hashes are always absolute.
-  if (index?.format !== 1 || !Array.isArray(index.modules) || index.modules.length < 1
+  // Modules return incrementally, one verified source at a time: any subset (even
+  // empty) is fine, but ids must stay on the allow-list, unique, and file hashes
+  // are always absolute.
+  if (index?.format !== 1 || !Array.isArray(index.modules)
     || index.modules.some(entry => !SOURCE_IDS.includes(entry?.id))
     || new Set(index.modules.map(entry => entry?.id)).size !== index.modules.length) {
     throw new Error('Android source index is invalid');

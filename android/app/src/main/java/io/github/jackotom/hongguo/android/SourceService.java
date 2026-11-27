@@ -54,18 +54,16 @@ final class SourceService {
             boolean loaded;
             try {
                 JSONArray manifests = SourceModuleRuntime.listManifests(context);
-                // Modules return incrementally, one verified source at a time; only the
-                // duplicate and native-lane invariants stay absolute.
-                if (manifests.length() < 1) throw invalidResult();
+                // Modules return incrementally, one verified source at a time. Hongguo is
+                // not a source lane: the sources page lists external sources only.
                 Set<String> ids = new HashSet<>();
                 for (int i = 0; i < manifests.length(); i++) {
                     Lane lane = new Lane(context, manifests.getJSONObject(i));
+                    if (lane.nativePlayback) continue;
                     rows.add(lane);
                     if (!ids.add(lane.id)) throw invalidResult();
                 }
-                if (!ids.contains(NATIVE_SOURCE)) throw invalidResult();
-                // Keep the native entry and ordinary sources at the start of the row.
-                Collections.sort(rows, Comparator.comparingInt(lane -> lane.nativePlayback ? 0 : lane.adult ? 2 : 1));
+                Collections.sort(rows, Comparator.comparingInt(lane -> lane.adult ? 2 : 1));
                 loaded = true;
             } catch (Exception error) { loaded = false; }
             final boolean success = loaded;

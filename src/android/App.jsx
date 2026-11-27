@@ -1418,14 +1418,14 @@ export default function App() {
   const juguoSettings = useJuguoSettings(juguoApi);
   const juguoEnabled = !!juguoApi && juguoSettings.enabled;
   const polishUi = !juguoApi;
+  const [info, setInfo] = useState({ isTv: false, version: '' });
+  const [infoError, setInfoError] = useState('');
   const androidSourcesApi = getAndroidSourcesApi(info);
   const sourcesApi = androidSourcesApi;
   const sourceEntry = useRef(null);
   const restoreSourceEntry = useRef(false);
   const closeSources = useCallback(() => { restoreSourceEntry.current = true; setTab('discover'); }, []);
   const mobileSourcesShortcut = !!sourcesApi && !info.isTv;
-  const [info, setInfo] = useState({ isTv: false, version: '' });
-  const [infoError, setInfoError] = useState('');
   const [library, setLibrary] = useState(EMPTY_LIBRARY);
   const [libraryBusy, setLibraryBusy] = useState(true);
   const [libraryError, setLibraryError] = useState('');

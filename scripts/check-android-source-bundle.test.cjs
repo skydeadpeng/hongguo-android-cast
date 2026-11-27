@@ -20,9 +20,12 @@ test('Android source assets retain pinned bytes, grading, and runtime hashes', (
     // Modules return incrementally: the built set must match the bundle's own index,
     // stay on the allow-list, and keep absolute per-file hashes.
     const listed = JSON.parse(fs.readFileSync(path.join(original, 'index.json'), 'utf8')).modules.map(entry => entry.id);
-    assert.ok(listed.length >= 1);
     assert.deepEqual(modules.map(row => row.id), listed);
     assert.ok(modules.every(row => SOURCE_IDS.includes(row.id)));
+    if (!listed.length) {
+      assert.deepEqual(fs.readFileSync(path.join(assets, 'index.json'), 'utf8'), JSON.stringify({ format: 1, modules: [] }, null, 2) + '\n');
+      return;
+    }
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(assets, 'index.json'), 'utf8')).modules, modules);
     for (const entry of modules) {
       for (const name of ['main.js', 'manifest.json', 'runtime.js']) {
