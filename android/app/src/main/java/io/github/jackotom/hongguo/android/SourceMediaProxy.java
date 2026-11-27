@@ -56,7 +56,12 @@ final class SourceMediaProxy {
         SourcePlaybackSessions.Session session = SourcePlaybackSessions.take(sessionId, () -> SESSIONS.remove(sessionId));
         if (session == null) throw new IOException("来源播放已取消");
         SESSIONS.put(sessionId, session);
-        return "http://127.0.0.1:" + listener.getLocalPort() + "/s/" + sessionId + "/" + encode(session.url.toString());
+        // "localhost" rather than the IP literal: the platform media stack's cleartext
+        // check matches network-security-config domain entries by hostname.
+        // "localhost" rather than the IP literal: the platform media stack's cleartext
+        // check matches network-security-config domain entries by hostname.
+        String encoded = session.hls ? encodePlaylist(session.url.toString()) : encode(session.url.toString());
+        return "http://localhost:" + listener.getLocalPort() + "/s/" + sessionId + "/" + encoded;
     }
 
     /** Stop the loopback listener when no playback session is left; openBySessionId restarts it. */
@@ -143,7 +148,10 @@ final class SourceMediaProxy {
     }
 
     private static URI decodeTarget(String encoded) throws IOException {
-        if (encoded == null || encoded.isEmpty() || encoded.length() > 4096) throw new IOException("来源媒体地址无效");
+        if (encoded == null || encoded.isEmpty() || encoded.length() > 4104) throw new IOException("来源媒体地址无效");
+        // Playlist addresses carry a ".m3u8" suffix so the platform media stack picks
+        // its HLS source by URL shape; the suffix never reaches the upstream address.
+        if (encoded.endsWith(".m3u8")) encoded = encoded.substring(0, encoded.length() - 5);
         StringBuilder padded = new StringBuilder(encoded);
         while (padded.length() % 4 != 0) padded.append('=');
         try {
@@ -156,6 +164,12 @@ final class SourceMediaProxy {
 
     private static String encode(String value) {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(value.getBytes(StandardCharsets.US_ASCII));
+    }
+
+    /** Encoded playlist addresses end with ".m3u8" so the platform media stack picks
+     *  its HLS source by URL shape alone. */
+    private static String encodePlaylist(String value) {
+        return encode(value) + ".m3u8";
     }
 
     private static void fetchUpstream(Socket socket, SourcePlaybackSessions.Session session, String sessionId, URI target, String rangeHeader, boolean playlist) {
@@ -228,6 +242,7 @@ final class SourceMediaProxy {
             }
             out.flush();
         } catch (IOException failure) {
+            android.util.Log.w("HongguoSources", "proxy upstream failed: " + failure.getMessage());
             respondError(socket, 502, "upstream");
         } finally {
             if (response != null) { try { response.close(); } catch (RuntimeException ignored) {} }
@@ -264,7 +279,9 @@ final class SourceMediaProxy {
 
     private static String mapUri(String raw, URI base, String sessionId) throws IOException {
         URI resolved = SourcePlaybackSessions.redirect(base, raw);
-        return "http://127.0.0.1:" + listener.getLocalPort() + "/s/" + sessionId + "/" + encode(resolved.toString());
+        String path = resolved.getPath() == null ? "" : resolved.getPath().toLowerCase(Locale.ROOT);
+        String suffix = path.endsWith(".m3u8") ? ".m3u8" : "";
+        return "http://localhost:" + listener.getLocalPort() + "/s/" + sessionId + "/" + encode(resolved.toString()) + suffix;
     }
 
     private static void writeResponse(Socket socket, int code, String contentType, byte[] body, String contentRange) throws IOException {

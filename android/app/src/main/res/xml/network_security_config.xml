@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cleartext stays off globally; the only exception is the in-process source
+     playback proxy on loopback (SourceMediaProxy), which the ordinary player
+     consumes as http://127.0.0.1. No other cleartext host is permitted. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain>127.0.0.1</domain>
+        <domain>localhost</domain>
+    </domain-config>
+</network-security-config>

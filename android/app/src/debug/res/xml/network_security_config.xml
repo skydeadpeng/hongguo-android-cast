@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Keep clean-checkout debug builds reproducible and use the same system trust
-     anchors as release builds; private diagnostic certificates are not required. -->
+     anchors as release builds; private diagnostic certificates are not required.
+     Cleartext stays off globally; the loopback exception serves the in-process
+     source playback proxy only (SourceMediaProxy), matching the main variant. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system"/>
         </trust-anchors>
     </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain>127.0.0.1</domain>
+        <domain>localhost</domain>
+    </domain-config>
 </network-security-config>

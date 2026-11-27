@@ -178,6 +178,7 @@ final class SourceService {
         } catch (Failure error) {
             reply.failure(error.code, error.getMessage());
         } catch (Exception error) {
+            android.util.Log.w("HongguoSources", "source submit rejected", error);
             reply.failure("INVALID_INPUT", "来源参数无效");
         }
     }
@@ -533,7 +534,16 @@ final class SourceService {
         String authorizeKey(long revision, String keyUrl, String referer, long deadline) throws Exception {
             if (!hasMediaAuthorization()) throw invalid();
             URI endpoint = SourceModuleRuntime.validateMedia(keyUrl);
-            if (!"huangguo.video".equalsIgnoreCase(endpoint.getHost()) || !endpoint.getPath().startsWith("/api/hls_key/")) throw invalid();
+            // The key host must be one of the manifest's own (validated) hosts; the
+            // pinned single-host form broke when the site migrated domains.
+            if (endpoint.getPath() == null || !endpoint.getPath().startsWith("/api/hls_key/")) throw invalid();
+            String keyHost = endpoint.getHost() == null ? "" : endpoint.getHost();
+            JSONArray hosts = manifest.optJSONArray("hosts");
+            boolean hostAllowed = false;
+            for (int i = 0; hosts != null && i < hosts.length(); i++) {
+                if (keyHost.equalsIgnoreCase(hosts.optString(i))) { hostAllowed = true; break; }
+            }
+            if (!hostAllowed) throw invalid();
             URI page = SourceModuleRuntime.validateMedia(referer);
             if (!endpoint.getHost().equalsIgnoreCase(page.getHost())) throw invalid();
             if (!keyLock.tryLock(Math.max(1, NetworkGuard.remaining(deadline, 12000)), TimeUnit.MILLISECONDS)) {

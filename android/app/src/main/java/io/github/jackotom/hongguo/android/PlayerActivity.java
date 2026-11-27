@@ -234,6 +234,7 @@ public final class PlayerActivity extends Activity {
         Button select = button("选集", this::selectEpisode);
         autoplayButton = button("连播 开", () -> { autoplay = !autoplay; if (!castCommand("autoplay", autoplay ? 1 : 0) && autoplay && prepared && !offline) schedulePrefetch(generation); updateButtons(); });
         castButton = BuildConfig.IS_TV ? null : button("投屏", this::showCastChoices);
+        if (externalSource && castButton != null) castButton.setVisibility(View.GONE);
         episodeActions = BuildConfig.IS_TV ? new Button[]{previous, toggle, next, select, autoplayButton} : new Button[]{previous, toggle, next, select, autoplayButton, castButton};
         for (Button b : episodeActions) actions.addView(b, new LinearLayout.LayoutParams(0, dp(50), 1));
         content.addView(actions); phoneActions = BuildConfig.IS_TV ? null : actions;
@@ -527,6 +528,14 @@ public final class PlayerActivity extends Activity {
                 } else media.plan = PlaybackSources.resolvePlayback(media.seriesId, target.optString("vid"), stageQuality, ceiling, false, failedWeb, RegisteredPlaybackLookup::resolve);
                 if (destroyed || token != generation || Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("播放准备已取消");
                 if (media.plan.playbackCeiling != ceiling) throw new java.io.IOException("播放片源清晰度边界不匹配");
+                if ("source".equals(media.plan.source)) {
+                    // Restored sources stream through the loopback proxy session; the
+                    // whole-file playback cache pipeline only accepts Hongguo media hosts.
+                    media.uri = Uri.parse(media.plan.url);
+                    media.kind = "来源播放 · 在线";
+                    success = true;
+                    return media;
+                }
                 if (boundedRefetch) main.post(() -> {
                     if (!destroyed && token == generation) {
                         status.setText("片源已取得 · 正在准备本集下载");
@@ -949,8 +958,7 @@ public final class PlayerActivity extends Activity {
             if (autoplay) schedulePrefetch(generation);
         } catch (Exception error) { failQualitySwitch(job, error.getMessage()); }
     }
-    private Uri downloaded(JSONObject target) throws Exception {
-        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE); JSONArray records = store.downloads();
+    private Uri downloaded(JSONObject target) throws Exception {        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE); JSONArray records = store.downloads();
         for (int i = 0; i < records.length(); i++) {
             JSONObject row = records.optJSONObject(i); if (row == null) continue;
             JSONObject s = row.optJSONObject("series"), e = row.optJSONObject("episode");
