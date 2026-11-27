@@ -75,6 +75,16 @@ x264 是唯一非系统静态依赖（GPLv2-or-later），整体构建为 GPLv3-
 
 3.6 的 App 目录复用项目已有签名实现。目录参数、返回结构与官方图片对象的 JPEG 变体参考 [aston314/hongguo-tv 公开实现](https://github.com/aston314/hongguo-tv/tree/d6a75e3d8e014d50904e24813cb23cff9aa9044c)；不使用其中的固定设备或账号身份。目录接口可访问不代表剧集获准再分发，发行包不包含测试剧集媒体。
 
+## 西饭接口参考
+
+独立编写适配器；接口路径核对参考 [Hululu007/drpy-node](https://github.com/Hululu007/drpy-node/tree/295f2b7047e14122d542a7736cb931e81abcf85c)（GPL-3.0）。
+未复制其中的会话标识或解锁流程。公开接口可访问不代表作品获得再分发授权；安装包不包含剧集媒体。
+
+## 剧果接口参考（桌面开发版）
+
+独立编写适配器；分类、目录、搜索、详情与访客播放接口参考 [GuoApp 的剧果模块 v1.0.1](https://github.com/guoapp-modules/huangju/tree/v1.0.1)（GPL-3.0）。HLS.js 用于桌面在线播放，随其 npm 包保留 Apache-2.0 许可。
+
+
 ## Anime4K-WebGPU
 
 Package: anime4k-webgpu 1.0.0
@@ -144,11 +154,21 @@ SOFTWARE.
 - The complete LGPL text is bundled at software/LIBMEDIA-LGPL-3.0.txt. The upstream project contains the sources and build instructions; JavaScript/Wasm resources remain replaceable local files in the application source/build.
 - ASS dependencies bundled by upstream (assjs and ass-compiler): MIT. libmedia uses FFmpeg under LGPL 2.1 or later and SoundTouch under LGPL 2.1. See upstream licensing notices and pinned sources.
 
-## SDK 播放取源路线移植来源：jackotom/hongguo-drama（Android 0.12.91 / tvNative 0.1.41）
+## GuoApp source modules (desktop source layer, 2026-11-19)
 
-- 项目：https://github.com/jackotom/hongguo-drama （GPL-3.0，本身是 327044572/hongguo-downloader 的修改版本）
-- 固定来源提交：`b20413b`，目录 `scripts/sdk-playback/vendor/phone_account`（上游 8.1 源码冻结版，本人按源码对照移植，未使用其打包产物）。
-- 再上游：该子集由上游归于 `waligoraamodio288-rgb/hongguo-desktop-releases` 的第三方源码归档（v1.0.137；归档 SHA256 `beebd9847e3214ca280cfe71320fb89eb2d5b4db18659803a3404ddac75dd5db`）。
-- 引用范围：令牌交换的封包与解包、播放请求的构造、v5 信封（Gorgon／Ladon／Medusa）与摘要组帧的算法流程。Android 侧以 Java 重写（SdkWire／SdkMaterials／SdkSigner／SdkRequest）并以上述未经修改的 Python 源码为黄金向量逐字节比对，不复制其 Python 运行环境；上游依赖的 Unicorn、Unidbg、PyCryptodome 等均未引入。
-- 摘要核心不是移植代码：应用在运行时从官方安装包的两个字节分段取得 SDK 镜像与配置（双重 SHA-256 固定），由本地适配层（src/main/cpp，自行编写）在 arm64 进程内调用其中一个函数。安装包不内置该镜像。
-- 限制：`phone_account` 子集在上述归档内的许可原文未单独核验，本次未取得；上游以 GPL-3.0 分发该子集，本项目沿用 GPL-3.0。来源接口不是官方开放平台，也不代表获得平台授权；接口或 SDK 变动可能使取源失效。
+- Upstream module repositories: all 15 repositories listed in `vendor/source-modules/index.json` under https://github.com/guoapp-modules .
+- License: GPL-3.0. Original module JavaScript and manifests are preserved without modification under `vendor/source-modules/`; full upstream GPL text is included in `vendor/source-modules/LICENSE`.
+- The pinned release tags, upstream content classifications and SHA-256 hashes for every included module file are recorded in `vendor/source-modules/index.json`, from https://github.com/guoapp-modules/index . Restricted sources are disabled by default and enabled individually.
+- Module API behavior follows https://github.com/Xanerix/guoapp/blob/51f39b58bce6b4c9d464e382e86e5f79aa2e9d2b/DEVELOPMENT.md . The desktop host compatibility layer and normalized provider are local implementations, not the upstream Flutter application or Go runtime.
+- The existing desktop Hongguo provider/player remains the active Hongguo implementation; the pinned Hongguo module is reference material and does not replace that playback path. No media files, source-site accounts, or credentials are bundled.
+
+## Android bundled source pilot (initial stage)
+
+- The initial Android pilot APK included only the pinned GuoApp modules `guipian` and `hanxiaoquan`, with their original files and GPL-3.0 notice. The build derives a Rhino-compatible copy without changing those original files.
+- Rhino 1.8.1: Mozilla Public License 2.0. Source and license: https://github.com/mozilla/rhino/tree/Rhino1_8_1_Release .
+- Media3 is no longer bundled: source playback goes through the loopback session proxy and the ordinary VideoView player.
+
+## Android full bundled source layer
+
+- All 15 pinned GuoApp module originals (GPL-3.0) now ship in the Android source assets, with the license and verified SHA-256 index. Android executes only derived compatible scripts from that bundle; Hongguo itself keeps the existing native implementation.
+- jsoup 1.23.2: MIT. Used to parse source responses as HTML data, not to run site scripts. Source and license: https://github.com/jhy/jsoup/tree/jsoup-1.23.2 .

@@ -114,3 +114,8 @@ dependencies { implementation 'org.mozilla:rhino:1.8.1' }
 // SourceRuntimeSupport.htmlTree feeds parsed HTML to the parseHtml host function;
 // the reviewed modules consume it as JSON, never as a live DOM.
 dependencies { implementation 'org.jsoup:jsoup:1.23.2' }
+
+// Reviewed source modules are verified and transformed into generated assets by
+// scripts/build-android-source-modules.cjs before every build.
+def sourceAssets = layout.buildDirectory.dir('generated/androidSourceModules/assets')
+android.sourceSets.main.assets.srcDir(sourceAssets)
