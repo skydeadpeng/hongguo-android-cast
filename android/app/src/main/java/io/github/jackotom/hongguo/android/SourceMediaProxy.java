@@ -1,0 +1,328 @@
+package io.github.jackotom.hongguo.android;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.Proxy;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import okhttp3.Call;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+
+/** Loopback handoff from a source playback session to the ordinary VideoView player.
+ *  The session's per-request semantics (UA, same-host Referer, cookie, the huangguo key
+ *  token, the redirect cap, playlist checks and body caps) live here so the ordinary
+ *  player needs no per-source adaptation beyond the proxy address itself. */
+final class SourceMediaProxy {
+    private static final int MAX_PLAYLIST = 2 * 1024 * 1024;
+    private static final int MAX_FRAGMENT = 64 * 1024 * 1024;
+    private static final long MAX_PROGRESSIVE = 1024L * 1024 * 1024;
+    private static final Pattern RANGE = Pattern.compile("bytes=(\\d+)-(\\d*)");
+    private static final Pattern URI_ATTRIBUTE = Pattern.compile("(URI|URL)=\"([^\"]*)\"");
+    private static final Map<String, SourcePlaybackSessions.Session> SESSIONS = new ConcurrentHashMap<>();
+    private static volatile ServerSocket listener;
+    private static volatile OkHttpClient client;
+    private static final ExecutorService pool = Executors.newCachedThreadPool(r -> {
+        Thread thread = new Thread(r, "source-proxy");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    private SourceMediaProxy() {}
+
+    /** Claim the pending session and return its loopback playback address. */
+    static synchronized String openBySessionId(String sessionId) throws IOException {
+        if (sessionId == null || !sessionId.matches("[A-Za-z0-9-]{8,64}")) throw new IOException("来源播放标识无效");
+        start();
+        SourcePlaybackSessions.Session session = SourcePlaybackSessions.take(sessionId, () -> SESSIONS.remove(sessionId));
+        if (session == null) throw new IOException("来源播放已取消");
+        SESSIONS.put(sessionId, session);
+        return "http://127.0.0.1:" + listener.getLocalPort() + "/s/" + sessionId + "/" + encode(session.url.toString());
+    }
+
+    /** Stop the loopback listener when no playback session is left; openBySessionId restarts it. */
+    static synchronized void shutdownIfIdle() {
+        if (SESSIONS.isEmpty() && listener != null) {
+            try { listener.close(); } catch (IOException ignored) {}
+            listener = null;
+        }
+    }
+
+    private static void start() throws IOException {
+        if (listener != null) return;
+        ServerSocket socket = new ServerSocket(0, 64, InetAddress.getByName("127.0.0.1"));
+        listener = socket;
+        Thread acceptor = new Thread(() -> {
+            while (!socket.isClosed()) {
+                try {
+                    Socket accepted = socket.accept();
+                    pool.execute(() -> serve(accepted));
+                } catch (IOException ignored) { break; }
+            }
+        }, "source-proxy-accept");
+        acceptor.setDaemon(true);
+        acceptor.start();
+    }
+
+    private static OkHttpClient client() {
+        if (client != null) return client;
+        synchronized (SourceMediaProxy.class) {
+            if (client != null) return client;
+            client = new OkHttpClient.Builder()
+                .proxy(Proxy.NO_PROXY)
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .retryOnConnectionFailure(false)
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .addNetworkInterceptor(chain -> {
+                    Response reply = chain.proceed(chain.request());
+                    if (reply.code() == 421 || reply.code() == 503) {
+                        reply.close();
+                        throw new IOException("来源媒体请求失败");
+                    }
+                    return reply;
+                })
+                .dns(host -> {
+                    try {
+                        URI url = SourcePlaybackSessions.mediaAddress("https://" + host);
+                        return Arrays.asList(NetworkGuard.sourceAddresses(url, System.nanoTime() + 10_000_000_000L));
+                    } catch (IOException error) { throw new UnknownHostException("来源媒体域名解析失败"); }
+                })
+                .build();
+            return client;
+        }
+    }
+
+    private static void serve(Socket socket) {
+        try {
+            socket.setSoTimeout(15000);
+            BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII), 8192);
+            String requestLine = reader.readLine();
+            if (requestLine == null) return;
+            String[] parts = requestLine.split(" ");
+            if (parts.length < 2 || !"GET".equals(parts[0])) { respondError(socket, 405, "method"); return; }
+            String range = null;
+            String header;
+            while ((header = reader.readLine()) != null && !header.isEmpty()) {
+                if (header.regionMatches(true, 0, "Range:", 0, 6)) range = header.substring(6).trim();
+            }
+            String[] segments = parts[1].split("/", 4);
+            if (segments.length < 4 || !"s".equals(segments[1])) { respondError(socket, 404, "path"); return; }
+            String sessionId = segments[2];
+            SourcePlaybackSessions.Session session = SESSIONS.get(sessionId);
+            if (session == null) { respondError(socket, 404, "gone"); return; }
+            if (!session.active()) { SESSIONS.remove(sessionId); respondError(socket, 410, "gone"); return; }
+            URI target = decodeTarget(segments[3]);
+            boolean entry = session.hls && target.equals(session.url);
+            boolean playlist = entry || (target.getPath() != null && target.getPath().toLowerCase(Locale.ROOT).endsWith(".m3u8"));
+            String rangeHeader = range != null && RANGE.matcher(range).matches() && !playlist ? range : null;
+            fetchUpstream(socket, session, sessionId, target, rangeHeader, playlist);
+        } catch (Exception failure) {
+            quietClose(socket);
+        }
+    }
+
+    private static URI decodeTarget(String encoded) throws IOException {
+        if (encoded == null || encoded.isEmpty() || encoded.length() > 4096) throw new IOException("来源媒体地址无效");
+        StringBuilder padded = new StringBuilder(encoded);
+        while (padded.length() % 4 != 0) padded.append('=');
+        try {
+            byte[] raw = Base64.getUrlDecoder().decode(padded.toString());
+            return SourcePlaybackSessions.mediaAddress(new String(raw, StandardCharsets.US_ASCII));
+        } catch (IllegalArgumentException error) {
+            throw new IOException("来源媒体地址无效");
+        }
+    }
+
+    private static String encode(String value) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(value.getBytes(StandardCharsets.US_ASCII));
+    }
+
+    private static void fetchUpstream(Socket socket, SourcePlaybackSessions.Session session, String sessionId, URI target, String rangeHeader, boolean playlist) {
+        URI current = target;
+        String initialHost = current.getHost() == null ? "" : current.getHost();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(session.hls ? 60 : 30);
+        int redirects = 0;
+        Response response = null;
+        Runnable cancel = () -> quietClose(socket);
+        try {
+            if (!session.begin(cancel)) throw new IOException("来源播放已取消");
+            while (true) {
+                if (!session.active()) throw new IOException("来源播放已取消");
+                Request.Builder builder = new Request.Builder().url(current.toASCIIString())
+                    .header("User-Agent", session.userAgent)
+                    .header("Accept-Encoding", "identity");
+                // Referer applies to the original host only; cross-host redirects drop it.
+                if (initialHost.equalsIgnoreCase(current.getHost()) && !session.referer.isEmpty()) builder.header("Referer", session.referer);
+                String cookie = session.cookieFor(current);
+                if (!cookie.isEmpty()) builder.header("Cookie", cookie);
+                String token = session.authorizeKey(current, deadline);
+                if (!token.isEmpty()) builder.header("X-Preview-Token", token);
+                if (rangeHeader != null) builder.header("Range", rangeHeader);
+                Call call = client().newCall(builder.build());
+                long left = deadline - System.nanoTime();
+                if (left <= 0) throw new IOException("来源媒体请求超时");
+                call.timeout().timeout(left, TimeUnit.NANOSECONDS);
+                response = call.execute();
+                int code = response.code();
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    if (++redirects > 3) throw new IOException("来源媒体跳转次数超限");
+                    URI next = SourcePlaybackSessions.redirect(current, response.header("Location"));
+                    response.close();
+                    response = null;
+                    current = next;
+                    continue;
+                }
+                if (code != 200 && code != 206) throw new IOException("HTTP " + code);
+                if (!session.active()) throw new IOException("来源播放已取消");
+                break;
+            }
+            okhttp3.ResponseBody body = response.body();
+            if (body == null) throw new IOException("来源未返回媒体数据");
+            String encoding = response.header("Content-Encoding");
+            if (encoding != null && !"identity".equalsIgnoreCase(encoding)) throw new IOException("来源媒体编码无法识别");
+            String contentType = response.header("Content-Type", "");
+            String lowerType = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
+            if (!playlist && (lowerType.startsWith("text/html") || lowerType.contains("json") || lowerType.startsWith("application/xml")))
+                throw new IOException("来源未返回视频内容");
+            if (playlist) {
+                byte[] bytes = readBounded(body.byteStream(), MAX_PLAYLIST);
+                SourcePlaybackSessions.checkPlaylist(bytes);
+                byte[] rewritten = rewritePlaylist(new String(bytes, StandardCharsets.UTF_8), current, sessionId);
+                writeResponse(socket, 200, "application/vnd.apple.mpegurl", rewritten, null);
+                return;
+            }
+            long cap = session.hls ? MAX_FRAGMENT : MAX_PROGRESSIVE;
+            if (body.contentLength() > cap) throw new IOException("来源媒体超过大小限制");
+            writeHeaders(socket, response.code(), contentType, body.contentLength(), response.header("Content-Range"));
+            java.io.OutputStream out = socket.getOutputStream();
+            byte[] buffer = new byte[16384];
+            long sent = 0;
+            java.io.InputStream in = body.byteStream();
+            int count;
+            while ((count = in.read(buffer)) != -1) {
+                if (!session.active()) throw new IOException("来源播放已取消");
+                sent += count;
+                if (sent > cap) throw new IOException("来源媒体超过大小限制");
+                out.write(buffer, 0, count);
+            }
+            out.flush();
+        } catch (IOException failure) {
+            respondError(socket, 502, "upstream");
+        } finally {
+            if (response != null) { try { response.close(); } catch (RuntimeException ignored) {} }
+            session.end(cancel);
+        }
+    }
+
+    /** Point every playlist URI back at this proxy so the player's own fetches stay session-gated. */
+    private static byte[] rewritePlaylist(String text, URI base, String sessionId) throws IOException {
+        if (text.startsWith("\uFEFF")) text = text.substring(1);
+        StringBuilder result = new StringBuilder(text.length() + 1024);
+        for (String rawLine : text.split("\r?\n", -1)) {
+            String line = rawLine.trim();
+            if (line.isEmpty()) { result.append('\n'); continue; }
+            if (line.charAt(0) == '#') result.append(rewriteAttributes(line, base, sessionId)).append('\n');
+            else result.append(mapUri(line, base, sessionId)).append('\n');
+        }
+        return result.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static String rewriteAttributes(String line, URI base, String sessionId) throws IOException {
+        Matcher matcher = URI_ATTRIBUTE.matcher(line);
+        StringBuilder result = new StringBuilder(line.length());
+        int cursor = 0;
+        while (matcher.find()) {
+            String raw = matcher.group(2);
+            if (raw.isEmpty()) continue;
+            result.append(line, cursor, matcher.start(2)).append(mapUri(raw, base, sessionId));
+            cursor = matcher.end(2);
+        }
+        result.append(line.substring(Math.min(cursor, line.length())));
+        return result.toString();
+    }
+
+    private static String mapUri(String raw, URI base, String sessionId) throws IOException {
+        URI resolved = SourcePlaybackSessions.redirect(base, raw);
+        return "http://127.0.0.1:" + listener.getLocalPort() + "/s/" + sessionId + "/" + encode(resolved.toString());
+    }
+
+    private static void writeResponse(Socket socket, int code, String contentType, byte[] body, String contentRange) throws IOException {
+        StringBuilder head = new StringBuilder(192);
+        head.append("HTTP/1.1 ").append(code).append(' ').append(message(code)).append("\r\n");
+        head.append("Content-Type: ").append(contentType).append("\r\n");
+        head.append("Content-Length: ").append(body.length).append("\r\n");
+        if (contentRange != null) head.append("Content-Range: ").append(contentRange).append("\r\n");
+        head.append("Accept-Ranges: bytes\r\nConnection: close\r\n\r\n");
+        OutputStream out = socket.getOutputStream();
+        out.write(head.toString().getBytes(StandardCharsets.US_ASCII));
+        out.write(body);
+        out.flush();
+    }
+
+    private static void writeHeaders(Socket socket, int code, String contentType, long contentLength, String contentRange) throws IOException {
+        StringBuilder head = new StringBuilder(192);
+        head.append("HTTP/1.1 ").append(code).append(' ').append(message(code)).append("\r\n");
+        head.append("Content-Type: ").append(contentType == null || contentType.isEmpty() ? "application/octet-stream" : contentType).append("\r\n");
+        if (contentLength >= 0) head.append("Content-Length: ").append(contentLength).append("\r\n");
+        if (contentRange != null) head.append("Content-Range: ").append(contentRange).append("\r\n");
+        head.append("Accept-Ranges: bytes\r\nConnection: close\r\n\r\n");
+        OutputStream out = socket.getOutputStream();
+        out.write(head.toString().getBytes(StandardCharsets.US_ASCII));
+        out.flush();
+    }
+
+    private static void respondError(Socket socket, int code, String reason) {
+        try { writeResponse(socket, code, "text/plain", (code + " " + reason).getBytes(StandardCharsets.US_ASCII), null); }
+        catch (IOException ignored) {}
+        quietClose(socket);
+    }
+
+    private static String message(int code) {
+        switch (code) {
+            case 200: return "OK";
+            case 206: return "Partial Content";
+            case 400: return "Bad Request";
+            case 404: return "Not Found";
+            case 405: return "Method Not Allowed";
+            case 410: return "Gone";
+            case 502: return "Bad Gateway";
+            default: return "Error";
+        }
+    }
+
+    private static void quietClose(Socket socket) {
+        try { socket.close(); } catch (IOException ignored) {}
+    }
+
+    private static byte[] readBounded(java.io.InputStream in, int limit) throws IOException {
+        java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream(limit);
+        byte[] chunk = new byte[8192];
+        int count;
+        while ((count = in.read(chunk)) != -1) {
+            if (buffer.size() + count > limit) throw new IOException("来源媒体超过大小限制");
+            buffer.write(chunk, 0, count);
+        }
+        return buffer.toByteArray();
+    }
+}
