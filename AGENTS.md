@@ -34,9 +34,9 @@
 - 用户要求把备份里的影视来源接回安卓手机包，并授权自行判断推进；播放统一走现有 `PlayerActivity`（本地回环代理 `SourceMediaProxy`），不回归 Media3。
 - 已接入 21 个模块：备份 14 个（黄果视频、黄果AI、鬼片、爱看机器人、禁果短剧、青空、韩小圈、剧果、帝果、野果、黑桃、笔盒、Hanime1、MissAV）+ 新增 7 个苹果CMS 采集源（量子、暴风、非凡、极速、红牛、魔都、360，模板 `scripts/templates/maccms-module.js`，由 `scripts/gen-maccms-modules.cjs` 按 `scripts/maccms-providers.json` 生成）。
 - 黄果AI 上游 11-27 停用 `/api/edge/request`，已改为 public/dynamic/playback 分通道加密协议。
-- 外部源播放：不做下一集预取（单会话会被顶掉）、不走红果分辨率档位校验；苹果CMS 源 `mediaReferer: none`；播放清单分片与跳转 `http://` 升级为 `https://`；外部媒体允许合法非 443 HTTPS 端口（如红牛 `:65`）；无 Range 请求收到上游 `206` 时规范化为 `200`。
+- 外部源播放：不做下一集预取（单会话会被顶掉）、不走红果分辨率档位校验；苹果CMS 与鬼片 `mediaReferer: none`；播放清单分片与跳转 `http://` 升级为 `https://`；外部媒体允许合法非 443 HTTPS 端口（如红牛 `:65`）；无 Range 请求收到上游 `206` 时规范化为 `200`；`SourceMediaProxy.serve` 在 `finally` 关闭连接以兼容无 `Content-Length` 的 chunked 响应（修复帝果），并把 HLS 伪装 `image/*` MIME 规范化为 `application/octet-stream`。
 - 网络：DoH 顺序 1.1.1.1 → 1.0.0.1 → 1.12.12.12 → 223.5.5.5（223.6.6.6 会返回劫持 IP）；Fake-IP 时媒体域回落 DoH；TLS 握手被重置时同地址最多尝试 3 次（模块与代理均重试）。
-- 模拟器 21 源全量实测：14 源确认出画面播放（含修复后的鬼片优先高清云线与野果新域 `*.ozfhbaep.cc`），4 源受路由器分流海外 IP 被 CDN 403/404 屏蔽，3 源受超时/登录/Cloudflare 验证限制；详见 `docs/android-sources-restore-2026-11-28.md`。本轮未发版。
+- 模拟器 21 源全量实测：15 源确认出画面播放（含修复后的鬼片、野果新域 `*.ozfhbaep.cc` 与帝果 chunked EOF 修复），4 源受路由器分流海外 IP 被 CDN 403/404 屏蔽，2 源受登录/Cloudflare 验证限制；详见 `docs/android-sources-restore-2026-11-28.md`。本轮未发版。
 
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 

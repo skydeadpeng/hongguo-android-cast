@@ -144,6 +144,8 @@ final class SourceMediaProxy {
             fetchUpstream(socket, session, sessionId, target, rangeHeader, playlist);
         } catch (Exception failure) {
             quietClose(socket);
+        } finally {
+            quietClose(socket);
         }
     }
 
@@ -250,7 +252,8 @@ final class SourceMediaProxy {
             long cap = session.hls ? MAX_FRAGMENT : MAX_PROGRESSIVE;
             if (body.contentLength() > cap) throw new IOException("来源媒体超过大小限制");
             int outCode = (rangeHeader == null && response.code() == 206) ? 200 : response.code();
-            writeHeaders(socket, outCode, contentType, body.contentLength(), outCode == 206 ? response.header("Content-Range") : null);
+            String outType = session.hls && lowerType.startsWith("image/") ? "application/octet-stream" : contentType;
+            writeHeaders(socket, outCode, outType, body.contentLength(), outCode == 206 ? response.header("Content-Range") : null);
             java.io.OutputStream out = socket.getOutputStream();
             byte[] buffer = new byte[16384];
             long sent = 0;
