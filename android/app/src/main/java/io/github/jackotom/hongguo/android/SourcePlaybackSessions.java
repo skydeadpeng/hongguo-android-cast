@@ -209,7 +209,22 @@ final class SourcePlaybackSessions {
 
     static URI mediaAddress(String value) throws IOException {
         URI url;
-        try { url = NetworkGuard.validate(value, false); }
+        try {
+            if (value == null || value.length() > 4096 || value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0)
+                throw new IOException("链接无效");
+            URI parsed = new URI(value);
+            int port = parsed.getPort();
+            if (port != -1 && port != 443) {
+                if (port < 1 || port > 65535 || !"https".equalsIgnoreCase(parsed.getScheme()) || parsed.getHost() == null || parsed.getRawUserInfo() != null || parsed.getRawFragment() != null)
+                    throw new IOException("仅接受标准 HTTPS 链接");
+                // Validate scheme, public-domain rules, and syntax via NetworkGuard without
+                // opening non-443 ports to official Hongguo endpoints.
+                NetworkGuard.validate("https://" + parsed.getHost() + "/", false);
+                url = parsed;
+            } else {
+                url = NetworkGuard.validate(value, false);
+            }
+        }
         catch (URISyntaxException e) { throw new IOException("来源媒体地址无效"); }
         String host = url.getHost().toLowerCase(Locale.ROOT);
         if (host.equals("api.zxcbug.com") || host.endsWith(".api.zxcbug.com")) throw new IOException("来源媒体域名不可用");
@@ -277,7 +292,11 @@ final class SourcePlaybackSessions {
         return allowed.contains(host) || host.contains(".") && allowed.stream().anyMatch(item -> item.startsWith("*.") && host.endsWith(item.substring(1)));
     }
 
-    private static String origin(URI url) { return "https://" + url.getHost().toLowerCase(Locale.ROOT); }
+    private static String origin(URI url) {
+        int port = url.getPort();
+        String host = url.getHost().toLowerCase(Locale.ROOT);
+        return port > 0 && port != 443 ? "https://" + host + ":" + port : "https://" + host;
+    }
 
     private static boolean contains(JSONArray array, String value) {
         for (int i=0;i<array.length();i++) if (value.equals(array.opt(i))) return true;

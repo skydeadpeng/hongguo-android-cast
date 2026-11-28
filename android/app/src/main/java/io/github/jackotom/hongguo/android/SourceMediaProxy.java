@@ -193,21 +193,42 @@ final class SourceMediaProxy {
                 String token = session.authorizeKey(current, deadline);
                 if (!token.isEmpty()) builder.header("X-Preview-Token", token);
                 if (rangeHeader != null) builder.header("Range", rangeHeader);
-                Call call = client().newCall(builder.build());
-                long left = deadline - System.nanoTime();
-                if (left <= 0) throw new IOException("来源媒体请求超时");
-                call.timeout().timeout(left, TimeUnit.NANOSECONDS);
-                response = call.execute();
+                IOException executeFailure = null;
+                for (int attempt = 0; attempt < 3; attempt++) {
+                    if (!session.active()) throw new IOException("来源播放已取消");
+                    Call call = client().newCall(builder.build());
+                    long left = deadline - System.nanoTime();
+                    if (left <= 0) throw new IOException("来源媒体请求超时");
+                    call.timeout().timeout(left, TimeUnit.NANOSECONDS);
+                    try {
+                        response = call.execute();
+                        executeFailure = null;
+                        break;
+                    } catch (IOException error) {
+                        executeFailure = error;
+                        if (attempt == 2 || !session.active() || deadline - System.nanoTime() <= 0) break;
+                        try { Thread.sleep(150); } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            throw new IOException("来源播放已取消");
+                        }
+                    }
+                }
+                if (executeFailure != null) throw executeFailure;
                 int code = response.code();
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                     if (++redirects > 3) throw new IOException("来源媒体跳转次数超限");
-                    URI next = SourcePlaybackSessions.redirect(current, response.header("Location"));
+                    String loc = response.header("Location");
+                    if (loc != null && loc.regionMatches(true, 0, "http://", 0, 7)) loc = "https://" + loc.substring(7);
+                    URI next = SourcePlaybackSessions.redirect(current, loc);
                     response.close();
                     response = null;
                     current = next;
                     continue;
                 }
-                if (code != 200 && code != 206) throw new IOException("HTTP " + code);
+                if (code != 200 && code != 206) {
+                    android.util.Log.w("HongguoSources", "proxy http=" + code + " host=" + current.getHost() + " playlist=" + playlist + " redir=" + redirects + " ref=" + (!session.referer.isEmpty()));
+                    throw new IOException("HTTP " + code);
+                }
                 if (!session.active()) throw new IOException("来源播放已取消");
                 break;
             }
@@ -228,7 +249,8 @@ final class SourceMediaProxy {
             }
             long cap = session.hls ? MAX_FRAGMENT : MAX_PROGRESSIVE;
             if (body.contentLength() > cap) throw new IOException("来源媒体超过大小限制");
-            writeHeaders(socket, response.code(), contentType, body.contentLength(), response.header("Content-Range"));
+            int outCode = (rangeHeader == null && response.code() == 206) ? 200 : response.code();
+            writeHeaders(socket, outCode, contentType, body.contentLength(), outCode == 206 ? response.header("Content-Range") : null);
             java.io.OutputStream out = socket.getOutputStream();
             byte[] buffer = new byte[16384];
             long sent = 0;

@@ -39,8 +39,8 @@ final class SourceModuleRuntime {
     static final Set<String> IDS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
         "beabox", "dsd", "guipian", "hanime1", "hanxiaoquan", "heitao", "hongguo", "huangguo-video",
         "huangguoai", "huangju", "ikanbot", "jinguoduanju", "missav", "sorani", "yeguo",
-        "lzzy", "bfzy", "ffzy", "jszy", "hnzy")));
-    private static final Set<String> ORDINARY = new HashSet<>(Arrays.asList("guipian","hanxiaoquan","hongguo","ikanbot","sorani","lzzy","bfzy","ffzy","jszy","hnzy"));
+        "lzzy", "bfzy", "ffzy", "jszy", "hnzy", "modu", "zy360")));
+    private static final Set<String> ORDINARY = new HashSet<>(Arrays.asList("guipian","hanxiaoquan","hongguo","ikanbot","sorani","lzzy","bfzy","ffzy","jszy","hnzy","modu","zy360"));
     private static final Set<String> METHODS = new HashSet<>(Arrays.asList("categories","catalogPage","search","detail","resolveMedia","account","mediaAuthorization"));
     private static final Set<String> BEARER = new HashSet<>(Arrays.asList("huangju","jinguoduanju","sorani"));
     private static final Set<String> REQUEST_HEADERS = new HashSet<>(Arrays.asList("user-agent","accept","accept-language","content-type",
@@ -574,7 +574,7 @@ final class SourceModuleRuntime {
             // A reset during the TLS handshake (SOURCE_NETWORK) is usually a transient
             // middlebox drop on unstable networks: retry the same address once before
             // moving on. Timeouts are not retried here; they already used their budget.
-            for(int attempt=0;attempt<2;attempt++) {
+            for(int attempt=0;attempt<3;attempt++) {
                 try {
                     URI target=checkedSite(url);
                     Result result=fetchChecked(target,options(input,text),job,false);

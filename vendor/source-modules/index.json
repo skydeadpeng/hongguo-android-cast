@@ -266,6 +266,34 @@
         "manifest.json": "d0281457444e912ce871248f72845541d8f5823c5774dc4b4567d58bd8d04b37",
         "main.js": "098ab92e2cbd9698ec7a5a71e1189d89c73f6b0fbc1423de8456d1c32fcadded"
       }
+    },
+    {
+      "id": "modu",
+      "name": "魔都资源",
+      "version": "1.0.0",
+      "description": "综合影视 · 动漫 · 苹果CMS",
+      "api": 1,
+      "adult": false,
+      "repo": "local/maccms",
+      "tag": "v1.0.0",
+      "sha256": {
+        "manifest.json": "d3629b1198d099b950b8bde6b9fb83b7f3f5e7ce582df4916d052fa52c6dd007",
+        "main.js": "0a9d1775441f1db61c4feee23de579ccfd36d15d9f0fafe95eb9cd70a78848cf"
+      }
+    },
+    {
+      "id": "zy360",
+      "name": "360资源",
+      "version": "1.0.0",
+      "description": "综合影视 · 短剧 · 苹果CMS",
+      "api": 1,
+      "adult": false,
+      "repo": "local/maccms",
+      "tag": "v1.0.0",
+      "sha256": {
+        "manifest.json": "b5a59fae943b6d220d29b10fa86b815ddb6c75c467d0083db660e89a8cff7d81",
+        "main.js": "828855329c18148a78d33d29d87395b900559c3e63f3847458411653540ba33e"
+      }
     }
   ]
 }

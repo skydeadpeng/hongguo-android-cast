@@ -1,0 +1,21 @@
+{
+  "id": "zy360",
+  "name": "360资源",
+  "version": "1.0.0",
+  "description": "综合影视 · 短剧 · 苹果CMS",
+  "runtime": "js",
+  "api": 1,
+  "adult": false,
+  "hosts": [
+    "360zy.com"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "aliases": [
+    "360zy.com"
+  ],
+  "baseUrl": "https://360zy.com",
+  "allowEmptyCatalog": true,
+  "mediaReferer": "none"
+}

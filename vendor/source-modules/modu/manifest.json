@@ -1,0 +1,21 @@
+{
+  "id": "modu",
+  "name": "魔都资源",
+  "version": "1.0.0",
+  "description": "综合影视 · 动漫 · 苹果CMS",
+  "runtime": "js",
+  "api": 1,
+  "adult": false,
+  "hosts": [
+    "www.mdzyapi.com"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "aliases": [
+    "www.mdzyapi.com"
+  ],
+  "baseUrl": "https://www.mdzyapi.com",
+  "allowEmptyCatalog": true,
+  "mediaReferer": "none"
+}
