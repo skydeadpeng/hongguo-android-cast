@@ -12,7 +12,7 @@
 
 ## 验证
 
-- 静态：`build-android-source-modules.cjs`（19 模块 / 38 锁定文件）、`check-android-source-bundle.test.cjs`、`check-android-source-rhino.cjs`（19 模块语法通过）、`check-android-source-proxy.mjs`、`check-android-project.cjs`、`run-network-guard-tests.sh` 通过。手机 debug 包 arm64 约 4.1 MB。
+- 静态：`build-android-source-modules.cjs`（19 模块 / 38 锁定文件）、`check-android-source-bundle.test.cjs`、`check-android-source-rhino.cjs`（19 模块语法通过）、`check-android-source-proxy.mjs`、`check-android-project.cjs`通过。`run-network-guard-tests.sh` 第 28 行用例在本机失败：本机代理 Fake-IP 把 example.com 解析到 198.18.x，系统解析兜底被公网校验拒绝，属环境问题（改动前同样失败）。手机 debug 包 arm64 约 4.1 MB。
 - 模拟器：phone36（Android 16 / arm64），以 `-no-audio` 启动，全程静音；素材为各来源真实剧集。宿主网络直连 TLS 握手大量被重置，后半程模拟器改经宿主代理（`-http-proxy`）以区分网络问题与代码问题。
 - 自动化：经 WebView 桥逐源调用 `settings → categories → catalog → search → detail → play`，再调起 `PlayerActivity`。
 
