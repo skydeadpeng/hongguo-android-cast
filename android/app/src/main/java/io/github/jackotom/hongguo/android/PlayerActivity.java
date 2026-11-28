@@ -2,6 +2,7 @@ package io.github.jackotom.hongguo.android;
 
 import android.app.*;
 import android.content.*;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.net.Uri;
@@ -49,7 +50,7 @@ public final class PlayerActivity extends Activity {
     private ScrollView phoneScroller;
     private Button[] episodeActions;
     private int safeLeft, safeTop, safeRight, safeBottom;
-    private Button back;
+    private Button back, rotateButton;
     private PlayerHud controlsHud;
     private boolean buffering, touchingControls;
     private int hudDialogs, wakeKey = KeyEvent.KEYCODE_UNKNOWN;
@@ -201,9 +202,14 @@ public final class PlayerActivity extends Activity {
         top = new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(dp(8), dp(8), dp(8), dp(8)); top.setBackgroundColor(0xbb101014);
         back = button("‹ 返回", this::exitPlayer);
         top.addView(back, new LinearLayout.LayoutParams(dp(86), dp(48)));
-        heading = new LinearLayout(this); heading.setOrientation(LinearLayout.VERTICAL); heading.setPadding(dp(8), 0, 0, 0);
+        heading = new LinearLayout(this); heading.setOrientation(LinearLayout.VERTICAL); heading.setPadding(dp(8), 0, dp(8), 0);
         title = label(BuildConfig.IS_TV ? 20 : 17); title.setMaxLines(1); status = label(12); status.setMaxLines(2);
         heading.addView(title); heading.addView(status); top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+        if (!BuildConfig.IS_TV) {
+            rotateButton = button("横屏", this::toggleOrientation);
+            top.addView(rotateButton, new LinearLayout.LayoutParams(dp(72), dp(48)));
+            updateRotateButton();
+        }
         root.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
         bottom = new LinearLayout(this); bottom.setOrientation(LinearLayout.VERTICAL); bottom.setBackgroundColor(0xcc101014);
         LinearLayout content = bottom;
@@ -303,6 +309,11 @@ public final class PlayerActivity extends Activity {
         top.setPadding(dp(8) + safeLeft, dp(layout.padding) + safeTop, dp(8) + safeRight, dp(layout.padding));
         back.setMinHeight(dp(layout.buttonHeight)); back.setMinimumHeight(dp(layout.buttonHeight));
         back.setLayoutParams(new LinearLayout.LayoutParams(dp(layout.backWidth), -2));
+        if (rotateButton != null) {
+            rotateButton.setMinHeight(dp(layout.buttonHeight)); rotateButton.setMinimumHeight(dp(layout.buttonHeight));
+            rotateButton.setLayoutParams(new LinearLayout.LayoutParams(dp(layout.backWidth), -2));
+            updateRotateButton();
+        }
         title.setTextSize(layout.titleSize); status.setTextSize(layout.statusSize); status.setMaxLines(layout.compact ? 1 : 2);
         phoneContent.setPadding(dp(8), dp(layout.padding), dp(8), dp(layout.padding + 4));
         bottom.setPadding(safeLeft, 0, safeRight, safeBottom);
@@ -334,8 +345,22 @@ public final class PlayerActivity extends Activity {
         item.setEllipsize(android.text.TextUtils.TruncateAt.END);
         parent.addView(item, weighted ? new LinearLayout.LayoutParams(0, -2, 1) : new LinearLayout.LayoutParams(-1, -2));
     }
+    private boolean isLandscape() {
+        return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+    }
+    private void toggleOrientation() {
+        setRequestedOrientation(isLandscape() ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        updateRotateButton();
+    }
+    private void updateRotateButton() {
+        if (rotateButton == null) return;
+        boolean land = isLandscape();
+        rotateButton.setText(land ? "竖屏" : "横屏");
+        rotateButton.setContentDescription(land ? "切换竖屏播放" : "切换横屏播放");
+    }
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         if (!BuildConfig.IS_TV && playerRoot != null) { applyPhoneLayout(); playerRoot.requestApplyInsets(); }
     }
     private void installVideoTouch(VideoView view) {
