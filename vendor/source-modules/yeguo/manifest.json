@@ -8,12 +8,12 @@
   "adult": true,
   "hosts": [
     "ygdj7.com", "www.ygdj7.com", "ygdj15.com", "www.ygdj15.com", "delta.ygrwdsgt.cc", "yeguodj.com", "www.yeguodj.com",
-    "*.buxefaex.cc", "*.fzchosdi.cc", "*.lwblvxvy.cc", "*.vgbyziuz.cc"
+    "*.ozfhbaep.cc", "*.buxefaex.cc", "*.fzchosdi.cc", "*.lwblvxvy.cc", "*.vgbyziuz.cc"
   ],
   "capabilities": ["search"],
-  "aliases": ["ygdj7.com", "www.ygdj7.com", "ygdj15.com", "www.ygdj15.com", "analyze.buxefaex.cc", "attract.vgbyziuz.cc", "delta.ygrwdsgt.cc", "yeguodj.com", "www.yeguodj.com"],
-  "hostSuffixes": [".buxefaex.cc", ".fzchosdi.cc", ".lwblvxvy.cc", ".vgbyziuz.cc"],
-  "baseUrl": "https://attract.vgbyziuz.cc",
+  "aliases": ["ygdj7.com", "www.ygdj7.com", "ygdj15.com", "www.ygdj15.com", "attract.ozfhbaep.cc", "analyze.buxefaex.cc", "attract.vgbyziuz.cc", "delta.ygrwdsgt.cc", "yeguodj.com", "www.yeguodj.com"],
+  "hostSuffixes": [".ozfhbaep.cc", ".buxefaex.cc", ".fzchosdi.cc", ".lwblvxvy.cc", ".vgbyziuz.cc"],
+  "baseUrl": "https://attract.ozfhbaep.cc",
   "allowEmptyCatalog": true,
   "noHostRotation": true,
   "keepDetailEpisodes": true

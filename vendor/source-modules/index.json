@@ -39,8 +39,8 @@
       "repo": "guoapp-modules/guipian",
       "tag": "v1.0.1",
       "sha256": {
-        "manifest.json": "bbfd41262474a930e7317347555fc9e97beb0672de8ff0bcff74374c3ce25098",
-        "main.js": "63c43a0c808b915ea55952c3d4f6c6d9f2ed27155ae0486c2030edb80ffc1099"
+        "manifest.json": "3c3670cfebdc416f2648a618547515d19af63313b196b1c360efeaaedadd64a8",
+        "main.js": "cc20bf6dcb86fa42b2c3c76f233dcb9991585d4678c6d8fad5c426edcd5a252c"
       }
     },
     {
@@ -137,8 +137,8 @@
       "repo": "guoapp-modules/yeguo",
       "tag": "v1.0.1",
       "sha256": {
-        "manifest.json": "fccfda9ddd69c70c3fd339e9f02be77a6b62737324b9f94460ff409c6d29755e",
-        "main.js": "d6d98cb28188ae73a04439746381a5057e920bd4682bfd730ffdd0b39402aba1"
+        "manifest.json": "3ed94fda7f015e14cbac7be447d3b9d74cbf2ad14ee27ef8f7842f4ad54874d4",
+        "main.js": "93b9fe002ac2ba61bbdb08cddef98da8de62a989e2e20442db15021585b132e8"
       }
     },
     {

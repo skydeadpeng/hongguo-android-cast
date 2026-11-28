@@ -216,15 +216,27 @@ function actors(body) {
   return names.length > 0 ? names.join(" ") : clean(match[1]);
 }
 
+function tabPriority(name) {
+  const label = clean(name);
+  if (label.includes("高清")) return 5;
+  if (label.includes("鬼片")) return 4;
+  if (label.includes("量子")) return 3;
+  if (label.includes("高速")) return 2;
+  if (label.includes("百度")) return 1;
+  return 2;
+}
+
 function pickPlaylist(body, sourceId) {
   const tabs = Array.from(body.matchAll(tabPattern));
   if (tabs.length === 0) {
     throw new Error("鬼片网未找到可用播放线路");
   }
   let best = [];
+  let bestPriority = -1;
   const seenAnchors = new Set();
   for (const tab of tabs) {
     const anchor = tab[1];
+    const priority = tabPriority(tab[2]);
     if (seenAnchors.has(anchor)) {
       continue;
     }
@@ -274,8 +286,9 @@ function pickPlaylist(body, sourceId) {
         referer: siteBaseUrl + "/",
       });
     }
-    if (chapters.length > best.length) {
+    if (chapters.length > best.length || (chapters.length === best.length && chapters.length > 0 && priority > bestPriority)) {
       best = chapters;
+      bestPriority = priority;
     }
   }
   if (best.length === 0) {
@@ -424,7 +437,7 @@ module.exports = {
     if (!parsed) {
       throw new Error("鬼片网播放地址无效");
     }
-    const media = { url: address, referer: siteBaseUrl + "/" };
+    const media = { url: address, referer: "" };
     return parsed.path.toLowerCase().endsWith(".m3u8") ? host.prepareWebMedia(media, sourceName) : media;
   },
 };

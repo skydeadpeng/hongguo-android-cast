@@ -10,5 +10,6 @@
   "capabilities": ["search"],
   "aliases": ["guipianwu.com", "www.guipianwu.com"],
   "baseUrl": "https://guipianwu.com",
-  "allowEmptyCatalog": true
+  "allowEmptyCatalog": true,
+  "mediaReferer": "none"
 }
