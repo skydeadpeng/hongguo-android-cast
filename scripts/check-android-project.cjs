@@ -36,13 +36,14 @@ try {
   for (const file of ['src/android/App.jsx', 'src/android/source.mjs', 'src/android/bridge.mjs']) {
     assert.doesNotMatch(read(file), /window\.electronAPI|require\(['"]electron['"]\)/, file);
   }
-  // The multi-source subsystem was removed on 2026-11-22; the legacy huangguo classes stay gone.
+  // Legacy Media3 / standalone Huangguo classes stay gone; the Rhino source runtime
+  // (SourceModuleRuntime / SourceService / SourcePlaybackSessions) was restored on 2026-11-27.
   const java = 'android/app/src/main/java/io/github/jackotom/hongguo/android/';
   for (const file of ['src/android/bridge.mjs', java + 'NativeBridge.java']) {
     assert.doesNotMatch(read(file), /huangguo(?:Feed|Search|Detail|Play|Settings|VerifyPin)/);
   }
   for (const name of ['HuangguoApi', 'HuangguoCastSource', 'HuangguoHls', 'HuangguoMp4Remuxer', 'TvHuangguoDetailActivity',
-    'SourceModuleRuntime', 'SourceService', 'SourcePlaybackActivity', 'SourcePlaybackSessions', 'TvSourceActivity']) {
+    'SourcePlaybackActivity', 'TvSourceActivity']) {
     assert.equal(fs.existsSync(path.join(root, java + name + '.java')), false, name);
   }
   assert.doesNotMatch(read('android/app/src/tvNative/AndroidManifest.xml'), /TvHuangguoDetailActivity/);

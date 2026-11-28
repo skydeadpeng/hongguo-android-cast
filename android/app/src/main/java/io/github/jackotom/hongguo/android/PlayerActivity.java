@@ -713,7 +713,7 @@ public final class PlayerActivity extends Activity {
                         if (destroyed || token != generation || video != targetView) return;
                         cancelPlaybackWatchdogs(); decoderPreparing = false;
                         videoWidth = player.getVideoWidth(); videoHeight = player.getVideoHeight();
-                        if (!offline && !media.manual && (!MediaQuality.meets(videoWidth, videoHeight, playedQuality)
+                        if (!offline && !externalSource && !media.manual && (!MediaQuality.meets(videoWidth, videoHeight, playedQuality)
                                 || media.ceiling > 0 && (videoWidth <= 0 || videoHeight <= 0 || Math.min(videoWidth, videoHeight) > media.ceiling))) {
                             failCurrentMedia(token, "当前片源实际分辨率不符合 " + qualityLabel(playedQuality) + " 播放档位", false); return;
                         }
@@ -782,7 +782,7 @@ public final class PlayerActivity extends Activity {
         currentKind = "片源中断 · 正在自动恢复本集"; renderStatus(); return true;
     }
     private boolean lowerCurrentMedia(int token, String reason) {
-        if (!validPlaybackCallback(token, video) || offline || currentManual) return false;
+        if (!validPlaybackCallback(token, video) || offline || currentManual || externalSource) return false;
         int observed = observedShortEdge();
         String lower = AdaptiveQuality.next(actualQuality, observed); if (lower == null) return false;
         int lowerCeiling = AdaptiveQuality.ceiling(lower);
@@ -1098,6 +1098,9 @@ public final class PlayerActivity extends Activity {
         }); } catch (RejectedExecutionException ignored) { caching.remove(key); }
     }
     private void schedulePrefetch(int token) {
+        // SourcePlaybackSessions holds a single active session at a time; prefetching the
+        // next episode would immediately revoke the currently playing external session.
+        if (externalSource) return;
         int nextIndex = current + 1; if (nextIndex >= queue.size() || destroyed || castWasActive) return;
         final String targetQuality = actualQuality;
         final int targetCeiling = stageCeiling(targetQuality, automaticCeiling);

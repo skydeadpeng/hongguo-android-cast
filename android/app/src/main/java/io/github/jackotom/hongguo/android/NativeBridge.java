@@ -743,22 +743,28 @@ final class NativeBridge {
         return "window.__androidResponse && window.__androidResponse(" + response.toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029") + ")";
     }
     /** Source catalog lane: display data and opaque ids only; playback comes back as a
-     *  loopback proxy URL the ordinary player consumes. */
+     *  loopback proxy URL the ordinary player consumes. Inline operations (list/settings)
+     *  reply on the calling worker, so every reply hops to the main thread before it
+     *  touches the WebView or launches playback. */
     private void sourceService(Object id, JSONObject params) {
         sources.submit(params, new SourceService.Reply() {
             @Override public void success(Object value, String session) {
-                if (closed || !activity.trusted()) return;
-                if (session != null) {
-                    if (!SourcePlaybackSessions.isPending(session)) { respond(id, null, "来源播放已取消"); return; }
-                    String playbackUrl;
-                    try {
-                        playbackUrl = SourceMediaProxy.openBySessionId(session);
-                        if (!(value instanceof JSONObject)) value = new JSONObject();
-                        ((JSONObject) value).put("playbackUrl", playbackUrl);
+                activity.runOnUiThread(() -> {
+                    if (closed || !activity.trusted()) return;
+                    if (session != null) {
+                        if (!SourcePlaybackSessions.isPending(session)) { respond(id, null, "来源播放已取消"); return; }
+                        String playbackUrl;
+                        try {
+                            playbackUrl = SourceMediaProxy.openBySessionId(session);
+                            JSONObject payload = value instanceof JSONObject ? (JSONObject) value : new JSONObject();
+                            payload.put("playbackUrl", playbackUrl);
+                            respond(id, payload, null);
+                        }
+                        catch (Exception error) { SourcePlaybackSessions.close(session); respond(id, null, "来源播放通道未建立"); }
+                        return;
                     }
-                    catch (Exception error) { SourcePlaybackSessions.close(session); respond(id, null, "来源播放通道未建立"); return; }
-                }
-                respond(id, value, null);
+                    respond(id, value, null);
+                });
             }
             @Override public void failure(String code, String message) { respondHttpError(id, message, code); }
         });

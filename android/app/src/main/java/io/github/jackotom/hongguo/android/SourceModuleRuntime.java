@@ -609,9 +609,11 @@ final class SourceModuleRuntime {
             } catch(Failure failure) { throw failure; }
             catch(InterruptedIOException error) {
                 job.check();
+                android.util.Log.w("HongguoSources", "source timeout host=" + address.getHost() + " err=" + error.getClass().getSimpleName());
                 throw new Failure("SOURCE_TIMEOUT","来源请求超时");
             } catch(Exception error) {
                 job.check();
+                android.util.Log.w("HongguoSources", "source network host=" + address.getHost() + " err=" + error.getClass().getSimpleName());
                 throw new Failure("SOURCE_NETWORK","来源网络请求失败");
             } finally {
                 job.request=null;
@@ -637,8 +639,11 @@ final class SourceModuleRuntime {
             if (page.status==429 || ((page.status==401||page.status==403) && !isRefreshRejection(address,opts,page,media)))
                 throw new Stopped("HTTP_"+page.status,page.status);
             if ((page.status<200||page.status>=300) && !opts.allowStatus && !opts.status.contains(page.status) &&
-                !isRefreshRejection(address,opts,page,media))
+                !isRefreshRejection(address,opts,page,media)) {
+                // Host + status only: never the path or query, which may carry signed values.
+                android.util.Log.w("HongguoSources", "source http status=" + page.status + " host=" + address.getHost());
                 throw new Failure("HTTP_"+page.status,"HTTP "+page.status,page.status);
+            }
             if (!media && page.status>=200 && page.status<300) preferred=SourceRuntimeSupport.origin(address);
             return new Result(address,page);
         }

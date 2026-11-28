@@ -134,9 +134,21 @@ final class NetworkGuard {
     static InetAddress[] publicAddresses(URI uri) throws IOException {
         return publicAddresses(uri, System.nanoTime() + 25_000_000_000L);
     }
-    /** Injected by tests; the production value queries the two public DoH endpoints. */
+    /** Injected by tests; the production value queries the public IP-literal DoH endpoints. */
     static volatile java.util.function.Function<String, InetAddress[]> dohProbe;
-    private static final String[] DOH_ENDPOINTS = {"https://1.1.1.1/dns-query?name=%s&type=A", "https://223.5.5.5/resolve?name=%s&type=A"};
+    private static final String[] DOH_ENDPOINTS = {
+        "https://1.1.1.1/dns-query?name=%s&type=A",
+        "https://1.0.0.1/dns-query?name=%s&type=A",
+        "https://1.12.12.12/resolve?name=%s&type=A",
+        "https://223.5.5.5/resolve?name=%s&type=A"
+    };
+    private static final long DOH_CACHE_TTL_NANOS = TimeUnit.SECONDS.toNanos(60);
+    private static final ConcurrentHashMap<String, CachedDoh> DOH_CACHE = new ConcurrentHashMap<>();
+    private static final class CachedDoh {
+        final InetAddress[] addresses;
+        final long expiresAt;
+        CachedDoh(InetAddress[] addresses, long expiresAt) { this.addresses = addresses; this.expiresAt = expiresAt; }
+    }
 
     /**
      * Official-site resolution that survives a VPN's fake-IP DNS: the system resolver and
@@ -181,21 +193,48 @@ final class NetworkGuard {
      */
     static InetAddress[] sourceAddresses(URI uri, long deadline) throws IOException {
         String hostname = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
-        if (!DOH_FIRST_HOSTS.contains(hostname)) return publicAddresses(uri, deadline);
+        if (!DOH_FIRST_HOSTS.contains(hostname)) {
+            try { return publicAddresses(uri, deadline); }
+            catch (IOException systemError) {
+                // Under VPN Fake-IP DNS (e.g. 198.18/15), publicAddresses rejects the synthetic
+                // address. In production, fall back to public DoH (still strictly SSRF-checked)
+                // so CDN hosts outside manifest.hosts still resolve to real public IPs.
+                if (dohProbe == null && "域名解析到非公网地址".equals(systemError.getMessage())) {
+                    try { return resolveViaDoh(uri.getHost(), hostname, deadline); }
+                    catch (IOException ignored) { }
+                }
+                throw systemError;
+            }
+        }
+        try { return resolveViaDoh(uri.getHost(), hostname, deadline); }
+        catch (IOException dohError) {
+            try { return publicAddresses(uri, deadline); }
+            catch (IOException systemError) { throw dohError; }
+        }
+    }
+    private static InetAddress[] resolveViaDoh(String rawHost, String hostname, long deadline) throws IOException {
+        if (dohProbe == null) {
+            CachedDoh cached = DOH_CACHE.get(hostname);
+            if (cached != null && System.nanoTime() < cached.expiresAt) return cached.addresses;
+        }
         IOException last = null;
         for (String endpoint : DOH_ENDPOINTS) {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("网络请求已取消");
+            if (System.nanoTime() >= deadline) throw new SocketTimeoutException("网络请求超时");
             try {
-                InetAddress[] answer = dohProbe != null ? dohProbe.apply(uri.getHost()) : dohHttp(String.format(endpoint, URLEncoder.encode(uri.getHost(), "UTF-8")));
+                InetAddress[] answer = dohProbe != null ? dohProbe.apply(rawHost) : dohHttp(String.format(endpoint, URLEncoder.encode(rawHost, "UTF-8")));
                 if (answer != null && answer.length > 0) {
                     for (InetAddress address : answer) if (address == null || !publicAddress(address)) throw new IOException("域名解析到非公网地址");
+                    if (dohProbe == null) {
+                        if (DOH_CACHE.size() > 128) DOH_CACHE.clear();
+                        DOH_CACHE.put(hostname, new CachedDoh(answer, System.nanoTime() + DOH_CACHE_TTL_NANOS));
+                    }
                     return answer;
                 }
             } catch (IOException error) { last = error; }
             catch (Exception invalid) { last = new IOException("可信解析不可用", invalid); }
         }
-        try { return publicAddresses(uri, deadline); }
-        catch (IOException systemError) { throw last == null ? systemError : last; }
+        throw last == null ? new UnknownHostException("可信解析无结果") : last;
     }
     /** Package-private executor seam for offline races; production always uses the bounded DNS pool. */
     static InetAddress[] racePublic(ExecutorService executor, Callable<InetAddress[]> system,
@@ -247,8 +286,8 @@ final class NetworkGuard {
         try {
             URL url = new URL(endpoint);
             connection = (HttpURLConnection) url.openConnection();
-            connection.setConnectTimeout(3000);
-            connection.setReadTimeout(3000);
+            connection.setConnectTimeout(2000);
+            connection.setReadTimeout(2000);
             connection.setRequestProperty("Accept", "application/dns-json");
             connection.setRequestProperty("User-Agent", UA);
             if (connection.getResponseCode() != 200) throw new IOException("DoH 响应 HTTP " + connection.getResponseCode());
