@@ -29,6 +29,15 @@
 - 原生测试素材按 2026-10-29 的规则执行。本轮播放出画面与 tvNative 界面验收因验证主机的网络环境未完成，见发行记录。
 - 发行、验证与限制见 `docs/android-release-2026-11-27.md`。
 
+## 安卓影视来源恢复（2026-11-27 起，进行中）
+
+- 用户要求把备份里的影视来源接回安卓手机包，并授权自行判断推进；播放统一走现有 `PlayerActivity`（本地回环代理 `SourceMediaProxy`），不回归 Media3。
+- 已接入 19 个模块：备份 14 个（黄果视频、黄果AI、鬼片、爱看机器人、禁果短剧、青空、韩小圈、剧果、帝果、野果、黑桃、笔盒、Hanime1、MissAV）+ 新增 5 个苹果CMS 采集源（量子、暴风、非凡、极速、红牛，模板 `scripts/templates/maccms-module.js`，由 `scripts/gen-maccms-modules.cjs` 按 `scripts/maccms-providers.json` 生成）。
+- 黄果AI 上游 11-27 停用 `/api/edge/request`，已改为 public/dynamic/playback 分通道加密协议。
+- 外部源播放：不做下一集预取（单会话会被顶掉）、不走红果分辨率档位校验；苹果CMS 源 `mediaReferer: none`；播放清单里的 http 分片升级为 https。
+- 网络：DoH 顺序 1.1.1.1 → 1.0.0.1 → 1.12.12.12 → 223.5.5.5（223.6.6.6 会返回劫持 IP）；Fake-IP 时媒体域回落 DoH；TLS 握手被重置时同地址重试一次。
+- 验收记录见 `docs/android-sources-restore-2026-11-28.md`。本轮未发版。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

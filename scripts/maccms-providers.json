@@ -1,0 +1,7 @@
+[
+  { "id": "lzzy", "name": "量子资源", "description": "综合影视 · 短剧 · 苹果CMS", "api": "https://cj.lziapi.com/api.php/provide/vod/", "adult": false },
+  { "id": "bfzy", "name": "暴风资源", "description": "综合影视 · 短剧 · 苹果CMS", "api": "https://bfzyapi.com/api.php/provide/vod/", "adult": false },
+  { "id": "ffzy", "name": "非凡资源", "description": "综合影视 · 短剧 · 苹果CMS", "api": "https://cj.ffzyapi.com/api.php/provide/vod/", "adult": false },
+  { "id": "jszy", "name": "极速资源", "description": "综合影视 · 短剧 · 苹果CMS", "api": "https://jszyapi.com/api.php/provide/vod/", "adult": false },
+  { "id": "hnzy", "name": "红牛资源", "description": "综合影视 · 短剧 · 苹果CMS", "api": "https://hongniuzy2.com/api.php/provide/vod/", "adult": false }
+]

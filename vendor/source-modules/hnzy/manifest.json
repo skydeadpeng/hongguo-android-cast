@@ -1,0 +1,21 @@
+{
+  "id": "hnzy",
+  "name": "红牛资源",
+  "version": "1.0.0",
+  "description": "综合影视 · 短剧 · 苹果CMS",
+  "runtime": "js",
+  "api": 1,
+  "adult": false,
+  "hosts": [
+    "hongniuzy2.com"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "aliases": [
+    "hongniuzy2.com"
+  ],
+  "baseUrl": "https://hongniuzy2.com",
+  "allowEmptyCatalog": true,
+  "mediaReferer": "none"
+}

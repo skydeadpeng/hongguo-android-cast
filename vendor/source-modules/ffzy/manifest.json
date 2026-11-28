@@ -1,0 +1,21 @@
+{
+  "id": "ffzy",
+  "name": "非凡资源",
+  "version": "1.0.0",
+  "description": "综合影视 · 短剧 · 苹果CMS",
+  "runtime": "js",
+  "api": 1,
+  "adult": false,
+  "hosts": [
+    "cj.ffzyapi.com"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "aliases": [
+    "cj.ffzyapi.com"
+  ],
+  "baseUrl": "https://cj.ffzyapi.com",
+  "allowEmptyCatalog": true,
+  "mediaReferer": "none"
+}

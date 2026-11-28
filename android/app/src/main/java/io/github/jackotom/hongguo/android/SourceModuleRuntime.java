@@ -38,8 +38,9 @@ import org.mozilla.javascript.Undefined;
 final class SourceModuleRuntime {
     static final Set<String> IDS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
         "beabox", "dsd", "guipian", "hanime1", "hanxiaoquan", "heitao", "hongguo", "huangguo-video",
-        "huangguoai", "huangju", "ikanbot", "jinguoduanju", "missav", "sorani", "yeguo")));
-    private static final Set<String> ORDINARY = new HashSet<>(Arrays.asList("guipian","hanxiaoquan","hongguo","ikanbot","sorani"));
+        "huangguoai", "huangju", "ikanbot", "jinguoduanju", "missav", "sorani", "yeguo",
+        "lzzy", "bfzy", "ffzy", "jszy", "hnzy")));
+    private static final Set<String> ORDINARY = new HashSet<>(Arrays.asList("guipian","hanxiaoquan","hongguo","ikanbot","sorani","lzzy","bfzy","ffzy","jszy","hnzy"));
     private static final Set<String> METHODS = new HashSet<>(Arrays.asList("categories","catalogPage","search","detail","resolveMedia","account","mediaAuthorization"));
     private static final Set<String> BEARER = new HashSet<>(Arrays.asList("huangju","jinguoduanju","sorani"));
     private static final Set<String> REQUEST_HEADERS = new HashSet<>(Arrays.asList("user-agent","accept","accept-language","content-type",
@@ -568,17 +569,25 @@ final class SourceModuleRuntime {
             }
         }
         Failure last=null;
+        outer:
         for(String url:candidates) {
-            try {
-                URI target=checkedSite(url);
-                Result result=fetchChecked(target,options(input,text),job,false);
-                JSONObject json=new JSONObject().put("body",result.page.body).put("url",result.address.toString());
-                if (!text) json.put("status",result.page.status).put("headers",jsonHeaders(result.page.headers))
-                    .put("blocked",false).put("oversized",false);
-                return (Scriptable)parseJson(cx,scope,json.toString());
-            } catch(Failure failure) {
-                last=failure;
-                if (!(failure.code.equals("SOURCE_NETWORK")||failure.code.equals("SOURCE_TIMEOUT"))) break;
+            // A reset during the TLS handshake (SOURCE_NETWORK) is usually a transient
+            // middlebox drop on unstable networks: retry the same address once before
+            // moving on. Timeouts are not retried here; they already used their budget.
+            for(int attempt=0;attempt<2;attempt++) {
+                try {
+                    URI target=checkedSite(url);
+                    Result result=fetchChecked(target,options(input,text),job,false);
+                    JSONObject json=new JSONObject().put("body",result.page.body).put("url",result.address.toString());
+                    if (!text) json.put("status",result.page.status).put("headers",jsonHeaders(result.page.headers))
+                        .put("blocked",false).put("oversized",false);
+                    return (Scriptable)parseJson(cx,scope,json.toString());
+                } catch(Failure failure) {
+                    last=failure;
+                    if (failure.code.equals("SOURCE_NETWORK")) continue;
+                    if (failure.code.equals("SOURCE_TIMEOUT")) continue outer;
+                    break outer;
+                }
             }
         }
         throw last==null?new Failure("SOURCE_NETWORK","来源请求失败"):last;
@@ -613,7 +622,7 @@ final class SourceModuleRuntime {
                 throw new Failure("SOURCE_TIMEOUT","来源请求超时");
             } catch(Exception error) {
                 job.check();
-                android.util.Log.w("HongguoSources", "source network host=" + address.getHost() + " err=" + error.getClass().getSimpleName());
+                android.util.Log.w("HongguoSources", "source network host=" + address.getHost() + " err=" + error.getClass().getSimpleName() + " msg=" + String.valueOf(error.getMessage()).replaceAll("https?:\\S+","<url>") + (error.getCause()==null?"":" cause="+error.getCause().getClass().getSimpleName()+":"+error.getCause().getMessage()));
                 throw new Failure("SOURCE_NETWORK","来源网络请求失败");
             } finally {
                 job.request=null;

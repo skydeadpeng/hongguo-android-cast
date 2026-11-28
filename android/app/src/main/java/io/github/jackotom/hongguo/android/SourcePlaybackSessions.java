@@ -82,7 +82,9 @@ final class SourcePlaybackSessions {
             }
             String ref = string(media, "referer");
             if (ref.isEmpty() && credentials != null) ref = string(credentials, "referer");
-            if (ref.isEmpty()) ref = manifest.optString("baseUrl", "");
+            // Collection-API sources (MacCMS) serve third-party CDNs that reject a foreign
+            // Referer; their manifests opt out of the baseUrl fallback with mediaReferer=none.
+            if (ref.isEmpty() && !"none".equals(manifest.optString("mediaReferer"))) ref = manifest.optString("baseUrl", "");
             referer = checkedReferer(ref);
             String agent = string(media, "userAgent");
             if (agent.isEmpty() && credentials != null) agent = string(credentials, "userAgent");

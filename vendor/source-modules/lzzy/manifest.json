@@ -1,0 +1,21 @@
+{
+  "id": "lzzy",
+  "name": "量子资源",
+  "version": "1.0.0",
+  "description": "综合影视 · 短剧 · 苹果CMS",
+  "runtime": "js",
+  "api": 1,
+  "adult": false,
+  "hosts": [
+    "cj.lziapi.com"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "aliases": [
+    "cj.lziapi.com"
+  ],
+  "baseUrl": "https://cj.lziapi.com",
+  "allowEmptyCatalog": true,
+  "mediaReferer": "none"
+}

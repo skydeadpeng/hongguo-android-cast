@@ -15,6 +15,7 @@ const BUNDLE = path.join(ROOT, 'vendor', 'source-modules');
 const SOURCE_IDS = Object.freeze([
   'beabox', 'dsd', 'guipian', 'hanime1', 'hanxiaoquan', 'heitao', 'hongguo',
   'huangguo-video', 'huangguoai', 'huangju', 'ikanbot', 'jinguoduanju', 'missav', 'sorani', 'yeguo',
+  'lzzy', 'bfzy', 'ffzy', 'jszy', 'hnzy',
 ]);
 const FILES = ['manifest.json', 'main.js'];
 const MAX_BYTES = 1024 * 1024;

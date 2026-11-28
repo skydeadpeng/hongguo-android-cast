@@ -28,6 +28,244 @@
         "manifest.json": "fee8db8502fd6713df812491ec6719ebfde8b003efab044fcd712c6dba73eb0f",
         "main.js": "aa206ddc68ecdc41e765dc5e76eb4e4f9b64e87c3236cc7a00b4f3e9bfa66d0b"
       }
+    },
+    {
+      "id": "guipian",
+      "name": "鬼片",
+      "version": "1.0.1",
+      "description": "鬼片 · 电视剧 · 动漫",
+      "api": 1,
+      "adult": false,
+      "repo": "guoapp-modules/guipian",
+      "tag": "v1.0.1",
+      "sha256": {
+        "manifest.json": "bbfd41262474a930e7317347555fc9e97beb0672de8ff0bcff74374c3ce25098",
+        "main.js": "63c43a0c808b915ea55952c3d4f6c6d9f2ed27155ae0486c2030edb80ffc1099"
+      }
+    },
+    {
+      "id": "ikanbot",
+      "name": "爱看机器人",
+      "version": "1.0.4",
+      "description": "爱看机器人（ikanbot）——全网聚合搜索式影视源，多线路可切换",
+      "api": 1,
+      "adult": false,
+      "repo": "guoapp-modules/ikanbot",
+      "tag": "v1.0.4",
+      "sha256": {
+        "manifest.json": "d6c094a4a31e95aaebca4986d9b55ee4b50db0b71e63c6907d5d075b83a276c2",
+        "main.js": "a70c0f1f0b0fe784d4b9b032a81b228f307dbb9dc13925d5764e881f297f828b"
+      }
+    },
+    {
+      "id": "jinguoduanju",
+      "name": "禁果短剧",
+      "version": "1.0.1",
+      "description": "推荐 · 分类短剧 · 在线搜索",
+      "api": 1,
+      "adult": true,
+      "repo": "guoapp-modules/jinguoduanju",
+      "tag": "v1.0.1",
+      "sha256": {
+        "manifest.json": "328426a570addcdd803962eee4edc9e4595ce9459807a2da8a50bfc04d675666",
+        "main.js": "fd8076de2f7ea6d0738ef30a2f4005e0786bb248c14285fccc8c5d68f3198371"
+      }
+    },
+    {
+      "id": "sorani",
+      "name": "青空",
+      "version": "1.0.1",
+      "description": "番剧 · 剧场动画 · 特摄",
+      "api": 1,
+      "adult": false,
+      "repo": "guoapp-modules/sorani",
+      "tag": "v1.0.1",
+      "sha256": {
+        "manifest.json": "2a7ad59c3396a894b6a1829034e40bc226208678e770dafe6f50eb0edf9bdf9b",
+        "main.js": "1281e5b325c12407e1e438556ad63251d95e71c137501d52e2d2f919a37d4eaf"
+      }
+    },
+    {
+      "id": "hanxiaoquan",
+      "name": "韩小圈",
+      "version": "1.0.1",
+      "description": "韩剧 · 韩国电影 · 综艺动漫",
+      "api": 1,
+      "adult": false,
+      "repo": "guoapp-modules/hanxiaoquan",
+      "tag": "v1.0.1",
+      "sha256": {
+        "manifest.json": "0e4df821ae106434135d9697fe6f6bf26e4cc4b0f8f51811250f2ef850bf5d62",
+        "main.js": "fb5237db127315994456dac11bd392867cf3d24beab2cfc17f1d0b6cc2be6f05"
+      }
+    },
+    {
+      "id": "huangju",
+      "name": "剧果",
+      "version": "1.0.1",
+      "description": "热门 · 最新 · 分类短剧",
+      "api": 1,
+      "adult": true,
+      "repo": "guoapp-modules/huangju",
+      "tag": "v1.0.1",
+      "sha256": {
+        "manifest.json": "ef3b687935c9c1ce9ee048c92c0086fd7443f8d551c0d67f5fb353204e4c68a4",
+        "main.js": "4c65fbb9b5de28c4947299ed93fcbe5bdaa68f680e28a0b844ff88b5e7d087cb"
+      }
+    },
+    {
+      "id": "dsd",
+      "name": "帝果",
+      "version": "1.0.1",
+      "description": "分类视频 · 在线搜索",
+      "api": 1,
+      "adult": true,
+      "repo": "guoapp-modules/dsd",
+      "tag": "v1.0.1",
+      "sha256": {
+        "manifest.json": "011a74de3db2b69251d48a94fcbc565462074045adf739d1a753b4b9a6e4ddfa",
+        "main.js": "946ce14f29a487cd29040df98f12099be4ea3335e8f981cd56e8e28256db6911"
+      }
+    },
+    {
+      "id": "yeguo",
+      "name": "野果",
+      "version": "1.0.1",
+      "description": "分类短剧 · 在线搜索",
+      "api": 1,
+      "adult": true,
+      "repo": "guoapp-modules/yeguo",
+      "tag": "v1.0.1",
+      "sha256": {
+        "manifest.json": "fccfda9ddd69c70c3fd339e9f02be77a6b62737324b9f94460ff409c6d29755e",
+        "main.js": "d6d98cb28188ae73a04439746381a5057e920bd4682bfd730ffdd0b39402aba1"
+      }
+    },
+    {
+      "id": "heitao",
+      "name": "黑桃",
+      "version": "1.0.1",
+      "description": "分类短剧 · 在线搜索",
+      "api": 1,
+      "adult": true,
+      "repo": "guoapp-modules/heitao",
+      "tag": "v1.0.1",
+      "sha256": {
+        "manifest.json": "a5ea87f19137fdb4d770d249faae97dcda48b4c320ade9b59658b69f680897af",
+        "main.js": "5f59ad4e21da7d272ee1efd76fd21e18b9f640524006325a35f5d437147b75a1"
+      }
+    },
+    {
+      "id": "beabox",
+      "name": "笔盒",
+      "version": "1.0.1",
+      "description": "分类视频 · 在线搜索",
+      "api": 1,
+      "adult": true,
+      "repo": "guoapp-modules/beabox",
+      "tag": "v1.0.1",
+      "sha256": {
+        "manifest.json": "a9bad28677eefb7b454647c031694f2fb3d279dbde24a423d081349578d4928a",
+        "main.js": "8abbcd77fe341f4ba9eadf1fbcd9ebe7237d021e90fa89d67d83b8727997810f"
+      }
+    },
+    {
+      "id": "hanime1",
+      "name": "Hanime1",
+      "version": "1.0.1",
+      "description": "分类视频 · 在线搜索 · 多清晰度 · 日本 IP 无法访问",
+      "api": 1,
+      "adult": true,
+      "repo": "guoapp-modules/hanime1",
+      "tag": "v1.0.1",
+      "sha256": {
+        "manifest.json": "d90efd95958760d8ab9d935a0f249e49f72625c8a475d5d584fa3a7028a54829",
+        "main.js": "83f225b94fcb40bccdfaa41aa28cf60530ee3b377ae3ffa7e358ce97c4aeade1"
+      }
+    },
+    {
+      "id": "missav",
+      "name": "MissAV",
+      "version": "1.0.1",
+      "description": "分类视频 · 在线搜索",
+      "api": 1,
+      "adult": true,
+      "repo": "guoapp-modules/missav",
+      "tag": "v1.0.1",
+      "sha256": {
+        "manifest.json": "a3c81f5188a0c9ef00e46f0a30a045beab5b39493ba357d94b80718cb808e524",
+        "main.js": "06774ff7d89489bdd200efd1a224b82e750eca83da25a52ad12f6b8f95134681"
+      }
+    },
+    {
+      "id": "lzzy",
+      "name": "量子资源",
+      "version": "1.0.0",
+      "description": "综合影视 · 短剧 · 苹果CMS",
+      "api": 1,
+      "adult": false,
+      "repo": "local/maccms",
+      "tag": "v1.0.0",
+      "sha256": {
+        "manifest.json": "5e1702442d24e964ff8311bbd0c8823265ffa43e805c41fe7029150659c4cf90",
+        "main.js": "31c3f01ab5ca48ac9151d625354e7c8d5bddd87431d7a07e61fc2285f10187a6"
+      }
+    },
+    {
+      "id": "bfzy",
+      "name": "暴风资源",
+      "version": "1.0.0",
+      "description": "综合影视 · 短剧 · 苹果CMS",
+      "api": 1,
+      "adult": false,
+      "repo": "local/maccms",
+      "tag": "v1.0.0",
+      "sha256": {
+        "manifest.json": "508e58d76444e4cb9b12889742764f06771cc6eaaa545b68b2bbd84b0028d54a",
+        "main.js": "b752360b68e84bd9682542cc662c9599b828960a592ae2788ae6701b9face729"
+      }
+    },
+    {
+      "id": "ffzy",
+      "name": "非凡资源",
+      "version": "1.0.0",
+      "description": "综合影视 · 短剧 · 苹果CMS",
+      "api": 1,
+      "adult": false,
+      "repo": "local/maccms",
+      "tag": "v1.0.0",
+      "sha256": {
+        "manifest.json": "d07d3ca418909561b7fff55bb2c07226dbb1c2c52e9ac5f6bc7c324a09ac4d45",
+        "main.js": "5011ebde077c66745a622a6bd2d1543bfaa6485b2b8065a839889e3695ecd53e"
+      }
+    },
+    {
+      "id": "jszy",
+      "name": "极速资源",
+      "version": "1.0.0",
+      "description": "综合影视 · 短剧 · 苹果CMS",
+      "api": 1,
+      "adult": false,
+      "repo": "local/maccms",
+      "tag": "v1.0.0",
+      "sha256": {
+        "manifest.json": "117074108bb78688b0f20f5f9221cb42338fbd22eb3e332f3d7113be51f26b75",
+        "main.js": "528f238877af476ccb868fd3c5d2b1709db3acbf34c53cab6fd002e7acec8a9f"
+      }
+    },
+    {
+      "id": "hnzy",
+      "name": "红牛资源",
+      "version": "1.0.0",
+      "description": "综合影视 · 短剧 · 苹果CMS",
+      "api": 1,
+      "adult": false,
+      "repo": "local/maccms",
+      "tag": "v1.0.0",
+      "sha256": {
+        "manifest.json": "d0281457444e912ce871248f72845541d8f5823c5774dc4b4567d58bd8d04b37",
+        "main.js": "098ab92e2cbd9698ec7a5a71e1189d89c73f6b0fbc1423de8456d1c32fcadded"
+      }
     }
   ]
 }

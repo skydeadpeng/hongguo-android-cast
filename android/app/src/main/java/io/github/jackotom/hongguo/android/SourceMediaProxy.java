@@ -96,7 +96,7 @@ final class SourceMediaProxy {
                 .proxy(Proxy.NO_PROXY)
                 .followRedirects(false)
                 .followSslRedirects(false)
-                .retryOnConnectionFailure(false)
+                .retryOnConnectionFailure(true)
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS)
                 .addNetworkInterceptor(chain -> {
@@ -278,6 +278,9 @@ final class SourceMediaProxy {
     }
 
     private static String mapUri(String raw, URI base, String sessionId) throws IOException {
+        // Some CDNs list cleartext segment URIs inside an HTTPS playlist; upstream fetches
+        // stay HTTPS-only, so upgrade the scheme (the same hosts serve TLS) instead.
+        if (raw.regionMatches(true, 0, "http://", 0, 7)) raw = "https://" + raw.substring(7);
         URI resolved = SourcePlaybackSessions.redirect(base, raw);
         String path = resolved.getPath() == null ? "" : resolved.getPath().toLowerCase(Locale.ROOT);
         String suffix = path.endsWith(".m3u8") ? ".m3u8" : "";

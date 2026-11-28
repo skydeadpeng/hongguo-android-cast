@@ -1,0 +1,21 @@
+{
+  "id": "jszy",
+  "name": "极速资源",
+  "version": "1.0.0",
+  "description": "综合影视 · 短剧 · 苹果CMS",
+  "runtime": "js",
+  "api": 1,
+  "adult": false,
+  "hosts": [
+    "jszyapi.com"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "aliases": [
+    "jszyapi.com"
+  ],
+  "baseUrl": "https://jszyapi.com",
+  "allowEmptyCatalog": true,
+  "mediaReferer": "none"
+}
