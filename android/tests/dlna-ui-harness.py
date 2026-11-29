@@ -69,11 +69,12 @@ class DlnaUiHarness {
  final DlnaCastService.Listener castListener=s->{};final Object castConnection=new Object();final ExecutorService castDiscoveryWorker=Executors.newSingleThreadExecutor();
  final VideoView video=new VideoView();final LibraryStore store=new LibraryStore();Object mediaPlayer;
  final List<JSONObject>queue=new ArrayList<>();JSONObject series,episode,queueSeries;String queueIdentity="123";PlaybackCache.QueueWindow localWindow;int current,generation=3,resumeAt,lastGoodPosition,loads,loadedAt,loadedPosition,cancelled,released,discards,unbinds;
- boolean destroyed,prepared=true,completed,buffering,dragging,autoplay=true,active=true,userPaused,touchingControls,offline;int hudDialogs;Object qualitySwitch;String quality="1080p",actualQuality="1080p";
+ boolean destroyed,prepared=true,completed,buffering,dragging,autoplay=true,active=true,userPaused,touchingControls,offline,decoderPreparing,externalSource;int hudDialogs;Object qualitySwitch;String quality="1080p",actualQuality="1080p";
  final TextView title=new TextView(),status=new TextView(),time=new TextView();final Button previous=new Button(),next=new Button(),toggle=new Button(),qualityButton=new Button(),speedButton=new Button(),autoplayButton=new Button(),castButton=new Button();final SeekBar seek=new SeekBar();Future<?> resolution;
  DlnaUiHarness()throws Exception {series=new JSONObject().put("seriesId","123").put("title","MOCK剧");for(int i=1;i<=4;i++)queue.add(new JSONObject().put("vid","v"+i).put("index",i));episode=queue.get(0);queueSeries=series;video.playing=true;}
  void showPlayerDialog(AlertDialog d){dialog=d;}void searchCastDevices(){searches++;}
- boolean isFinishing(){return false;}void cancelQualitySwitch(){cancelled++;}void discardPendingMedia(){discards++;}void releaseCurrent(){released++;}void showControls(){}void updateControlsState(){}void updateButtons(){renderCastControls();}void cancelCastDiscovery(){}void unbindService(Object c){unbinds++;}
+ String castBackgroundButtonLabel(){return "后台保活：关闭省电限制";}void openCastBackgroundSettings(){}
+ boolean isFinishing(){return false;}void cancelQualitySwitch(){cancelled++;}void cancelPlaybackWatchdogs(){}void discardPendingMedia(){discards++;}void releaseCurrent(){released++;}void showControls(){}void updateControlsState(){}void updateButtons(){renderCastControls();}void cancelCastDiscovery(){}void unbindService(Object c){unbinds++;}
  void loadAtInternal(int n,String u,int p,boolean paused,boolean recovering,boolean failedWeb){loads++;loadedAt=n;loadedPosition=p;}
  METHODS
 }

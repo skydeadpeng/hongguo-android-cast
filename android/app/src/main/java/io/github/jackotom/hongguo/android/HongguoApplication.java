@@ -19,6 +19,9 @@ public final class HongguoApplication extends Application {
         // The SDK playback route verifies and caches its inputs off the start thread; on any device
         // that cannot run it this is a no-op and playback keeps the signed-request ladder.
         SdkPlaybackClient.install(new java.io.File(getFilesDir(), "sdk-playback"));
+        // Cast services and background downloads must resolve App episodes in pure Java without
+        // routing through MainActivity's WebView, which Android pauses when switching apps.
+        PlaybackSources.attachNative(RegisteredPlaybackLookup::resolve);
         // Pre-register (or reload) the identity at process start so the first play tap
         // does not pay the registration round trip; a persisted identity loads locally.
         new Thread(() -> {

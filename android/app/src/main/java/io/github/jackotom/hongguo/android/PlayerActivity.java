@@ -1303,7 +1303,7 @@ public final class PlayerActivity extends Activity {
     }
     private static String castStatusDetail(DlnaSession.Snapshot snapshot) {
         // A pending file task must not hide a lost receiver connection or an unconfirmed handoff.
-        if ("DISCONNECTED".equals(snapshot.state)) return "电视连接暂时中断，后台自动重连中；也可重试或切集";
+        if ("DISCONNECTED".equals(snapshot.state)) return "电视连接已断开，后台自动重连中；也可重试或切集";
         if ("ERROR".equals(snapshot.state)) return "电视播放尚未确认，请查看投屏诊断";
         if ("CONNECTING".equals(snapshot.state)) return "正在连接电视";
         if ("WAITING_TV".equals(snapshot.state)) return "片源已发送，等待电视确认播放";
@@ -1338,7 +1338,7 @@ public final class PlayerActivity extends Activity {
         catch (RuntimeException ignored) { transport = "控制/供流诊断暂未就绪"; }
         StringBuilder cleanTransport = new StringBuilder();
         String[] lines = transport == null ? new String[0] : transport.split("\n", -1);
-        for (int i = 0; i < Math.min(12, lines.length); i++) cleanTransport.append('\n').append(castDiagnosticValue(lines[i]));
+        for (int i = 0; i < Math.min(16, lines.length); i++) cleanTransport.append('\n').append(castDiagnosticValue(lines[i]));
         return "版本：" + castDiagnosticValue(BuildConfig.VERSION_NAME)
             + "\n设备：" + castDiagnosticValue(snapshot.deviceName)
             + "\nstate：" + castDiagnosticValue(snapshot.state)
@@ -1354,6 +1354,7 @@ public final class PlayerActivity extends Activity {
         final String detail = castDiagnostics();
         showPlayerDialog(new AlertDialog.Builder(this).setTitle("投屏诊断").setMessage(detail)
             .setPositiveButton("复制诊断", (dialog, which) -> copyCastDiagnostics(detail))
+            .setNeutralButton(castBackgroundButtonLabel(), (dialog, which) -> openCastBackgroundSettings())
             .setNegativeButton("关闭", null).create());
     }
     private void copyCastDiagnostics(String detail) {
@@ -1411,6 +1412,7 @@ public final class PlayerActivity extends Activity {
             long position = prepared ? Math.max(0, video.getCurrentPosition()) : Math.max(0, resumeAt);
             showBrowserPairWhenReady = true;
             browserCastService.connect(bind, series, episodes, current, quality, autoplay, cleanup, position);
+            hintCastBackgroundGuard();
         } catch (Exception error) { showBrowserPairWhenReady = false; Toast.makeText(this, "请连接同一 Wi-Fi 后重试浏览器投屏", Toast.LENGTH_LONG).show(); }
     }
     private void showBrowserCastMenu() {
@@ -1421,7 +1423,8 @@ public final class PlayerActivity extends Activity {
                 else if (which == 1) browserCastService.select(castSnapshot.targetCurrent >= 0 ? castSnapshot.targetCurrent : current);
                 else if (which == 2) browserCastService.stopCast();
                 else showCastDiagnostics();
-            }).setNegativeButton("关闭", null).create());
+            }).setNeutralButton(castBackgroundButtonLabel(), (dialog, which) -> openCastBackgroundSettings())
+            .setNegativeButton("关闭", null).create());
     }
     private void showBrowserPairing() {
         if (destroyed || browserCastService == null) return;
@@ -1448,8 +1451,17 @@ public final class PlayerActivity extends Activity {
                     else if (which == 2) castService.stopCast();
                     else if (which == 3) showCastDiagnostics();
                     else if (which == 4) showMergeCastDialog();
-                }).setNegativeButton("关闭", null).create());
+                }).setNeutralButton(castBackgroundButtonLabel(), (dialog, which) -> openCastBackgroundSettings())
+                .setNegativeButton("关闭", null).create());
         } else searchCastDevices();
+    }
+    private String castBackgroundButtonLabel() { return CastBackgroundGuard.buttonLabel(this); }
+    private void openCastBackgroundSettings() {
+        if (!CastBackgroundGuard.openBatterySettings(this)) Toast.makeText(this, "请在系统设置中将红果电池策略设为「无限制」", Toast.LENGTH_LONG).show();
+    }
+    private void hintCastBackgroundGuard() {
+        if (!CastBackgroundGuard.isIgnoringBatteryOptimizations(this))
+            Toast.makeText(this, "切其他应用连播建议点「投屏中 → 后台保活」关闭省电限制", Toast.LENGTH_LONG).show();
     }
     private void searchCastDevices() {
         cancelCastDiscovery();
@@ -1507,6 +1519,7 @@ public final class PlayerActivity extends Activity {
             JSONArray episodes = new JSONArray(); for (JSONObject row : queue) episodes.put(row);
             long position = casting() ? castSnapshot.positionMs : prepared ? Math.max(0, video.getCurrentPosition()) : Math.max(0, resumeAt);
             castService.connect(device, series, episodes, current, quality, autoplay, cleanup, position, castMergeWindow());
+            hintCastBackgroundGuard();
         } catch (Exception error) { Toast.makeText(this, "投屏连接未完成，请重新选择电视", Toast.LENGTH_LONG).show(); }
     }
     private void cancelCastDiscovery() {

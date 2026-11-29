@@ -222,6 +222,7 @@ final class CastMediaControls {
             .setContentTitle(title)
             .setContentText(subtitle)
             .setContentIntent(open)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC);

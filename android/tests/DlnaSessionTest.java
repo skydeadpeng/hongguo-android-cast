@@ -122,6 +122,42 @@ final class DlnaSessionTest {
         stoppedBlind.control.failStatus=false;stoppedBlind.control.state="STOPPED";stoppedBlind.control.position=99000;
         for(int i=0;i<10;i++)stoppedBlind.clock.tick();
         check(stoppedBlind.session.snapshot().state.equals("STOPPED")&&stoppedBlind.clock.preparations.size()==1,"stop observed only after blind gap never blindly skips");stoppedBlind.session.stop();
+
+        // Background timer coalescing (<=15s) on a TV that clears TrackURI/timing at EOF still advances after 2 terminal samples.
+        Fixture cleared=new Fixture();cleared.control.duration=60000;cleared.start();
+        cleared.control.position=54000;cleared.clock.tick(); // 6s before end, priorNearEnd=false
+        cleared.clock.now+=6000;cleared.control.state="STOPPED";cleared.control.uri="";cleared.control.position=0;cleared.control.duration=0;
+        cleared.clock.tick(); // elapsed=7s, projected=61s >= 58.8s -> VERIFYING_END
+        check(cleared.session.snapshot().state.equals("VERIFYING_END")&&cleared.clock.preparations.size()==1,"delayed background EOF with cleared URI waits for second terminal sample");
+        cleared.clock.tick(); // 2nd terminal -> advances
+        check(cleared.clock.preparations.size()==2&&cleared.session.snapshot().targetCurrent==1,"second terminal sample after delayed background poll prepares next episode");
+        cleared.clock.prepare(1,false);check(cleared.session.snapshot().current==1,"delayed background auto-next confirms episode 2");cleared.session.stop();
+
+        // Same-URI zero-reset TV at the 14.5s boundary completes confirmation poll at 15.5s without false reset.
+        Fixture sameZero=new Fixture();sameZero.control.duration=90000;sameZero.start();
+        sameZero.control.position=76000;sameZero.clock.tick();
+        sameZero.clock.now+=13500;sameZero.control.state="STOPPED";sameZero.control.position=0;
+        sameZero.clock.tick(); // elapsed=14.5s, projected=90.5s >= 88.2s -> VERIFYING_END
+        check(sameZero.session.snapshot().state.equals("VERIFYING_END")&&sameZero.clock.preparations.size()==1,"same-URI zero-reset delayed poll arms verification");
+        sameZero.clock.tick(); // elapsed=15.5s -> 2nd confirmation succeeds
+        check(sameZero.clock.preparations.size()==2&&sameZero.session.snapshot().targetCurrent==1,"confirmation poll at 15.5s completes delayed same-URI zero-reset EOF");sameZero.session.stop();
+
+        // Safety guards: mid-episode stop, >15s stale gap, contradictory positive position, and 0-progress stall never advance.
+        Fixture mid=new Fixture();mid.control.duration=90000;mid.start();mid.control.position=40000;mid.clock.tick();
+        mid.clock.now+=6000;mid.control.state="STOPPED";mid.control.uri="";mid.control.position=0;mid.control.duration=0;mid.clock.tick();mid.clock.tick();
+        check(mid.clock.preparations.size()==1,"mid-episode stop during delayed poll never advances");mid.session.stop();
+
+        Fixture stale=new Fixture();stale.control.duration=90000;stale.start();stale.control.position=80000;stale.clock.tick();
+        stale.clock.now+=15500;stale.control.state="STOPPED";stale.control.uri="";stale.control.position=0;stale.control.duration=0;stale.clock.tick();stale.clock.tick();
+        check(stale.clock.preparations.size()==1,"first terminal beyond 15s max age never advances");stale.session.stop();
+
+        Fixture contra=new Fixture();contra.control.duration=90000;contra.start();contra.control.position=84000;contra.clock.tick();
+        contra.clock.now+=6000;contra.control.state="STOPPED";contra.control.position=20000;contra.clock.tick();contra.clock.tick();
+        check(contra.clock.preparations.size()==1,"contradictory mid-video STOPPED position invalidates projected EOF");contra.session.stop();
+
+        Fixture zeroPos=new Fixture();zeroPos.control.duration=10000;zeroPos.start();zeroPos.control.position=0;zeroPos.clock.tick();
+        zeroPos.clock.now+=10000;zeroPos.control.state="STOPPED";zeroPos.control.uri="";zeroPos.control.duration=0;zeroPos.clock.tick();zeroPos.clock.tick();
+        check(zeroPos.clock.preparations.size()==1,"zero-progress stall never projects EOF");zeroPos.session.stop();
     }
     public static void main(String[] args){initialAndControl();confirmationAndFailedSelection();latestWinsAndLeaks();naturalEndAndFalseEnds();lossConfirmationAndQuality();endedRestoreEpochAndRejectedDelivery();backgroundReconnectAndAutoNext();System.out.println("DLNA_SESSION_OK checks="+checks+" session=actualProduction backgroundWithoutActivity=true sourceControlServer=fakes automaticNext=confirmedNearEndOnly networkRequests=0 deviceTests=not_run");}
 }

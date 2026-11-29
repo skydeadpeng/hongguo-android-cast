@@ -87,7 +87,7 @@ public final class BrowserCastService extends Service {
                 fileSource=new FileSource(request);
                 BrowserCastSession created=new BrowserCastSession(new RuntimeScheduler(),fileSource,madeServer,value->main.post(()->accept(token,value)),request.identity,request.series.optString("title"),request.episodes.size(),request.quality,request.autoplay,request.cleanup);
                 madeSession=created;ref.set(created);final BrowserCastServer supply=madeServer;final FileSource source=fileSource;
-                main.post(()->{if(destroyed||token!=serial){created.close();return;}session=created;server=supply;diagnosticReader=()->supply.diagnostics()+"\n"+source.diagnostics()+"\n"+created.diagnostics();created.start(request.current,request.resume);});
+                main.post(()->{if(destroyed||token!=serial){created.close();return;}session=created;server=supply;diagnosticReader=()->supply.diagnostics()+"\n"+source.diagnostics()+"\n"+created.diagnostics()+"\n"+CastBackgroundGuard.summary(BrowserCastService.this);created.start(request.current,request.resume);});
             }catch(Exception failure){if(madeSession!=null)madeSession.close();else{if(madeServer!=null)madeServer.close();if(fileSource!=null)fileSource.close();}main.post(()->{if(token==serial&&!destroyed){publish(DlnaSession.Snapshot.idle("浏览器投屏连接未完成："+cleanMessage(failure)));releaseLocks();stopForeground(true);stopSelf();}});}
         });
     }
@@ -98,7 +98,7 @@ public final class BrowserCastService extends Service {
         publish(value);
         if(!value.active){session=null;server=null;releaseLocks();stopForeground(true);stopSelf();}
     }
-    private void publish(DlnaSession.Snapshot value){snapshot=value;main.post(()->{if(destroyed||value!=snapshot)return;for(Listener listener:listeners)try{listener.onSnapshot(value);}catch(RuntimeException ignored){}if(value.active)ensureForeground();});}
+    private void publish(DlnaSession.Snapshot value){snapshot=value;main.post(()->{if(destroyed||value!=snapshot)return;for(Listener listener:listeners)try{listener.onSnapshot(value);}catch(RuntimeException ignored){}if(value.active)try{ensureForeground();}catch(RuntimeException ignored){}});}
     public void select(int value){BrowserCastSession current=session;if(current!=null)current.select(value);}
     public void play(){BrowserCastSession current=session;if(current!=null)current.play();}
     public void pause(){BrowserCastSession current=session;if(current!=null)current.pause();}
@@ -157,7 +157,7 @@ public final class BrowserCastService extends Service {
         public boolean execute(Runnable action){try{control.execute(action);return true;}catch(RejectedExecutionException closed){return false;}}
         public DlnaSession.Task prepare(Runnable action){prepare.purge();Future<?> future=prepare.submit(action);return ()->{future.cancel(true);if(future instanceof Runnable)prepare.remove((Runnable)future);};}
         public DlnaSession.Task repeat(Runnable action,long ms){ScheduledFuture<?> future=control.scheduleWithFixedDelay(action,ms,ms,TimeUnit.MILLISECONDS);return ()->future.cancel(false);}
-        public long nowMs(){return System.nanoTime()/1000000L;}
+        public long nowMs(){return SystemClock.elapsedRealtime();}
         public void close(){prepare.shutdownNow();control.shutdown();}
     }
     private void ensureForeground(){
@@ -173,8 +173,14 @@ public final class BrowserCastService extends Service {
         }
         Notification notification=mediaControls.update(snapshot,activeCount,!foregroundActive);
         if(notification==null)return;
-        if(Build.VERSION.SDK_INT>=29)startForeground(NOTIFICATION,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);else startForeground(NOTIFICATION,notification);
-        foregroundActive=true;
+        if(!foregroundActive){
+            if(Build.VERSION.SDK_INT>=29)startForeground(NOTIFICATION,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE|ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+            else startForeground(NOTIFICATION,notification);
+            foregroundActive=true;
+        }else{
+            NotificationManager manager=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+            if(manager!=null)manager.notify(NOTIFICATION,notification);
+        }
     }
     private void acquireLocks(){
         if(cpu==null){PowerManager manager=(PowerManager)getSystemService(POWER_SERVICE);cpu=manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"hongguo:browser-cast");cpu.setReferenceCounted(false);cpu.acquire();}

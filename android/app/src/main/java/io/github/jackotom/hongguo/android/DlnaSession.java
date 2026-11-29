@@ -204,7 +204,9 @@ public final class DlnaSession implements AutoCloseable {
                 resetEndEvidence();state="ERROR";error="电视当前媒体与本次投屏不一致；未自动跳集";emit(false);return;
             }
             long now=scheduler.nowMs();
-            boolean recent=lastPlayingAt>=0&&now>=lastPlayingAt&&now-lastPlayingAt<=END_EVIDENCE_MAX_AGE_MS;
+            long elapsed=lastPlayingAt>=0&&now>=lastPlayingAt?now-lastPlayingAt:-1;
+            long maxAge=terminalPolls>0?END_EVIDENCE_MAX_AGE_MS+3000:END_EVIDENCE_MAX_AGE_MS;
+            boolean recent=elapsed>=0&&elapsed<=maxAge;
             boolean priorNearEnd=nearEnd;
             if(sameUri){
                 if(status.durationMs>0)duration=status.durationMs;
@@ -215,13 +217,15 @@ public final class DlnaSession implements AutoCloseable {
                 confirmedToken=recoverToken;recoverToken=-1;
                 source.playbackConfirmed(current,actual,autoplay);
             }
+            boolean projectedNearEnd=terminal&&isProjectedNearEnd(position,duration,elapsed,maxAge);
             // A positive contradictory terminal sample is not a renderer's zero/reset quirk.
-            if(terminal&&sameUri&&(status.positionMs>0||status.durationMs>0)&&!isNearEnd(position,duration)){
-                resetEndEvidence();priorNearEnd=false;
+            if(terminal&&sameUri&&((status.positionMs>0&&!isNearEnd(position,duration))
+                ||(status.positionMs==0&&status.durationMs>0&&!isNearEnd(position,duration)&&!projectedNearEnd))){
+                resetEndEvidence();priorNearEnd=false;projectedNearEnd=false;
             }
             // Consume the final valid position before judging completion: it may arrive only with STOPPED.
             boolean evidence=!working&&generation.get()==confirmedToken&&desiredPlaying&&endArmed&&seenPlaying&&recent&&!ended
-                &&(priorNearEnd||(sameUri&&isNearEnd(position,duration)));
+                &&(priorNearEnd||projectedNearEnd||(sameUri&&isNearEnd(position,duration)));
             boolean natural=false,verifying=false,pausedCompletion=false;
             if(terminal){
                 resetPausedEvidence();
@@ -356,6 +360,13 @@ public final class DlnaSession implements AutoCloseable {
         sampleTrace=LegacyText.join(" > ",recentSamples);
     }
     private static boolean isNearEnd(long position,long duration){return duration>0&&position>=duration-endTolerance(duration)&&position<=duration+endTolerance(duration);}
+    /** Covers bounded background timer coalescing (<=15s) when a receiver resets position/URI at EOF. */
+    private static boolean isProjectedNearEnd(long position,long duration,long elapsed,long maxAge){
+        if(duration<=0||position<=0||elapsed<=0||elapsed>maxAge)return false;
+        long tolerance=endTolerance(duration);
+        if(position>duration+tolerance)return false;
+        return position+elapsed>=duration-tolerance;
+    }
     private static long endTolerance(long duration){return Math.min(Math.max(1,duration/4),Math.min(2500,Math.max(500,duration/50)));}
     private void adopt(Status status) {
         pausedRejection="无";working=false;current=target;confirmedToken=pendingToken;currentPublication=pendingPublication;currentMedia=pendingMedia;pendingPublication=null;pendingMedia=null;

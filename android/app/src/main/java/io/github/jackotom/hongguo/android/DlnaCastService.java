@@ -86,7 +86,7 @@ public final class DlnaCastService extends Service {
                 };
                 FileSource fileSource=new FileSource(request);
                 DlnaSession created=new DlnaSession(new RuntimeScheduler(),controller,fileSource,supply,value->main.post(()->accept(token,value)),request.identity,request.series.optString("title"),request.device.name,request.episodes.size(),request.quality,request.autoplay,request.cleanup);made=created;
-                main.post(()->{if(destroyed||token!=serial){created.close();return;}diagnosticReader=()->remote.diagnostics()+"\n"+server.diagnostics()+"\n"+fileSource.diagnostics()+"\n"+created.diagnostics();session=created;created.start(request.current,request.resume);});
+                main.post(()->{if(destroyed||token!=serial){created.close();return;}diagnosticReader=()->remote.diagnostics()+"\n"+server.diagnostics()+"\n"+fileSource.diagnostics()+"\n"+created.diagnostics()+"\n"+CastBackgroundGuard.summary(DlnaCastService.this);session=created;created.start(request.current,request.resume);});
             }catch(Exception failure){if(made!=null)made.close();else if(mediaServer!=null)mediaServer.close();main.post(()->{if(token==serial&&!destroyed){publish(DlnaSession.Snapshot.idle("投屏连接未完成："+cleanMessage(failure)));releaseLocks();stopForeground(true);stopSelf();}});}
         });
     }
@@ -96,7 +96,7 @@ public final class DlnaCastService extends Service {
         publish(value);
         if(!value.active){session=null;releaseLocks();stopForeground(true);stopSelf();}
     }
-    private void publish(DlnaSession.Snapshot value){snapshot=value;main.post(()->{if(destroyed||value!=snapshot)return;for(Listener listener:listeners)try{listener.onSnapshot(value);}catch(RuntimeException ignored){}if(value.active)ensureForeground();});}
+    private void publish(DlnaSession.Snapshot value){snapshot=value;main.post(()->{if(destroyed||value!=snapshot)return;for(Listener listener:listeners)try{listener.onSnapshot(value);}catch(RuntimeException ignored){}if(value.active)try{ensureForeground();}catch(RuntimeException ignored){}});}
     public void select(int queuePosition){DlnaSession current=session;if(current!=null)current.select(queuePosition);}
     public void play(){DlnaSession current=session;if(current!=null)current.play();}
     public void pause(){DlnaSession current=session;if(current!=null)current.pause();}
@@ -224,7 +224,7 @@ public final class DlnaCastService extends Service {
         public boolean execute(Runnable action){try{control.execute(action);return true;}catch(RejectedExecutionException closed){return false;}}
         public DlnaSession.Task prepare(Runnable action){prepare.purge();Future<?> future=prepare.submit(action);return ()->{future.cancel(true);if(future instanceof Runnable)prepare.remove((Runnable)future);};}
         public DlnaSession.Task repeat(Runnable action,long ms){ScheduledFuture<?> future=control.scheduleWithFixedDelay(action,ms,ms,TimeUnit.MILLISECONDS);return ()->future.cancel(false);}
-        public long nowMs(){return System.nanoTime()/1000000L;}
+        public long nowMs(){return SystemClock.elapsedRealtime();}
         public void close(){prepare.shutdownNow();control.shutdown();}
     }
     /** Immutable mapping from a merged media position to queue positions and per-episode offsets. */
@@ -243,8 +243,14 @@ public final class DlnaCastService extends Service {
         }
         Notification notification=mediaControls.update(snapshot,activeCount,!foregroundActive);
         if(notification==null)return;
-        if(Build.VERSION.SDK_INT>=29)startForeground(NOTIFICATION,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);else startForeground(NOTIFICATION,notification);
-        foregroundActive=true;
+        if(!foregroundActive){
+            if(Build.VERSION.SDK_INT>=29)startForeground(NOTIFICATION,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE|ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+            else startForeground(NOTIFICATION,notification);
+            foregroundActive=true;
+        }else{
+            NotificationManager manager=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+            if(manager!=null)manager.notify(NOTIFICATION,notification);
+        }
     }
     private void acquireLocks(){
         if(cpu==null){PowerManager manager=(PowerManager)getSystemService(POWER_SERVICE);cpu=manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"hongguo:dlna");cpu.setReferenceCounted(false);cpu.acquire();}
