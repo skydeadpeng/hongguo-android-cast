@@ -33,7 +33,7 @@ request=block(service,service.index('    private static final class Request')).r
 text='''package io.github.jackotom.hongguo.android;
 import java.io.*;import java.util.*;import java.util.concurrent.*;import org.json.*;
 class DlnaServiceHarness extends CastServiceBase {
- static final String KEEP="io.github.jackotom.hongguo.DLNA_KEEP",STOP="io.github.jackotom.hongguo.DLNA_STOP";
+ static final String KEEP="io.github.jackotom.hongguo.DLNA_KEEP",STOP="io.github.jackotom.hongguo.DLNA_STOP",PREV="io.github.jackotom.hongguo.DLNA_PREV",TOGGLE="io.github.jackotom.hongguo.DLNA_TOGGLE",NEXT="io.github.jackotom.hongguo.DLNA_NEXT";
  interface Listener {void onSnapshot(DlnaSession.Snapshot value);}
  final IBinder binder=new Binder();final CastHandler main=new CastHandler();final Set<Listener> listeners=new CopyOnWriteArraySet<>();
  final CastLifecycle lifecycle=new CastLifecycle();java.util.function.Supplier<String> diagnosticReader;DlnaSession session;DlnaSession.Snapshot snapshot=DlnaSession.Snapshot.idle("");boolean destroyed;int serial;Future<?> connecting;Request pending;

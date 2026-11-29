@@ -92,5 +92,36 @@ final class DlnaSessionTest {
         Fixture accepted=new Fixture();accepted.session.start(0,0);accepted.clock.queueCommands=true;accepted.clock.prepare(0,false);check(accepted.clock.commands.size()==1&&accepted.source.media.get(0).references==1,"prepared owner accepted into queued install");accepted.session.close();accepted.clock.flush();check(accepted.source.media.get(0).references==0&&accepted.server.live.isEmpty()&&accepted.control.sets==0,"close drains accepted queued install so its closed guard releases owner");
         Fixture bounded=new Fixture();bounded.start();bounded.control.confirm=false;for(int n=0;n<5;n++){bounded.session.select(1);bounded.clock.prepare(n+1,false);for(int i=0;i<12;i++)bounded.clock.tick();}check(bounded.server.live.size()<=4,"unverified exposed candidate registrations stay bounded at four");bounded.session.stop();for(Media m:bounded.source.media)check(m.references==0,"bounded failed candidates fully release on stop");
     }
-    public static void main(String[] args){initialAndControl();confirmationAndFailedSelection();latestWinsAndLeaks();naturalEndAndFalseEnds();lossConfirmationAndQuality();endedRestoreEpochAndRejectedDelivery();System.out.println("DLNA_SESSION_OK checks="+checks+" session=actualProduction backgroundWithoutActivity=true sourceControlServer=fakes automaticNext=confirmedNearEndOnly networkRequests=0 deviceTests=not_run");}
+    static void backgroundReconnectAndAutoNext(){
+        // Transient background Wi-Fi blip recovers on passive probe and resumes automatic next episode.
+        Fixture r=new Fixture();r.start();r.control.failStatus=true;int before=r.control.statuses;
+        for(int i=0;i<8;i++)r.clock.tick();
+        check(r.control.statuses-before==3&&r.session.snapshot().state.equals("DISCONNECTED"),"disconnect pauses fast polling during initial 10s backoff");
+        for(int i=0;i<5;i++)r.clock.tick(); // reaches t=13000 (10s after disconnect at t=3000)
+        check(r.control.statuses-before==4&&r.session.snapshot().state.equals("DISCONNECTED"),"backoff sends one passive probe at +10s");
+        r.control.failStatus=false;r.control.position=50000;
+        for(int i=0;i<15;i++)r.clock.tick(); // reaches t=28000 (15s backoff after failed probe at t=13000)
+        check(r.session.snapshot().playing&&r.session.snapshot().state.equals("PLAYING")&&r.session.snapshot().error.isEmpty(),"passive background probe restores PLAYING when Wi-Fi returns");
+        r.control.position=99000;r.clock.tick();r.control.state="STOPPED";r.clock.tick();
+        check(r.clock.preparations.size()==2&&r.session.snapshot().targetCurrent==1,"reconnected session still auto-advances to next episode at EOF");
+        r.clock.prepare(1,false);check(r.session.snapshot().current==1,"auto-advanced episode confirms after background reconnect");r.session.stop();
+
+        // If TV switched away to another URI during disconnect, passive probe stops without hijacking.
+        Fixture away=new Fixture();away.start();away.control.failStatus=true;
+        for(int i=0;i<3;i++)away.clock.tick();
+        check(away.session.snapshot().state.equals("DISCONNECTED"),"disconnect armed");
+        away.control.failStatus=false;away.control.uri="http://192.168.1.9/other.mp4";
+        for(int i=0;i<10;i++)away.clock.tick();
+        int afterMismatch=away.control.statuses;
+        for(int i=0;i<25;i++)away.clock.tick();
+        check(away.control.statuses==afterMismatch&&away.session.snapshot().state.equals("DISCONNECTED")&&away.clock.preparations.size()==1,"foreign URI during reconnect halts probing without advancing");away.session.stop();
+
+        // If TV already STOPPED while unreachable, reconnect reports STOPPED truthfully without blind skip.
+        Fixture stoppedBlind=new Fixture();stoppedBlind.start();stoppedBlind.control.failStatus=true;
+        for(int i=0;i<3;i++)stoppedBlind.clock.tick();
+        stoppedBlind.control.failStatus=false;stoppedBlind.control.state="STOPPED";stoppedBlind.control.position=99000;
+        for(int i=0;i<10;i++)stoppedBlind.clock.tick();
+        check(stoppedBlind.session.snapshot().state.equals("STOPPED")&&stoppedBlind.clock.preparations.size()==1,"stop observed only after blind gap never blindly skips");stoppedBlind.session.stop();
+    }
+    public static void main(String[] args){initialAndControl();confirmationAndFailedSelection();latestWinsAndLeaks();naturalEndAndFalseEnds();lossConfirmationAndQuality();endedRestoreEpochAndRejectedDelivery();backgroundReconnectAndAutoNext();System.out.println("DLNA_SESSION_OK checks="+checks+" session=actualProduction backgroundWithoutActivity=true sourceControlServer=fakes automaticNext=confirmedNearEndOnly networkRequests=0 deviceTests=not_run");}
 }

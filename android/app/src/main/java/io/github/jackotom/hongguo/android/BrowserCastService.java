@@ -14,7 +14,7 @@ import org.json.*;
 
 /** Phone-owned browser receiver session. DLNA's control and end-of-file logic stay independent. */
 public final class BrowserCastService extends Service {
-    private static final String KEEP="io.github.jackotom.hongguo.BROWSER_KEEP", STOP="io.github.jackotom.hongguo.BROWSER_STOP", CHANNEL="hongguo_browser_cast";
+    private static final String KEEP="io.github.jackotom.hongguo.BROWSER_KEEP", STOP="io.github.jackotom.hongguo.BROWSER_STOP", PREV="io.github.jackotom.hongguo.BROWSER_PREV", TOGGLE="io.github.jackotom.hongguo.BROWSER_TOGGLE", NEXT="io.github.jackotom.hongguo.BROWSER_NEXT", CHANNEL="hongguo_browser_cast";
     private static final int NOTIFICATION=4203;
     public interface Listener { void onSnapshot(DlnaSession.Snapshot snapshot); }
     public final class LocalBinder extends Binder { public BrowserCastService service(){return BrowserCastService.this;} }
@@ -27,15 +27,26 @@ public final class BrowserCastService extends Service {
     private volatile java.util.function.Supplier<String> diagnosticReader;
     private volatile DlnaSession.Snapshot snapshot=DlnaSession.Snapshot.idle("");
     private volatile boolean destroyed;
-    private boolean channelCreated;private int serial;private Future<?> connecting;
+    private boolean foregroundActive;private int serial,activeCount;private Future<?> connecting;
     private PowerManager.WakeLock cpu;private WifiManager.WifiLock wifi;
+    private CastMediaControls mediaControls;
     private Request pending;
     private static final class Request {
         final String bind;final JSONObject series;final List<JSONObject> episodes;final int current;final String quality,identity;final boolean autoplay,cleanup;final long resume;
         Request(String bind,JSONObject series,List<JSONObject> episodes,int current,String quality,boolean autoplay,boolean cleanup,long resume)throws JSONException{this.bind=bind;this.series=series;this.episodes=episodes;this.current=current;this.quality=quality;this.autoplay=autoplay;this.cleanup=cleanup;this.resume=resume;this.identity=PlaybackPlaylist.identity(series,episodes);}
     }
     @Override public IBinder onBind(Intent intent){return binder;}
-    @Override public int onStartCommand(Intent intent,int flags,int startId){if(intent!=null&&STOP.equals(intent.getAction()))stopCast();else if(snapshot.active)ensureForeground();else{stopForeground(true);stopSelf(startId);}return START_NOT_STICKY;}
+    @Override public int onStartCommand(Intent intent,int flags,int startId){
+        String action=intent==null?null:intent.getAction();
+        if(STOP.equals(action))stopCast();
+        else if(snapshot.active){
+            if(PREV.equals(action))select(snapshot.current-1);
+            else if(NEXT.equals(action))select(snapshot.current+1);
+            else if(TOGGLE.equals(action)){if(snapshot.playing)pause();else play();}
+            ensureForeground();
+        }else{stopForeground(true);stopSelf(startId);}
+        return START_NOT_STICKY;
+    }
     public DlnaSession.Snapshot snapshot(){return snapshot;}
     public String landingUrl(){BrowserCastServer value=server;return value==null?"":value.landingUrl();}
     public String pairCode(){BrowserCastServer value=server;return value==null?"":value.pairCode();}
@@ -57,7 +68,7 @@ public final class BrowserCastService extends Service {
         }catch(Exception failure){String error="浏览器投屏启动未完成："+cleanMessage(failure);publish(snapshot.active?snapshot.withError(error):DlnaSession.Snapshot.idle(error));}
     }
     private void begin(Request request){
-        final int token=++serial;pending=null;diagnosticReader=null;server=null;
+        final int token=++serial;pending=null;diagnosticReader=null;server=null;activeCount=request.episodes.size();
         if(connecting!=null)connecting.cancel(true);
         try{Intent keep=new Intent(this,BrowserCastService.class).setAction(KEEP);if(Build.VERSION.SDK_INT>=26)startForegroundService(keep);else startService(keep);ensureForeground();acquireLocks();}
         catch(RuntimeException failure){publish(DlnaSession.Snapshot.idle("浏览器投屏前台服务启动未完成"));releaseLocks();stopSelf();return;}
@@ -151,18 +162,26 @@ public final class BrowserCastService extends Service {
     }
     private void ensureForeground(){
         if(destroyed)return;
-        NotificationManager manager=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);if(!channelCreated){if(Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(new NotificationChannel(CHANNEL,"红果浏览器投屏",NotificationManager.IMPORTANCE_LOW));channelCreated=true;}
-        PendingIntent stop=PendingIntent.getService(this,0,new Intent(this,BrowserCastService.class).setAction(STOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent open=PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL):new Notification.Builder(this);Notification notification=builder.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("红果 · 浏览器投屏").setContentText(snapshot.deviceName+" · "+snapshot.title).setContentIntent(open).setOngoing(true).addAction(new Notification.Action.Builder(android.R.drawable.ic_media_pause,"停止投屏",stop).build()).build();
+        if(mediaControls==null){
+            mediaControls=new CastMediaControls(this,BrowserCastService.class,CHANNEL,"红果浏览器投屏","红果 · 浏览器投屏","hongguo-browser-cast",PREV,TOGGLE,NEXT,STOP,new CastMediaControls.Actions(){
+                public void play(){BrowserCastService.this.play();}
+                public void pause(){BrowserCastService.this.pause();}
+                public void select(int position){BrowserCastService.this.select(position);}
+                public void seek(long positionMs){BrowserCastService.this.seek(positionMs);}
+                public void stop(){stopCast();}
+            });
+        }
+        Notification notification=mediaControls.update(snapshot,activeCount,!foregroundActive);
+        if(notification==null)return;
         if(Build.VERSION.SDK_INT>=29)startForeground(NOTIFICATION,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);else startForeground(NOTIFICATION,notification);
+        foregroundActive=true;
     }
     private void acquireLocks(){
         if(cpu==null){PowerManager manager=(PowerManager)getSystemService(POWER_SERVICE);cpu=manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"hongguo:browser-cast");cpu.setReferenceCounted(false);cpu.acquire();}
         WifiManager manager=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
-        if(manager!=null&&wifi==null){wifi=manager.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF,"hongguo:browser-cast");wifi.setReferenceCounted(false);wifi.acquire();}
+        if(manager!=null&&wifi==null){int mode=Build.VERSION.SDK_INT>=29?WifiManager.WIFI_MODE_FULL_LOW_LATENCY:WifiManager.WIFI_MODE_FULL_HIGH_PERF;wifi=manager.createWifiLock(mode,"hongguo:browser-cast");wifi.setReferenceCounted(false);wifi.acquire();}
     }
-    private void releaseLocks(){if(wifi!=null){if(wifi.isHeld())wifi.release();wifi=null;}if(cpu!=null){if(cpu.isHeld())cpu.release();cpu=null;}}
+    private void releaseLocks(){foregroundActive=false;if(mediaControls!=null)mediaControls.release();if(wifi!=null){if(wifi.isHeld())wifi.release();wifi=null;}if(cpu!=null){if(cpu.isHeld())cpu.release();cpu=null;}}
     private static String cleanMessage(Exception failure){String text=failure.getMessage();if(text==null)return "操作未完成";text=text.replaceAll("https?://[^\\s\"'<>]+","[地址]").replaceAll("[\\p{Cntrl}]"," ");return text.substring(0,Math.min(160,text.length()));}
     @Override public void onDestroy(){destroyed=true;++serial;pending=null;if(connecting!=null)connecting.cancel(true);BrowserCastSession current=session;session=null;server=null;if(current!=null)current.close();snapshot=DlnaSession.Snapshot.idle("本机浏览器投屏服务已关闭");lifecycle.shutdownNow();releaseLocks();listeners.clear();stopForeground(true);super.onDestroy();}
 }

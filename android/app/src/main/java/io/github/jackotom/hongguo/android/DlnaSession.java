@@ -75,6 +75,7 @@ public final class DlnaSession implements AutoCloseable {
     }
     private static final int MAX_POLL_FAILURES=3,MAX_CONFIRM_POLLS=12;
     private static final long END_EVIDENCE_MAX_AGE_MS=15000, PAUSED_CONFIRM_MAX_AGE_MS=30000, PAUSED_TAIL_GAP_MS=1000;
+    private static final long RECONNECT_INITIAL_MS=10000, RECONNECT_MAX_MS=30000;
     private final Scheduler scheduler;private final Controller control;private final Source source;private final Server server;private final Listener listener;
     private final String sid,seriesTitle,device;private final int count;private final boolean cleanup;
     private final AtomicLong generation=new AtomicLong(),userIntent=new AtomicLong();
@@ -87,6 +88,7 @@ public final class DlnaSession implements AutoCloseable {
     private Prepared currentMedia,pendingMedia;private Publication currentPublication,pendingPublication;
     private Task preparation,poll;
     private boolean endArmed;private int terminalPolls;private long lastPlayingAt=-1,recoverToken=-1;
+    private long nextReconnectAt=-1,reconnectDelayMs=RECONNECT_INITIAL_MS;
     private long pausedEpoch=-1,pausedIntent=-1,pausedDuration,pausedPosition=-1,pausedForwardAt=-1,pausedFirstAt=-1,pausedCandidateDuration;private int pausedSamples;
     private long pausedPreviousPosition=-1,pausedPreviousForwardAt=-1,pausedWindowAt=-1,pausedLastTail=-1;
     private String pausedBlock="WAIT_PLAYING_PROGRESS",pausedRejection="无";
@@ -114,7 +116,7 @@ public final class DlnaSession implements AutoCloseable {
         pausedRejection="无";source.selecting(selected);
         if(preparation!=null)preparation.cancel();preparation=null;
         // An already exposed old candidate stays readable until a new URI is confirmed, never released merely by cancellation.
-        pendingPublication=null;pendingMedia=null;target=selected;resume=resumeMs;disconnected=false;pollFailures=0;ended=false;recoverToken=-1;resetEndEvidence();
+        pendingPublication=null;pendingMedia=null;target=selected;resume=resumeMs;disconnected=false;nextReconnectAt=-1;reconnectDelayMs=RECONNECT_INITIAL_MS;pollFailures=0;ended=false;recoverToken=-1;resetEndEvidence();
         state="PREPARING";error="";desiredPlaying=true;working=true;emit(true);
         String startQuality=currentMedia==null?preferred:actual;
         try { preparation=scheduler.prepare(()->{
@@ -151,7 +153,36 @@ public final class DlnaSession implements AutoCloseable {
         }
     }
     private void poll() {
-        if(closed||stopping||disconnected)return;
+        if(closed||stopping)return;
+        if(disconnected){
+            // Passive read-only reconnect probe on backoff (10s -> 15s -> 22.5s -> 30s) so transient
+            // background Wi-Fi hiccups automatically re-arm auto-next without spamming or false skips.
+            if(working||currentPublication==null||nextReconnectAt<0)return;
+            long now=scheduler.nowMs();
+            if(now<nextReconnectAt)return;
+            try{
+                long pollIntent=userIntent.get();
+                Status status=control.status();if(closed||stopping)return;
+                recordStatus(status);
+                if(!currentPublication.url.equals(status.mediaUri)){nextReconnectAt=-1;return;}
+                disconnected=false;pollFailures=0;nextReconnectAt=-1;reconnectDelayMs=RECONNECT_INITIAL_MS;
+                if(pollIntent!=userIntent.get())resetPausedEvidence();
+                if(status.durationMs>0)duration=status.durationMs;
+                if(status.positionMs>0||!"STOPPED".equals(status.state))position=status.positionMs;
+                if("PLAYING".equals(status.state)){
+                    observePausedEofPlaying(status,now,pollIntent);
+                    seenPlaying=true;endArmed=true;lastPlayingAt=now;nearEnd=isNearEnd(position,duration);terminalPolls=0;
+                    state="PLAYING";lastState="PLAYING";error="";
+                }else{
+                    state=status.state;lastState=status.state;error="";
+                }
+                emit(false);
+            }catch(Exception ignored){
+                reconnectDelayMs=Math.min(RECONNECT_MAX_MS,reconnectDelayMs+reconnectDelayMs/2);
+                nextReconnectAt=scheduler.nowMs()+reconnectDelayMs;
+            }
+            return;
+        }
         // While preparing a replacement, the old receiver may have already discarded its media.
         // Its status must not disconnect the new generation before that URI is installed.
         if(working&&pendingPublication==null)return;
@@ -236,7 +267,7 @@ public final class DlnaSession implements AutoCloseable {
             if("PLAYING".equals(status.state))releaseExposedExcept(currentPublication);
         }catch(Exception failure){
             resetEndEvidence();
-            if(++pollFailures>=MAX_POLL_FAILURES){disconnected=true;working=false;state="DISCONNECTED";error="连续 3 次未取得电视状态；最近错误："+message(failure)+"；停止尚未确认，未自动跳集";emit(false);}
+            if(++pollFailures>=MAX_POLL_FAILURES){disconnected=true;working=false;state="DISCONNECTED";reconnectDelayMs=RECONNECT_INITIAL_MS;nextReconnectAt=currentPublication!=null?scheduler.nowMs()+reconnectDelayMs:-1;error="连续 3 次未取得电视状态；最近错误："+message(failure)+"；停止尚未确认，未自动跳集";emit(false);}
         }
     }
     private void resetTerminalEvidence(){nearEnd=false;endArmed=false;terminalPolls=0;lastPlayingAt=-1;}
@@ -343,7 +374,7 @@ public final class DlnaSession implements AutoCloseable {
     public void seek(long ms){command("seek",Math.max(0,ms));}
     public void setAutoplay(boolean value){userIntent.incrementAndGet();scheduler.execute(()->{resetPausedEvidence();autoplay=value;source.autoplayChanged(value);emit(snapshot.preparing);});}
     private void command(String command,long ms){userIntent.incrementAndGet();scheduler.execute(()->{
-        if(closed||stopping)return;disconnected=false;pollFailures=0;
+        if(closed||stopping)return;disconnected=false;nextReconnectAt=-1;reconnectDelayMs=RECONNECT_INITIAL_MS;pollFailures=0;
         try{
             if(command.equals("pause")){desiredPlaying=false;resetEndEvidence();if(pendingPublication==null)control.pause();}
             else if(command.equals("play")){desiredPlaying=true;if(pendingPublication==null){if(ended){control.seek(0);position=0;}ended=false;resetEndEvidence();seenPlaying=false;control.play();}}

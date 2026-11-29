@@ -1303,7 +1303,7 @@ public final class PlayerActivity extends Activity {
     }
     private static String castStatusDetail(DlnaSession.Snapshot snapshot) {
         // A pending file task must not hide a lost receiver connection or an unconfirmed handoff.
-        if ("DISCONNECTED".equals(snapshot.state)) return "电视连接已断开，请重试当前集或重新选择电视";
+        if ("DISCONNECTED".equals(snapshot.state)) return "电视连接暂时中断，后台自动重连中；也可重试或切集";
         if ("ERROR".equals(snapshot.state)) return "电视播放尚未确认，请查看投屏诊断";
         if ("CONNECTING".equals(snapshot.state)) return "正在连接电视";
         if ("WAITING_TV".equals(snapshot.state)) return "片源已发送，等待电视确认播放";
