@@ -6,6 +6,15 @@ const failureText = error => error?.message?.replace(/^Error invoking remote met
 const failureCode = error => error?.code || /\[([A-Z][A-Z0-9_]{0,63})\]/.exec(error?.message || '')?.[1];
 const supports = (source, capability) => Array.isArray(source.capabilities) && source.capabilities.includes(capability);
 const safeCaptchaImage = value => typeof value === 'string' && /^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\r\n]+$/i.test(value) ? value : '';
+const LAST_SOURCE_KEY = 'hongguo.lastSource.v1';
+const AGG_CONCURRENCY = 4;
+const AGG_SOURCE_TIMEOUT_MS = 15000;
+const readLastSourceId = () => { try { return localStorage.getItem(LAST_SOURCE_KEY) || ''; } catch { return ''; } };
+const saveLastSourceId = id => { try { if (id) localStorage.setItem(LAST_SOURCE_KEY, id); } catch { } };
+const formatResumeTime = ms => {
+  const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
 
 function CaptchaSlider({ captcha, busy, onComplete }) {
   const [offset, setOffset] = useState(0);
@@ -207,17 +216,18 @@ function AndroidSourceCover({ url }) {
   }</span>;
 }
 
-function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android = false }) {
+function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android = false, initialItem = null, onCloseInitial, historyByKey, onPlaybackLaunched }) {
   const sourceId = source.id;
-  const [categories, setCategories] = useState({ busy: true, items: [], error: '' });
+  const detailOnly = !!initialItem;
+  const [categories, setCategories] = useState({ busy: !detailOnly, items: [], error: '' });
   const [category, setCategory] = useState(null);
   const [keyword, setKeyword] = useState('');
   const [view, setView] = useState(null);
   const [list, setList] = useState({ busy: false, items: [], hasMore: false, error: '', warning: '' });
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(initialItem);
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [accountRevision, setAccountRevision] = useState(0);
-  const [detail, setDetail] = useState({ busy: false, data: null, error: '' });
+  const [detail, setDetail] = useState({ busy: !!initialItem, data: null, error: '' });
   const [play, setPlay] = useState({ episodeId: null, error: '', variants: [], variant: '' });
   const categoryEpoch = useRef(0);
   const detailEpoch = useRef(0);
@@ -225,6 +235,7 @@ function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android
   const playPending = useRef(false);
   const lastPoster = useRef(null);
   const loadCategories = useCallback(async () => {
+    if (detailOnly) return;
     const epoch = ++categoryEpoch.current;
     setCategories(previous => ({ ...previous, busy: true, error: '' }));
     try {
@@ -236,13 +247,13 @@ function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android
       setCategory(initialCategory);
       setView(previous => previous?.query ? previous : initialCategory !== null ? { category: initialCategory, query: '', page: 1 } : null);
     } catch (error) { if (epoch === categoryEpoch.current) setCategories(previous => ({ ...previous, busy: false, error: failureText(error) })); }
-  }, [api, sourceId, android, source.allowEmptyCatalog]);
+  }, [api, sourceId, android, source.allowEmptyCatalog, detailOnly]);
   useEffect(() => {
     loadCategories();
     return () => { categoryEpoch.current++; detailEpoch.current++; playEpoch.current++; Promise.resolve(api.cancel?.({ sourceId })).catch(() => {}); };
   }, [loadCategories, api, sourceId]);
   useEffect(() => {
-    if (!view) return undefined;
+    if (!view || detailOnly) return undefined;
     let current = true;
     const append = view.page > 1;
     setList(previous => ({ view, busy: true, items: append ? previous.items : [], hasMore: append && previous.hasMore, error: '', warning: '' }));
@@ -257,7 +268,7 @@ function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android
       });
     }).catch(error => { if (current) setList(previous => ({ ...previous, busy: false, error: failureText(error) })); });
     return () => { current = false; };
-  }, [api, sourceId, view]);
+  }, [api, sourceId, view, detailOnly]);
   useEffect(() => {
     if (!selected) return undefined;
     const epoch = ++detailEpoch.current;
@@ -272,9 +283,10 @@ function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android
   const closeDetail = useCallback(() => {
     detailEpoch.current++; playEpoch.current++; playPending.current = false;
     Promise.resolve(api.cancel?.({ sourceId })).catch(() => {});
+    if (detailOnly && onCloseInitial) { onCloseInitial(); return; }
     setSelected(null);
     requestAnimationFrame(() => lastPoster.current?.isConnected && lastPoster.current.focus());
-  }, [api, sourceId]);
+  }, [api, sourceId, detailOnly, onCloseInitial]);
   useEffect(() => {
     const back = event => { if (selected) { event.preventDefault(); closeDetail(); } };
     window.addEventListener('desktopsourcesback', back);
@@ -311,11 +323,12 @@ function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android
       if (epoch !== playEpoch.current) return;
       if (!result?.playbackUrl) throw new Error('来源播放通道未建立');
       const series = { seriesId: `${sourceId}:${detail.data.seriesId}`, title: detail.data.title,
-        coverUrl: detail.data.cover || '', episodeCount: detail.data.episodes.length };
+        coverUrl: detail.data.coverUrl || detail.data.cover || selected?.coverUrl || '', episodeCount: detail.data.episodes.length };
       const queue = detail.data.episodes.filter(item => item.playable).map(item => ({
         vid: item.episodeId, index: item.index }));
       await api.launch({ series, episode: { vid: episode.episodeId, index: episode.index },
         episodes: queue, url: result.playbackUrl });
+      onPlaybackLaunched?.();
       setPlay(previous => ({ ...previous, episodeId: null, lastEpisodeId: episode.episodeId, variants: Array.isArray(result?.variants) ? result.variants : [] }));
     } catch (error) {
       if (epoch === playEpoch.current) {
@@ -339,10 +352,12 @@ function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android
   const description = detail.data?.description || '暂无简介';
   const canFoldDescription = android && typeof description === 'string' && (description.length > 58 || description.split('\n').length > 3);
   const activeCategory = android ? categories.items.find(item => item.id === view?.category) : null;
+  const resumeEntry = detail.data && historyByKey ? historyByKey.get(`${sourceId}:${detail.data.seriesId}`) : null;
+  const resumeEpisode = resumeEntry && detail.data ? detail.data.episodes.find(ep => ep.playable && (ep.episodeId === resumeEntry.episodeId || ep.index === resumeEntry.episodeIndex)) : null;
   return <div className="sources-browser">
     {android && !selected && <h2 className="source-catalog-title">{source.name}</h2>}
     {supports(source, 'account') && <SourceAccount key={sourceId} api={api} sourceId={sourceId} name={source.name} refreshKey={accountRevision} />}
-    <div hidden={!!selected}>
+    {!detailOnly && <div hidden={!!selected}>
       {supports(source, 'search') && <form className="search-form" onSubmit={search}>
         <label htmlFor="desktop-source-query">搜索{source.name}</label>
         <div className="search-controls"><input id="desktop-source-query" type="search" value={keyword} onChange={event => setKeyword(event.target.value)} placeholder="输入片名" maxLength={200} /><button type="submit" className={android ? "button primary" : "button"}><Search size={18} />搜索</button>{!!view?.query && <button type="button" className="button" onClick={() => { setKeyword(''); if (category !== null) loadCatalog(category); else setView(null); }}>清除</button>}</div>
@@ -362,9 +377,9 @@ function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android
           {visibleList.items.length > 0 && visibleList.hasMore && !visibleList.error && <div className="feed-more"><button className="button" type="button" disabled={visibleList.busy} onClick={() => setView({ ...view, page: view.page + 1 })}>{visibleList.busy ? '正在加载…' : '加载更多'}</button></div>}
         </Status>
       </>}
-    </div>
+    </div>}
     {selected && <div className="sources-detail">
-      <button type="button" className="back-button" autoFocus onClick={closeDetail}><ChevronRight />返回{source.name}</button>
+      <button type="button" className="back-button" autoFocus onClick={closeDetail}><ChevronRight />{detailOnly ? '返回结果' : `返回${source.name}`}</button>
       <Status busy={detail.busy} error={detail.error} errorTitle={android ? '分集读取失败' : undefined} onRetry={() => setSelected({ ...selected })}>
         {detail.data && <><header className="detail-summary">
           {android ? <AndroidSourceCover key={detail.data.coverUrl || ''} url={detail.data.coverUrl} /> : <span className="detail-cover">{detail.data.coverUrl ? <img src={detail.data.coverUrl} alt="" referrerPolicy="no-referrer" /> : <Film size={28} />}</span>}
@@ -374,11 +389,15 @@ function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android
             {canFoldDescription && <button className="description-toggle" type="button" aria-controls="source-description" aria-expanded={descriptionOpen} onClick={() => setDescriptionOpen(open => !open)}>{descriptionOpen ? '收起简介' : '展开简介'}</button>}
           </div>
         </header>
+          {resumeEpisode && <div className="source-resume-bar"><button type="button" className="button primary" disabled={!!play.episodeId} onClick={() => playEpisode(resumeEpisode)}>继续播放第 {resumeEpisode.index} 集{resumeEntry.positionMs > 0 ? ` · ${formatResumeTime(resumeEntry.positionMs)}` : ''}</button></div>}
           <section className="episode-section" aria-label="选集"><header><h2>选集</h2><p>{android && detail.data.episodes.some(episode => !episode.playable) ? '部分分集暂不可播' : '在线播放'}</p></header>
             {!!play.episodeId && <p className="episode-note" role="status">{android ? "正在读取分集片源，随后打开播放器…" : "正在打开播放器…"}</p>}
             {play.error && <p className="text-error episode-note" role="alert">{play.error}</p>}
             {lineChoices.length > 1 && <div className="sources-variants"><label htmlFor="desktop-source-variant">播放线路<select id="desktop-source-variant" value={play.variant} disabled={!!play.episodeId} onChange={event => setPlay(previous => ({ ...previous, variant: event.target.value }))}><option value="">{publicLines.length ? '站点默认线路' : '自动'}</option>{lineChoices.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>{play.lastEpisodeId && <button type="button" className="button" disabled={!!play.episodeId} onClick={() => { const episode = detail.data.episodes.find(item => item.episodeId === play.lastEpisodeId); if (episode) playEpisode(episode); }}>切换线路并播放</button>}</div>}
-            {detail.data.episodes.length ? <div className="episode-grid">{detail.data.episodes.map(episode => <button type="button" key={episode.episodeId} title={episode.title || `第 ${episode.index} 集`} aria-label={`${episode.title || `第 ${episode.index} 集`}${episode.playable ? '' : '（暂不可播）'}`} disabled={episode.playable !== true || !!play.episodeId} onClick={() => playEpisode(episode)}>{episode.index}</button>)}</div> : <p className="empty-episodes">来源未返回分集。</p>}
+            {detail.data.episodes.length ? <div className="episode-grid">{detail.data.episodes.map(episode => {
+              const isResume = resumeEpisode && resumeEpisode.episodeId === episode.episodeId;
+              return <button type="button" key={episode.episodeId} className={isResume ? 'episode-resume' : undefined} aria-current={isResume ? 'true' : undefined} title={episode.title || `第 ${episode.index} 集`} aria-label={`${episode.title || `第 ${episode.index} 集`}${isResume ? '（上次看到）' : ''}${episode.playable ? '' : '（暂不可播）'}`} disabled={episode.playable !== true || !!play.episodeId} onClick={() => playEpisode(episode)}>{episode.index}</button>;
+            })}</div> : <p className="empty-episodes">来源未返回分集。</p>}
           </section></>}
       </Status>
     </div>}
@@ -388,11 +407,19 @@ function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android
 export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenNativeHongguo, sourceButtons = false }) {
   const [sources, setSources] = useState({ busy: true, items: [], error: '' });
   const [selectedId, setSelectedId] = useState('');
+  const [lastSourceId, setLastSourceId] = useState(readLastSourceId);
   const [managing, setManaging] = useState(false);
   const [updating, setUpdating] = useState('');
+  const [history, setHistory] = useState([]);
+  const [aggQuery, setAggQuery] = useState('');
+  const [agg, setAgg] = useState({ active: false, busy: false, query: '', total: 0, done: 0, filterSourceId: '', groups: [] });
+  const [aggTarget, setAggTarget] = useState(null);
   const epoch = useRef(0);
+  const aggEpoch = useRef(0);
+  const aggInFlight = useRef(new Set());
   const pending = useRef(false);
   const manageButton = useRef(null);
+  const lastAggFocus = useRef(null);
   const load = useCallback(async () => {
     const current = ++epoch.current;
     setSources(previous => ({ ...previous, busy: true, error: '' }));
@@ -403,18 +430,111 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
       setSources({ busy: false, items: items.filter(Boolean), error: '' });
     } catch (error) { if (current === epoch.current) setSources(previous => ({ ...previous, busy: false, error: failureText(error) })); }
   }, [api]);
-  useEffect(() => { load(); return () => { epoch.current++; }; }, [load]);
+  const refreshHistory = useCallback(async () => {
+    if (!sourceButtons || typeof api.history !== 'function') return;
+    try {
+      const rows = await api.history();
+      if (Array.isArray(rows)) setHistory(rows.filter(Boolean));
+    } catch { /* Isolated local store; ignore if unavailable. */ }
+  }, [api, sourceButtons]);
+  useEffect(() => { load(); refreshHistory(); return () => { epoch.current++; }; }, [load, refreshHistory]);
+  useEffect(() => {
+    if (!sourceButtons) return undefined;
+    const onResume = () => { refreshHistory(); };
+    window.addEventListener('androidresume', onResume);
+    return () => window.removeEventListener('androidresume', onResume);
+  }, [sourceButtons, refreshHistory]);
+  const stopAggregate = useCallback(() => {
+    aggEpoch.current++;
+    const ids = [...aggInFlight.current];
+    aggInFlight.current.clear();
+    for (const id of ids) Promise.resolve(api.cancel?.({ sourceId: id })).catch(() => {});
+    setAgg(previous => previous.busy ? { ...previous, busy: false } : previous);
+  }, [api]);
+  const clearAggregate = useCallback(() => {
+    stopAggregate();
+    setAggQuery('');
+    setAgg({ active: false, busy: false, query: '', total: 0, done: 0, filterSourceId: '', groups: [] });
+  }, [stopAggregate]);
+  useEffect(() => () => {
+    aggEpoch.current++;
+    for (const id of aggInFlight.current) Promise.resolve(api.cancel?.({ sourceId: id })).catch(() => {});
+    aggInFlight.current.clear();
+  }, [api]);
   useEffect(() => {
     const back = event => {
-      if (managing && !document.querySelector('.sources-detail')) {
+      if (document.querySelector('.sources-detail')) return;
+      if (managing) {
         event.preventDefault();
         setManaging(false);
         requestAnimationFrame(() => manageButton.current?.isConnected && manageButton.current.focus());
+        return;
+      }
+      if (agg.active) {
+        event.preventDefault();
+        clearAggregate();
       }
     };
     window.addEventListener('desktopsourcesback', back);
     return () => window.removeEventListener('desktopsourcesback', back);
-  }, [managing]);
+  }, [managing, agg.active, clearAggregate]);
+  const chooseSource = id => {
+    if (agg.active) clearAggregate();
+    setAggTarget(null);
+    setSelectedId(id);
+    const chosen = id ? sources.items.find(item => item.id === id) : null;
+    if (id && !(sourceButtons && chosen?.nativePlayback === true)) { setLastSourceId(id); saveLastSourceId(id); }
+  };
+  const runAggregateSearch = event => {
+    event?.preventDefault();
+    const q = aggQuery.trim();
+    if (!q) { clearAggregate(); return; }
+    stopAggregate();
+    setAggTarget(null);
+    setSelectedId('');
+    const candidates = sources.items.filter(item => item.enabled && !builtIn(item) && supports(item, 'search'));
+    const runId = ++aggEpoch.current;
+    setAgg({ active: true, busy: candidates.length > 0, query: q, total: candidates.length, done: 0, filterSourceId: '', groups: [] });
+    if (!candidates.length) return;
+    let cursor = 0;
+    const nextWorker = async () => {
+      while (cursor < candidates.length && runId === aggEpoch.current) {
+        const src = candidates[cursor++];
+        aggInFlight.current.add(src.id);
+        let timer;
+        try {
+          const timeoutPromise = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), AGG_SOURCE_TIMEOUT_MS); });
+          const result = await Promise.race([api.search({ sourceId: src.id, keyword: q, page: 1 }), timeoutPromise]);
+          if (runId !== aggEpoch.current) return;
+          const items = Array.isArray(result?.items) ? result.items.filter(Boolean).map(item => ({
+            ...item,
+            sourceId: src.id,
+            sourceName: src.name,
+            episodeLabel: src.name,
+          })) : [];
+          setAgg(previous => {
+            if (runId !== aggEpoch.current) return previous;
+            const groups = items.length ? [...previous.groups, { source: src, items }] : previous.groups;
+            const done = previous.done + 1;
+            return { ...previous, done, busy: done < previous.total, groups };
+          });
+        } catch {
+          if (runId !== aggEpoch.current) return;
+          Promise.resolve(api.cancel?.({ sourceId: src.id })).catch(() => {});
+          setAgg(previous => {
+            if (runId !== aggEpoch.current) return previous;
+            const done = previous.done + 1;
+            return { ...previous, done, busy: done < previous.total };
+          });
+        } finally {
+          clearTimeout(timer);
+          aggInFlight.current.delete(src.id);
+        }
+      }
+    };
+    const workerCount = Math.min(AGG_CONCURRENCY, candidates.length);
+    for (let i = 0; i < workerCount; i++) void nextWorker();
+  };
   const update = async source => {
     if (pending.current) return;
     pending.current = true;
@@ -435,31 +555,107 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
       }
     }
   };
-  const selected = sources.items.find(item => item.id === selectedId);
   const builtIn = item => sourceButtons && item?.nativePlayback === true;
+  const sourceById = new Map(sources.items.map(item => [item.id, item]));
+  const historyByKey = new Map(history.map(item => [item.key, item]));
+  const selected = sources.items.find(item => item.id === selectedId);
+  const lastSource = !selected && lastSourceId ? sources.items.find(item => item.id === lastSourceId && item.enabled && !builtIn(item)) : null;
   const activeChoice = useRef(null);
   useEffect(() => {
     // In the phone layout the full directory folds into one swipable row.
     // Keep the newly selected source visible without opening a new page.
     if (sourceButtons && selected) activeChoice.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [sourceButtons, selectedId]);
+  const openHistoryCard = card => {
+    const src = sourceById.get(card.sourceId);
+    if (!src || !src.enabled) return;
+    lastAggFocus.current = document.activeElement;
+    setAggTarget({ source: src, item: { seriesId: card.rawSeriesId, title: card.title, coverUrl: card.coverUrl } });
+  };
+  const deleteHistoryCard = async card => {
+    if (typeof api.removeHistory !== 'function') return;
+    try {
+      const next = await api.removeHistory({ key: card.key });
+      if (Array.isArray(next)) setHistory(next.filter(Boolean));
+    } catch { }
+  };
+  const clearAllHistory = async () => {
+    if (typeof api.clearHistory !== 'function') return;
+    try {
+      const next = await api.clearHistory();
+      if (Array.isArray(next)) setHistory(next.filter(Boolean));
+    } catch { }
+  };
+  const historyCards = history.filter(row => sourceById.get(row.sourceId)?.enabled).map(row => ({
+    key: row.key,
+    seriesId: row.key,
+    rawSeriesId: row.seriesId,
+    sourceId: row.sourceId,
+    title: row.title || '未命名影片',
+    coverUrl: row.coverUrl || '',
+    episodeLabel: sourceById.get(row.sourceId)?.name || row.sourceId,
+    index: row.episodeIndex || 1,
+    positionMs: row.positionMs || 0,
+  }));
+  const aggTotalItems = agg.groups.reduce((sum, group) => sum + group.items.length, 0);
+  const aggVisibleItems = agg.filterSourceId
+    ? (agg.groups.find(group => group.source.id === agg.filterSourceId)?.items || [])
+    : agg.groups.flatMap(group => group.items);
   const managementButton = <button ref={manageButton} type="button" className="button" aria-expanded={managing} aria-controls={sourceButtons && managing ? "android-source-management" : undefined} onClick={() => setManaging(value => !value)}>{managing ? '收起来源管理' : '管理来源'}</button>;
   return <section className={sourceButtons ? "desktop-sources android-source-page" : "desktop-sources"} aria-label="影视来源">
-    <header className="page-heading"><h1>影视来源</h1><p>{sourceButtons ? '浏览各来源的片单，也可以搜索片名。' : '选择来源后浏览分类或搜索，使用统一播放器在线播放。'}</p></header>
+    <header className="page-heading"><h1>影视来源</h1><p>{sourceButtons ? '支持全源并发搜索、按源浏览片单与本机断点续播。' : '选择来源后浏览分类或搜索，使用统一播放器在线播放。'}</p></header>
     <Status busy={sources.busy} error={sources.error} preserve={sources.items.length > 0} onRetry={load} empty={!sources.items.length && { title: '暂无已接入来源', text: '请重试读取来源列表。' }}>
-      {sourceButtons ? <div className="sources-toolbar">
-        <div className="source-directory-heading">
-          <div><h2>{selected ? '切换来源' : '选择来源'}</h2><p>{sources.items.filter(item => item.enabled).length} 个已启用 · 共 {sources.items.length} 个</p></div>
-          {managementButton}
+      {sourceButtons && !selected && !aggTarget && <form className="search-form sources-agg-search" onSubmit={runAggregateSearch}>
+        <label htmlFor="all-sources-query">全源聚合搜索</label>
+        <div className="search-controls">
+          <input id="all-sources-query" type="search" value={aggQuery} onChange={event => setAggQuery(event.target.value)} placeholder="输入片名，同时搜索全部已启用来源" maxLength={200} />
+          <button type="submit" className="button primary"><Search size={18} />全源搜索</button>
+          {agg.busy && <button type="button" className="button" onClick={stopAggregate}>停止</button>}
+          {agg.active && !agg.busy && <button type="button" className="button" onClick={clearAggregate}>清除</button>}
         </div>
-        <div className={`category-tabs sources-choices${selected ? ' has-selection' : ''}`} role="group" aria-label="当前来源">
-          {sources.items.map(item => <button type="button" key={item.id} ref={selectedId === item.id ? activeChoice : undefined} aria-pressed={selectedId === item.id} onClick={() => setSelectedId(item.id)}>
-            <strong>{item.name}</strong>{(item.adult === true || !item.enabled) && <span className="source-choice-state">{item.adult === true ? ' · 限制级' : ''}{item.enabled ? '' : '（未启用）'}</span>}
-          </button>)}
-        </div>
-      </div> : <div className="sources-toolbar"><label htmlFor="desktop-source-select">当前来源<select id="desktop-source-select" value={selectedId} onChange={event => setSelectedId(event.target.value)}><option value="">请选择来源</option>{sources.items.map(item => <option key={item.id} value={item.id}>{item.name}{item.adult === true ? ' · 限制级' : ''}{item.enabled ? '' : '（未启用）'}</option>)}</select></label>{managementButton}</div>}
-      {managing && <section id={sourceButtons ? "android-source-management" : undefined} className="sources-management" aria-label="来源管理"><h2>来源管理</h2>{sources.items.map(item => <div className="playback-setting" key={item.id}><div><strong>{item.name}</strong><p>{item.adult === true ? '限制级 · ' : ''}{item.description || '分类、搜索与在线播放'}{item.version ? ` · v${item.version}` : ''}</p></div>{builtIn(item) ? <span>内置</span> : <button type="button" className="setting-switch" role="switch" aria-label={`启用${item.name}`} aria-checked={item.enabled === true} disabled={!!updating} onClick={() => update(item)}>{updating === item.id ? '处理中…' : item.enabled ? '开启' : '关闭'}</button>}</div>)}</section>}
-      {selected ? builtIn(selected) ? <div className="state-panel"><h2>红果</h2><p>使用现有的红果发现、搜索和播放。</p><button type="button" className={sourceButtons ? "button primary" : "button"} onClick={onOpenNativeHongguo}>打开红果发现页</button></div> : selected.enabled ? <SourceBrowser key={selected.id} api={api} source={selected} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={onOpenHongguo} android={sourceButtons} /> : <div className="state-panel"><h2>{selected.name}未启用</h2><p>{selected.adult === true ? '此来源包含限制级内容，单独启用后才会请求内容。' : '启用后才会向该来源请求内容。'}</p><button className="button" type="button" disabled={!!updating} onClick={() => update(selected)}>启用{selected.name}</button></div> : !sourceButtons && <p className="sources-note">请选择一个来源开始浏览。</p>}
+      </form>}
+      {aggTarget ? <SourceBrowser key={`agg:${aggTarget.source.id}:${aggTarget.item.seriesId}`} api={api} source={aggTarget.source} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={onOpenHongguo} android={sourceButtons} initialItem={aggTarget.item} historyByKey={historyByKey} onPlaybackLaunched={refreshHistory} onCloseInitial={() => { setAggTarget(null); refreshHistory(); requestAnimationFrame(() => lastAggFocus.current?.isConnected && lastAggFocus.current.focus()); }} /> : <>
+        {agg.active && !selected && <section className="sources-agg-results" aria-label="全源搜索结果">
+          <header className="source-results-heading">
+            <h3>「{agg.query}」全源搜索结果</h3>
+            <p className="result-caption" role="status">{agg.busy ? `正在并发搜索（${agg.done}/${agg.total} 个来源已完成 · 已找到 ${aggTotalItems} 条）` : `已搜索 ${agg.total} 个来源 · ${agg.groups.length} 个有结果 · 共 ${aggTotalItems} 条`}</p>
+          </header>
+          {agg.groups.length > 1 && <div className="filter-chips" role="group" aria-label="按来源筛选">
+            <button type="button" aria-pressed={!agg.filterSourceId} onClick={() => setAgg(previous => ({ ...previous, filterSourceId: '' }))}>全部 ({aggTotalItems})</button>
+            {agg.groups.map(group => <button type="button" key={group.source.id} aria-pressed={agg.filterSourceId === group.source.id} onClick={() => setAgg(previous => ({ ...previous, filterSourceId: group.source.id }))}>{group.source.name} ({group.items.length})</button>)}
+          </div>}
+          <Status busy={agg.busy && aggVisibleItems.length === 0} error="" preserve={aggVisibleItems.length > 0} empty={!agg.busy && aggVisibleItems.length === 0 && { title: '所有已启用来源均未找到影片', text: '可换个关键词重试，或在「管理来源」启用更多影视来源。' }}>
+            <PosterGrid items={aggVisibleItems} onOpen={item => {
+              const src = sourceById.get(item.sourceId);
+              if (src) { lastAggFocus.current = document.activeElement; setAggTarget({ source: src, item }); }
+            }} />
+          </Status>
+        </section>}
+        {sourceButtons && !selected && !agg.active && historyCards.length > 0 && <section className="home-continue sources-history-section" aria-label="外部来源继续观看">
+          <div className="source-directory-heading">
+            <h2>继续观看（外部来源）</h2>
+            <button type="button" className="button" onClick={clearAllHistory}>清空记录</button>
+          </div>
+          <div className="home-continue-row"><PosterGrid items={historyCards} onOpen={openHistoryCard} history onDelete={deleteHistoryCard} /></div>
+        </section>}
+        {sourceButtons ? <div className="sources-toolbar">
+          <div className="source-directory-heading">
+            <div><h2>{selected ? '切换来源' : '选择来源'}</h2><p>{sources.items.filter(item => item.enabled).length} 个已启用 · 共 {sources.items.length} 个</p></div>
+            <div className="source-directory-actions">
+              {lastSource && <button type="button" className="button primary" onClick={() => chooseSource(lastSource.id)}>继续上次 · {lastSource.name}</button>}
+              {selected && <button type="button" className="button" onClick={() => chooseSource('')}>全部来源</button>}
+              {managementButton}
+            </div>
+          </div>
+          <div className={`category-tabs sources-choices${selected ? ' has-selection' : ''}`} role="group" aria-label="当前来源">
+            {sources.items.map(item => <button type="button" key={item.id} ref={selectedId === item.id ? activeChoice : undefined} aria-pressed={selectedId === item.id} onClick={() => chooseSource(item.id)}>
+              <strong>{item.name}</strong>{(item.adult === true || !item.enabled) && <span className="source-choice-state">{item.adult === true ? ' · 限制级' : ''}{item.enabled ? '' : '（未启用）'}</span>}
+            </button>)}
+          </div>
+        </div> : <div className="sources-toolbar"><label htmlFor="desktop-source-select">当前来源<select id="desktop-source-select" value={selectedId} onChange={event => chooseSource(event.target.value)}><option value="">请选择来源</option>{sources.items.map(item => <option key={item.id} value={item.id}>{item.name}{item.adult === true ? ' · 限制级' : ''}{item.enabled ? '' : '（未启用）'}</option>)}</select></label>{managementButton}</div>}
+        {managing && <section id={sourceButtons ? "android-source-management" : undefined} className="sources-management" aria-label="来源管理"><h2>来源管理</h2>{sources.items.map(item => <div className="playback-setting" key={item.id}><div><strong>{item.name}</strong><p>{item.adult === true ? '限制级 · ' : ''}{item.description || '分类、搜索与在线播放'}{item.version ? ` · v${item.version}` : ''}</p></div>{builtIn(item) ? <span>内置</span> : <button type="button" className="setting-switch" role="switch" aria-label={`启用${item.name}`} aria-checked={item.enabled === true} disabled={!!updating} onClick={() => update(item)}>{updating === item.id ? '处理中…' : item.enabled ? '开启' : '关闭'}</button>}</div>)}</section>}
+        {selected ? builtIn(selected) ? <div className="state-panel"><h2>红果</h2><p>使用现有的红果发现、搜索和播放。</p><button type="button" className={sourceButtons ? "button primary" : "button"} onClick={onOpenNativeHongguo}>打开红果发现页</button></div> : selected.enabled ? <SourceBrowser key={selected.id} api={api} source={selected} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={onOpenHongguo} android={sourceButtons} historyByKey={historyByKey} onPlaybackLaunched={refreshHistory} /> : <div className="state-panel"><h2>{selected.name}未启用</h2><p>{selected.adult === true ? '此来源包含限制级内容，单独启用后才会请求内容。' : '启用后才会向该来源请求内容。'}</p><button className="button" type="button" disabled={!!updating} onClick={() => update(selected)}>启用{selected.name}</button></div> : !sourceButtons && <p className="sources-note">请选择一个来源开始浏览。</p>}
+      </>}
     </Status>
   </section>;
 }

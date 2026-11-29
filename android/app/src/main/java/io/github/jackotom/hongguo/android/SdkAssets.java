@@ -16,6 +16,7 @@ final class SdkAssets {
     static final String APK = "https://lf9-apk.ugapk.cn/package/apk/novelread/12267_74532/novelread_69321526a_v12267_74532_46e0_1794485793.apk?v=1794485793";
     static final long APK_SIZE = 156400488L;
     static final String IMAGE = "libmetasec_ml.so", CONFIG = "sdk-app-config.encoded";
+    static final String IMAGE_SHA256 = "c6831ab265a0cb76dacfa3b7041e9ea0f706490106a74e12f39058671cc14fe3";
     static final int CONFIG_OFFSET = 1918408;
     /** name, range start, packed size, packed SHA-256, inflated size, final SHA-256. */
     private static final String[][] PARTS = {

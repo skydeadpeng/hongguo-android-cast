@@ -65,6 +65,11 @@ public final class UpdatePolicyTest {
   bad(()->UpdatePolicy.downloadSources(nativeAbiUrl("0.1.23","arm64-v8a").replace(".apk",".apk.extra")));
   yes(UpdatePolicy.manifestSources("tvnative",5).get(0).url.contains("update-tvnative.json"));
   yes(UpdatePolicy.manifestSources("tv",5).get(0).url.contains("update-tv.json"));
+  List<UpdatePolicy.ManifestSource> reordered = UpdatePolicy.prioritize(UpdatePolicy.manifestSources("tv", 7), "v4.gh-proxy.org");
+  yes(reordered.size() == 5 && "v4.gh-proxy.org".equals(reordered.get(0).routeKey) && "gh-proxy.com".equals(reordered.get(1).routeKey));
+  List<UpdatePolicy.DownloadSource> directFirst = UpdatePolicy.prioritize(UpdatePolicy.downloadSources(url("tv")), "direct");
+  yes(directFirst.size() == 5 && directFirst.get(0).direct() && !directFirst.get(1).direct());
+  yes(UpdatePolicy.prioritize(UpdatePolicy.manifestSources("tv", 7), "unknown.host").get(0).routeKey.equals("gh-proxy.com"));
   yes(!UpdatePolicy.automaticCheckDue(100000000L,99999000L,200000000L));
   yes(UpdatePolicy.automaticCheckDue(100000000L,100000000L-UpdatePolicy.CHECK_RETRY_INTERVAL,200000000L));
   // Automatic scheduling distinguishes successful daily checks from failed short retries.

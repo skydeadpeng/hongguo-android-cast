@@ -133,6 +133,9 @@ final class SourceService {
         try {
             String operation = string(params, "operation", 32, false);
             if ("list".equals(operation)) { reply.success(list(), null); return; }
+            if ("history".equals(operation)) { reply.success(SourceHistoryStore.list(context), null); return; }
+            if ("removeHistory".equals(operation)) { reply.success(SourceHistoryStore.remove(context, string(params, "key", 200, false)), null); return; }
+            if ("clearHistory".equals(operation)) { reply.success(SourceHistoryStore.clear(context), null); return; }
             Lane lane = sources.get(string(params, "sourceId", 32, false));
             if (lane == null) throw new Failure("INVALID_INPUT", "来源未接入");
             if ("cancel".equals(operation)) {

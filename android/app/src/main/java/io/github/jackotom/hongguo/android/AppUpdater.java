@@ -356,7 +356,8 @@ final class AppUpdater {
             if (attempt != null) attempt.connection = current;
             boolean opened=false;
             try {
-                current.setInstanceFollowRedirects(false); current.setConnectTimeout(remainingTimeout(deadline,8000)); current.setReadTimeout(remainingTimeout(deadline,15000));
+                int connectCap = attempt != null && !attempt.source.direct() ? 4500 : 8000;
+                current.setInstanceFollowRedirects(false); current.setConnectTimeout(remainingTimeout(deadline,connectCap)); current.setReadTimeout(remainingTimeout(deadline,15000));
                 current.setRequestProperty("Accept-Encoding", "identity"); current.setRequestProperty("Cache-Control", "no-cache"); current.setRequestProperty("User-Agent", "HongguoAndroid/" + BuildConfig.VERSION_NAME);
                 live(operation); if (attempt != null) liveDownload(operation,attempt);
                 int status=current.getResponseCode(); live(operation);
@@ -376,15 +377,22 @@ final class AppUpdater {
         throw new IOException("更新包跳转次数过多");
     }
     private static long nextManifestNonce(){return manifestNonces.updateAndGet(previous->Math.max(System.currentTimeMillis(),previous+1));}
+    private String preferredRoute() {
+        try { return prefs.getString("preferred_route", ""); }
+        catch (ClassCastException ignored) { return ""; }
+    }
+    private void rememberRoute(UpdatePolicy.Source source) {
+        if (source != null) prefs.edit().putString("preferred_route", source.routeKey).apply();
+    }
     private Candidate fetchManifest(long operation) throws Exception {
         long deadline=SystemClock.elapsedRealtime()+60000;
-        List<UpdatePolicy.ManifestSource> sources=UpdatePolicy.manifestSources(BuildConfig.NATIVE_UI?"tvnative":BuildConfig.IS_TV?"tv":"phone",nextManifestNonce());
-        Candidate current=null;Exception last=null;int attempted=0;
+        List<UpdatePolicy.ManifestSource> sources=UpdatePolicy.prioritize(UpdatePolicy.manifestSources(BuildConfig.NATIVE_UI?"tvnative":BuildConfig.IS_TV?"tv":"phone",nextManifestNonce()), preferredRoute());
+        Candidate current=null;UpdatePolicy.ManifestSource currentSource=null;Exception last=null;int attempted=0;
         for(int index=0;index<sources.size();index++){
             live(operation);
             if(SystemClock.elapsedRealtime()>=deadline){last=new SocketTimeoutException();break;}
             UpdatePolicy.ManifestSource source=sources.get(index);
-            long routeDeadline=Math.min(deadline,SystemClock.elapsedRealtime()+(index+1==sources.size()?20000:9000));
+            long routeDeadline=Math.min(deadline,SystemClock.elapsedRealtime()+(source.direct()?15000:6000));
             DownloadAttempt attempt=new DownloadAttempt(++manifestAttempt,routeDeadline,source,index+1,sources.size());
             attempted++;
             finishManifest(operation,attempt.serial,()->{checkSource=source.label;checkRouteIndex=attempt.route;checkRouteCount=attempt.total;message="正在通过 "+source.label+" 检查更新（线路 "+attempt.route+"/"+attempt.total+"）";publish();});
@@ -392,7 +400,8 @@ final class AppUpdater {
             try{
                 Candidate parsed=Candidate.parse(new JSONObject(new String(readManifest(operation,attempt),StandardCharsets.UTF_8)),installedCode,installedName);
                 liveDownload(operation,attempt);
-                if(parsed.code>installedCode)return parsed;
+                if(parsed.code>installedCode){rememberRoute(source);return parsed;}
+                if(current==null)currentSource=source;
                 current=parsed; // A cached current version must not hide a newer version on another route.
             }catch(Exception failure){
                 live(operation);
@@ -403,7 +412,7 @@ final class AppUpdater {
             }
         }
         live(operation);
-        if(current!=null&&attempted==sources.size())return current;
+        if(current!=null&&attempted==sources.size()){rememberRoute(currentSource);return current;}
         throw new IOException("5 条更新检查线路均未取得有效的新版本信息；"+userError(last==null?new SocketTimeoutException():last),last);
     }
     private byte[] readManifest(long operation,DownloadAttempt attempt) throws Exception {
@@ -427,7 +436,7 @@ final class AppUpdater {
     /** Each source is a fresh complete download and full archive verification, never byte concatenation. */
     private DownloadAttempt transfer(Candidate target, long operation) throws Exception {
         long deadline=SystemClock.elapsedRealtime()+240000;
-        List<UpdatePolicy.DownloadSource> sources=UpdatePolicy.downloadSources(target.url);
+        List<UpdatePolicy.DownloadSource> sources=UpdatePolicy.prioritize(UpdatePolicy.downloadSources(target.url), preferredRoute());
         Exception last=null;
         for(int index=0;index<sources.size();index++) {
             live(operation); remainingTimeout(deadline,15000);
@@ -443,6 +452,7 @@ final class AppUpdater {
                 liveDownload(operation,attempt);
                 finishDownload(operation,attempt.serial,()->{state="verifying";message="正在校验更新包（线路 "+route+"/"+sources.size()+" · "+source.label+"）…";publish();});
                 verify(target,partial,()->liveDownload(operation,attempt)); liveDownload(operation,attempt);
+                rememberRoute(source);
                 return attempt;
             } catch(Exception failure) {
                 if(partial.exists()&&!partial.delete())throw new IOException("更新半成品清理失败，请重启后重试",failure);

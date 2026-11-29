@@ -23,8 +23,11 @@ import org.json.JSONObject;
  *  ladder underneath always remains the fallback. */
 final class SdkPlaybackClient {
     static final int MAX_MODEL_BYTES = 2 * 1024 * 1024, MAX_SESSION_BYTES = 128 * 1024, MAX_IDENTITY_BYTES = 4 * 1024 * 1024;
-    /** The route may not eat the ladder's budget: at most this long out of one fetch, ladder reserve kept. */
-    static final long ROUTE_BUDGET_NANOS = TimeUnit.SECONDS.toNanos(8), LADDER_RESERVE_NANOS = TimeUnit.SECONDS.toNanos(9);
+    /** The route may not eat the ladder's budget: at most this long out of one fetch, ladder reserve kept.
+     *  During initial cold asset download, give prepare slightly more room so first play doesn't fall into
+     *  an empty legacy ladder while the 5.4 MB SDK cache is finishing. */
+    static final long ROUTE_BUDGET_NANOS = TimeUnit.SECONDS.toNanos(8), FIRST_PREPARE_BUDGET_NANOS = TimeUnit.SECONDS.toNanos(14),
+        LADDER_RESERVE_NANOS = TimeUnit.SECONDS.toNanos(9), FIRST_PREPARE_RESERVE_NANOS = TimeUnit.SECONDS.toNanos(5);
     static final long SESSION_LIFETIME_NANOS = TimeUnit.MINUTES.toNanos(30), PREPARE_RETRY_NANOS = TimeUnit.SECONDS.toNanos(60), SHORT_RETRY_NANOS = TimeUnit.SECONDS.toNanos(5);
     /** Silence on the SDK material connection that counts as a stall rather than a slow link. */
     private static final int STALL_MILLIS = 20_000;
@@ -89,6 +92,7 @@ final class SdkPlaybackClient {
             try {
                 byte[][] assets = SdkAssets.ensure(directory, Engine::range, System.nanoTime() + TimeUnit.SECONDS.toNanos(90));
                 SdkMaterials decoded = SdkMaterials.decode(assets[0], assets[1]);
+                SdkDigestBridge.imageFile(new File(directory, SdkAssets.IMAGE));
                 // Android 11+ runs memfd for executable app memory; older releases only have ashmem.
                 int status = SdkDigestBridge.load(assets[0], android.os.Build.VERSION.SDK_INT >= 30 ? 1 : 0);
                 String detail = SdkDigestBridge.detail();
@@ -111,7 +115,10 @@ final class SdkPlaybackClient {
 
         private OfficialApiClient.Response fetch(String vid, long deadlineNanos, boolean speculative) throws Exception {
             if (unavailable != null) return null;
-            long stop = Math.min(deadlineNanos - LADDER_RESERVE_NANOS, System.nanoTime() + ROUTE_BUDGET_NANOS);
+            boolean coldPrepare = !prepared && !speculative;
+            long reserve = coldPrepare ? FIRST_PREPARE_RESERVE_NANOS : LADDER_RESERVE_NANOS;
+            long budget = coldPrepare ? FIRST_PREPARE_BUDGET_NANOS : ROUTE_BUDGET_NANOS;
+            long stop = Math.min(deadlineNanos - reserve, System.nanoTime() + budget);
             if (stop <= System.nanoTime()) return null;
             if (!prepared && !awaitPrepare(stop, speculative)) return null;
             // A fresh registration is a foreground decision; prefetch only reuses a saved identity.

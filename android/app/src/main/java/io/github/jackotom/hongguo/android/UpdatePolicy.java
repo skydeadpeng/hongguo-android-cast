@@ -74,14 +74,26 @@ final class UpdatePolicy {
     }
     /** Transport candidates never replace the canonical manifest / persisted APK identity. */
     static abstract class Source {
-        final String url,label;
-        Source(String url,String label){this.url=url;this.label=label;}
+        final String url,label,routeKey;
+        Source(String url,String label,String routeKey){this.url=url;this.label=label;this.routeKey=routeKey==null||routeKey.isEmpty()?"direct":routeKey;}
+        boolean direct(){return "direct".equals(routeKey);}
         abstract boolean allows(String value);
+    }
+    /** Moves the last known fastest working route to the front while preserving every remaining fallback. */
+    static <T extends Source> List<T> prioritize(List<T> sources, String preferredKey) {
+        if (preferredKey == null || preferredKey.isEmpty() || sources.size() <= 1) return sources;
+        int match = -1;
+        for (int i = 0; i < sources.size(); i++) if (preferredKey.equals(sources.get(i).routeKey)) { match = i; break; }
+        if (match <= 0) return sources;
+        List<T> reordered = new ArrayList<>(sources.size());
+        reordered.add(sources.get(match));
+        for (int i = 0; i < sources.size(); i++) if (i != match) reordered.add(sources.get(i));
+        return Collections.unmodifiableList(reordered);
     }
     static final class DownloadSource extends Source {
         final String proxyHost, canonical;
         DownloadSource(String url, String label, String proxyHost, String canonical) {
-            super(url,label); this.proxyHost=proxyHost; this.canonical=canonical;
+            super(url,label,proxyHost); this.proxyHost=proxyHost; this.canonical=canonical;
         }
         boolean allows(String value) {
             if (proxyHost == null) return allowedRedirect(value);
@@ -120,7 +132,7 @@ final class UpdatePolicy {
     /** Manifest routing is separate from APK/CDN routing and keeps the same one-use cache nonce. */
     static final class ManifestSource extends Source {
         final String proxyHost,canonical,query;
-        ManifestSource(String url,String label,String proxyHost,String canonical,String query){super(url,label);this.proxyHost=proxyHost;this.canonical=canonical;this.query=query;}
+        ManifestSource(String url,String label,String proxyHost,String canonical,String query){super(url,label,proxyHost);this.proxyHost=proxyHost;this.canonical=canonical;this.query=query;}
         boolean allows(String value){
             try {
                 URI uri=URI.create(value),origin=URI.create(canonical);

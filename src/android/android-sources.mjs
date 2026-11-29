@@ -22,6 +22,9 @@ const androidSourcesApi = Object.freeze({
     return nativeCall('sourceService', params, 50000);
   },
   cancel: ({ sourceId }) => nativeCall('sourceService', { operation: 'cancel', sourceId }, 5000),
+  history: () => nativeCall('sourceService', { operation: 'history' }, 5000),
+  removeHistory: ({ key }) => nativeCall('sourceService', { operation: 'removeHistory', key }, 5000),
+  clearHistory: () => nativeCall('sourceService', { operation: 'clearHistory' }, 5000),
 });
 
 export function getAndroidSourcesApi(info, bridge = globalThis.window?.AndroidBridge) {

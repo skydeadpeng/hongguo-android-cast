@@ -10,6 +10,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.*;
 import android.view.*;
@@ -54,7 +55,14 @@ public final class PlayerActivity extends Activity {
     private ScrollView phoneScroller;
     private Button[] episodeActions;
     private int safeLeft, safeTop, safeRight, safeBottom;
-    private Button back, rotateButton;
+    private Button back, rotateButton, ratioButton;
+    private boolean fillScreen;
+    private TextView gestureBadge;
+    private final PlayerGestures gestures = new PlayerGestures();
+    private boolean speedBoostActive;
+    private float speedBeforeBoost = 1f, gestureStartBrightness = 0.5f, gestureStartVolume = 0.5f;
+    private int gestureScrubStartMs, gestureScrubTargetMs;
+    private Runnable longPressBoostTask, hideGestureBadgeTask;
     private PlayerHud controlsHud;
     private boolean buffering, touchingControls, controlsVisibleAtDown, videoTouchActive, videoTapHideRequested;
     private int hudDialogs, wakeKey = KeyEvent.KEYCODE_UNKNOWN;
@@ -170,7 +178,9 @@ public final class PlayerActivity extends Activity {
             boolean restored = restoreSelection(state);
             series = owner(queue.get(current));
             buildViews();
-            int position = restored ? Math.max(0, state.getInt("position")) : store.position(series, queue.get(current));
+            int position = restored ? Math.max(0, state.getInt("position"))
+                : externalSource ? SourceHistoryStore.position(this, series.optString("seriesId", ""), queue.get(current).optString("vid", ""))
+                : store.position(series, queue.get(current));
             String initial = state == null ? getIntent().getStringExtra("url") : null;
             loadAt(current, initial, position, restored && state.getBoolean("userPaused", false));
             main.post(tick);
@@ -231,6 +241,10 @@ public final class PlayerActivity extends Activity {
             stylePhonePill(rotateButton, 0x5914171f, 0x8c282e3d, 0x2614171f, 0x2effffff, 0x12ffffff, 16, 0xfff5f7fa, 0x66ffffff, false);
             rotateButton.setPadding(dp(8), 0, dp(8), 0);
         }
+        if (ratioButton != null) {
+            stylePhonePill(ratioButton, 0x5914171f, 0x8c282e3d, 0x2614171f, 0x2effffff, 0x12ffffff, 16, 0xfff5f7fa, 0x66ffffff, false);
+            ratioButton.setPadding(dp(8), 0, dp(8), 0);
+        }
         for (Button item : episodeActions) {
             item.setPadding(dp(3), 0, dp(3), 0);
             if (item == toggle) stylePhonePill(item, 0xe6e8503a, 0xffc93e2a, 0x4de8503a, 0, 0, 10, 0xffffffff, 0x80ffffff, true);
@@ -256,6 +270,9 @@ public final class PlayerActivity extends Activity {
         FrameLayout root = new FrameLayout(this); playerRoot = root; root.setBackgroundColor(0xff000000);
         video = new VideoView(this); video.setFocusable(true); video.setFocusableInTouchMode(true);
         root.addView(video, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or2, ob) -> {
+            if ((r - l) != (or2 - ol) || (b - t) != (ob - ot)) applyAspectRatio();
+        });
         installVideoTouch(video);
         // Forward touches on letterbox margins around aspect-fitted video to the same tap/swipe handler.
         root.setOnTouchListener((target, event) -> video != null && video.dispatchTouchEvent(event));
@@ -265,6 +282,15 @@ public final class PlayerActivity extends Activity {
         });
         root.addView(danmakuOverlay, new FrameLayout.LayoutParams(-1, -1));
         if (!externalSource) danmaku = new DanmakuController(this, main, danmakuOverlay, value -> { danmakuNotice = value; updateDanmakuButton(); });
+        gestureBadge = new TextView(this);
+        gestureBadge.setTextColor(0xffffffff);
+        gestureBadge.setTextSize(BuildConfig.IS_TV ? 18 : 13);
+        gestureBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        gestureBadge.setPadding(dp(16), dp(8), dp(16), dp(8));
+        gestureBadge.setBackground(pillShape(0xd912151e, 0x38ffffff, Math.max(1, dp(1)), dp(20)));
+        gestureBadge.setVisibility(View.GONE);
+        FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
+        root.addView(gestureBadge, badgeLp);
         top = new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(dp(8), dp(8), dp(8), dp(8)); top.setBackgroundColor(0xbb101014);
         back = button("‹ 返回", this::exitPlayer);
         top.addView(back, new LinearLayout.LayoutParams(dp(BuildConfig.IS_TV ? 86 : 60), dp(BuildConfig.IS_TV ? 48 : 32)));
@@ -272,9 +298,14 @@ public final class PlayerActivity extends Activity {
         title = label(BuildConfig.IS_TV ? 20 : 14); title.setMaxLines(1); status = label(BuildConfig.IS_TV ? 12 : 11); status.setMaxLines(BuildConfig.IS_TV ? 2 : 1);
         heading.addView(title); heading.addView(status); top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         if (!BuildConfig.IS_TV) {
+            ratioButton = button("适应", this::toggleAspectRatio);
+            LinearLayout.LayoutParams ratioLp = new LinearLayout.LayoutParams(dp(54), dp(32));
+            ratioLp.rightMargin = dp(6);
+            top.addView(ratioButton, ratioLp);
             rotateButton = button("横屏", this::toggleOrientation);
             top.addView(rotateButton, new LinearLayout.LayoutParams(dp(58), dp(32)));
             updateRotateButton();
+            updateRatioButton();
         }
         root.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
         bottom = new LinearLayout(this); bottom.setOrientation(LinearLayout.VERTICAL); bottom.setBackgroundColor(0xcc101014);
@@ -327,6 +358,11 @@ public final class PlayerActivity extends Activity {
         options.addView(speedButton, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 46 : 28), 1));
         danmakuButton = externalSource ? null : button("弹幕 关", this::toggleDanmaku);
         if (danmakuButton != null) { options.addView(danmakuButton, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 46 : 28), 1)); updateDanmakuButton(); }
+        if (BuildConfig.IS_TV) {
+            ratioButton = button("画面 自适应", this::toggleAspectRatio);
+            options.addView(ratioButton, new LinearLayout.LayoutParams(0, dp(46), 1));
+            updateRatioButton();
+        }
         content.addView(options); phoneOptions = BuildConfig.IS_TV ? null : options;
         if (!BuildConfig.IS_TV) stylePhoneControls();
         root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
@@ -389,6 +425,14 @@ public final class PlayerActivity extends Activity {
         back.setMinHeight(dp(layout.buttonHeight)); back.setMinimumHeight(dp(layout.buttonHeight));
         back.setTextSize(layout.actionTextSize);
         back.setLayoutParams(new LinearLayout.LayoutParams(dp(layout.backWidth), -2));
+        if (ratioButton != null) {
+            ratioButton.setMinHeight(dp(layout.buttonHeight)); ratioButton.setMinimumHeight(dp(layout.buttonHeight));
+            ratioButton.setTextSize(layout.actionTextSize);
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(dp(Math.max(48, layout.backWidth - 6)), -2);
+            rlp.rightMargin = dp(6);
+            ratioButton.setLayoutParams(rlp);
+            updateRatioButton();
+        }
         if (rotateButton != null) {
             rotateButton.setMinHeight(dp(layout.buttonHeight)); rotateButton.setMinimumHeight(dp(layout.buttonHeight));
             rotateButton.setTextSize(layout.actionTextSize);
@@ -458,6 +502,191 @@ public final class PlayerActivity extends Activity {
         rotateButton.setText(land ? "竖屏" : "横屏");
         rotateButton.setContentDescription(land ? "切换竖屏播放" : "切换横屏播放");
     }
+    private void toggleAspectRatio() {
+        fillScreen = !fillScreen;
+        updateRatioButton();
+        applyAspectRatio();
+        showGestureBadge(fillScreen ? "画面：铺满屏幕" : "画面：自适应比例", false, 900L);
+    }
+    private void updateRatioButton() {
+        if (ratioButton == null) return;
+        ratioButton.setText(BuildConfig.IS_TV ? (fillScreen ? "画面 铺满" : "画面 自适应") : (fillScreen ? "铺满" : "适应"));
+        ratioButton.setContentDescription(fillScreen ? "当前铺满屏幕，点击切换自适应比例" : "当前自适应比例，点击切换铺满屏幕");
+    }
+    private void applyAspectRatio() {
+        if (video == null || playerRoot == null) return;
+        float scale = fillScreen ? PlayerGestures.fillScale(playerRoot.getWidth(), playerRoot.getHeight(), videoWidth, videoHeight) : 1f;
+        video.setScaleX(scale);
+        video.setScaleY(scale);
+    }
+    private void showGestureBadge(String text, boolean boostStyle, long autoHideMs) {
+        if (gestureBadge == null || destroyed) return;
+        if (hideGestureBadgeTask != null) { main.removeCallbacks(hideGestureBadgeTask); hideGestureBadgeTask = null; }
+        gestureBadge.setText(text);
+        gestureBadge.setBackground(pillShape(boostStyle ? 0xe6e8503a : 0xd912151e, boostStyle ? 0 : 0x38ffffff, boostStyle ? 0 : Math.max(1, dp(1)), dp(20)));
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) gestureBadge.getLayoutParams();
+        if (lp != null) {
+            lp.gravity = boostStyle ? (Gravity.TOP | Gravity.CENTER_HORIZONTAL) : Gravity.CENTER;
+            lp.topMargin = boostStyle ? dp(58) : 0;
+            gestureBadge.setLayoutParams(lp);
+        }
+        gestureBadge.setVisibility(View.VISIBLE);
+        if (autoHideMs > 0) {
+            hideGestureBadgeTask = () -> { if (!destroyed && gestureBadge != null && !speedBoostActive) gestureBadge.setVisibility(View.GONE); };
+            main.postDelayed(hideGestureBadgeTask, autoHideMs);
+        }
+    }
+    private void hideGestureBadgeNow() {
+        if (hideGestureBadgeTask != null) { main.removeCallbacks(hideGestureBadgeTask); hideGestureBadgeTask = null; }
+        if (gestureBadge != null) gestureBadge.setVisibility(View.GONE);
+    }
+    private void cancelLongPressBoostTimer() {
+        if (longPressBoostTask != null) { main.removeCallbacks(longPressBoostTask); longPressBoostTask = null; }
+    }
+    private void startSpeedBoost() {
+        if (destroyed || !active || !prepared || casting() || softActive || mediaPlayer == null || video == null || !video.isPlaying()) return;
+        if (!gestures.tryStartBoost()) return;
+        float base = Float.isFinite(actualSpeed) && actualSpeed > 0f ? actualSpeed : requestedSpeed;
+        speedBeforeBoost = base;
+        try {
+            float applied = PlayerOptions.setVerifiedSpeed(mediaPlayer, 2.0f, true);
+            speedBoostActive = true;
+            actualSpeed = applied;
+            if (controlsHud != null && controlsHud.isVisible()) controlsHud.hideNow();
+            showGestureBadge("» " + rateLabel(applied) + " 倍速播放中", true, 0L);
+        } catch (Exception ignored) {
+            speedBoostActive = false;
+        }
+    }
+    private void endSpeedBoost() {
+        cancelLongPressBoostTimer();
+        if (!speedBoostActive) return;
+        speedBoostActive = false;
+        if (mediaPlayer != null && prepared && !destroyed) {
+            try { actualSpeed = PlayerOptions.setVerifiedSpeed(mediaPlayer, speedBeforeBoost, video != null && video.isPlaying()); }
+            catch (Exception ignored) { actualSpeed = PlayerOptions.observedSpeed(mediaPlayer); }
+            updateButtons();
+        }
+        hideGestureBadgeNow();
+    }
+    private void cancelRichGestures() {
+        endSpeedBoost();
+        gestures.onCancel();
+        hideGestureBadgeNow();
+    }
+    private boolean handleRichTouch(View target, MotionEvent event) {
+        if (BuildConfig.IS_TV || gestureBadge == null || playerRoot == null) return false;
+        int action = event.getActionMasked();
+        float x = event.getRawX(), y = event.getRawY();
+        float density = getResources().getDisplayMetrics().density;
+        int rootW = playerRoot.getWidth(), rootH = playerRoot.getHeight();
+        if (action == MotionEvent.ACTION_DOWN) {
+            videoTouchActive = true;
+            gestures.onDown(x, y);
+            gestureScrubStartMs = prepared && video != null ? Math.max(0, video.getCurrentPosition()) : 0;
+            gestureScrubTargetMs = gestureScrubStartMs;
+            float wb = getWindow().getAttributes().screenBrightness;
+            gestureStartBrightness = wb >= 0f ? wb : 0.5f;
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            int maxVol = am != null ? Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)) : 15;
+            int curVol = am != null ? am.getStreamVolume(AudioManager.STREAM_MUSIC) : 0;
+            gestureStartVolume = (float) curVol / (float) maxVol;
+            cancelLongPressBoostTimer();
+            longPressBoostTask = this::startSpeedBoost;
+            main.postDelayed(longPressBoostTask, PlayerGestures.LONG_PRESS_MS);
+            return true;
+        }
+        if (action == MotionEvent.ACTION_MOVE) {
+            int prevMode = gestures.mode();
+            int mode = gestures.onMove(x, y, rootW, density);
+            if (mode != PlayerGestures.MODE_NONE) cancelLongPressBoostTimer();
+            if (mode == PlayerGestures.MODE_SEEK) {
+                int duration = playbackDuration();
+                if (prepared && duration > 500) {
+                    if (prevMode != PlayerGestures.MODE_SEEK && !controlsVisibleAtDown && controlsHud != null) controlsHud.hideNow();
+                    gestureScrubTargetMs = PlayerGestures.seekTarget(gestureScrubStartMs, duration, gestures.deltaX(x), rootW);
+                    int diffSec = Math.round((gestureScrubTargetMs - gestureScrubStartMs) / 1000f);
+                    String sign = diffSec >= 0 ? "+" : "";
+                    showGestureBadge(format(gestureScrubTargetMs) + " / " + format(duration) + "  (" + sign + diffSec + "s)", false, 0L);
+                }
+            } else if (mode == PlayerGestures.MODE_BRIGHTNESS) {
+                if (prevMode != PlayerGestures.MODE_BRIGHTNESS && !controlsVisibleAtDown && controlsHud != null) controlsHud.hideNow();
+                float nextB = PlayerGestures.levelTarget(gestureStartBrightness, gestures.deltaY(y), rootH, 0.05f);
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.screenBrightness = nextB;
+                getWindow().setAttributes(lp);
+                showGestureBadge("亮度 " + Math.round(nextB * 100f) + "%", false, 0L);
+            } else if (mode == PlayerGestures.MODE_VOLUME) {
+                if (prevMode != PlayerGestures.MODE_VOLUME && !controlsVisibleAtDown && controlsHud != null) controlsHud.hideNow();
+                AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (am != null) {
+                    int maxVol = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                    float nextV = PlayerGestures.levelTarget(gestureStartVolume, gestures.deltaY(y), rootH, 0f);
+                    int volIndex = Math.round(nextV * maxVol);
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, volIndex, 0);
+                    showGestureBadge("音量 " + Math.round(nextV * 100f) + "%", false, 0L);
+                }
+            } else if (mode == PlayerGestures.MODE_EPISODE) {
+                float dy = gestures.deltaY(y);
+                if (Math.abs(dy) >= dp(48)) showGestureBadge(dy < 0 ? "松手切换下一集" : "松手切换上一集", false, 0L);
+            }
+            return true;
+        }
+        if (action == MotionEvent.ACTION_CANCEL) {
+            videoTouchActive = false;
+            cancelRichGestures();
+            return true;
+        }
+        if (action == MotionEvent.ACTION_UP) {
+            boolean activeTouch = videoTouchActive;
+            videoTouchActive = false;
+            cancelLongPressBoostTimer();
+            int outcome = gestures.onUp(x, y, density, SystemClock.elapsedRealtime());
+            if (outcome == PlayerGestures.UP_BOOST_END) {
+                endSpeedBoost();
+                if (!controlsVisibleAtDown) videoTapHideRequested = true;
+                return true;
+            }
+            if (outcome == PlayerGestures.UP_SEEK_COMMIT) {
+                if (prepared && !castCommand("seek", gestureScrubTargetMs) && video != null) {
+                    video.seekTo(gestureScrubTargetMs);
+                    saveProgress();
+                }
+                showGestureBadge(format(gestureScrubTargetMs) + " / " + format(playbackDuration()), false, 700L);
+                if (!controlsVisibleAtDown) videoTapHideRequested = true;
+                return true;
+            }
+            if (outcome == PlayerGestures.UP_LEVEL_END) {
+                showGestureBadge(gestureBadge.getText().toString(), false, 700L);
+                if (!controlsVisibleAtDown) videoTapHideRequested = true;
+                return true;
+            }
+            hideGestureBadgeNow();
+            if (outcome == PlayerGestures.UP_EPISODE_NEXT) {
+                if (current + 1 < queue.size()) move(1);
+                else Toast.makeText(this, "已经是最后一集", Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            if (outcome == PlayerGestures.UP_EPISODE_PREV) {
+                if (current > 0) move(-1);
+                else Toast.makeText(this, "已经是第一集", Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            if (outcome == PlayerGestures.UP_DOUBLE_TAP) {
+                if (prepared) {
+                    togglePlayback();
+                    showGestureBadge(userPaused ? "❚❚ 已暂停" : "▶ 继续播放", false, 850L);
+                    if (!userPaused) videoTapHideRequested = true;
+                }
+                return true;
+            }
+            if (outcome == PlayerGestures.UP_SINGLE_TAP && activeTouch && controlsVisibleAtDown) {
+                videoTapHideRequested = true;
+            }
+            return true;
+        }
+        return true;
+    }
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
@@ -468,6 +697,7 @@ public final class PlayerActivity extends Activity {
         // A crisp tap on the video while controls are visible hides them immediately; a vertical swipe switches episodes.
         final float[] down = new float[2];
         view.setOnTouchListener((target, event) -> {
+            if (handleRichTouch(target, event)) return true;
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
                 down[0] = event.getX(); down[1] = event.getY();
@@ -558,8 +788,11 @@ public final class PlayerActivity extends Activity {
         updateControlsState();
     }
     private void recordProgress(JSONObject selectedSeries, JSONObject selectedEpisode, long position) {
-        // Restored sources never enter Hongguo history; their ids are not numeric.
-        if (externalSource) return;
+        if (externalSource) {
+            SourceHistoryStore.record(this, selectedSeries, selectedEpisode, position, video == null ? 0 : Math.max(0, video.getDuration()));
+            lastProgressSavedAt = SystemClock.elapsedRealtime();
+            return;
+        }
         store.history(selectedSeries, selectedEpisode, position, video == null ? 0 : Math.max(0, video.getDuration()));
         lastProgressSavedAt = SystemClock.elapsedRealtime();
     }
@@ -883,7 +1116,8 @@ public final class PlayerActivity extends Activity {
                         adoptedMedia = media;
                         watchProgressSeeks(player, token, targetView);
                         videoWidth = player.getVideoWidth(); videoHeight = player.getVideoHeight();
-                        player.setOnVideoSizeChangedListener((mp, width, height) -> { if (video == targetView && token == generation) { videoWidth = width; videoHeight = height; renderStatus(); } });
+                        applyAspectRatio();
+                        player.setOnVideoSizeChangedListener((mp, width, height) -> { if (video == targetView && token == generation) { videoWidth = width; videoHeight = height; applyAspectRatio(); renderStatus(); } });
                         try { actualSpeed = PlayerOptions.setVerifiedSpeed(player, requestedSpeed, false); }
                         catch (Exception error) { actualSpeed = PlayerOptions.observedSpeed(player); Toast.makeText(this, "设备未接受倍速设置，当前速度以播放器确认为准", Toast.LENGTH_LONG).show(); }
                         if (resumeAt > 0 && (video.getDuration() <= 0 || resumeAt < video.getDuration() - 1500)) video.seekTo(resumeAt);
@@ -1700,7 +1934,7 @@ public final class PlayerActivity extends Activity {
         if (video.hasFocus() && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN)) { showControls(); toggle.requestFocus(); return true; }
         return super.onKeyDown(key, event);
     }
-    @Override protected void onPause() { active = false; cancelPlaybackWatchdogs(); if (danmaku != null) danmaku.suspend(); touchingControls = false; controlsVisibleAtDown = false; videoTouchActive = false; videoTapHideRequested = false; wakeKey = KeyEvent.KEYCODE_UNKNOWN; if (controlsHud != null) controlsHud.suspend(); saveProgress(); if (!casting() && video != null && prepared) video.pause(); super.onPause(); }
+    @Override protected void onPause() { active = false; cancelPlaybackWatchdogs(); cancelRichGestures(); if (danmaku != null) danmaku.suspend(); touchingControls = false; controlsVisibleAtDown = false; videoTouchActive = false; videoTapHideRequested = false; wakeKey = KeyEvent.KEYCODE_UNKNOWN; if (controlsHud != null) controlsHud.suspend(); saveProgress(); if (!casting() && video != null && prepared) video.pause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); active = true; if (decoderPreparing && !casting() && !castWasActive) armPreparationTimeout(generation, video); updateBufferingWatchdog(generation, video); if (!casting() && prepared && !completed && !userPaused) video.start(); showControls(); }
     @Override protected void onSaveInstanceState(Bundle state) { savePlaybackState(state); super.onSaveInstanceState(state); }
     @Override protected void onDestroy() {

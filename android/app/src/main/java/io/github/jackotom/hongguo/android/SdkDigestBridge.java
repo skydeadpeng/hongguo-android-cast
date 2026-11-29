@@ -7,6 +7,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Entry to the digest adapter. On arm64 it is libhongguo_sdk.so in this process. A 32-bit process on a
  *  64-bit kernel (many TVs: armv8l) cannot map the AArch64 SDK image, so it runs the same adapter as the
@@ -15,11 +18,15 @@ import java.nio.charset.StandardCharsets;
 final class SdkDigestBridge {
     private static volatile int state; // 0 unknown, 1 in-process library, 2 child process, -1 unavailable
     private static volatile String libraryDirectory;
+    private static volatile File cachedImageFile;
 
     private SdkDigestBridge() { }
 
     /** The app's nativeLibraryDir, where the installer extracts the child-process adapter. */
     static void libraryDirectory(String directory) { libraryDirectory = directory; }
+
+    /** Verified on-disk SDK image path, read only if the OS reclaims an idle child process. */
+    static void imageFile(File file) { cachedImageFile = file; }
 
     /** True once this process can reach a digest adapter. */
     static synchronized boolean supported() {
@@ -91,10 +98,13 @@ final class SdkDigestBridge {
     }
 
     /** One long-lived child running libhongguo_sdkx.so. Calls are serialised; a call that does not answer
-     *  in time kills the child, and a dead child reports "not usable" (5), which switches the SDK route
-     *  off for the process exactly like a hung in-process call. */
+     *  in time kills the child and retires the route (5). If the OS reclaims an idle child between calls
+     *  (EOF / broken pipe, never a timeout or image fault), Host restarts it up to MAX_RESTARTS times
+     *  using the hash-verified on-disk image so long TV sessions stay resilient without keeping a 4.5 MB
+     *  heap copy in 32-bit ART. */
     static final class Host {
         static final String NAME = "libhongguo_sdkx.so";
+        static final int MAX_RESTARTS = 2;
         private static final int IMAGE_SIZE = 4501136, PAYLOAD_SIZE = 52, DIGEST_SIZE = 20;
         private static final long START_MILLIS = 5000, LOAD_MILLIS = 20000, CALL_MILLIS = 8000;
         private static Process process;
@@ -102,6 +112,8 @@ final class SdkDigestBridge {
         private static OutputStream output;
         private static String lastDetail = "";
         private static boolean dead;
+        private static int loadedCarrier = 1;
+        private static int restarts;
 
         private Host() { }
 
@@ -114,31 +126,82 @@ final class SdkDigestBridge {
             return program.isFile() && program.canExecute();
         }
 
+        static boolean canRecover(boolean timedOut, int restartCount, File file) {
+            return !timedOut && restartCount < MAX_RESTARTS && file != null && file.isFile() && file.length() == IMAGE_SIZE;
+        }
+
         static synchronized int load(byte[] image, int carrier) {
             if (image == null || image.length != IMAGE_SIZE) return 1;
+            AtomicBoolean timedOut = new AtomicBoolean();
             try {
                 if (!started()) return 4;
-                byte[] head = new byte[5];
-                head[0] = 'L';
-                le(head, 1, carrier);
-                return exchange(LOAD_MILLIS, false, null, head, image);
+                int status = sendLoad(image, carrier, timedOut);
+                if (status == 0) loadedCarrier = carrier;
+                return status;
             } catch (IOException failure) { return fail("子进程摘要加载失败: " + failure.getMessage()); }
         }
 
         static synchronized int digest(byte[] payload, int selector, int seconds, byte[] out) {
             if (payload == null || payload.length != PAYLOAD_SIZE || out == null || out.length != DIGEST_SIZE) return 1;
             if (dead || process == null) return 5;
+            byte[] request = new byte[1 + PAYLOAD_SIZE + 8];
+            request[0] = 'D';
+            System.arraycopy(payload, 0, request, 1, PAYLOAD_SIZE);
+            le(request, 1 + PAYLOAD_SIZE, selector);
+            le(request, 1 + PAYLOAD_SIZE + 4, seconds);
+            AtomicBoolean timedOut = new AtomicBoolean();
             try {
-                byte[] request = new byte[1 + PAYLOAD_SIZE + 8];
-                request[0] = 'D';
-                System.arraycopy(payload, 0, request, 1, PAYLOAD_SIZE);
-                le(request, 1 + PAYLOAD_SIZE, selector);
-                le(request, 1 + PAYLOAD_SIZE + 4, seconds);
-                return exchange(CALL_MILLIS, true, out, request);
-            } catch (IOException failure) { return fail("子进程摘要调用失败: " + failure.getMessage()); }
+                return exchange(CALL_MILLIS, true, out, timedOut, request);
+            } catch (IOException failure) {
+                // Only an unexpected pipe break (e.g. TV LMK killing the idle child) is eligible for restart;
+                // a timed-out call always retires the route immediately.
+                if (canRecover(timedOut.get(), restarts, cachedImageFile) && restartAndReload()) {
+                    AtomicBoolean retryTimedOut = new AtomicBoolean();
+                    try { return exchange(CALL_MILLIS, true, out, retryTimedOut, request); }
+                    catch (IOException retryFailure) { return fail("子进程重启后摘要失败: " + retryFailure.getMessage()); }
+                }
+                return fail("子进程摘要调用失败: " + failure.getMessage());
+            }
         }
 
         static synchronized String detail() { return lastDetail; }
+
+        private static int sendLoad(byte[] image, int carrier, AtomicBoolean timedOut) throws IOException {
+            byte[] head = new byte[5];
+            head[0] = 'L';
+            le(head, 1, carrier);
+            return exchange(LOAD_MILLIS, false, null, timedOut, head, image);
+        }
+
+        private static boolean restartAndReload() {
+            restarts++;
+            resetProcess();
+            File file = cachedImageFile;
+            try {
+                byte[] image = Files.readAllBytes(file.toPath());
+                if (image.length != IMAGE_SIZE) return false;
+                byte[] expected = DanmakuSigner.unhex(SdkAssets.IMAGE_SHA256);
+                byte[] actual = MessageDigest.getInstance("SHA-256").digest(image);
+                if (!MessageDigest.isEqual(actual, expected)) return false;
+                if (!started()) return false;
+                AtomicBoolean timedOut = new AtomicBoolean();
+                int status = sendLoad(image, loadedCarrier, timedOut);
+                if (status != 0) return false;
+                trace("child restarted (#" + restarts + ")");
+                return true;
+            } catch (Exception ignored) {
+                resetProcess();
+                return false;
+            }
+        }
+
+        private static void resetProcess() {
+            Process child = process;
+            process = null;
+            input = null;
+            output = null;
+            if (child != null) child.destroy();
+        }
 
         private static boolean started() throws IOException {
             if (dead) return false;
@@ -148,7 +211,8 @@ final class SdkDigestBridge {
             process = child;
             input = new DataInputStream(new BufferedInputStream(child.getInputStream()));
             output = new BufferedOutputStream(child.getOutputStream());
-            Thread watchdog = watch(START_MILLIS);
+            AtomicBoolean timedOut = new AtomicBoolean();
+            Thread watchdog = watch(START_MILLIS, timedOut);
             try {
                 byte[] magic = new byte[4];
                 input.readFully(magic);
@@ -157,8 +221,8 @@ final class SdkDigestBridge {
             return true;
         }
 
-        private static int exchange(long millis, boolean withDigest, byte[] out, byte[]... parts) throws IOException {
-            Thread watchdog = watch(millis);
+        private static int exchange(long millis, boolean withDigest, byte[] out, AtomicBoolean timedOut, byte[]... parts) throws IOException {
+            Thread watchdog = watch(millis, timedOut);
             try {
                 for (byte[] part : parts) output.write(part);
                 output.flush();
@@ -175,11 +239,12 @@ final class SdkDigestBridge {
         }
 
         /** Kills the child if the current call does not finish in time; the blocked read then fails. */
-        private static Thread watch(long millis) {
+        private static Thread watch(long millis, AtomicBoolean timedOut) {
             final Process child = process;
             Thread watchdog = new Thread(() -> {
                 try { Thread.sleep(millis); }
                 catch (InterruptedException finished) { return; }
+                timedOut.set(true);
                 if (child != null) child.destroy();
             }, "hongguo-sdkx-watchdog");
             watchdog.setDaemon(true);
@@ -190,9 +255,7 @@ final class SdkDigestBridge {
         private static int fail(String detail) {
             lastDetail = detail;
             dead = true;
-            Process child = process;
-            process = null;
-            if (child != null) child.destroy();
+            resetProcess();
             return 5;
         }
 

@@ -118,6 +118,8 @@ final class PlayerHudHarness extends HudActivityBase {
  final JSONObject target=new JSONObject();JSONObject owner(JSONObject value){return value;}void closeLocalWindow(){}
  // Source recovery is outside the HUD boundary, separately exercised by PlaybackFailureActivityTest.
  void failCurrentMedia(int token,String reason,boolean unsupported){}
+ boolean handleRichTouch(View target,MotionEvent event){return false;}
+ void cancelRichGestures(){}
  void saveProgress(){saves++;}void releaseCurrent(){}void cancelQualitySwitch(){}void discardPendingMedia(){}
  void togglePlayback(){toggleCalls++;video.playing=!video.playing;userPaused=!video.playing;sync();}
  int current;final List<JSONObject> queue=new ArrayList<>();int moveCalls,lastMove;

@@ -43,6 +43,40 @@
   min-height: 44px;
   margin: 2px 0 2px 8px;
 }
+.android-source-page .source-directory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.android-source-page .sources-agg-search {
+  margin: 0 0 16px;
+}
+.android-source-page .sources-agg-search .search-controls { gap: 0; }
+.android-source-page .sources-agg-search .search-controls input { border-radius: 8px; }
+.android-source-page .sources-agg-search .search-controls > .button {
+  margin-left: 8px;
+  padding-right: 12px;
+  padding-left: 12px;
+  white-space: nowrap;
+}
+.android-source-page .sources-agg-results {
+  margin: 0 0 20px;
+}
+.android-source-page .sources-agg-results .filter-chips {
+  margin: 8px 0 14px;
+}
+.android-source-page .sources-history-section {
+  margin: 0 0 18px;
+}
+.android-source-page .source-resume-bar {
+  margin: 0 0 16px;
+}
+.android-source-page .episode-grid > button.episode-resume {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
 
 .android-source-page .sources-choices {
   display: flex;
@@ -257,10 +291,12 @@
 .tv-layout .android-source-page .source-results-heading h3 { font-size: 1.25rem; }
 .tv-layout .android-source-page .source-directory-heading p { font-size: 1rem; }
 .tv-layout .android-source-page .source-directory-heading button,
+.tv-layout .android-source-page .sources-agg-search .search-controls > .button,
 .tv-layout .android-source-page .sources-browser .search-controls > .button {
   min-height: 54px;
   font-size: 1.0625rem;
 }
+.tv-layout .android-source-page .sources-agg-search .search-controls input,
 .tv-layout .android-source-page .sources-browser .search-controls input {
   min-height: 54px;
   font-size: 1.0625rem;
