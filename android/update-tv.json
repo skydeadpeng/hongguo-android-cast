@@ -3,12 +3,12 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 116,
-  "versionName": "0.12.93",
+  "versionCode": 117,
+  "versionName": "0.12.94",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.93/Hongguo-0.12.93-tv-release-compatible.apk",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.94/Hongguo-0.12.94-tv-release-compatible.apk",
   "size": 2773110,
-  "sha256": "bb8001990860fd1dd0621e0db1eaa4279e43bf1891c0da5fafe19a514b7cd2e0",
-  "notes": "红果 Android 0.12.93\n\n- 恢复手机端第三方「影视来源」能力（共 21 个来源），统一经内置播放器与本地回环代理播放，不再携带 Media3，安装包维持在 2.6 MB 量级。\n- 影视来源入口默认关闭，可在「关于（设置）→ 影视来源 → 显示影视来源」中手动开启，开启后在发现页显示入口并支持设置页直达。\n- 修复 21 个来源的封面图片加载（放宽图床白名单、支持非 443 端口、豆瓣图床 Referer 适配及加密/编码封面实时解码）。\n- 手机播放器顶部控制栏右侧新增「横屏 / 竖屏」切换按钮，切屏不断流并保留进度。\n- 修复外部源流媒体代理连接关闭与 TLS 重试、DoH 兜底及多源线路稳定性问题。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
-  "publishedAt": "2026-11-29T06:38:44.090Z"
+  "sha256": "00c58bfecfa87223cc106f667e94bb23e864e1f378203b52531f371b21108c9d",
+  "notes": "红果 Android 0.12.94\n\n- 投屏后可在锁屏和下拉通知栏直接切集：媒体卡片显示剧名、集数与连播状态，提供上一集、播放/暂停、下一集和停止投屏按钮；蓝牙耳机、车机的媒体按键也能切集。DLNA 电视投屏与浏览器投屏都支持。\n- 投屏切到后台更稳：Android 10 及以上改用低延迟 Wi-Fi 锁，减少锁屏后断连。\n- DLNA 投屏遇到短暂断网后会在后台自动重连，恢复后继续自动播下一集；电视已换成别的内容时不会误切。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
+  "publishedAt": "2026-11-29T09:03:19.691Z"
 }
