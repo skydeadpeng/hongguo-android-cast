@@ -3,12 +3,12 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 115,
-  "versionName": "0.12.92",
+  "versionCode": 116,
+  "versionName": "0.12.93",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.92/Hongguo-0.12.92-phone-release-compatible.apk",
-  "size": 1763111,
-  "sha256": "4d5b3ea6e6bd00ac222fd7f83e9092a1ba86f4a697981900afa4863cdc4fe87e",
-  "notes": "红果 Android 0.12.92\n\n- 修复进入剧集后分集不全或无法选集：官网自 11 月 27 日起只在网页里公开前几集的分集编号，现在从官方接口读取完整分集，选集、连播、下载与观看记录照常使用。\n- 读取完整分集需要联网；官网公开的前几集仍优先使用网页片源。\n- 同包名同证书覆盖升级，数据不迁移不清理。修复已知问题。\n",
-  "publishedAt": "2026-11-27T02:47:57.553Z"
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.93/Hongguo-0.12.93-phone-release-compatible.apk",
+  "size": 2773282,
+  "sha256": "6f78196df2ad929e2704a9c38ac8fb5e6c21d7b80270137b01a18aa17da8d3eb",
+  "notes": "红果 Android 0.12.93\n\n- 恢复手机端第三方「影视来源」能力（共 21 个来源），统一经内置播放器与本地回环代理播放，不再携带 Media3，安装包维持在 2.6 MB 量级。\n- 影视来源入口默认关闭，可在「关于（设置）→ 影视来源 → 显示影视来源」中手动开启，开启后在发现页显示入口并支持设置页直达。\n- 修复 21 个来源的封面图片加载（放宽图床白名单、支持非 443 端口、豆瓣图床 Referer 适配及加密/编码封面实时解码）。\n- 手机播放器顶部控制栏右侧新增「横屏 / 竖屏」切换按钮，切屏不断流并保留进度。\n- 修复外部源流媒体代理连接关闭与 TLS 重试、DoH 兜底及多源线路稳定性问题。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
+  "publishedAt": "2026-11-29T06:38:43.833Z"
 }
