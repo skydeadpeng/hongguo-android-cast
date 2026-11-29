@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 121,
-  "versionName": "0.12.98",
+  "versionCode": 122,
+  "versionName": "0.12.99",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.98/Hongguo-0.12.98-phone-release-compatible.apk",
-  "size": 2958242,
-  "sha256": "46e45da79b8f7ae1c021cdf4035d9b72b13a4c1dd764a06aad8ed31f7fbfc832",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.99/Hongguo-0.12.99-phone-release-compatible.apk",
+  "size": 2958526,
+  "sha256": "790f12852dab4c7220e7a247f3475180a51970459ad46757d4342fe727df4229",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.98/Hongguo-0.12.98-phone-release-compatible-arm64-v8a.apk",
-      "size": 2762250,
-      "sha256": "9cc1a29a210d2b83996036c8c5782cf56b0acf9613afc84fc4ca888c6bca5132"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.99/Hongguo-0.12.99-phone-release-compatible-arm64-v8a.apk",
+      "size": 2762534,
+      "sha256": "ddc95617b31013f0649fea31d28d16d3282fac6de9362c6444b81f4a7f5b1c81"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.98/Hongguo-0.12.98-phone-release-compatible-armeabi-v7a.apk",
-      "size": 2949317,
-      "sha256": "6cd8f8838fc31a294be6d9b1fb96189e5867898cde20303a36230dc91c51a730"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.99/Hongguo-0.12.99-phone-release-compatible-armeabi-v7a.apk",
+      "size": 2949601,
+      "sha256": "e51137efcfdcc2bd4be3f0f4c57001d0c8ef4bb99e2a8464385dc0b6ce10f272"
     }
   },
-  "notes": "红果 Android 0.12.98\n\n- 32 位手机 / 平板接入 SDK 取源路线：在 64 位内核（armv8l）的 32 位系统上通过内置轻量 arm64 子进程完成官方 SDK 取源，修复旧签名接口返回空体无法播放的问题。\n- 同时提供 arm64-v8a、armeabi-v7a 与双架构通用包，应用内更新按设备架构自动匹配。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
-  "publishedAt": "2026-11-29T14:11:10.730Z"
+  "notes": "红果 Android 0.12.99\n\n- TV WebView 版开放 21 个内置影视来源并适配大屏遥控器；手机版同步优化来源管理开关焦点保持与返回键逐层回退体验。\n- 继承 0.12.98 的 32 位设备 SDK 子进程取源能力，提供 arm64-v8a、armeabi-v7a 与双架构通用包。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
+  "publishedAt": "2026-11-29T14:34:38.985Z"
 }

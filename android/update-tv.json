@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 121,
-  "versionName": "0.12.98",
+  "versionCode": 122,
+  "versionName": "0.12.99",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.98/Hongguo-0.12.98-tv-release-compatible.apk",
-  "size": 2955942,
-  "sha256": "b282605b01a010c64b0b20c367ace7716f2e10cfef9d0a1414e0219bbd103f2d",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.99/Hongguo-0.12.99-tv-release-compatible.apk",
+  "size": 2956226,
+  "sha256": "c7d46b32e6d0869b92cc388594682cda3a001f1bc9a4ff87482df54d589c56f6",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.98/Hongguo-0.12.98-tv-release-compatible-arm64-v8a.apk",
-      "size": 2759946,
-      "sha256": "f8ff933ede26d4c665428743c5c8c9ee5a72cb0890fa1c9fc28bb74b6db8c173"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.99/Hongguo-0.12.99-tv-release-compatible-arm64-v8a.apk",
+      "size": 2760230,
+      "sha256": "00d749c0f0c624534b1b10e5f99a4fa7bf373c283e8444d039238e2a6d928d1b"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.98/Hongguo-0.12.98-tv-release-compatible-armeabi-v7a.apk",
-      "size": 2947017,
-      "sha256": "6414af1d88dad62375f994320c680e331d586ff12fe56436133cb176e6865d1e"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.99/Hongguo-0.12.99-tv-release-compatible-armeabi-v7a.apk",
+      "size": 2947301,
+      "sha256": "709b93f26c5c3da2d04a551d7b58121508e0c47fe1a69fcf215760f5a8144594"
     }
   },
-  "notes": "红果 Android 0.12.98\n\n- 32 位电视 / 盒子接入 SDK 取源路线：在 64 位内核（armv8l）的 32 位电视上通过内置轻量 arm64 子进程完成官方 SDK 取源，修复旧签名接口返回空体无法播放的问题。\n- 同时提供 arm64-v8a、armeabi-v7a 与双架构通用包，应用内更新按设备架构自动匹配。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
-  "publishedAt": "2026-11-29T14:11:09.964Z"
+  "notes": "红果 Android 0.12.99\n\n- TV WebView 版开放 21 个内置影视来源：进入「关于 → 影视来源 → 显示影视来源」开启开关（默认关闭）后，左侧导航栏将显示「影视来源」入口。\n- 全面适配电视遥控器与大屏：未选源前以 4 列网格平铺 21 源，选源后折叠为顶部横滑栏；支持方向键上下左右与左侧导航衔接、返回键逐层关闭分集详情与来源管理，并保留 0.12.98 的 32 位电视 SDK 取源修复。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
+  "publishedAt": "2026-11-29T14:34:38.247Z"
 }
