@@ -66,8 +66,7 @@ export function main(args = process.argv.slice(2)) {
   };
   const primary = inspect(apk);
   // Multi-ABI manifests: --apk-arm64 (or --apk when ending in -arm64-v8a.apk) supplies arm64-v8a
-  // and --apk-armeabi supplies armeabi-v7a. For phone/tv the armeabi-v7a APK has no native .so
-  // libraries (pure DEX), so it also serves x86_64/x86 devices without INSTALL_FAILED_NO_MATCHING_ABIS.
+  // and --apk-armeabi supplies armeabi-v7a; both share one package identity and certificate.
   let abis = null;
   if (opts['--apk-armeabi']) {
     const arm64 = opts['--apk-arm64'] ? inspect(path.resolve(opts['--apk-arm64'])) : primary;
@@ -80,11 +79,10 @@ export function main(args = process.argv.slice(2)) {
     createUpdateManifest({ device: opts['--device'], badging: arm64.badging, signature: arm64.signature, bytes: arm64.bytes, sha256: arm64.sha256, filename: arm64.filename });
     createUpdateManifest({ device: opts['--device'], badging: secondary.badging, signature: secondary.signature, bytes: secondary.bytes, sha256: secondary.sha256, filename: secondary.filename });
     const urlOf = name => `https://github.com/${REPO}/releases/download/v${/versionName='([^']+)'/.exec(primary.badging)?.[1]}/${name}`;
-    const arm64Entry = { apkUrl: urlOf(arm64.filename), size: arm64.bytes, sha256: arm64.sha256 };
-    const armeabiEntry = { apkUrl: urlOf(secondary.filename), size: secondary.bytes, sha256: secondary.sha256 };
-    abis = opts['--device'] === 'tvnative'
-      ? { 'arm64-v8a': arm64Entry, 'armeabi-v7a': armeabiEntry }
-      : { 'arm64-v8a': arm64Entry, 'armeabi-v7a': armeabiEntry, 'x86_64': armeabiEntry, 'x86': armeabiEntry };
+    abis = {
+      'arm64-v8a': { apkUrl: urlOf(arm64.filename), size: arm64.bytes, sha256: arm64.sha256 },
+      'armeabi-v7a': { apkUrl: urlOf(secondary.filename), size: secondary.bytes, sha256: secondary.sha256 },
+    };
   }
   const manifest = createUpdateManifest({ device: opts['--device'], badging: primary.badging, signature: primary.signature, bytes: primary.bytes,
     sha256: primary.sha256, filename: primary.filename,

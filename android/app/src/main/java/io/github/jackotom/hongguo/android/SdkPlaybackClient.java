@@ -90,14 +90,14 @@ final class SdkPlaybackClient {
                 byte[][] assets = SdkAssets.ensure(directory, Engine::range, System.nanoTime() + TimeUnit.SECONDS.toNanos(90));
                 SdkMaterials decoded = SdkMaterials.decode(assets[0], assets[1]);
                 // Android 11+ runs memfd for executable app memory; older releases only have ashmem.
-                int status = SdkDigestBridge.nativeLoad(assets[0], android.os.Build.VERSION.SDK_INT >= 30 ? 1 : 0);
-                String detail = SdkDigestBridge.nativeDetail();
-                if (status != 0) { unavailable = "native load " + status + (detail.isEmpty() ? "" : ": " + detail); return; }
+                int status = SdkDigestBridge.load(assets[0], android.os.Build.VERSION.SDK_INT >= 30 ? 1 : 0);
+                String detail = SdkDigestBridge.detail();
+                if (status != 0) { unavailable = "native load " + status + (detail.isEmpty() ? "" : ": " + detail); trace("unavailable: " + unavailable); return; }
                 materials = decoded;
                 Map<String, String>[] saved = savedIdentity();
                 if (saved != null) { registration = saved[0]; cookies = saved[1]; }
                 prepared = true;
-                trace("ready did=" + (registration == null ? "-" : registration.get("device_id")));
+                trace("ready did=" + (registration == null ? "-" : registration.get("device_id")) + (SdkDigestBridge.childProcess() ? " adapter=child" : ""));
             } catch (Exception failure) {
                 trace("prepare failed: " + failure);
                 // A download that ran out of time keeps its progress and is worth another try as soon as

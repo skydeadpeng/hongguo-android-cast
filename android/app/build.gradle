@@ -27,8 +27,8 @@ android {
         // it must stay a plain number here rather than moving fully to flavors.
         minSdk 23
         targetSdk 35
-        versionCode 120
-        versionName '0.12.97'
+        versionCode 121
+        versionName '0.12.98'
         testInstrumentationRunner 'io.github.jackotom.hongguo.android.ProductionPlaybackInstrumentation'
     }
     flavorDimensions 'device'
@@ -54,6 +54,9 @@ android {
     // prebuilt libraries the other ABIs depend on (libVLC in the 32-bit tvNative APK).
     ndkVersion '28.2.13676358'
     externalNativeBuild { cmake { path file('src/main/cpp/CMakeLists.txt'); version '3.22.1' } }
+    // libhongguo_sdkx.so is a static arm64 executable (see buildSdkExec below), already stripped;
+    // keep the per-ABI strip step away from it.
+    packaging { jniLibs { keepDebugSymbols += '**/libhongguo_sdkx.so' } }
     // Per-ABI APKs: libVLC ships ~60MB of native libraries per architecture, so the software
     // decoder line ships one APK per ABI and the updater picks by the device's supported ABIs.
     splits {
@@ -114,6 +117,39 @@ dependencies { implementation 'org.mozilla:rhino:1.8.1' }
 // SourceRuntimeSupport.htmlTree feeds parsed HTML to the parseHtml host function;
 // the reviewed modules consume it as JSON, never as a live DOM.
 dependencies { implementation 'org.jsoup:jsoup:1.23.2' }
+
+// 32-bit phone/TV systems on a 64-bit kernel (common on TVs: armv8l) cannot map the AArch64 SDK
+// image in-process. They run the same digest adapter as a static arm64 child process instead. It is
+// shipped as lib/armeabi-v7a/libhongguo_sdkx.so so the installer extracts it into nativeLibraryDir,
+// the only app location an untrusted app may execute from. This also gives the universal APK a
+// 32-bit library directory, so 32-bit devices accept it. tvNative is left as it was.
+def sdkExecOut = layout.buildDirectory.dir('generated/sdkExecJniLibs')
+def sdkExecCpp = file('src/main/cpp')
+def buildSdkExec = tasks.register('buildSdkExec', Exec) {
+    inputs.files(['sdk_exec.c', 'sdk_digest.c', 'sdk_digest.h', 'sdk_tramp.S'].collect { new File(sdkExecCpp, it) })
+    def output = sdkExecOut.map { it.file('armeabi-v7a/libhongguo_sdkx.so') }
+    outputs.file(output)
+    workingDir sdkExecCpp
+    doFirst {
+        def ndk = android.ndkDirectory
+        def host = ['darwin-x86_64', 'linux-x86_64', 'windows-x86_64'].find { new File(ndk, "toolchains/llvm/prebuilt/$it/bin").isDirectory() }
+        if (host == null) throw new GradleException('NDK LLVM toolchain not found for buildSdkExec')
+        def clang = new File(ndk, "toolchains/llvm/prebuilt/$host/bin/clang" + (host.startsWith('windows') ? '.exe' : ''))
+        def target = output.get().asFile
+        target.parentFile.mkdirs()
+        commandLine clang.absolutePath, '--target=aarch64-linux-android26', '-static', '-O2', '-Wall', '-Wextra',
+            '-fno-stack-protector', '-mbranch-protection=none', '-s', '-o', target.absolutePath,
+            'sdk_exec.c', 'sdk_digest.c', 'sdk_tramp.S'
+    }
+}
+android.sourceSets.phone.jniLibs.srcDir(sdkExecOut)
+android.sourceSets.tv.jniLibs.srcDir(sdkExecOut)
+tasks.configureEach { task -> if (task.name ==~ /merge(Phone|Tv)(Debug|Release)JniLibFolders/) task.dependsOn(buildSdkExec) }
+// Executables must be extracted at install time to be runnable; scoped to the phone/TV WebView lines.
+androidComponents {
+    onVariants(selector().withFlavor(new kotlin.Pair('device', 'phone'))) { it.packaging.jniLibs.useLegacyPackaging.set(true) }
+    onVariants(selector().withFlavor(new kotlin.Pair('device', 'tv'))) { it.packaging.jniLibs.useLegacyPackaging.set(true) }
+}
 
 // Reviewed source modules are verified and transformed into generated assets by
 // scripts/build-android-source-modules.cjs before every build.

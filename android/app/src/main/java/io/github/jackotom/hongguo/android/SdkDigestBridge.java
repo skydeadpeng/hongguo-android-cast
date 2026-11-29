@@ -1,25 +1,59 @@
 package io.github.jackotom.hongguo.android;
 
-/** Entry to libhongguo_sdk.so. Loaded lazily and only on arm64: a device without the library simply
- *  has no SDK route and playback keeps using the signed-request ladder. */
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+/** Entry to the digest adapter. On arm64 it is libhongguo_sdk.so in this process. A 32-bit process on a
+ *  64-bit kernel (many TVs: armv8l) cannot map the AArch64 SDK image, so it runs the same adapter as the
+ *  static arm64 program libhongguo_sdkx.so in a child process. Anything else simply has no SDK route
+ *  and playback keeps using the signed-request ladder. */
 final class SdkDigestBridge {
-    private static volatile int state; // 0 unknown, 1 available, -1 unavailable
+    private static volatile int state; // 0 unknown, 1 in-process library, 2 child process, -1 unavailable
+    private static volatile String libraryDirectory;
 
     private SdkDigestBridge() { }
 
-    /** True once this process is known to run arm64 code with the adapter library present. */
+    /** The app's nativeLibraryDir, where the installer extracts the child-process adapter. */
+    static void libraryDirectory(String directory) { libraryDirectory = directory; }
+
+    /** True once this process can reach a digest adapter. */
     static synchronized boolean supported() {
         if (state == 0) {
+            boolean loaded = false;
             try {
-                boolean arm64 = false;
-                for (String abi : android.os.Build.SUPPORTED_ABIS) if ("arm64-v8a".equals(abi)) arm64 = true;
-                if (arm64) { System.loadLibrary("hongguo_sdk"); state = 1; } else state = -1;
-            } catch (Throwable unavailable) { state = -1; }
+                for (String abi : android.os.Build.SUPPORTED_ABIS) {
+                    if ("arm64-v8a".equals(abi)) {
+                        try { System.loadLibrary("hongguo_sdk"); state = 1; loaded = true; }
+                        catch (Throwable ignored) { }
+                        break;
+                    }
+                }
+            } catch (Throwable ignored) { }
+            if (!loaded) {
+                try { state = Host.usable(libraryDirectory) ? 2 : -1; }
+                catch (Throwable unavailable) { state = -1; }
+            }
+            trace("bridge state=" + state + " arch=" + System.getProperty("os.arch") + " libDir=" + libraryDirectory);
         }
-        return state == 1;
+        return state > 0;
     }
 
+    private static void trace(String message) {
+        try { android.util.Log.i("HongguoSDK", message); } catch (Throwable ignored) { }
+    }
+
+    /** True when the adapter runs in a child process (a 32-bit app on a 64-bit kernel). */
+    static boolean childProcess() { return state == 2; }
+
     /** Maps the verified image; `carrier` is 1 for a memfd (Android 11+) and 0 for ashmem. */
+    static int load(byte[] image, int carrier) { return state == 2 ? Host.load(image, carrier) : nativeLoad(image, carrier); }
+    static String detail() { return state == 2 ? Host.detail() : nativeDetail(); }
+
     static native int nativeLoad(byte[] image, int carrier);
     static native int nativeDigest(byte[] payload, int selector, int seconds, byte[] out);
     static native int nativeReady();
@@ -32,8 +66,10 @@ final class SdkDigestBridge {
     }
 
     static final Native NATIVE = new Native() {
-        @Override public int digest(byte[] payload, int selector, int seconds, byte[] out) { return nativeDigest(payload, selector, seconds, out); }
-        @Override public String detail() { return nativeDetail(); }
+        @Override public int digest(byte[] payload, int selector, int seconds, byte[] out) {
+            return state == 2 ? Host.digest(payload, selector, seconds, out) : nativeDigest(payload, selector, seconds, out);
+        }
+        @Override public String detail() { return SdkDigestBridge.detail(); }
     };
 
     /** The image faulted or overran its call. It is not offered another chance in this process. */
@@ -52,5 +88,119 @@ final class SdkDigestBridge {
             if (status != 0) throw new java.io.IOException(detail);
             return java.util.Arrays.copyOf(out, 16);
         };
+    }
+
+    /** One long-lived child running libhongguo_sdkx.so. Calls are serialised; a call that does not answer
+     *  in time kills the child, and a dead child reports "not usable" (5), which switches the SDK route
+     *  off for the process exactly like a hung in-process call. */
+    static final class Host {
+        static final String NAME = "libhongguo_sdkx.so";
+        private static final int IMAGE_SIZE = 4501136, PAYLOAD_SIZE = 52, DIGEST_SIZE = 20;
+        private static final long START_MILLIS = 5000, LOAD_MILLIS = 20000, CALL_MILLIS = 8000;
+        private static Process process;
+        private static DataInputStream input;
+        private static OutputStream output;
+        private static String lastDetail = "";
+        private static boolean dead;
+
+        private Host() { }
+
+        /** The executable is present and the kernel can run arm64 code. Nothing is started here. */
+        static boolean usable(String directory) {
+            if (directory == null) return false;
+            String machine = String.valueOf(System.getProperty("os.arch")).toLowerCase(java.util.Locale.ROOT);
+            if (!machine.startsWith("armv8") && !machine.startsWith("aarch64") && !machine.startsWith("arm64")) return false;
+            File program = new File(directory, NAME);
+            return program.isFile() && program.canExecute();
+        }
+
+        static synchronized int load(byte[] image, int carrier) {
+            if (image == null || image.length != IMAGE_SIZE) return 1;
+            try {
+                if (!started()) return 4;
+                byte[] head = new byte[5];
+                head[0] = 'L';
+                le(head, 1, carrier);
+                return exchange(LOAD_MILLIS, false, null, head, image);
+            } catch (IOException failure) { return fail("子进程摘要加载失败: " + failure.getMessage()); }
+        }
+
+        static synchronized int digest(byte[] payload, int selector, int seconds, byte[] out) {
+            if (payload == null || payload.length != PAYLOAD_SIZE || out == null || out.length != DIGEST_SIZE) return 1;
+            if (dead || process == null) return 5;
+            try {
+                byte[] request = new byte[1 + PAYLOAD_SIZE + 8];
+                request[0] = 'D';
+                System.arraycopy(payload, 0, request, 1, PAYLOAD_SIZE);
+                le(request, 1 + PAYLOAD_SIZE, selector);
+                le(request, 1 + PAYLOAD_SIZE + 4, seconds);
+                return exchange(CALL_MILLIS, true, out, request);
+            } catch (IOException failure) { return fail("子进程摘要调用失败: " + failure.getMessage()); }
+        }
+
+        static synchronized String detail() { return lastDetail; }
+
+        private static boolean started() throws IOException {
+            if (dead) return false;
+            if (process != null) return true;
+            File program = new File(libraryDirectory, NAME);
+            Process child = new ProcessBuilder(program.getAbsolutePath()).start();
+            process = child;
+            input = new DataInputStream(new BufferedInputStream(child.getInputStream()));
+            output = new BufferedOutputStream(child.getOutputStream());
+            Thread watchdog = watch(START_MILLIS);
+            try {
+                byte[] magic = new byte[4];
+                input.readFully(magic);
+                if (magic[0] != 'H' || magic[1] != 'G' || magic[2] != 'S' || magic[3] != 'X') throw new IOException("握手无效");
+            } finally { watchdog.interrupt(); }
+            return true;
+        }
+
+        private static int exchange(long millis, boolean withDigest, byte[] out, byte[]... parts) throws IOException {
+            Thread watchdog = watch(millis);
+            try {
+                for (byte[] part : parts) output.write(part);
+                output.flush();
+                byte[] status = new byte[4];
+                input.readFully(status);
+                if (withDigest) input.readFully(out);
+                int length = (input.readUnsignedByte()) | (input.readUnsignedByte() << 8);
+                if (length > 1024) throw new IOException("说明过长");
+                byte[] text = new byte[length];
+                input.readFully(text);
+                lastDetail = new String(text, StandardCharsets.UTF_8);
+                return (status[0] & 0xff) | (status[1] & 0xff) << 8 | (status[2] & 0xff) << 16 | (status[3] & 0xff) << 24;
+            } finally { watchdog.interrupt(); }
+        }
+
+        /** Kills the child if the current call does not finish in time; the blocked read then fails. */
+        private static Thread watch(long millis) {
+            final Process child = process;
+            Thread watchdog = new Thread(() -> {
+                try { Thread.sleep(millis); }
+                catch (InterruptedException finished) { return; }
+                if (child != null) child.destroy();
+            }, "hongguo-sdkx-watchdog");
+            watchdog.setDaemon(true);
+            watchdog.start();
+            return watchdog;
+        }
+
+        private static int fail(String detail) {
+            lastDetail = detail;
+            dead = true;
+            Process child = process;
+            process = null;
+            if (child != null) child.destroy();
+            return 5;
+        }
+
+        private static void le(byte[] target, int at, int value) {
+            target[at] = (byte) value;
+            target[at + 1] = (byte) (value >>> 8);
+            target[at + 2] = (byte) (value >>> 16);
+            target[at + 3] = (byte) (value >>> 24);
+        }
     }
 }

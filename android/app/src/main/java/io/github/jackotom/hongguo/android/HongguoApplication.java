@@ -17,7 +17,9 @@ public final class HongguoApplication extends Application {
         // complete numeric list comes from the signed App detail on the same registered identity.
         SiteCatalog.completer(AppEpisodeList::load);
         // The SDK playback route verifies and caches its inputs off the start thread; on any device
-        // that cannot run it this is a no-op and playback keeps the signed-request ladder.
+        // that cannot run it this is a no-op and playback keeps the signed-request ladder. A 32-bit
+        // process reaches the arm64 adapter through the executable extracted into nativeLibraryDir.
+        SdkDigestBridge.libraryDirectory(getApplicationInfo().nativeLibraryDir);
         SdkPlaybackClient.install(new java.io.File(getFilesDir(), "sdk-playback"));
         // Cast services and background downloads must resolve App episodes in pure Java without
         // routing through MainActivity's WebView, which Android pauses when switching apps.
