@@ -13,10 +13,14 @@
   <a href="LICENSE"><img alt="GPL-3.0 许可证" src="https://img.shields.io/badge/license-GPL--3.0-555555?style=flat-square"></a>
 </p>
 
-[下载安装](#下载与安装) · [内置影视来源（21 源）](#内置影视来源手机--tv-webview-21-源) · [近期更新](#近期更新01291--01299) · [Android 详细说明](ANDROID.md) · [应用内更新](docs/ANDROID-UPDATES.md) · [客户端总览](docs/CLIENTS.md) · [上游项目](https://github.com/jackotom/hongguo-drama)
+[下载安装](#下载与安装) · [内置影视来源（21 源）](#内置影视来源手机--tv-webview-21-源) · [近期更新](#近期更新01291--0130) · [Android 详细说明](ANDROID.md) · [应用内更新](docs/ANDROID-UPDATES.md) · [客户端总览](docs/CLIENTS.md) · [上游项目](https://github.com/jackotom/hongguo-drama)
 
-## 近期更新（0.12.91 ～ 0.12.99）
+## 近期更新（0.12.91 ～ 0.13.0）
 
+- **0.13.0（2026-11-30）—— 32 位 SDK 子进程自愈、播放器手势与画面比例、21 源聚合搜索与续播**（[发行记录](docs/android-release-2026-11-30-0.13.0.md)）
+  - 32 位电视 / 盒子低内存回收空闲 SDK 子进程后自动校验本地镜像并重启恢复（最多 2 次）；应用内更新器持久化最近最快可用线路并缩短代理超时。
+  - 手机播放器新增手势操控（长按临时 2× 倍速松手复原、双击暂停/继续、横滑拖进度、左滑亮度、右滑音量、中区上下滑切集），手机与 TV 均新增「适应 ↔ 铺满」等比居中铺满切换。
+  - 21 个影视来源新增 4 路并发「全源聚合搜索」、按来源筛选、独立本机「继续观看（外部来源）」续播记录（与红果云同步隔离）与记住上次来源快捷入口。
 - **0.12.99（2026-11-29）—— TV WebView 开放 21 个影视来源与大屏遥控器适配**（[发行记录](docs/android-release-2026-11-29-0.12.99.md)）
   - TV WebView 版开放「关于 → 影视来源 → 显示影视来源」开关（默认关闭），开启后左侧导航新增「影视来源」，未选源前以 4 列大屏网格平铺 21 源，选源后折叠为顶部横滑栏并全面适配遥控器方向键与返回键逐层回退。
 - **0.12.98（2026-11-29）—— 32 位电视 / 手机接入 SDK 取源路线**（[发行记录](docs/android-release-2026-11-29-0.12.98.md)）
@@ -95,12 +99,12 @@
 
 ## 下载与安装
 
-当前发行（2026-11-29）：手机 / TV WebView **0.12.99**，原生 TV **0.1.42**。按设备下载一个 APK 安装即可；手机／TV WebView 要求 Android 8.0+，原生 TV 支持 Android 6.0+。手机与 TV WebView 均含四大热播榜与题材筛选、21 个可选影视来源、32 位 64 位内核子进程 SDK 取源；手机版另含紧凑美化播放器与点击即隐、锁屏通知栏切集与切其他 App 后台自动下一集修复，包体约 2.6～2.8 MB。
+当前发行（2026-11-30）：手机 / TV WebView **0.13.0**，原生 TV **0.1.42**。按设备下载一个 APK 安装即可；手机／TV WebView 要求 Android 8.0+，原生 TV 支持 Android 6.0+。手机与 TV WebView 均含四大热播榜与题材筛选、21 个可选影视来源（含全源并发搜索与独立续播）、32 位子进程 SDK 自愈、更新最速线路记忆与画面比例切换；手机版另含手势操控、紧凑美化播放器与点击即隐、锁屏通知栏切集与切其他 App 后台自动下一集修复，包体约 2.7～2.9 MB。
 
 | 客户端 | 版本 | 下载 | 说明 |
 |---|---|---|---|
-| Android 手机 / 平板 | 0.12.99 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.99/Hongguo-0.12.99-phone-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.99/Hongguo-0.12.99-phone-release-compatible-armeabi-v7a.apk) | 触屏操作、四大热播榜/题材筛选、紧凑美化播放器与点击即隐、DLNA/浏览器投屏（含后台切集与连播）、21 个可选影视来源、扫码/手机号登录云同步 |
-| Android TV / 盒子（WebView） | 0.12.99 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.99/Hongguo-0.12.99-tv-release-compatible-arm64-v8a.apk) · [32 位电视](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.99/Hongguo-0.12.99-tv-release-compatible-armeabi-v7a.apk) | 遥控器友好的 WebView 界面（含热播榜、题材筛选与 21 个可选影视来源），原生解码播放；32 位电视芯片支持 64 位内核子进程 SDK 取源（应用内更新自动匹配） |
+| Android 手机 / 平板 | 0.13.0 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.0/Hongguo-0.13.0-phone-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.0/Hongguo-0.13.0-phone-release-compatible-armeabi-v7a.apk) | 触屏手势操控、画面比例切换、四大热播榜/题材筛选、紧凑美化播放器与点击即隐、DLNA/浏览器投屏（含后台切集与连播）、21 源聚合搜索与独立续播、扫码/手机号登录云同步 |
+| Android TV / 盒子（WebView） | 0.13.0 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.0/Hongguo-0.13.0-tv-release-compatible-arm64-v8a.apk) · [32 位电视](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.0/Hongguo-0.13.0-tv-release-compatible-armeabi-v7a.apk) | 遥控器友好的 WebView 界面（含热播榜、题材筛选、21 源聚合搜索与续播、画面比例切换），原生解码播放；32 位电视子进程 SDK 取源与低内存自愈（应用内更新自动匹配架构） |
 | Android 原生 TV | 0.1.42 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-armeabi-v7a.apk) | 不依赖系统 WebView 的全原生电视界面，支持 Android 6.0+，解码方式可设（含内置软解） |
 
 [查看全部版本](https://github.com/skydeadpeng/hongguo-android-cast/releases) · [版本记录与验证情况](ANDROID.md)

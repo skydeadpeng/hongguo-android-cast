@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 122,
-  "versionName": "0.12.99",
+  "versionCode": 123,
+  "versionName": "0.13.0",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.99/Hongguo-0.12.99-phone-release-compatible.apk",
-  "size": 2958526,
-  "sha256": "790f12852dab4c7220e7a247f3475180a51970459ad46757d4342fe727df4229",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.0/Hongguo-0.13.0-phone-release-compatible.apk",
+  "size": 2969874,
+  "sha256": "6442ca95b30a1a92121fbb49f682fd39cab4dff1a5a98f95ce2ce8b94503a30a",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.99/Hongguo-0.12.99-phone-release-compatible-arm64-v8a.apk",
-      "size": 2762534,
-      "sha256": "ddc95617b31013f0649fea31d28d16d3282fac6de9362c6444b81f4a7f5b1c81"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.0/Hongguo-0.13.0-phone-release-compatible-arm64-v8a.apk",
+      "size": 2773878,
+      "sha256": "38301feef3ca1da7bffc44cf8a391a6b9d1a9e65bcd178ead569e687bf24d5fb"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.99/Hongguo-0.12.99-phone-release-compatible-armeabi-v7a.apk",
-      "size": 2949601,
-      "sha256": "e51137efcfdcc2bd4be3f0f4c57001d0c8ef4bb99e2a8464385dc0b6ce10f272"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.0/Hongguo-0.13.0-phone-release-compatible-armeabi-v7a.apk",
+      "size": 2960949,
+      "sha256": "627b08ef3dc36121ead2940c662c23c3bc4c4865dd9121b5430fbd77dde7af6d"
     }
   },
-  "notes": "红果 Android 0.12.99\n\n- TV WebView 版开放 21 个内置影视来源并适配大屏遥控器；手机版同步优化来源管理开关焦点保持与返回键逐层回退体验。\n- 继承 0.12.98 的 32 位设备 SDK 子进程取源能力，提供 arm64-v8a、armeabi-v7a 与双架构通用包。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
-  "publishedAt": "2026-11-29T14:34:38.985Z"
+  "notes": "红果 Android 0.13.0\n\n- 手机播放器新增手势操控（长按临时 2× 倍速松手复原、双击暂停/继续、横滑拖进度、左滑调亮度、右滑调音量、中区上下滑切集）与顶部栏「适应 ↔ 铺满」画面比例切换。\n- 21 个影视来源新增顶部 4 路并发「全源聚合搜索」（流式出结果、按源筛选、返回保留结果）、独立本机「继续观看（外部来源）」续播记录与记住上次来源快捷入口。\n- 32 位设备 SDK 摘要子进程支持低内存回收后自动重启恢复；应用内更新器记忆最近最快可用线路并缩短代理切换超时。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
+  "publishedAt": "2026-11-29T16:36:13.535Z"
 }
