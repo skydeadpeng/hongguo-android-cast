@@ -3,12 +3,12 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 118,
-  "versionName": "0.12.95",
+  "versionCode": 119,
+  "versionName": "0.12.96",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.95/Hongguo-0.12.95-tv-release-compatible.apk",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.96/Hongguo-0.12.96-tv-release-compatible.apk",
   "size": 2773110,
-  "sha256": "d4c4d49f908d8f74cce5b9622dee812807961bf900a0f9549314079fbf1bb479",
-  "notes": "红果 Android 0.12.95\n\n- 修复手机切到其他 App 后投屏无法自动下一集：投屏后台取源改为纯 Java 链路，不再依赖已退到后台的 WebView，第 4 集及之后也能持续预取与切换。\n- 优化 DLNA 后台片尾判定：兼容切后台后系统延迟轮询以及电视播完立即清零进度与地址的情况；同步改用系统运行时间钟避免休眠漂移。\n- 投屏前台服务升级为 connectedDevice|mediaPlayback，后台切集改用通知更新避免重复启动校验。\n- 「投屏中」菜单与「投屏诊断」新增「后台保活：关闭省电限制」一键入口，方便国产系统放行后台运行。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
-  "publishedAt": "2026-11-29T11:07:17.000Z"
+  "sha256": "8f34fd93e05d664289c7700aeff9fb420036fae977cff90d8e6c5815cf7939d4",
+  "notes": "红果 Android 0.12.96\n\n- 手机播放器点击画面立即隐藏/唤出控制栏，底部控制栏与按钮全面紧凑美化（TV 端界面与遥控器操作保持不变，版本号同步提升）。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
+  "publishedAt": "2026-11-29T12:38:00.000Z"
 }

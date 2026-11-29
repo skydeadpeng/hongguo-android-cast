@@ -13,10 +13,14 @@
   <a href="LICENSE"><img alt="GPL-3.0 许可证" src="https://img.shields.io/badge/license-GPL--3.0-555555?style=flat-square"></a>
 </p>
 
-[下载安装](#下载与安装) · [内置影视来源（21 源）](#内置影视来源手机版-21-源) · [近期更新](#近期更新01291--01295) · [Android 详细说明](ANDROID.md) · [应用内更新](docs/ANDROID-UPDATES.md) · [客户端总览](docs/CLIENTS.md) · [上游项目](https://github.com/jackotom/hongguo-drama)
+[下载安装](#下载与安装) · [内置影视来源（21 源）](#内置影视来源手机版-21-源) · [近期更新](#近期更新01291--01296) · [Android 详细说明](ANDROID.md) · [应用内更新](docs/ANDROID-UPDATES.md) · [客户端总览](docs/CLIENTS.md) · [上游项目](https://github.com/jackotom/hongguo-drama)
 
-## 近期更新（0.12.91 ～ 0.12.95）
+## 近期更新（0.12.91 ～ 0.12.96）
 
+- **0.12.96（2026-11-29）—— 手机播放器控制栏紧凑美化与点击即隐**（[发行记录](docs/android-release-2026-11-29-0.12.96.md)）
+  - 播放中轻点视频画面（含横屏/宽屏周围黑边）**立即隐藏**控制栏，不必等待 4 秒自动消失；隐藏时轻点立刻唤出且防误触按钮。
+  - 顶部与底部改为柔和渐变蒙层，底部占屏高度由约 35% 缩减至约 13%；进度条与时间合并单行；按钮改为紧凑圆角深色玻璃胶囊，主控「暂停/播放」以主题红高亮。
+  - 常规竖屏与横屏下，主操作（`上一集 / 暂停 / 下一集 / 选集 / 连播 / 投屏`）合并为 1 排，次级项（`清晰度 / 倍速 / 弹幕`）合并为 1 排细标签；窄屏与大字体仍自动折行滚动。
 - **0.12.95（2026-11-29）—— 手机切其他 App 投屏自动下一集修复**（[发行记录](docs/android-release-2026-11-29-0.12.95.md)）
   - 投屏后台取源改为纯 Java 链路，不再依赖已暂停的 WebView，切到微信/抖音等其他 App 后第 4 集及之后也能持续预取与切换。
   - 优化 DLNA 后台片尾判定：兼容切后台后的定时合并延迟以及电视播完立即清零进度与地址的情况；同步改用 `SystemClock.elapsedRealtime()` 避免休眠漂移。
@@ -82,12 +86,12 @@
 
 ## 下载与安装
 
-当前发行（2026-11-29）：手机 / TV WebView **0.12.95**，原生 TV **0.1.42**。按设备下载一个 APK 安装即可；手机／TV WebView 要求 Android 8.0+，原生 TV 支持 Android 6.0+。手机版含 21 个可选影视来源、锁屏通知栏切集与切其他 App 后台自动下一集修复，通用包约 2.6 MB。
+当前发行（2026-11-29）：手机 / TV WebView **0.12.96**，原生 TV **0.1.42**。按设备下载一个 APK 安装即可；手机／TV WebView 要求 Android 8.0+，原生 TV 支持 Android 6.0+。手机版含紧凑美化播放器与点击即隐、21 个可选影视来源、锁屏通知栏切集与切其他 App 后台自动下一集修复，通用包约 2.6 MB。
 
 | 客户端 | 版本 | 下载 | 说明 |
 |---|---|---|---|
-| Android 手机 / 平板 | 0.12.95 | [下载 APK](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.95/Hongguo-0.12.95-phone-release-compatible.apk) | 触屏操作、本机播放、DLNA/浏览器投屏（含后台切集与连播）、21 个可选影视来源、扫码/手机号登录云同步 |
-| Android TV / 盒子（WebView） | 0.12.95 | [下载 APK](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.95/Hongguo-0.12.95-tv-release-compatible.apk) | 遥控器友好的 WebView 界面，原生解码播放 |
+| Android 手机 / 平板 | 0.12.96 | [下载 APK](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.96/Hongguo-0.12.96-phone-release-compatible.apk) | 触屏操作、紧凑美化播放器与点击即隐、DLNA/浏览器投屏（含后台切集与连播）、21 个可选影视来源、扫码/手机号登录云同步 |
+| Android TV / 盒子（WebView） | 0.12.96 | [下载 APK](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.96/Hongguo-0.12.96-tv-release-compatible.apk) | 遥控器友好的 WebView 界面，原生解码播放 |
 | Android 原生 TV | 0.1.42 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-armeabi-v7a.apk) | 不依赖系统 WebView 的全原生电视界面，支持 Android 6.0+，解码方式可设（含内置软解） |
 
 [查看全部版本](https://github.com/skydeadpeng/hongguo-android-cast/releases) · [版本记录与验证情况](ANDROID.md)
