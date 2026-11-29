@@ -14,6 +14,13 @@
   - `SourcePlaybackSessions`：清单 `mediaReferer: "none"` 时不回落 `baseUrl` 作为 Referer。
   - `SourceMediaProxy`：清单分片与 30x `Location` 的 `http://` 自动升级为 `https://`；发送响应前对建连/TLS 握手瞬断最多重试 2 次（共 3 次尝试）；上游对无 `Range` 请求返回 `206` 时规范化为 `200`；`serve()` 在 `finally` 中必关连接（修复 Cloudflare Worker 等 `Transfer-Encoding: chunked` 无 `Content-Length` 响应不发 EOF 导致播放器死等超时的问题，并消除连接泄漏）；HLS 模式下将伪装成 `image/*` 的密钥/分片响应头规范化为 `application/octet-stream`。
   - `SourceModuleRuntime`：来源请求遇到 `SOURCE_NETWORK` 时同地址最多 3 次尝试。
+- **播放器与封面修复（2026-11-29）**：
+  - `PlayerActivity`：手机版播放器顶部控制栏右侧增加「横屏 / 竖屏」切换按钮，切屏不断流并保留进度。
+  - `SourceService.Lane.image`：移除过严的 `imageHosts` 精确白名单（原规则把 18/21 个源的外链图床与带参封面清空为「暂无封面」），改为 `http://` 自动升级 `https://` 并走 `SourcePlaybackSessions.mediaAddress` 公共域名安全校验（兼容 360 资源 `:7788` 等非 443 HTTPS 端口）。
+  - `SourceImageLoader`（在 `MainActivity.shouldInterceptRequest` 拦截非主文档 HTTPS GET）：
+    - `*.doubanio.com`（爱看机器人 / 360）：补 `Referer: https://movie.douban.com/`，解决豆瓣 `418`。
+    - `/upload_01/upload/...`（黄果 AI `pic.qnlycc.cn` / 野果 `pic.vojggi.cn`）：使用站点公开 AES-128-CBC 参数解密为原始图片流。
+    - `/resources/.../*.txt`（笔盒 `8fevd.gkkqay.com`）：对前 4096 字节按 `0x12` 异或还原 `data:image/...;base64,...` 后 Base64 解码。
 - **诊断日志**：仅记录主机名、状态码、异常类与去 URL 消息，不记录路径、查询或签名地址。
 
 ## 静态与单测验证
@@ -66,6 +73,13 @@
 |---|---|---|---|
 | 青空 | `sorani` | 普通 | 目录/详情正常，取源强制要求登录账号 |
 | MissAV | `missav` | 限制级 | 上游 `missav.live` 触发 Cloudflare `403 Just a moment...` 人机验证 |
+
+## 封面图片验收（2026-11-29）
+
+- 修复前：仅 3/21 源有封面（其余 18 源因 `imageHosts` 白名单清空、豆瓣 `418`、非 443 图床端口、AES 加密或 XOR 编码显示「暂无封面」）。
+- 修复后：模拟器 WebView 实测 **21/21 源封面均可正常加载**：
+  - 普通直链图床（16 源）：`guipian`、`hanxiaoquan`、`lzzy`、`bfzy`、`ffzy`、`jszy`、`hnzy`、`modu`、`huangguo-video`、`jinguoduanju`、`huangju`、`dsd`、`heitao`、`hanime1`、`missav`、`sorani` 均已出图（极个别单条上游失效外链如 `pic3.yzzyimg.online`/`img.lzipic.com` 仍会跳过）。
+  - `SourceImageLoader` 拦截处理（5 源）：`zy360`（20/20，含 `:7788` 与豆瓣）、`ikanbot`（21/24 首屏全出，豆瓣 `418` 修复）、`huangguoai`（24/24，AES 解密）、`yeguo`（首屏全出，AES 解密）、`beabox`（19/20，前 4096 字节 XOR `0x12` 解码）。
 
 ## 限制
 

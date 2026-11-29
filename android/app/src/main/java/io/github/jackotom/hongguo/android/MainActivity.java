@@ -155,7 +155,14 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return !local(request.getUrl()); }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
-                if (!local(url)) return url.getScheme() != null && url.getScheme().equals("https") ? null : error(403);
+                if (!local(url)) {
+                    if (url.getScheme() == null || !url.getScheme().equals("https")) return error(403);
+                    if (!request.isForMainFrame() && "GET".equals(request.getMethod()) && SourceImageLoader.handles(url)) {
+                        WebResourceResponse decoded = SourceImageLoader.load(url);
+                        if (decoded != null) return decoded;
+                    }
+                    return null;
+                }
                 if (!request.getMethod().equals("GET")) return error(405);
                 String path = url.getPath();
                 if (path == null || path.equals("/")) path = "/index.html";

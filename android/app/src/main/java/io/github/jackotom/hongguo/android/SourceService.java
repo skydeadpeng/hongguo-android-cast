@@ -474,7 +474,6 @@ final class SourceService {
         final boolean adult, nativePlayback;
         final JSONObject manifest;
         final Set<String> capabilities = new HashSet<>();
-        final Set<String> imageHosts = new HashSet<>();
         final Context context;
         final ThreadPoolExecutor worker;
         final Set<Job> pending = new HashSet<>(); // main thread only
@@ -500,15 +499,6 @@ final class SourceService {
             if (nativePlayback && adult) throw invalidResult();
             JSONArray offered = manifest.optJSONArray("capabilities");
             if (offered != null) for (int i = 0; i < offered.length(); i++) capabilities.add(offered.getString(i));
-            // Covers enter WebView. Only exact, declared hosts and credential-free paths
-            // are eligible here; arbitrary CDN URLs and signed URLs remain native-only.
-            for (String field : Arrays.asList("hosts", "aliases")) {
-                JSONArray values = manifest.optJSONArray(field);
-                if (values != null) for (int i = 0; i < values.length(); i++) {
-                    String host = values.optString(i).toLowerCase(Locale.ROOT);
-                    if (host.matches("[a-z0-9.-]+") && host.indexOf('.') > 0) imageHosts.add(host);
-                }
-            }
             worker = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(4),
                 runnable -> new Thread(runnable, "android-source-" + id));
             worker.allowCoreThreadTimeOut(true);
@@ -732,10 +722,12 @@ final class SourceService {
             }
             if (!(value instanceof String)) return "";
             try {
-                String cover = (String) value;
-                URI uri = SourceModuleRuntime.validateMedia(cover);
-                String host = uri.getHost().toLowerCase(Locale.ROOT);
-                return imageHosts.contains(host) && uri.getRawQuery() == null && uri.getRawFragment() == null ? cover : "";
+                String cover = ((String) value).trim();
+                if (cover.regionMatches(true, 0, "http://", 0, 7)) cover = "https://" + cover.substring(7);
+                // Allow any validated public HTTPS image CDN (including non-443 ports like zy360:7788);
+                // WebView runs cookie-less with referrerPolicy="no-referrer".
+                URI uri = SourcePlaybackSessions.mediaAddress(cover);
+                return uri.getRawFragment() == null ? cover : "";
             } catch (Exception ignored) { return ""; }
         }
         Detail fetchDetail(String key, long deadline) throws Exception {
