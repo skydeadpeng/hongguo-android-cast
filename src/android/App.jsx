@@ -105,17 +105,22 @@ function Poster({ item, onOpen, history, onDelete }) {
   }, [src, failed]);
   const coverError = () => { const twin = webpCover(src); if (twin) setSrc(twin); else setFailed(true); };
   const open = () => onOpen(item, history?.vid);
+  const rank = !history && Number.isSafeInteger(item.rank) && item.rank > 0 ? item.rank : 0;
+  const cornerLabel = item.episodeLabel || (item.releasedToday ? '今日上新' : item.episodeCount ? `${item.episodeCount} 集` : '');
   // 卡片可携带删除入口：外层用可聚焦 div（避免按钮嵌套），删除键独立成按钮并阻断冒泡。
   return <div className="poster" role="button" tabIndex={0} aria-label={`打开${item.title}`}
     onClick={event => { if (event.target.closest('.poster-delete')) return; open(); }}
     onKeyDown={event => { if ((event.key !== 'Enter' && event.key !== ' ') || event.target.closest('.poster-delete')) return; event.preventDefault(); open(); }}>
     <span className="poster-art">
       {src && !failed ? <img ref={imageRef} src={src} alt="" loading="lazy" onError={coverError} /> : <span className="poster-fallback"><Film size={32} /><span>暂无封面</span></span>}
-      {item.episodeLabel || item.episodeCount ? <span className="poster-label">{item.episodeLabel || `${item.episodeCount} 集`}</span> : null}
+      {rank > 0 ? <span className={`poster-rank ${rank <= 3 ? `rank-${rank}` : 'rank-other'}`} aria-label={`第 ${rank} 名`}>{rank}</span> : null}
+      {cornerLabel ? <span className="poster-label">{cornerLabel}</span> : null}
       {onDelete ? <button type="button" className="poster-delete" onClick={event => { event.stopPropagation(); onDelete(item); }} aria-label={`删除${item.title}的观看记录`}>×</button> : null}
     </span>
     <strong>{item.title || '未命名短剧'}</strong>
-    {history ? <span className="poster-caption">看到第 {history.index} 集 · {timeText(history.positionMs)}</span> : item.tags?.length ? <span className="poster-caption">{item.tags.slice(0, 2).join(' / ')}</span> : null}
+    {history ? <span className="poster-caption">看到第 {history.index} 集 · {timeText(history.positionMs)}</span>
+      : item.heat ? <span className="poster-caption"><span className="poster-heat">{item.heat}</span>{item.tags?.length ? ` · ${item.tags[0]}` : ''}</span>
+        : item.tags?.length ? <span className="poster-caption">{item.tags.slice(0, 2).join(' / ')}</span> : null}
     {history?.hint ? <span className="poster-hint">{history.hint}</span> : null}
   </div>;
 }
@@ -123,6 +128,19 @@ function Poster({ item, onOpen, history, onDelete }) {
 function PosterGrid({ items, onOpen, history = false, onDelete }) {
   return <div className="poster-grid">{items.map((item, index) => <Poster key={`${item.seriesId}-${index}`} item={item} onOpen={onOpen} history={history ? item : null} onDelete={onDelete} />)}</div>;
 }
+
+const RANK_BOARDS = [
+  { id: 'hot-drama', label: '综合热播', heading: '综合热播榜' },
+  { id: 'hot-real-drama', label: '真人热播', heading: '真人热播榜' },
+  { id: 'hot-comic-drama', label: '漫剧热播', heading: '漫剧热播榜' },
+  { id: 'hot-ai-drama', label: 'AI热播', heading: 'AI剧热播榜' },
+];
+const DEFAULT_GENRES = [
+  { id: 'short_play', label: '真人剧' },
+  { id: 'comic_series', label: '漫剧' },
+  { id: 'ai_series', label: 'AI剧' },
+];
+const FEED_CACHE_MS = 120_000;
 
 function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry, polishUi }) {
   const [category, setCategory] = useState(CATEGORIES[0]?.id || 'all');
@@ -142,40 +160,98 @@ function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry
     window.addEventListener('androidupdateschanged', changed);
     return () => { alive = false; window.removeEventListener('androidupdateschanged', changed); };
   }, []);
-  // The official app recommendation feed drives the home grid; the web catalog
-  // categories stay as the visible fallback when the feed cannot be reached.
-  const [feed, setFeed] = useState(null);
+  // Official App hot rankings, hot/new categories with dynamic theme filters, and 7-day new releases;
+  // falls back cleanly to the web catalog only when the official feed endpoint is unreachable at startup.
+  const [feed, setFeed] = useState({ busy: true, items: [], tab: 'rank', board: 'hot-drama', sort: 'hot_score', theme: '', newGenre: 'short_play', offset: 0, sessionId: '', hasMore: false, error: '' });
   const [feedError, setFeedError] = useState(false);
+  const [genres, setGenres] = useState(DEFAULT_GENRES);
+  const [themesByGenre, setThemesByGenre] = useState({});
   const feedGen = useRef(0);
-  const loadFeed = (offset, sessionId, append, genre) => {
+  const feedEverLoaded = useRef(false);
+  const feedCache = useRef(new Map());
+
+  const cacheKey = ({ tab, board, sort, theme, newGenre }) =>
+    tab === 'rank' ? `rank:${board}` : tab === 'new' ? `new:${newGenre}` : `cat:${tab}:${sort}:${theme}`;
+
+  const loadFeed = useCallback((query, { append = false, refresh = false } = {}) => {
+    const tab = query.tab || 'rank';
+    const board = query.board || 'hot-drama';
+    const sort = query.sort === 'online_time' ? 'online_time' : 'hot_score';
+    const theme = tab === 'rank' || tab === 'new' ? '' : (query.theme || '');
+    const newGenre = query.newGenre || 'short_play';
+    const key = cacheKey({ tab, board, sort, theme, newGenre });
+    if (!append && !refresh) {
+      const cached = feedCache.current.get(key);
+      if (cached && cached.expires > Date.now()) {
+        feedGen.current++;
+        setFeed({ ...cached.value, busy: false, error: '' });
+        return;
+      }
+    }
     const current = ++feedGen.current;
-    setFeed(previous => append && previous?.items?.length ? { ...previous, busy: true } : { busy: true, items: [], genres: previous?.genres || [] });
-    nativeCall('homeFeed', { offset, sessionId, genre: genre || 'short_play' }).then(result => {
+    const offset = append ? (query.offset || 0) : 0;
+    const sessionId = append ? (query.sessionId || '') : '';
+    const mode = tab === 'rank' ? 'rank' : tab === 'new' ? 'new' : 'category';
+    const genre = tab === 'new' ? newGenre : (tab === 'rank' ? 'short_play' : tab);
+    setFeed(previous => {
+      const keep = append && previous?.items?.length ? previous.items : [];
+      return {
+        ...(previous || {}),
+        busy: true, error: '', tab, board, sort, theme, newGenre,
+        items: keep, offset: append ? (previous?.offset || 0) : 0, sessionId: append ? (previous?.sessionId || '') : '', hasMore: append ? !!previous?.hasMore : false,
+      };
+    });
+    nativeCall('homeFeed', { mode, board, genre, sort, theme, offset, sessionId }).then(result => {
       if (feedGen.current !== current) return;
       const rows = Array.isArray(result?.items) ? result.items : [];
       const items = rows.map(row => ({
         seriesId: String(row?.series_id || ''), title: String(row?.title || ''),
         coverUrl: String(row?.cover || ''), description: String(row?.description || ''),
-        episodeCount: Number(row?.episode_count) || 0, tags: Array.isArray(row?.tags) ? row.tags.slice(0, 4) : [],
+        episodeCount: Number(row?.episode_count) || 0,
+        releasedToday: row?.released_today === true,
+        rank: Number.isSafeInteger(Number(row?.rank)) && Number(row?.rank) > 0 ? Number(row.rank) : 0,
+        heat: typeof row?.heat === 'string' ? row.heat.trim() : '',
+        tags: Array.isArray(row?.tags) ? row.tags.slice(0, 4) : [],
       })).filter(row => /^\d{1,30}$/.test(row.seriesId) && row.title);
-      if (!items.length) throw new Error('红果首页推荐暂无内容');
-      const genres = Array.isArray(result?.genres) && result.genres.length >= 2
-        ? result.genres.map(chip => ({ id: String(chip?.id || ''), label: String(chip?.label || '') })).filter(chip => /^[a-z_]{1,30}$/.test(chip.id) && chip.label)
-        : [];
+      if (!items.length) throw new Error(mode === 'rank' ? '红果热播榜暂无内容' : '当前分类暂无内容');
+      feedEverLoaded.current = true;
+      if (Array.isArray(result?.genres) && result.genres.length >= 2) {
+        const parsedGenres = result.genres.map(chip => ({ id: String(chip?.id || ''), label: String(chip?.label || '') })).filter(chip => /^[a-z_]{1,30}$/.test(chip.id) && chip.label);
+        if (parsedGenres.length >= 2) setGenres(parsedGenres);
+      }
+      if (mode === 'category' && Array.isArray(result?.themes) && result.themes.length) {
+        const parsedThemes = result.themes.map(chip => ({ id: String(chip?.id || ''), label: String(chip?.label || '') })).filter(chip => /^cate_\d{1,8}$/.test(chip.id) && chip.label);
+        if (parsedThemes.length) setThemesByGenre(prev => ({ ...prev, [genre]: parsedThemes }));
+      }
       setFeed(previous => {
         const base = append && previous?.items?.length ? previous.items : [];
         const seen = new Set(base.map(row => row.seriesId));
         const merged = base.concat(items.filter(row => !seen.has(row.seriesId)));
-        return { busy: false, items: merged, offset: Number(result.offset) || 0, sessionId: String(result.sessionId || ''), hasMore: result.hasMore === true, error: '', genres: genres.length ? genres : previous?.genres || [], genre: genre || 'short_play' };
+        const next = {
+          busy: false, error: '', tab, board, sort, theme, newGenre,
+          items: merged, offset: Number(result.offset) || 0, sessionId: String(result.sessionId || ''), hasMore: result.hasMore === true,
+        };
+        feedCache.current.set(key, { value: next, expires: Date.now() + FEED_CACHE_MS });
+        if (feedCache.current.size > 24) feedCache.current.delete(feedCache.current.keys().next().value);
+        return next;
       });
-    }).catch(() => {
+    }).catch(error => {
       if (feedGen.current !== current) return;
-      setFeed(null); setFeedError(true);
+      if (!feedEverLoaded.current) {
+        setFeed(null); setFeedError(true);
+      } else {
+        setFeed(previous => ({ ...(previous || { items: [], tab, board, sort, theme, newGenre }), busy: false, error: discoverErrorText(error) }));
+      }
     });
-  };
-  useEffect(() => { loadFeed(0, '', false, 'short_play'); }, []);
-  const feedChips = feed?.genres?.length ? feed.genres
-    : [{ id: 'short_play', label: '真人剧' }, { id: 'comic_series', label: '漫剧' }, { id: 'ai_series', label: 'AI剧' }];
+  }, []);
+
+  useEffect(() => { loadFeed({ tab: 'rank', board: 'hot-drama' }); }, [loadFeed]);
+
+  const mainTabs = useMemo(() => [
+    { id: 'rank', label: '热播榜' },
+    ...genres,
+    { id: 'new', label: '近7天新剧' },
+  ], [genres]);
   useEffect(() => {
     if (!feedError) return;
     const current = ++generation.current;
@@ -227,27 +303,52 @@ function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry
     .filter(row => (row.positionMs || 0) > 30_000 && !completedEpisode(row))
     .slice(0, 12), [library?.history]);
   const feedMode = feed !== null;
+  const isRankTab = feedMode && feed.tab === 'rank';
+  const isNewTab = feedMode && feed.tab === 'new';
+  const isCategoryTab = feedMode && !isRankTab && !isNewTab;
+  const activeThemes = isCategoryTab ? (themesByGenre[feed.tab] || []) : [];
+  const activeBoardMeta = RANK_BOARDS.find(b => b.id === feed?.board) || RANK_BOARDS[0];
+  const activeGenreMeta = genres.find(g => g.id === feed?.tab);
+  const activeThemeMeta = activeThemes.find(t => t.id === feed?.theme);
+  const sectionHeading = isRankTab ? activeBoardMeta.heading
+    : isNewTab ? '近7天新剧'
+      : activeGenreMeta ? (activeThemeMeta ? `${activeGenreMeta.label} · ${activeThemeMeta.label}` : activeGenreMeta.label) : '热门推荐';
   const searchButton = <button type="button" className="home-search" onClick={onSearch}><Search size={17} /><span>搜索短剧名称</span></button>;
   const sourceShortcuts = onSources ? <div className="android-source-shortcuts">{searchButton}<button ref={sourceEntry} type="button" className="button" onClick={onSources}><Film size={16} />影视来源</button></div> : searchButton;
   return <>
     <h1 className="visually-hidden">发现短剧</h1>
     {update && <button type="button" className="home-update" onClick={onUpdates}><RefreshCw size={16} /><span>新版本 {update.versionName} 已发布 · 查看更新</span></button>}
     {sourceShortcuts}
-    {feedMode && <div className="category-tabs" role="group" aria-label="短剧分类">{feedChips.map(chip => <button key={chip.id} aria-pressed={feed.genre === chip.id} disabled={!!feed.busy} onClick={() => loadFeed(0, '', false, chip.id)}>{chip.label}</button>)}</div>}
+    {feedMode && <div className="category-tabs" role="group" aria-label="发现栏目">{mainTabs.map(chip => <button key={chip.id} type="button" aria-pressed={feed.tab === chip.id} disabled={!!feed.busy && feed.tab === chip.id} onClick={() => loadFeed({ tab: chip.id, board: feed.board, sort: feed.sort, theme: '', newGenre: feed.newGenre })}>{chip.label}</button>)}</div>}
+    {isRankTab && <div className="filter-chips" role="group" aria-label="热播榜单">{RANK_BOARDS.map(item => <button key={item.id} type="button" aria-pressed={feed.board === item.id} onClick={() => loadFeed({ tab: 'rank', board: item.id })}>{item.label}</button>)}</div>}
+    {isNewTab && <div className="filter-chips" role="group" aria-label="新剧分类">{DEFAULT_GENRES.map(item => <button key={item.id} type="button" aria-pressed={feed.newGenre === item.id} onClick={() => loadFeed({ tab: 'new', newGenre: item.id })}>{item.label}</button>)}</div>}
+    {isCategoryTab && !!activeThemes.length && <div className="filter-chips" role="group" aria-label="题材筛选">
+      <button type="button" aria-pressed={!feed.theme} onClick={() => loadFeed({ tab: feed.tab, sort: feed.sort, theme: '' })}>全部</button>
+      {activeThemes.map(item => <button key={item.id} type="button" aria-pressed={feed.theme === item.id} onClick={() => loadFeed({ tab: feed.tab, sort: feed.sort, theme: item.id })}>{item.label}</button>)}
+    </div>}
     {feedError && <div className="category-tabs" role="group" aria-label="短剧分类">{CATEGORIES.map((item) => <button key={item.id} aria-pressed={item.id === category} onClick={() => changeCategory(item.id)}>{item.label}</button>)}</div>}
     {!!continueRows.length && <section className="home-continue" aria-label="继续观看">
       <h2>继续观看</h2>
       <div className="home-continue-row"><PosterGrid items={continueRows} onOpen={onOpen} history /></div>
     </section>}
     {feedMode ? <>
-      <div className="home-section-head"><h2>为你推荐</h2></div>
-      <Status busy={!!feed.busy && !feed.items.length} error={feed.error || ''} preserve={!!feed.items.length} onRetry={() => loadFeed(0, '', false, feed.genre)} empty={!feed.items.length && { title: '暂时没有推荐内容', text: '稍后再来看看，或用搜索找到想看的短剧。' }}>
+      <div className="home-section-head">
+        <h2>{sectionHeading}</h2>
+        <div className="home-head-actions">
+          {isCategoryTab && <div className="sort-toggle" role="group" aria-label="排序方式">
+            <button type="button" aria-pressed={feed.sort === 'hot_score'} onClick={() => loadFeed({ tab: feed.tab, sort: 'hot_score', theme: feed.theme })}>最热</button>
+            <button type="button" aria-pressed={feed.sort === 'online_time'} onClick={() => loadFeed({ tab: feed.tab, sort: 'online_time', theme: feed.theme })}>最新</button>
+          </div>}
+          <button type="button" className="home-next" disabled={!!feed.busy} aria-label="刷新列表" onClick={() => loadFeed(feed, { refresh: true })}><RefreshCw size={14} /><span>刷新</span></button>
+        </div>
+      </div>
+      <Status busy={!!feed.busy && !feed.items.length} error={feed.error || ''} preserve={!!feed.items.length} onRetry={() => loadFeed(feed, { refresh: true })} empty={!feed.items.length && { title: '暂时没有内容', text: '稍后再来看看，或用搜索找到想看的短剧。' }}>
         <PosterGrid items={feed.items} onOpen={onOpen} />
       </Status>
       {!!feed.items.length && <div className="home-more">
         {feed.busy ? <span className="home-more-note">正在加载…</span>
-          : feed.hasMore ? <button type="button" className="button" onClick={() => loadFeed(feed.offset, feed.sessionId, true, feed.genre)}>加载更多推荐</button>
-            : <span className="home-more-note">推荐已经刷到底了 · 点上方分类搜索更多</span>}
+          : feed.hasMore ? <button type="button" className="button" onClick={() => loadFeed(feed, { append: true })}>{isRankTab ? '加载更多榜单' : '加载更多'}</button>
+            : <span className="home-more-note">已经刷到底了 · 试试切换其他榜单或分类</span>}
       </div>}
     </> : <>
       <div className="home-section-head">
@@ -1292,7 +1393,7 @@ function useTvNavigation(isTv) {
     if (!isTv) return;
     // Horizontal grids whose rows must not leak focus sideways. The sidebar
     // stays out: it is a vertical list, and right must leave into content.
-    const GRID_SELECTORS = '.poster-grid,.episode-grid,.category-tabs,.section-tabs';
+    const GRID_SELECTORS = '.poster-grid,.episode-grid,.category-tabs,.filter-chips,.sort-toggle,.section-tabs';
     const keydown = (event) => {
       if (event.defaultPrevented) return;
       if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(event.key)) return;

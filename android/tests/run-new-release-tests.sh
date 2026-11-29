@@ -14,13 +14,13 @@ import java.util.Queue;
 import org.json.JSONObject;
 final class OfficialApiClient implements AutoCloseable {
     static final class HTTPError extends java.io.IOException { final int status,retryAfter; HTTPError(int status,int retry){this.status=status;this.retryAfter=retry;} }
-    interface Cloud { JSONObject call(String path,String method,JSONObject body) throws Exception; }
+    interface Cloud { JSONObject call(String path,String method,JSONObject query,JSONObject body) throws Exception; }
     private final Cloud cloud; final ArrayDeque<Runnable> closes = new ArrayDeque<>();
     OfficialApiClient(Cloud cloud){this.cloud=cloud;}
     static JSONObject newSession(){return new JSONObject();}
     void registerDevice() throws Exception { }
     void deadlineNanos(long value) { }
-    JSONObject cloud(String path,String method,JSONObject query,JSONObject body,boolean gzip) throws Exception { return cloud.call(path,method,body); }
+    JSONObject cloud(String path,String method,JSONObject query,JSONObject body,boolean gzip) throws Exception { return cloud.call(path,method,query,body); }
     public void close() { }
 }
 STUB

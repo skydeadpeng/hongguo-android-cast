@@ -237,9 +237,9 @@ try {
     await reset();await button('发现');await sleep(60);
     const firstTitle=()=>evaluate('document.querySelector(".poster strong").textContent');
     check(await firstTitle()==='MOCK 长剧移动布局','the official feed renders the series rows');
-    check(await evaluate('[...document.querySelectorAll(".category-tabs button")].map(b=>b.textContent).join("|")')==='真人剧|漫剧|AI剧','the official genre chips render');
-    await button('加载更多推荐');await sleep(60);
-    check(await evaluate('document.querySelectorAll(".poster-grid .poster").length')===4,'加载更多 appends the next official batch');
+    check(await evaluate('[...document.querySelectorAll(".category-tabs button")].map(b=>b.textContent).join("|")')==='热播榜|真人剧|漫剧|AI剧|近7天新剧','the official discover tabs render');
+    await button('加载更多榜单');await sleep(60);
+    check(await evaluate('document.querySelectorAll(".poster-grid .poster").length')===4,'加载更多榜单 appends the next official batch');
     await button('漫剧');await sleep(60);
     check(await evaluate('window.__mobileFixture.feedGenres.includes("comic_series")'),'a genre chip reloads the feed with the official id');
     check(await firstTitle()==='MOCK 推荐 5','the genre switch refreshes the grid from the official feed');

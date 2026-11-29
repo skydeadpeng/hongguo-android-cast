@@ -821,3 +821,27 @@
 .about-links .button:hover:not(:disabled){background:var(--border)}
 /* 空态更轻。 */
 .state-panel>svg{opacity:.7}
+
+/* ============ 发现页：热播榜 / 题材筛选 / 最热最新切换 ============ */
+.android-ui-polish .main-content[data-page="discover"] .category-tabs{margin:10px 0 6px;padding:4px 2px 6px}
+.filter-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.filter-chips::-webkit-scrollbar{display:none}
+.filter-chips>button{flex:0 0 auto;min-height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--border);background:var(--inset);color:var(--muted);font-size:12px;font-weight:500;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.filter-chips>button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent);font-weight:700}
+.filter-chips>button:focus-visible,.sort-toggle>button:focus-visible{outline:3px solid var(--ring);outline-offset:1px}
+.home-head-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.sort-toggle{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:999px;background:var(--inset);border:1px solid var(--border)}
+.sort-toggle>button{min-height:28px;padding:0 11px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:12px;font-weight:500;white-space:nowrap}
+.sort-toggle>button[aria-pressed="true"]{background:var(--accent);color:#fff;font-weight:700}
+.home-head-actions .home-next{min-height:34px;padding:0 8px;font-size:12px}
+.poster-rank{position:absolute;top:6px;left:6px;z-index:1;min-width:22px;height:22px;padding:0 6px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;line-height:1;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+.poster-rank.rank-1{background:linear-gradient(135deg,#f8c74b,#d4830b);color:#1f1505}
+.poster-rank.rank-2{background:linear-gradient(135deg,#e1e8f2,#919db0);color:#141920}
+.poster-rank.rank-3{background:linear-gradient(135deg,#e69f65,#ae5d28);color:#fff}
+.poster-rank.rank-other{background:rgba(14,15,18,.78);border:1px solid rgba(255,255,255,.16);color:#f2f3f5}
+.poster-heat{color:var(--accent);font-weight:600}
+.tv-layout .filter-chips{gap:10px;padding:4px 4px 10px}
+.tv-layout .filter-chips>button{min-height:48px;padding:0 18px;border-radius:24px;font-size:16px}
+.tv-layout .sort-toggle>button{min-height:42px;padding:0 16px;font-size:16px}
+.tv-layout .home-head-actions .home-next{min-height:44px;font-size:16px}
+.tv-layout .poster-rank{min-width:28px;height:28px;font-size:15px;border-radius:7px}

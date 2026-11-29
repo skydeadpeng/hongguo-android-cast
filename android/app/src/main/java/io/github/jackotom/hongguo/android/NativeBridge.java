@@ -389,14 +389,18 @@ final class NativeBridge {
             case "searchNewReleases": respond(id, newReleases(params), null); break;
             case "homeFeed": {
                 int offset = params == null ? 0 : Math.max(0, params.optInt("offset", 0));
-                String sessionId = params == null ? "" : LibraryStore.text(params, "sessionId", 128);
+                String sessionId = params == null ? "" : LibraryStore.text(params, "sessionId", NewReleaseCatalog.MAX_SESSION_LEN);
+                String mode = params == null ? "category" : params.optString("mode", "category");
+                String board = params == null ? "hot-drama" : params.optString("board", "hot-drama");
                 String genre = params == null ? "short_play" : params.optString("genre", "short_play");
+                String sort = params == null ? "hot_score" : params.optString("sort", "hot_score");
+                String theme = params == null ? "" : params.optString("theme", "");
                 if (!genre.matches("[a-z_]{1,30}")) genre = "short_play";
                 long deadline = System.nanoTime() + 20_000_000_000L;
                 try (OfficialApiClient client = new OfficialApiClient(OfficialApiClient.newSession())) {
                     client.deadlineNanos(deadline);
                     client.registerDevice();
-                    JSONObject result = NewReleaseCatalog.feed(client, offset, sessionId, genre);
+                    JSONObject result = NewReleaseCatalog.feed(client, mode, board, genre, sort, theme, offset, sessionId);
                     inlineFeedCovers(result.optJSONArray("items"), deadline);
                     respond(id, result, null);
                 }
