@@ -729,7 +729,7 @@ function Downloads({ notify }) {
   </>;
 }
 
-function About({ info, notify, accountFocus, announcementsRef, juguoSettings }) {
+function About({ info, notify, accountFocus, announcementsRef, juguoSettings, sourcesSettings }) {
   const [cache, setCache] = useState({ busy: true });
   const [clearing, setClearing] = useState(false);
   const mounted = useRef(true);
@@ -759,6 +759,14 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings }) 
     <header className="page-heading"><h1>关于红果短剧</h1><p>适配手机触控与电视遥控器。</p></header>
     <AccountPanel isTv={!!info.isTv} focusRequest={accountFocus} />
     <UpdatePanel />
+    {sourcesSettings && <section className="about-section" aria-label="影视来源设置">
+      <h2>影视来源</h2>
+      <div className="playback-setting">
+        <div><strong>显示影视来源</strong><p id="sources-entry-description">第三方影视来源入口，默认关闭。开启后在发现页显示「影视来源」，仅支持在线播放。</p></div>
+        <button className="setting-switch" type="button" role="switch" aria-label="显示影视来源" aria-describedby="sources-entry-description" aria-checked={sourcesSettings.enabled} onClick={() => sourcesSettings.onToggle(!sourcesSettings.enabled)}>{sourcesSettings.enabled ? '开启' : '关闭'}</button>
+      </div>
+      {sourcesSettings.enabled && <div className="about-links"><button type="button" className="button" onClick={sourcesSettings.onOpen}><Film size={16} />打开影视来源</button></div>}
+    </section>}
     <AnnouncementSettings announcementsRef={announcementsRef} notify={notify} />
     {juguoSettings && <JuguoSettings config={juguoSettings} />}
     <section className="about-section"><h2>应用信息</h2><dl><div><dt>版本</dt><dd>{info.version || '读取中'}</dd></div><div><dt>设备</dt><dd>{info.isTv ? 'Android TV' : 'Android 手机 / 平板'}</dd></div></dl></section>
@@ -1395,6 +1403,10 @@ function AnnouncementSettings({ announcementsRef, notify }) {
 }
 
 const SESSION_KEY = 'hongguo.session.v1';
+const SOURCES_ENTRY_KEY = 'hongguo.sourcesEntry.v1';
+const readSourcesEntryEnabled = () => {
+  try { return localStorage.getItem(SOURCES_ENTRY_KEY) === 'true'; } catch { return false; }
+};
 // MainActivity appends restore=1 when the system recreated the activity after a
 // background process death; only that path reopens the last browsing session.
 const PROCESS_RESTORED = typeof window !== 'undefined' && /(?:^|[?&])restore=1(?:&|$)/.test(window.location.search || '');
@@ -1422,10 +1434,18 @@ export default function App() {
   const [infoError, setInfoError] = useState('');
   const androidSourcesApi = getAndroidSourcesApi(info);
   const sourcesApi = androidSourcesApi;
+  const [sourcesEntryEnabled, setSourcesEntryEnabled] = useState(readSourcesEntryEnabled);
+  const toggleSourcesEntry = useCallback((next) => {
+    const enabled = typeof next === 'boolean' ? next : !sourcesEntryEnabled;
+    setSourcesEntryEnabled(enabled);
+    try { localStorage.setItem(SOURCES_ENTRY_KEY, String(enabled)); } catch { }
+    if (!enabled) setTab(current => current === 'sources' ? 'discover' : current);
+  }, [sourcesEntryEnabled]);
   const sourceEntry = useRef(null);
   const restoreSourceEntry = useRef(false);
   const closeSources = useCallback(() => { restoreSourceEntry.current = true; setTab('discover'); }, []);
-  const mobileSourcesShortcut = !!sourcesApi && !info.isTv;
+  const mobileSourcesSupported = !!sourcesApi && !info.isTv;
+  const mobileSourcesShortcut = mobileSourcesSupported && sourcesEntryEnabled;
   const [library, setLibrary] = useState(EMPTY_LIBRARY);
   const [libraryBusy, setLibraryBusy] = useState(true);
   const [libraryError, setLibraryError] = useState('');
@@ -1498,6 +1518,7 @@ export default function App() {
   }, [tab, detail]);
   useEffect(() => { if (restored?.detail) openDetail(restored.detail); }, []);
   useEffect(() => { if (tab === 'juguo' && !juguoEnabled) setTab('discover'); }, [tab, juguoEnabled]);
+  useEffect(() => { if (tab === 'sources' && !sourcesEntryEnabled) setTab('discover'); }, [tab, sourcesEntryEnabled]);
   const closeAnnouncement = mode => {
     const current = announcement;
     setAnnouncement(null);
@@ -1536,12 +1557,12 @@ export default function App() {
       {detail && <SeasonDetails key={detail.seed.seriesId} {...detail} library={library} onBack={closeDetail} onLibrary={replaceLibrary} notify={notify} isTv={!!info.isTv} polishUi={polishUi} />}
       <div className="page-slot" hidden={!!detail}>
         {tab === 'discover' && <Discover onOpen={openDetail} library={library} onSearch={() => navigate('search')} onUpdates={() => navigate('about')} onSources={mobileSourcesShortcut ? () => navigate('sources') : undefined} sourceEntry={sourceEntry} polishUi={polishUi} />}
-        {tab === 'sources' && sourcesApi && <>{mobileSourcesShortcut && <button type="button" className="back-button source-discover-back" autoFocus onClick={closeSources}><ChevronRight />返回发现</button>}<SourcesDesktop api={sourcesApi} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={openDetail} onOpenNativeHongguo={() => navigate('discover')} sourceButtons={!!androidSourcesApi} /></>}
+        {tab === 'sources' && sourcesApi && sourcesEntryEnabled && <>{mobileSourcesShortcut && <button type="button" className="back-button source-discover-back" autoFocus onClick={closeSources}><ChevronRight />返回发现</button>}<SourcesDesktop api={sourcesApi} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={openDetail} onOpenNativeHongguo={() => navigate('discover')} sourceButtons={!!androidSourcesApi} /></>}
         {tab === 'juguo' && juguoEnabled && <JuguoPage api={juguoApi} PosterGrid={PosterGrid} Status={Status} />}
         {tab === 'search' && <SearchPage onOpen={openDetail} />}
         {tab === 'library' && <Library library={library} error={libraryError} busy={libraryBusy} onRetry={loadLibrary} onOpen={openDetail} onAccount={() => { navigate('about'); setAccountFocus(value => value + 1); }} onLibrary={replaceLibrary} notify={notify} />}
         {tab === 'downloads' && !detail && <Downloads notify={notify} />}
-        {tab === 'about' && <About info={info} notify={notify} accountFocus={accountFocus} announcementsRef={announcements} juguoSettings={juguoApi && juguoSettings} />}
+        {tab === 'about' && <About info={info} notify={notify} accountFocus={accountFocus} announcementsRef={announcements} juguoSettings={juguoApi && juguoSettings} sourcesSettings={mobileSourcesSupported ? { enabled: sourcesEntryEnabled, onToggle: toggleSourcesEntry, onOpen: () => navigate('sources') } : null} />}
       </div>
     </main></div>{notice && <div className="toast" role="status">{notice}</div>}
     {announcement && <AnnouncementDialog announcement={announcement} onClose={closeAnnouncement} />}

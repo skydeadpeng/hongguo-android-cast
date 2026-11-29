@@ -16,6 +16,7 @@
   - `SourceModuleRuntime`：来源请求遇到 `SOURCE_NETWORK` 时同地址最多 3 次尝试。
 - **播放器与封面修复（2026-11-29）**：
   - `PlayerActivity`：手机版播放器顶部控制栏右侧增加「横屏 / 竖屏」切换按钮，切屏不断流并保留进度。
+  - `src/android/App.jsx`：在「关于」（设置）页新增「影视来源 → 显示影视来源」开关（`localStorage` 持久化，默认关闭）；开启后在发现页显示「影视来源」入口并在设置卡片下方提供「打开影视来源」快捷按钮，关闭时立即隐藏入口。
   - `SourceService.Lane.image`：移除过严的 `imageHosts` 精确白名单（原规则把 18/21 个源的外链图床与带参封面清空为「暂无封面」），改为 `http://` 自动升级 `https://` 并走 `SourcePlaybackSessions.mediaAddress` 公共域名安全校验（兼容 360 资源 `:7788` 等非 443 HTTPS 端口）。
   - `SourceImageLoader`（在 `MainActivity.shouldInterceptRequest` 拦截非主文档 HTTPS GET）：
     - `*.doubanio.com`（爱看机器人 / 360）：补 `Referer: https://movie.douban.com/`，解决豆瓣 `418`。

@@ -36,7 +36,7 @@
 - 黄果AI 上游 11-27 停用 `/api/edge/request`，已改为 public/dynamic/playback 分通道加密协议。
 - 外部源播放：不做下一集预取（单会话会被顶掉）、不走红果分辨率档位校验；苹果CMS 与鬼片 `mediaReferer: none`；播放清单分片与跳转 `http://` 升级为 `https://`；外部媒体允许合法非 443 HTTPS 端口（如红牛 `:65`）；无 Range 请求收到上游 `206` 时规范化为 `200`；`SourceMediaProxy.serve` 在 `finally` 关闭连接以兼容无 `Content-Length` 的 chunked 响应（修复帝果），并把 HLS 伪装 `image/*` MIME 规范化为 `application/octet-stream`。
 - 网络：DoH 顺序 1.1.1.1 → 1.0.0.1 → 1.12.12.12 → 223.5.5.5（223.6.6.6 会返回劫持 IP）；Fake-IP 时媒体域回落 DoH；TLS 握手被重置时同地址最多尝试 3 次（模块与代理均重试）。
-- 封面图：`SourceService.Lane.image` 移除过严 `imageHosts` 白名单，改以 `SourcePlaybackSessions.mediaAddress` 校验并升级 `https://`；`MainActivity` 接入 `SourceImageLoader` 处理豆瓣图床 Referer（爱看机器人/360）、`/upload_01/upload/` AES-128-CBC 解密（黄果AI/野果）与 `/resources/.../*.txt` 前 4096 字节 XOR `0x12` 解码（笔盒），模拟器实测 21/21 源出图。手机播放器顶部栏新增「横屏 / 竖屏」切换按钮。
+- 封面图：`SourceService.Lane.image` 移除过严 `imageHosts` 白名单，改以 `SourcePlaybackSessions.mediaAddress` 校验并升级 `https://`；`MainActivity` 接入 `SourceImageLoader` 处理豆瓣图床 Referer（爱看机器人/360）、`/upload_01/upload/` AES-128-CBC 解密（黄果AI/野果）与 `/resources/.../*.txt` 前 4096 字节 XOR `0x12` 解码（笔盒），模拟器实测 21/21 源出图。手机播放器顶部栏新增「横屏 / 竖屏」切换按钮；「影视来源」入口改为在「关于」（设置）页通过「显示影视来源」开关控制（默认关闭，开启后在发现页显示入口并支持设置页直达）。
 - 模拟器 21 源全量实测：15 源确认出画面播放（含修复后的鬼片、野果新域 `*.ozfhbaep.cc` 与帝果 chunked EOF 修复），4 源受路由器分流海外 IP 被 CDN 403/404 屏蔽，2 源受登录/Cloudflare 验证限制；详见 `docs/android-sources-restore-2026-11-28.md`。本轮未发版。
 
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
