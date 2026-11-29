@@ -65,7 +65,12 @@
 - 原生目录接口（`NewReleaseCatalog`、`NativeBridge.homeFeed`）新增官方四大热播榜（`GET /reading/bookapi/bookmall/cell/change/v`：综合/真人/漫剧/AI热播榜，带名次、实时热度与榜单/演员榜校验）；修复分类推荐此前误写死 `online_time + days_7` 的问题，默认改用 `sort = hot_score` 并正确映射 `req_scene`，同时从 `selector_rows` 动态提取题材筛选标签并保留独立「近7天新剧」模式。
 - 发现页（`src/android/App.jsx`、`src/android/style.css`）升级为「热播榜 · 真人剧 · 漫剧 · AI剧 · 近7天新剧」，默认进入综合热播榜（金/银/铜名次角标 + 热度），分类页支持横滑题材筛选、`最热 / 最新` 切换与 2 分钟内存缓存，TV 遥控器网格导航已纳入 `.filter-chips` 与 `.sort-toggle`。
 - 手机 / TV WebView **0.12.97 / code 120** 已于 2026-11-29 正式发布（冻结提交 `846329d`，匿名下载回读 SHA256 一致，更新清单已切至 0.12.97；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-11-29-0.12.97.md`。
-- **分架构发行与更新清单硬规则（2026-11-29）**：自 `0.12.91` 起 `libhongguo_sdk.so` 仅编 `arm64-v8a`，`universal` 包仅含 `lib/arm64-v8a/`，在 32 位 `armeabi-v7a` 电视/手机上会报 `INSTALL_FAILED_NO_MATCHING_ABIS (-113)`。`scripts/build-android.sh` 与 `scripts/generate-android-update.mjs` 已改为每次手机/TV 发行都输出并校验 `-arm64-v8a.apk` 与无 `lib/` 的 `-armeabi-v7a.apk`，并在 `update-tv.json` / `update-phone.json` 写入 `abis`（`arm64-v8a`、`armeabi-v7a`、`x86_64`、`x86`）；`v0.12.97` 已补传冻结同构的 4 个分架构包并通过匿名下载 SHA256 核对。后续每次发版都必须上传分架构包并带 `abis` 字段。
+- **分架构发行与更新清单硬规则（2026-11-29）**：自 `0.12.91` 起 `libhongguo_sdk.so` 仅编 `arm64-v8a`，`universal` 包仅含 `lib/arm64-v8a/`，在 32 位 `armeabi-v7a` 电视/手机上会报 `INSTALL_FAILED_NO_MATCHING_ABIS (-113)`。`scripts/build-android.sh` 与 `scripts/generate-android-update.mjs` 已改为每次手机/TV 发行都输出并校验 `-arm64-v8a.apk` 与 `-armeabi-v7a.apk`，并在 `update-tv.json` / `update-phone.json` 写入 `abis`；后续每次发版都必须上传分架构包并带 `abis` 字段。
+
+## 32 位电视/手机 64 位内核子进程 SDK 取源与 0.12.98 发行（2026-11-29）
+
+- 常见 32 位 Android 电视/盒子（64 位 ARMv8 内核 `armv8l` + 32 位系统）无法在 32 位进程内直接映射 AArch64 `libmetasec_ml.so`，且旧签名接口全部返回空体。新增静态 AArch64 摘要子进程 `sdk_exec.c`（`buildSdkExec` 编为 `lib/armeabi-v7a/libhongguo_sdkx.so`，`phone`/`tv` 开启 `useLegacyPackaging = true` 以解压到 `nativeLibraryDir`），由 `SdkDigestBridge.Host` 经 `stdin/stdout` 驱动；64 位设备仍用进程内 `libhongguo_sdk.so`（若误装 32 位包自动回落子进程）。
+- 手机 / TV WebView **0.12.98 / code 121** 已于 2026-11-29 正式发布（冻结提交 `666b085`，6 个分架构与双架构通用包匿名下载回读 SHA256 一致，更新清单已切至 `0.12.98`；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-11-29-0.12.98.md`。
 
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 

@@ -3,34 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 120,
-  "versionName": "0.12.97",
+  "versionCode": 121,
+  "versionName": "0.12.98",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-phone-release-compatible.apk",
-  "size": 2775098,
-  "sha256": "632c19f8e1f2167dfea192b13ae4a3b0fc8c1ad6facf19bc7b41595e3bd62c13",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.98/Hongguo-0.12.98-phone-release-compatible.apk",
+  "size": 2958242,
+  "sha256": "46e45da79b8f7ae1c021cdf4035d9b72b13a4c1dd764a06aad8ed31f7fbfc832",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-phone-release-compatible-arm64-v8a.apk",
-      "size": 2775098,
-      "sha256": "632c19f8e1f2167dfea192b13ae4a3b0fc8c1ad6facf19bc7b41595e3bd62c13"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.98/Hongguo-0.12.98-phone-release-compatible-arm64-v8a.apk",
+      "size": 2762250,
+      "sha256": "9cc1a29a210d2b83996036c8c5782cf56b0acf9613afc84fc4ca888c6bca5132"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-phone-release-compatible-armeabi-v7a.apk",
-      "size": 2751637,
-      "sha256": "3addfb5bccaf893e0579cd6a001543fbd0260527d64eadf57ea79d089fadb90f"
-    },
-    "x86_64": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-phone-release-compatible-armeabi-v7a.apk",
-      "size": 2751637,
-      "sha256": "3addfb5bccaf893e0579cd6a001543fbd0260527d64eadf57ea79d089fadb90f"
-    },
-    "x86": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-phone-release-compatible-armeabi-v7a.apk",
-      "size": 2751637,
-      "sha256": "3addfb5bccaf893e0579cd6a001543fbd0260527d64eadf57ea79d089fadb90f"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.98/Hongguo-0.12.98-phone-release-compatible-armeabi-v7a.apk",
+      "size": 2949317,
+      "sha256": "6cd8f8838fc31a294be6d9b1fb96189e5867898cde20303a36230dc91c51a730"
     }
   },
-  "notes": "红果 Android 0.12.97\n\n- 发现页新增四大官方热播榜（综合热播榜、真人热播榜、漫剧热播榜、AI剧热播榜），默认进入热播榜，卡片展示金/银/铜及数字名次角标与实时热度。\n- 修复分类推荐仅拉取近 7 天新剧的问题：真人剧/漫剧/AI剧默认按官方热门排序，新增「最热 / 最新」切换与官方动态题材筛选标签。\n- 新增独立「近7天新剧」栏目，支持按分类查看并展示「今日上新」标记；切换栏目支持 2 分钟缓存。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
-  "publishedAt": "2026-11-29T13:45:24.376Z"
+  "notes": "红果 Android 0.12.98\n\n- 32 位手机 / 平板接入 SDK 取源路线：在 64 位内核（armv8l）的 32 位系统上通过内置轻量 arm64 子进程完成官方 SDK 取源，修复旧签名接口返回空体无法播放的问题。\n- 同时提供 arm64-v8a、armeabi-v7a 与双架构通用包，应用内更新按设备架构自动匹配。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
+  "publishedAt": "2026-11-29T14:11:10.730Z"
 }

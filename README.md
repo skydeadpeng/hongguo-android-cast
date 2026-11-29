@@ -13,10 +13,13 @@
   <a href="LICENSE"><img alt="GPL-3.0 许可证" src="https://img.shields.io/badge/license-GPL--3.0-555555?style=flat-square"></a>
 </p>
 
-[下载安装](#下载与安装) · [内置影视来源（21 源）](#内置影视来源手机版-21-源) · [近期更新](#近期更新01291--01297) · [Android 详细说明](ANDROID.md) · [应用内更新](docs/ANDROID-UPDATES.md) · [客户端总览](docs/CLIENTS.md) · [上游项目](https://github.com/jackotom/hongguo-drama)
+[下载安装](#下载与安装) · [内置影视来源（21 源）](#内置影视来源手机版-21-源) · [近期更新](#近期更新01291--01298) · [Android 详细说明](ANDROID.md) · [应用内更新](docs/ANDROID-UPDATES.md) · [客户端总览](docs/CLIENTS.md) · [上游项目](https://github.com/jackotom/hongguo-drama)
 
-## 近期更新（0.12.91 ～ 0.12.97）
+## 近期更新（0.12.91 ～ 0.12.98）
 
+- **0.12.98（2026-11-29）—— 32 位电视 / 手机接入 SDK 取源路线**（[发行记录](docs/android-release-2026-11-29-0.12.98.md)）
+  - 针对主流 32 位 Android 电视 / 盒子（64 位 ARMv8 内核 `armv8l` + 32 位系统）旧签名接口返回空体无法播放的问题，32 位包内置轻量静态 arm64 摘要子进程（`libhongguo_sdkx.so`），自动在后台完成 SDK 取源。
+  - 同时发布 `arm64-v8a`、`armeabi-v7a` 与双架构通用包，应用内更新按设备架构自动匹配。
 - **0.12.97（2026-11-29）—— 发现页热播榜、题材筛选、最热/最新排序与近 7 天新剧**（[发行记录](docs/android-release-2026-11-29-0.12.97.md)）
   - 新增四大官方热播榜（`综合热播榜 / 真人热播榜 / 漫剧热播榜 / AI剧热播榜`），默认打开即看热门排行，卡片显示名次角标与实时热度。
   - 修复此前首页推荐仅拉近 7 天新剧的问题，`真人剧 / 漫剧 / AI剧` 默认按官方热度排序，新增 `最热 / 最新` 切换与官方动态题材筛选标签。
@@ -90,12 +93,12 @@
 
 ## 下载与安装
 
-当前发行（2026-11-29）：手机 / TV WebView **0.12.97**，原生 TV **0.1.42**。按设备下载一个 APK 安装即可；手机／TV WebView 要求 Android 8.0+，原生 TV 支持 Android 6.0+。手机版含四大热播榜与题材筛选、紧凑美化播放器与点击即隐、21 个可选影视来源、锁屏通知栏切集与切其他 App 后台自动下一集修复，通用包约 2.6 MB。
+当前发行（2026-11-29）：手机 / TV WebView **0.12.98**，原生 TV **0.1.42**。按设备下载一个 APK 安装即可；手机／TV WebView 要求 Android 8.0+，原生 TV 支持 Android 6.0+。手机版含四大热播榜与题材筛选、紧凑美化播放器与点击即隐、21 个可选影视来源、锁屏通知栏切集与切其他 App 后台自动下一集修复，32 位电视 / 手机现已通过 64 位内核子进程接入 SDK 取源，包体约 2.6～2.8 MB。
 
 | 客户端 | 版本 | 下载 | 说明 |
 |---|---|---|---|
-| Android 手机 / 平板 | 0.12.97 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-phone-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-phone-release-compatible-armeabi-v7a.apk) | 触屏操作、四大热播榜/题材筛选、紧凑美化播放器与点击即隐、DLNA/浏览器投屏（含后台切集与连播）、21 个可选影视来源、扫码/手机号登录云同步 |
-| Android TV / 盒子（WebView） | 0.12.97 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-tv-release-compatible-arm64-v8a.apk) · [32 位电视](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-tv-release-compatible-armeabi-v7a.apk) | 遥控器友好的 WebView 界面（含热播榜与题材筛选），原生解码播放；32 位电视芯片请选「32 位电视」包（应用内更新会自动匹配） |
+| Android 手机 / 平板 | 0.12.98 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.98/Hongguo-0.12.98-phone-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.98/Hongguo-0.12.98-phone-release-compatible-armeabi-v7a.apk) | 触屏操作、四大热播榜/题材筛选、紧凑美化播放器与点击即隐、DLNA/浏览器投屏（含后台切集与连播）、21 个可选影视来源、扫码/手机号登录云同步 |
+| Android TV / 盒子（WebView） | 0.12.98 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.98/Hongguo-0.12.98-tv-release-compatible-arm64-v8a.apk) · [32 位电视](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.98/Hongguo-0.12.98-tv-release-compatible-armeabi-v7a.apk) | 遥控器友好的 WebView 界面（含热播榜与题材筛选），原生解码播放；32 位电视芯片支持 64 位内核子进程 SDK 取源（应用内更新自动匹配） |
 | Android 原生 TV | 0.1.42 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-armeabi-v7a.apk) | 不依赖系统 WebView 的全原生电视界面，支持 Android 6.0+，解码方式可设（含内置软解） |
 
 [查看全部版本](https://github.com/skydeadpeng/hongguo-android-cast/releases) · [版本记录与验证情况](ANDROID.md)
