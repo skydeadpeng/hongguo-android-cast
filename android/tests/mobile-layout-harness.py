@@ -59,7 +59,8 @@ final class PlayerLayoutHarness extends LayoutActivityBase {
     LinearLayout phoneContent = new LinearLayout(this), phoneActions = new LinearLayout(this), phoneOptions = new LinearLayout(this);
     ScrollView phoneScroller = new ScrollView(this);
     TextView title = new TextView(this), status = new TextView(this), time = new TextView(this);
-    Button back = new Button(this), qualityButton = new Button(this), speedButton = new Button(this), danmakuButton = new Button(this);
+    Button back = new Button(this), rotateButton = new Button(this), qualityButton = new Button(this), speedButton = new Button(this), danmakuButton = new Button(this);
+    void updateRotateButton() {}
     final boolean phoneHasCast = PHONE_HAS_CAST;
     Button[] episodeActions = new Button[BuildConfig.IS_TV || !phoneHasCast ? 5 : 6];
     int safeLeft, safeTop, safeRight, safeBottom;

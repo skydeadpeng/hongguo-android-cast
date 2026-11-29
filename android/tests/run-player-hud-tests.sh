@@ -91,17 +91,19 @@ final class MainLoop {
 }
 final class Worker {boolean shutdown;void shutdownNow(){shutdown=true;}}
 class HudActivityBase {
- int finishes,saves,baseKeyCalls,baseTouchCalls,baseSawTop;boolean finishing;
+ int finishes,saves,baseKeyCalls,baseTouchCalls,baseSawTop;boolean finishing,touchHitsControls;
  boolean isFinishing(){return finishing;}void finish(){finishes++;finishing=true;}
  public boolean dispatchKeyEvent(KeyEvent event){baseKeyCalls++;return event.getAction()==KeyEvent.ACTION_DOWN&&onKeyDown(event.getKeyCode(),event);}
  public boolean onKeyDown(int key,KeyEvent event){return false;}
- public boolean dispatchTouchEvent(MotionEvent event){baseTouchCalls++;PlayerHudHarness p=(PlayerHudHarness)this;baseSawTop=p.top.visibility;return p.video.touch!=null&&p.video.touch.touch(p.video,event);}
+ public boolean dispatchTouchEvent(MotionEvent event){baseTouchCalls++;PlayerHudHarness p=(PlayerHudHarness)this;baseSawTop=p.top.visibility;if(touchHitsControls&&p.top.visibility==View.VISIBLE)return true;return p.video.touch!=null&&p.video.touch.touch(p.video,event);}
  public void onBackPressed(){}protected void onPause(){}protected void onResume(){}protected void onDestroy(){}
 }
+final class SoftDecoder { static void stop(Object layer) {} }
+final class SourceMediaProxy { static void shutdownIfIdle() {} }
 final class PlayerHudHarness extends HudActivityBase {
  final MainLoop main=new MainLoop();final Worker resolver=new Worker(),cacheWorker=new Worker();
  final View top=new View(),bottom=new View(),toggle=new View(),back=new View();VideoView video=new VideoView();
- boolean active,prepared,completed,userPaused,buffering,dragging,touchingControls,destroyed,decoderPreparing,castWasActive;Runnable playbackPrepareTimeout,bufferingTimeout;int generation,hudDialogs,wakeKey=KeyEvent.KEYCODE_UNKNOWN,toggleCalls,seekCalls;Object qualitySwitch;
+ boolean active,prepared,completed,userPaused,buffering,dragging,touchingControls,controlsVisibleAtDown,videoTouchActive,videoTapHideRequested,destroyed,decoderPreparing,castWasActive,softActive,externalSource;Object softLayer;Runnable playbackPrepareTimeout,bufferingTimeout;int generation,hudDialogs,wakeKey=KeyEvent.KEYCODE_UNKNOWN,toggleCalls,seekCalls;Object qualitySwitch;
  // Independent danmaku and install-lock lifecycle boundaries.
  boolean registeredPlayer;static final java.util.concurrent.atomic.AtomicInteger LIVE_PLAYERS=new java.util.concurrent.atomic.AtomicInteger();
  DanmakuLayer danmaku;static final class DanmakuLayer{void suspend(){}void close(){}}

@@ -22,6 +22,33 @@ public final class PlayerHudActivityTest {
         p.main.advance(1); check(!visible(p), "idle playback hides after touch release");
         p.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN)); p.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_CANCEL));
         p.main.advance(4000); check(!visible(p) && !p.touchingControls, "cancelled touch releases interaction lock");
+        // Tap on the exposed video area while controls are visible hides them immediately; next tap reveals cleanly.
+        PlayerHudHarness tap = ready();
+        tap.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN, 180, 320));
+        check(visible(tap), "finger down on video keeps controls until tap release");
+        tap.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_UP, 184, 324));
+        check(!visible(tap) && tap.video.hasFocus() && tap.main.jobs.isEmpty(), "tap on video hides visible controls immediately");
+        tap.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN, 180, 320));
+        tap.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_UP, 180, 320));
+        check(visible(tap), "tap while hidden reveals controls without immediately hiding on release");
+        tap.main.advance(3999); check(visible(tap), "revealed controls keep full grace period");
+        tap.touchHitsControls = true;
+        tap.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN, 60, 740));
+        tap.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_UP, 60, 740));
+        check(visible(tap), "tapping a control bar button never hides controls");
+        tap.main.advance(3999); check(visible(tap), "control bar tap resets full countdown");
+        tap.touchHitsControls = false;
+        tap.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN, 180, 320));
+        tap.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_UP, 230, 320));
+        check(visible(tap), "horizontal drag beyond tap slop does not hide controls");
+        tap.current = 1; for (int i = 0; i < 3; i++) tap.queue.add(new JSONObject());
+        tap.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN, 180, 420));
+        tap.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_UP, 180, 220));
+        check(tap.moveCalls == 1 && visible(tap), "vertical episode swipe while visible does not hide controls");
+        tap.userPaused = true; tap.sync();
+        tap.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN, 180, 320));
+        tap.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_UP, 180, 320));
+        check(visible(tap), "tapping video while paused keeps controls visible");
         for (int key : new int[]{KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT}) {
             PlayerHudHarness tv = ready(); tv.main.advance(4000); int forwarded = tv.baseKeyCalls;
             key(tv, key, KeyEvent.ACTION_DOWN); check(visible(tv) && tv.toggle.hasFocus(), "TV wake focuses an actionable control " + key);

@@ -11,17 +11,19 @@ final class MobileLayoutPolicy {
 
     static final class Layout {
         final boolean compact;
-        final int columns, optionColumns, buttonHeight, backWidth, padding, titleSize, statusSize;
-        Layout(boolean compact, int columns, int optionColumns, int buttonHeight, int backWidth) {
+        final int columns, optionColumns, buttonHeight, optionHeight, backWidth, padding, gap, titleSize, statusSize, actionTextSize, optionTextSize;
+        Layout(boolean compact, int columns, int optionColumns, int buttonHeight, int optionHeight, int backWidth) {
             this.compact = compact; this.columns = columns; this.optionColumns = optionColumns;
-            this.buttonHeight = buttonHeight; this.backWidth = backWidth;
-            padding = compact ? 4 : 8; titleSize = compact ? 15 : 17; statusSize = compact ? 11 : 12;
+            this.buttonHeight = buttonHeight; this.optionHeight = optionHeight; this.backWidth = backWidth;
+            padding = compact ? 4 : 6; gap = 4;
+            titleSize = compact ? 13 : 14; statusSize = compact ? 10 : 11;
+            actionTextSize = compact ? 11 : 12; optionTextSize = compact ? 10 : 11;
         }
 
         int controlsHeight(int availableHeight, int measuredContentHeight, int topHeight) {
             // The controls scroll internally at large font sizes instead of covering the Back bar.
             int belowHeading = Math.max(48, availableHeight - Math.max(0, topHeight) - 48);
-            int share = Math.max(48, (int) Math.floor(availableHeight * (compact ? .56 : .48)));
+            int share = Math.max(48, (int) Math.floor(availableHeight * (compact ? .52 : .42)));
             return Math.max(48, Math.min(Math.max(48, measuredContentHeight), Math.min(belowHeading, share)));
         }
     }
@@ -30,11 +32,13 @@ final class MobileLayoutPolicy {
         width = Math.max(1, width); height = Math.max(1, height);
         float scale = Float.isFinite(fontScale) && fontScale > 0 ? fontScale : 1f;
         boolean compact = height < 420 && width > height;
-        int minButtonWidth = Math.max(80, (int) Math.ceil(42 * scale + 20));
-        int columns = Math.max(1, Math.min(compact ? 5 : 3, width / minButtonWidth));
-        int optionColumns = width >= Math.ceil(280 * scale) ? 2 : 1;
-        int buttonHeight = Math.max(48, (int) Math.ceil(36 * scale + 8));
-        int backWidth = Math.min(Math.max(48, width / 2), Math.max(80, (int) Math.ceil(28 * scale + 24)));
-        return new Layout(compact, columns, optionColumns, buttonHeight, backWidth);
+        int minButtonWidth = Math.max(54, (int) Math.ceil(46 * scale + 8));
+        int fit = Math.max(1, width / minButtonWidth);
+        int columns = fit >= 6 ? 6 : compact ? Math.min(5, fit) : Math.min(3, fit);
+        int optionColumns = width >= Math.ceil(280 * scale) ? 3 : width >= Math.ceil(200 * scale) ? 2 : 1;
+        int buttonHeight = Math.max(compact ? 32 : 34, (int) Math.ceil(26 * scale + 8));
+        int optionHeight = Math.max(compact ? 26 : 28, (int) Math.ceil(22 * scale + 6));
+        int backWidth = Math.min(Math.max(48, width / 3), Math.max(58, (int) Math.ceil(34 * scale + 24)));
+        return new Layout(compact, columns, optionColumns, buttonHeight, optionHeight, backWidth);
     }
 }

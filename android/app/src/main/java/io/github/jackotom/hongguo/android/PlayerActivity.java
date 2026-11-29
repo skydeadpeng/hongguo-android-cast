@@ -3,8 +3,12 @@ package io.github.jackotom.hongguo.android;
 import android.app.*;
 import android.content.*;
 import android.content.pm.ActivityInfo;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.database.Cursor;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.media.MediaPlayer;
 import android.os.*;
@@ -52,7 +56,7 @@ public final class PlayerActivity extends Activity {
     private int safeLeft, safeTop, safeRight, safeBottom;
     private Button back, rotateButton;
     private PlayerHud controlsHud;
-    private boolean buffering, touchingControls;
+    private boolean buffering, touchingControls, controlsVisibleAtDown, videoTouchActive, videoTapHideRequested;
     private int hudDialogs, wakeKey = KeyEvent.KEYCODE_UNKNOWN;
     private SeekBar seek;
     private Button previous, toggle, next, autoplayButton, qualityButton, speedButton;
@@ -183,16 +187,78 @@ public final class PlayerActivity extends Activity {
     }
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private Button button(String text, Runnable action) {
-        Button b = new Button(this); b.setText(text); b.setTextColor(0xffffffff); b.setTextSize(BuildConfig.IS_TV ? 17 : 14);
-        b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(dp(48)); b.setPadding(dp(8), 0, dp(8), 0);
+        Button b = new Button(this); b.setText(text); b.setTextColor(0xffffffff); b.setTextSize(BuildConfig.IS_TV ? 17 : 12);
+        b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(dp(BuildConfig.IS_TV ? 48 : 32)); b.setPadding(dp(BuildConfig.IS_TV ? 8 : 6), 0, dp(BuildConfig.IS_TV ? 8 : 6), 0);
+        if (!BuildConfig.IS_TV) { b.setAllCaps(false); b.setIncludeFontPadding(false); b.setStateListAnimator(null); b.setElevation(0f); }
         b.setContentDescription(text); b.setOnClickListener(view -> { showControls(); action.run(); }); return b;
     }
     private TextView label(int size) { TextView v = new TextView(this); v.setTextColor(0xffffffff); v.setTextSize(size); return v; }
+    private GradientDrawable verticalScrim(int[] colors) {
+        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors);
+    }
+    private GradientDrawable pillShape(int fill, int strokeColor, int strokeWidth, float radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setShape(GradientDrawable.RECTANGLE);
+        shape.setCornerRadius(radius);
+        shape.setColor(fill);
+        if (strokeWidth > 0 && strokeColor != 0) shape.setStroke(strokeWidth, strokeColor);
+        return shape;
+    }
+    private void stylePhonePill(Button button, int normalFill, int pressedFill, int disabledFill, int strokeColor, int disabledStroke, int radiusDp, int enabledText, int disabledText, boolean bold) {
+        int stroke = strokeColor == 0 ? 0 : Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.75f));
+        float radius = dp(radiusDp);
+        StateListDrawable bg = new StateListDrawable();
+        bg.addState(new int[]{-android.R.attr.state_enabled}, pillShape(disabledFill, disabledStroke, stroke, radius));
+        bg.addState(new int[]{android.R.attr.state_pressed}, pillShape(pressedFill, strokeColor, stroke, radius));
+        bg.addState(new int[0], pillShape(normalFill, strokeColor, stroke, radius));
+        button.setBackground(bg);
+        button.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled}, new int[0]}, new int[]{disabledText, enabledText}));
+        button.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        button.setGravity(Gravity.CENTER);
+    }
+    private void stylePhoneControls() {
+        top.setClickable(true);
+        top.setBackground(verticalScrim(new int[]{0xd0080a0f, 0x6e080a0f, 0x00080a0f}));
+        bottom.setClickable(true);
+        bottom.setBackground(verticalScrim(new int[]{0x00080a0f, 0x68080a0f, 0xc4080a0f, 0xeb080a0f}));
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setShadowLayer(2f, 0f, 1f, 0xaa000000);
+        status.setTextColor(0xb8e6eaf2); status.setShadowLayer(2f, 0f, 1f, 0x99000000);
+        time.setTextColor(0xdbe8ecf2); time.setShadowLayer(2f, 0f, 1f, 0x99000000);
+        stylePhonePill(back, 0x5914171f, 0x8c282e3d, 0x2614171f, 0x2effffff, 0x12ffffff, 16, 0xfff5f7fa, 0x66ffffff, false);
+        back.setPadding(dp(8), 0, dp(8), 0);
+        if (rotateButton != null) {
+            stylePhonePill(rotateButton, 0x5914171f, 0x8c282e3d, 0x2614171f, 0x2effffff, 0x12ffffff, 16, 0xfff5f7fa, 0x66ffffff, false);
+            rotateButton.setPadding(dp(8), 0, dp(8), 0);
+        }
+        for (Button item : episodeActions) {
+            item.setPadding(dp(3), 0, dp(3), 0);
+            if (item == toggle) stylePhonePill(item, 0xe6e8503a, 0xffc93e2a, 0x4de8503a, 0, 0, 10, 0xffffffff, 0x80ffffff, true);
+            else stylePhonePill(item, 0x26ffffff, 0x4dffffff, 0x10ffffff, 0x24ffffff, 0x10ffffff, 10, 0xfff5f7fa, 0x55ffffff, false);
+        }
+        stylePhonePill(qualityButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
+        stylePhonePill(speedButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
+        if (danmakuButton != null) stylePhonePill(danmakuButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
+        seek.setSplitTrack(false);
+        seek.setPadding(dp(8), dp(4), dp(8), dp(4));
+        seek.setProgressTintList(ColorStateList.valueOf(0xffe8503a));
+        seek.setProgressBackgroundTintList(ColorStateList.valueOf(0x4dffffff));
+        seek.setSecondaryProgressTintList(ColorStateList.valueOf(0x66ffffff));
+        GradientDrawable thumb = new GradientDrawable();
+        thumb.setShape(GradientDrawable.OVAL);
+        thumb.setSize(dp(12), dp(12));
+        thumb.setColor(0xffffffff);
+        thumb.setStroke(dp(1), 0x33000000);
+        seek.setThumb(thumb);
+        seek.setThumbOffset(dp(6));
+    }
     private void buildViews() {
         FrameLayout root = new FrameLayout(this); playerRoot = root; root.setBackgroundColor(0xff000000);
         video = new VideoView(this); video.setFocusable(true); video.setFocusableInTouchMode(true);
         root.addView(video, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
         installVideoTouch(video);
+        // Forward touches on letterbox margins around aspect-fitted video to the same tap/swipe handler.
+        root.setOnTouchListener((target, event) -> video != null && video.dispatchTouchEvent(event));
         danmakuOverlay = new DanmakuOverlay(this, new DanmakuOverlay.Clock() {
             public long position() { return prepared && video != null ? Math.max(0, video.getCurrentPosition()) : Math.max(0, resumeAt); }
             public boolean playing() { return active && prepared && !completed && !userPaused && !buffering && !dragging && !casting() && !castWasActive && video != null && video.isPlaying(); }
@@ -201,13 +267,13 @@ public final class PlayerActivity extends Activity {
         if (!externalSource) danmaku = new DanmakuController(this, main, danmakuOverlay, value -> { danmakuNotice = value; updateDanmakuButton(); });
         top = new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(dp(8), dp(8), dp(8), dp(8)); top.setBackgroundColor(0xbb101014);
         back = button("‹ 返回", this::exitPlayer);
-        top.addView(back, new LinearLayout.LayoutParams(dp(86), dp(48)));
+        top.addView(back, new LinearLayout.LayoutParams(dp(BuildConfig.IS_TV ? 86 : 60), dp(BuildConfig.IS_TV ? 48 : 32)));
         heading = new LinearLayout(this); heading.setOrientation(LinearLayout.VERTICAL); heading.setPadding(dp(8), 0, dp(8), 0);
-        title = label(BuildConfig.IS_TV ? 20 : 17); title.setMaxLines(1); status = label(12); status.setMaxLines(2);
+        title = label(BuildConfig.IS_TV ? 20 : 14); title.setMaxLines(1); status = label(BuildConfig.IS_TV ? 12 : 11); status.setMaxLines(BuildConfig.IS_TV ? 2 : 1);
         heading.addView(title); heading.addView(status); top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         if (!BuildConfig.IS_TV) {
             rotateButton = button("横屏", this::toggleOrientation);
-            top.addView(rotateButton, new LinearLayout.LayoutParams(dp(72), dp(48)));
+            top.addView(rotateButton, new LinearLayout.LayoutParams(dp(58), dp(32)));
             updateRotateButton();
         }
         root.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
@@ -219,11 +285,22 @@ public final class PlayerActivity extends Activity {
             phoneScroller = new ScrollView(this); phoneScroller.setFillViewport(false); phoneScroller.setClipToPadding(false);
             phoneScroller.addView(content, new ScrollView.LayoutParams(-1, -2));
             bottom.addView(phoneScroller, new LinearLayout.LayoutParams(-1, -2));
-            back.setText("返回"); back.setContentDescription("返回上一页");
+            back.setContentDescription("返回上一页");
             title.setEllipsize(android.text.TextUtils.TruncateAt.END); status.setEllipsize(android.text.TextUtils.TruncateAt.END);
         }
-        time = label(12); content.addView(time);
-        seek = new SeekBar(this); seek.setContentDescription("播放进度"); content.addView(seek, new LinearLayout.LayoutParams(-1, dp(BuildConfig.IS_TV ? 40 : 48)));
+        if (BuildConfig.IS_TV) {
+            time = label(12); content.addView(time);
+            seek = new SeekBar(this); seek.setContentDescription("播放进度"); content.addView(seek, new LinearLayout.LayoutParams(-1, dp(40)));
+        } else {
+            LinearLayout progressRow = new LinearLayout(this); progressRow.setGravity(Gravity.CENTER_VERTICAL);
+            seek = new SeekBar(this); seek.setContentDescription("播放进度");
+            progressRow.addView(seek, new LinearLayout.LayoutParams(0, dp(26), 1));
+            time = label(11); time.setMaxLines(1); time.setPadding(dp(8), 0, dp(2), 0);
+            progressRow.addView(time, new LinearLayout.LayoutParams(-2, -2));
+            LinearLayout.LayoutParams progressLp = new LinearLayout.LayoutParams(-1, -2);
+            progressLp.bottomMargin = dp(4);
+            content.addView(progressRow, progressLp);
+        }
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onStartTrackingTouch(SeekBar bar) { dragging = true; showControls(); }
             public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
@@ -242,15 +319,16 @@ public final class PlayerActivity extends Activity {
         castButton = BuildConfig.IS_TV ? null : button("投屏", this::showCastChoices);
         if (externalSource && castButton != null) castButton.setVisibility(View.GONE);
         episodeActions = BuildConfig.IS_TV ? new Button[]{previous, toggle, next, select, autoplayButton} : new Button[]{previous, toggle, next, select, autoplayButton, castButton};
-        for (Button b : episodeActions) actions.addView(b, new LinearLayout.LayoutParams(0, dp(50), 1));
+        for (Button b : episodeActions) actions.addView(b, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 50 : 34), 1));
         content.addView(actions); phoneActions = BuildConfig.IS_TV ? null : actions;
         LinearLayout options = new LinearLayout(this);
         qualityButton = button("清晰度 自动", this::selectQuality); speedButton = button("倍速 1×", this::selectSpeed);
-        options.addView(qualityButton, new LinearLayout.LayoutParams(0, dp(46), 1));
-        options.addView(speedButton, new LinearLayout.LayoutParams(0, dp(46), 1));
+        options.addView(qualityButton, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 46 : 28), 1));
+        options.addView(speedButton, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 46 : 28), 1));
         danmakuButton = externalSource ? null : button("弹幕 关", this::toggleDanmaku);
-        if (danmakuButton != null) { options.addView(danmakuButton, new LinearLayout.LayoutParams(0, dp(46), 1)); updateDanmakuButton(); }
+        if (danmakuButton != null) { options.addView(danmakuButton, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 46 : 28), 1)); updateDanmakuButton(); }
         content.addView(options); phoneOptions = BuildConfig.IS_TV ? null : options;
+        if (!BuildConfig.IS_TV) stylePhoneControls();
         root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         setContentView(root);
         if (!BuildConfig.IS_TV) installPhoneLayout();
@@ -305,33 +383,51 @@ public final class PlayerActivity extends Activity {
         int contentWidth = Math.max(1, width - safeLeft - safeRight);
         int availableHeight = Math.max(1, Math.round((height - safeTop - safeBottom) / density));
         MobileLayoutPolicy.Layout layout = MobileLayoutPolicy.phone(Math.round(contentWidth / density), availableHeight, getResources().getConfiguration().fontScale);
+        int gap = dp(layout.gap);
         View focused = playerRoot.findFocus();
-        top.setPadding(dp(8) + safeLeft, dp(layout.padding) + safeTop, dp(8) + safeRight, dp(layout.padding));
+        top.setPadding(dp(10) + safeLeft, dp(layout.padding) + safeTop, dp(10) + safeRight, dp(layout.padding + 4));
         back.setMinHeight(dp(layout.buttonHeight)); back.setMinimumHeight(dp(layout.buttonHeight));
+        back.setTextSize(layout.actionTextSize);
         back.setLayoutParams(new LinearLayout.LayoutParams(dp(layout.backWidth), -2));
         if (rotateButton != null) {
             rotateButton.setMinHeight(dp(layout.buttonHeight)); rotateButton.setMinimumHeight(dp(layout.buttonHeight));
+            rotateButton.setTextSize(layout.actionTextSize);
             rotateButton.setLayoutParams(new LinearLayout.LayoutParams(dp(layout.backWidth), -2));
             updateRotateButton();
         }
-        title.setTextSize(layout.titleSize); status.setTextSize(layout.statusSize); status.setMaxLines(layout.compact ? 1 : 2);
-        phoneContent.setPadding(dp(8), dp(layout.padding), dp(8), dp(layout.padding + 4));
-        bottom.setPadding(safeLeft, 0, safeRight, safeBottom);
+        title.setTextSize(layout.titleSize); status.setTextSize(layout.statusSize); status.setMaxLines(1);
+        phoneContent.setPadding(dp(10), dp(2), dp(10), dp(layout.padding + 2));
+        bottom.setPadding(safeLeft, dp(layout.compact ? 8 : 12), safeRight, safeBottom);
         phoneActions.removeAllViews(); phoneActions.setOrientation(LinearLayout.VERTICAL);
         for (int start = 0; start < episodeActions.length; start += layout.columns) {
             LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL);
-            for (int i = start; i < Math.min(episodeActions.length, start + layout.columns); i++) addPhoneButton(row, episodeActions[i], layout.buttonHeight, true);
-            phoneActions.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            for (int i = start; i < Math.min(episodeActions.length, start + layout.columns); i++)
+                addPhoneButton(row, episodeActions[i], layout.buttonHeight, layout.actionTextSize, true, 1f, i == start ? 0 : gap);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
+            rowParams.topMargin = start == 0 ? 0 : gap;
+            phoneActions.addView(row, rowParams);
         }
         phoneOptions.removeAllViews(); phoneOptions.setOrientation(LinearLayout.VERTICAL);
-        // Keep existing long quality/speed labels at their original half-width.
-        // Danmaku gets a separate phone row instead of squeezing all three into thirds.
-        LinearLayout mediaOptions = new LinearLayout(this);
-        mediaOptions.setOrientation(layout.optionColumns == 1 ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
-        addPhoneButton(mediaOptions, qualityButton, layout.buttonHeight, layout.optionColumns == 2);
-        addPhoneButton(mediaOptions, speedButton, layout.buttonHeight, layout.optionColumns == 2);
-        phoneOptions.addView(mediaOptions, new LinearLayout.LayoutParams(-1, -2));
-        if (danmakuButton != null) addPhoneButton(phoneOptions, danmakuButton, layout.buttonHeight, false);
+        phoneOptions.setPadding(0, gap, 0, 0);
+        if (layout.optionColumns == 3) {
+            LinearLayout mediaOptions = new LinearLayout(this);
+            mediaOptions.setOrientation(LinearLayout.HORIZONTAL); mediaOptions.setGravity(Gravity.CENTER_VERTICAL);
+            addPhoneButton(mediaOptions, qualityButton, layout.optionHeight, layout.optionTextSize, true, danmakuButton == null ? 1.25f : 1.4f, 0);
+            addPhoneButton(mediaOptions, speedButton, layout.optionHeight, layout.optionTextSize, true, 1f, gap);
+            if (danmakuButton != null) addPhoneButton(mediaOptions, danmakuButton, layout.optionHeight, layout.optionTextSize, true, .95f, gap);
+            phoneOptions.addView(mediaOptions, new LinearLayout.LayoutParams(-1, -2));
+        } else if (layout.optionColumns == 2) {
+            LinearLayout mediaOptions = new LinearLayout(this);
+            mediaOptions.setOrientation(LinearLayout.HORIZONTAL); mediaOptions.setGravity(Gravity.CENTER_VERTICAL);
+            addPhoneButton(mediaOptions, qualityButton, layout.optionHeight, layout.optionTextSize, true, 1.2f, 0);
+            addPhoneButton(mediaOptions, speedButton, layout.optionHeight, layout.optionTextSize, true, 1f, gap);
+            phoneOptions.addView(mediaOptions, new LinearLayout.LayoutParams(-1, -2));
+            if (danmakuButton != null) addPhoneButton(phoneOptions, danmakuButton, layout.optionHeight, layout.optionTextSize, false, 0f, gap);
+        } else {
+            addPhoneButton(phoneOptions, qualityButton, layout.optionHeight, layout.optionTextSize, false, 0f, 0);
+            addPhoneButton(phoneOptions, speedButton, layout.optionHeight, layout.optionTextSize, false, 0f, gap);
+            if (danmakuButton != null) addPhoneButton(phoneOptions, danmakuButton, layout.optionHeight, layout.optionTextSize, false, 0f, gap);
+        }
         top.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         phoneContent.measure(View.MeasureSpec.makeMeasureSpec(contentWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int maxHeight = layout.controlsHeight(availableHeight, (int) Math.ceil(phoneContent.getMeasuredHeight() / density),
@@ -339,11 +435,15 @@ public final class PlayerActivity extends Activity {
         phoneScroller.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(maxHeight)));
         if (focused != null) focused.requestFocus();
     }
-    private void addPhoneButton(LinearLayout parent, Button item, int minimumHeight, boolean weighted) {
+    private void addPhoneButton(LinearLayout parent, Button item, int minimumHeight, int textSize, boolean weighted, float weight, int leadingGap) {
         if (item.getParent() instanceof ViewGroup) ((ViewGroup) item.getParent()).removeView(item);
-        item.setMinHeight(dp(minimumHeight)); item.setMinimumHeight(dp(minimumHeight)); item.setMaxLines(2);
+        item.setMinHeight(dp(minimumHeight)); item.setMinimumHeight(dp(minimumHeight));
+        item.setTextSize(textSize);
+        item.setMaxLines(getResources().getConfiguration().fontScale > 1.3f ? 2 : 1);
         item.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        parent.addView(item, weighted ? new LinearLayout.LayoutParams(0, -2, 1) : new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams params = weighted ? new LinearLayout.LayoutParams(0, -2, weight) : new LinearLayout.LayoutParams(-1, -2);
+        if (weighted) params.leftMargin = leadingGap; else params.topMargin = leadingGap;
+        parent.addView(item, params);
     }
     private boolean isLandscape() {
         return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
@@ -365,17 +465,32 @@ public final class PlayerActivity extends Activity {
     }
     private void installVideoTouch(VideoView view) {
         // Consume the reveal tap so it never also pauses/seeks or activates a newly shown button.
-        // A vertical swipe switches episodes: up for next, down for previous, short-drama style.
+        // A crisp tap on the video while controls are visible hides them immediately; a vertical swipe switches episodes.
         final float[] down = new float[2];
         view.setOnTouchListener((target, event) -> {
             int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN) { down[0] = event.getX(); down[1] = event.getY(); return true; }
+            if (action == MotionEvent.ACTION_DOWN) {
+                down[0] = event.getX(); down[1] = event.getY();
+                videoTouchActive = true;
+                return true;
+            }
+            if (action == MotionEvent.ACTION_CANCEL) {
+                videoTouchActive = false;
+                return true;
+            }
             if (action == MotionEvent.ACTION_UP) {
+                boolean activeTouch = videoTouchActive;
+                videoTouchActive = false;
                 float dx = event.getX() - down[0], dy = event.getY() - down[1];
                 if (Math.abs(dy) >= dp(72) && Math.abs(dy) >= Math.abs(dx) * 2) {
                     if (dy < 0 && current + 1 < queue.size()) { move(1); return true; }
                     if (dy > 0 && current > 0) { move(-1); return true; }
                     Toast.makeText(this, dy < 0 ? "已经是最后一集" : "已经是第一集", Toast.LENGTH_SHORT).show();
+                    return true;
+                }
+                int slop = dp(18);
+                if (activeTouch && controlsVisibleAtDown && Math.abs(dx) <= slop && Math.abs(dy) <= slop) {
+                    videoTapHideRequested = true;
                 }
             }
             return true;
@@ -398,11 +513,33 @@ public final class PlayerActivity extends Activity {
     }
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN) touchingControls = true;
-        else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) touchingControls = false;
+        if (action == MotionEvent.ACTION_DOWN) {
+            touchingControls = true;
+            controlsVisibleAtDown = controlsHud != null && controlsHud.isVisible();
+            videoTouchActive = false;
+            videoTapHideRequested = false;
+        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            touchingControls = false;
+        }
         // Dispatch before revealing: a tap on hidden controls is only a reveal, never a click.
         boolean handled = super.dispatchTouchEvent(event);
-        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) showControls();
+        if (action == MotionEvent.ACTION_UP) {
+            boolean hide = videoTapHideRequested;
+            videoTapHideRequested = false;
+            controlsVisibleAtDown = false;
+            if (hide) {
+                updateControlsState();
+                if (controlsHud != null && controlsHud.hideNow()) return handled;
+            }
+            showControls();
+        } else if (action == MotionEvent.ACTION_DOWN) {
+            showControls();
+        } else if (action == MotionEvent.ACTION_CANCEL) {
+            videoTouchActive = false;
+            videoTapHideRequested = false;
+            controlsVisibleAtDown = false;
+            showControls();
+        }
         return handled;
     }
     private void updateButtons() {
@@ -1563,7 +1700,7 @@ public final class PlayerActivity extends Activity {
         if (video.hasFocus() && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN)) { showControls(); toggle.requestFocus(); return true; }
         return super.onKeyDown(key, event);
     }
-    @Override protected void onPause() { active = false; cancelPlaybackWatchdogs(); if (danmaku != null) danmaku.suspend(); touchingControls = false; wakeKey = KeyEvent.KEYCODE_UNKNOWN; if (controlsHud != null) controlsHud.suspend(); saveProgress(); if (!casting() && video != null && prepared) video.pause(); super.onPause(); }
+    @Override protected void onPause() { active = false; cancelPlaybackWatchdogs(); if (danmaku != null) danmaku.suspend(); touchingControls = false; controlsVisibleAtDown = false; videoTouchActive = false; videoTapHideRequested = false; wakeKey = KeyEvent.KEYCODE_UNKNOWN; if (controlsHud != null) controlsHud.suspend(); saveProgress(); if (!casting() && video != null && prepared) video.pause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); active = true; if (decoderPreparing && !casting() && !castWasActive) armPreparationTimeout(generation, video); updateBufferingWatchdog(generation, video); if (!casting() && prepared && !completed && !userPaused) video.start(); showControls(); }
     @Override protected void onSaveInstanceState(Bundle state) { savePlaybackState(state); super.onSaveInstanceState(state); }
     @Override protected void onDestroy() {

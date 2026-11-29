@@ -14,6 +14,13 @@ final class PlayerHud {
         hide = () -> { if (!destroyed && eligible && visible) { visible = false; surface.visible(false); } };
     }
     boolean isVisible() { return visible; }
+    boolean hideNow() {
+        if (destroyed || !eligible || !visible) return false;
+        scheduler.cancel(hide);
+        visible = false;
+        surface.visible(false);
+        return true;
+    }
     void playback(boolean canHide) {
         if (destroyed || eligible == canHide) return;
         eligible = canHide;

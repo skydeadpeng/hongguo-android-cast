@@ -11,18 +11,27 @@ final class Resources {
 }
 class LayoutActivityBase {
     final Resources resources=new Resources(); int configurationCalls;
+    final Window window=new Window(this);
     Resources getResources(){return resources;}
+    Window getWindow(){return window;}
     public void onConfigurationChanged(Configuration c){resources.configuration=c;configurationCalls++;}
+}
+final class Window {
+    final View decor;
+    Window(Object c){decor=new View(c);}
+    View getDecorView(){return decor;}
 }
 final class Gravity { static final int CENTER_VERTICAL=16; }
 class View {
+    static final int SYSTEM_UI_FLAG_FULLSCREEN=4,SYSTEM_UI_FLAG_HIDE_NAVIGATION=2,SYSTEM_UI_FLAG_IMMERSIVE_STICKY=4096;
     static View focused;
     static final class MeasureSpec {static final int EXACTLY=0x40000000,UNSPECIFIED=0;static int makeMeasureSpec(int n,int mode){return n|mode;}static int size(int spec){return spec&0x3fffffff;}}
-    int width,height,measuredHeight,measuredWidth,minimumHeight,left,top,right,bottom,insetRequests;
+    int width,height,measuredHeight,measuredWidth,minimumHeight,left,top,right,bottom,insetRequests,systemUiVisibility;
     ViewGroup parent; ViewGroup.LayoutParams params=new ViewGroup.LayoutParams(-1,-2); final Object context;
     View(Object value){context=value;}
     float density(){return ((LayoutActivityBase)context).resources.metrics.density;}
     void setPadding(int l,int t,int r,int b){left=l;top=t;right=r;bottom=b;}
+    void setSystemUiVisibility(int v){systemUiVisibility=v;}
     void setMinimumHeight(int h){minimumHeight=h;}
     void setLayoutParams(ViewGroup.LayoutParams p){params=p;}
     ViewGroup.LayoutParams getLayoutParams(){return params;}
@@ -47,17 +56,18 @@ class ViewGroup extends View {
 final class FrameLayout extends ViewGroup {FrameLayout(Object c){super(c);}}
 class LinearLayout extends ViewGroup {
     static final int HORIZONTAL=0,VERTICAL=1; int orientation=HORIZONTAL;
-    static class LayoutParams extends ViewGroup.LayoutParams {float weight;LayoutParams(int w,int h){super(w,h);}LayoutParams(int w,int h,float value){super(w,h);weight=value;}}
+    static class LayoutParams extends ViewGroup.LayoutParams {float weight;int leftMargin,topMargin,rightMargin,bottomMargin;LayoutParams(int w,int h){super(w,h);}LayoutParams(int w,int h,float value){super(w,h);weight=value;}}
     LinearLayout(Object c){super(c);}
     void setOrientation(int v){orientation=v;}void setGravity(int v){}
     @Override void measure(int widthSpec,int heightSpec){
         int available=Math.max(1,MeasureSpec.size(widthSpec)-left-right),total=0,max=0,fixed=0;float weights=0;
-        if(orientation==HORIZONTAL)for(View child:children){LayoutParams p=child.params instanceof LayoutParams?(LayoutParams)child.params:new LayoutParams(child.params.width,child.params.height);if(p.weight>0)weights+=p.weight;else if(p.width>0)fixed+=p.width;}
+        if(orientation==HORIZONTAL)for(View child:children){LayoutParams p=child.params instanceof LayoutParams?(LayoutParams)child.params:new LayoutParams(child.params.width,child.params.height);fixed+=p.leftMargin+p.rightMargin;if(p.weight>0)weights+=p.weight;else if(p.width>0)fixed+=p.width;}
         for(View child:children){
             LayoutParams p=child.params instanceof LayoutParams?(LayoutParams)child.params:new LayoutParams(child.params.width,child.params.height);
-            int allocated=orientation==VERTICAL?available:p.weight>0?Math.max(1,Math.round((available-fixed)*p.weight/weights)):p.width>0?p.width:available;
+            int allocated=orientation==VERTICAL?Math.max(1,available-p.leftMargin-p.rightMargin):p.weight>0?Math.max(1,Math.round((available-fixed)*p.weight/weights)):p.width>0?p.width:available;
             child.measure(MeasureSpec.makeMeasureSpec(allocated,MeasureSpec.EXACTLY),0);
-            total+=child.measuredHeight;max=Math.max(max,child.measuredHeight);
+            int childHeight=child.measuredHeight+p.topMargin+p.bottomMargin;
+            total+=childHeight;max=Math.max(max,childHeight);
         }
         measuredWidth=MeasureSpec.size(widthSpec);measuredHeight=Math.max(minimumHeight,top+bottom+(orientation==VERTICAL?total:max));
     }
