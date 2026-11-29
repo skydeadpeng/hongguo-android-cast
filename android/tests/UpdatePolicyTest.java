@@ -52,6 +52,15 @@ public final class UpdatePolicyTest {
   bad(()->validate(pkg+".tvnative","tvnative",24,"0.1.23",22,100,hash,nativeAbiUrl("0.1.23","arm64-v8a"),23,"0.1.22"));
   yes(UpdatePolicy.downloadSources(nativeAbiUrl("0.1.23","arm64-v8a")).size()==5);
   yes(UpdatePolicy.downloadSources(nativeAbiUrl("0.1.23","armeabi-v7a")).size()==5);
+  // Phone/TV per-ABI assets (0.12.91+ libhongguo_sdk.so is arm64-only; 32-bit needs armeabi-v7a).
+  for(String fl:new String[]{"phone","tv"}){
+   String fp="tv".equals(fl)?pkg+".tv":pkg;
+   for(String abi:new String[]{"arm64-v8a","armeabi-v7a"}){
+    String au="https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-"+fl+"-release-compatible-"+abi+".apk";
+    validate(fp,fl,120,"0.12.97",26,2749829L,hash,au,116,"0.12.93"); checks++;
+    yes(UpdatePolicy.downloadSources(au).size()==5);
+   }
+  }
   bad(()->UpdatePolicy.downloadSources(nativeAbiUrl("0.1.23","x86_64")));
   bad(()->UpdatePolicy.downloadSources(nativeAbiUrl("0.1.23","arm64-v8a").replace(".apk",".apk.extra")));
   yes(UpdatePolicy.manifestSources("tvnative",5).get(0).url.contains("update-tvnative.json"));

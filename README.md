@@ -94,8 +94,8 @@
 
 | 客户端 | 版本 | 下载 | 说明 |
 |---|---|---|---|
-| Android 手机 / 平板 | 0.12.97 | [下载 APK](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-phone-release-compatible.apk) | 触屏操作、四大热播榜/题材筛选、紧凑美化播放器与点击即隐、DLNA/浏览器投屏（含后台切集与连播）、21 个可选影视来源、扫码/手机号登录云同步 |
-| Android TV / 盒子（WebView） | 0.12.97 | [下载 APK](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-tv-release-compatible.apk) | 遥控器友好的 WebView 界面（含热播榜与题材筛选），原生解码播放 |
+| Android 手机 / 平板 | 0.12.97 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-phone-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-phone-release-compatible-armeabi-v7a.apk) | 触屏操作、四大热播榜/题材筛选、紧凑美化播放器与点击即隐、DLNA/浏览器投屏（含后台切集与连播）、21 个可选影视来源、扫码/手机号登录云同步 |
+| Android TV / 盒子（WebView） | 0.12.97 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-tv-release-compatible-arm64-v8a.apk) · [32 位电视](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-tv-release-compatible-armeabi-v7a.apk) | 遥控器友好的 WebView 界面（含热播榜与题材筛选），原生解码播放；32 位电视芯片请选「32 位电视」包（应用内更新会自动匹配） |
 | Android 原生 TV | 0.1.42 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-armeabi-v7a.apk) | 不依赖系统 WebView 的全原生电视界面，支持 Android 6.0+，解码方式可设（含内置软解） |
 
 [查看全部版本](https://github.com/skydeadpeng/hongguo-android-cast/releases) · [版本记录与验证情况](ANDROID.md)

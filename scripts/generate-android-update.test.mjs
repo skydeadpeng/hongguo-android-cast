@@ -41,6 +41,15 @@ for (const [name, change] of Object.entries({
   nativeDebug: { badging: nativeInput().badging + '\napplication-debuggable' },
 })) test(`reject ${name}`, () => assert.throws(() => createUpdateManifest({ ...nativeInput(), ...change })));
 for (const device of ['phone', 'tv']) {
+  test(`accept per-ABI asset names for ${device}`, () => {
+    for (const abi of ['arm64-v8a', 'armeabi-v7a']) {
+      const m = createUpdateManifest({
+        ...input(device),
+        filename: `Hongguo-0.12.11-${device}-release-compatible-${abi}.apk`,
+      });
+      assert.ok(m.apkUrl.endsWith(`-${device}-release-compatible-${abi}.apk`));
+    }
+  });
   test(`reject Native prefix in ${device} asset`, () => assert.throws(() => createUpdateManifest({
     ...input(device), filename: `HongguoNative-0.12.11-${device}-release-compatible.apk`,
   })));

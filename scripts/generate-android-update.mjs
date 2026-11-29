@@ -22,8 +22,9 @@ export function createUpdateManifest({ device, badging, signature, bytes, sha256
   if (!Number.isSafeInteger(bytes) || bytes <= 0 || bytes > 100 * 1024 * 1024 || !/^[a-f\d]{64}$/.test(sha256)) throw new Error('invalid APK size or SHA256');
   const name = identity[3];
   const assetPrefix = device === 'tvnative' ? `HongguoNative-${name}-tvNative-release` : `Hongguo-${name}-${device}-release`;
-  // tvNative 0.1.22+ ships one APK per ABI; the canonical name carries the ABI suffix.
-  const abiNames = device === 'tvnative' ? ['', '-arm64-v8a', '-armeabi-v7a'] : [''];
+  // All channels publish per-ABI APKs next to the legacy universal/-compatible name
+  // (tvNative since 0.1.22 for libVLC; phone/tv since 0.12.91 because libhongguo_sdk.so is arm64-only).
+  const abiNames = ['', '-arm64-v8a', '-armeabi-v7a'];
   const canonical = [];
   for (const abi of abiNames) for (const quality of ['-compatible', '']) canonical.push(`${assetPrefix}${quality}${abi}.apk`);
   if (!canonical.includes(filename)) throw new Error('APK filename does not match its immutable release identity');
@@ -44,13 +45,13 @@ function tool(executable, args) {
 export function main(args = process.argv.slice(2)) {
   const opts = {};
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--help') { console.log('Usage: node scripts/generate-android-update.mjs --apk PATH --device phone|tv|tvnative --output PATH [--notes-file PATH] [--apk-armeabi PATH]'); return; }
-    if (!['--apk', '--device', '--output', '--notes-file', '--apk-armeabi'].includes(args[i]) || !args[i + 1] || args[i + 1].startsWith('--')) throw new Error('invalid arguments; use --help');
+    if (args[i] === '--help') { console.log('Usage: node scripts/generate-android-update.mjs --apk PATH --device phone|tv|tvnative --output PATH [--notes-file PATH] [--apk-arm64 PATH] [--apk-armeabi PATH]'); return; }
+    if (!['--apk', '--device', '--output', '--notes-file', '--apk-arm64', '--apk-armeabi'].includes(args[i]) || !args[i + 1] || args[i + 1].startsWith('--')) throw new Error('invalid arguments; use --help');
     if (opts[args[i]]) throw new Error('duplicate argument');
     opts[args[i]] = args[++i];
   }
   if (!opts['--apk'] || !opts['--device'] || !opts['--output']) throw new Error('apk, device and output are required');
-  if (opts['--apk-armeabi'] && opts['--device'] !== 'tvnative') throw new Error('--apk-armeabi only applies to the tvnative channel');
+  if (opts['--apk-arm64'] && !opts['--apk-armeabi']) throw new Error('--apk-arm64 requires --apk-armeabi');
   const apk = path.resolve(opts['--apk']), output = path.resolve(opts['--output']);
   if (apk === output || fs.lstatSync(apk).isSymbolicLink() || !fs.statSync(apk).isFile()) throw new Error('APK must be a regular file and output must be separate');
   const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || path.join(os.homedir(), 'Library/Android/sdk');
@@ -64,19 +65,26 @@ export function main(args = process.argv.slice(2)) {
     return { badging, signature, bytes: data.length, sha256: crypto.createHash('sha256').update(data).digest('hex'), filename: path.basename(file), data };
   };
   const primary = inspect(apk);
-  // tvNative 0.1.22+: --apk must be the arm64-v8a APK and --apk-armeabi its armeabi-v7a
-  // twin; both must carry the same package identity so one manifest covers both ABIs.
+  // Multi-ABI manifests: --apk-arm64 (or --apk when ending in -arm64-v8a.apk) supplies arm64-v8a
+  // and --apk-armeabi supplies armeabi-v7a. For phone/tv the armeabi-v7a APK has no native .so
+  // libraries (pure DEX), so it also serves x86_64/x86 devices without INSTALL_FAILED_NO_MATCHING_ABIS.
   let abis = null;
   if (opts['--apk-armeabi']) {
-    if (!primary.filename.endsWith('-arm64-v8a.apk')) throw new Error('tvnative multi-ABI manifests need --apk to be the arm64-v8a build');
+    const arm64 = opts['--apk-arm64'] ? inspect(path.resolve(opts['--apk-arm64'])) : primary;
+    if (!arm64.filename.endsWith('-arm64-v8a.apk')) throw new Error('multi-ABI manifests need --apk or --apk-arm64 to be the arm64-v8a build');
     const secondary = inspect(path.resolve(opts['--apk-armeabi']));
-    const identityOf = text => /package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'/.exec(text)?.slice(1, 3).join('/');
-    if (identityOf(primary.badging) !== identityOf(secondary.badging)) throw new Error('ABI APKs do not share one package identity');
+    if (!secondary.filename.endsWith('-armeabi-v7a.apk')) throw new Error('--apk-armeabi must be the armeabi-v7a build');
+    const identityOf = text => /package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'/.exec(text)?.slice(1, 4).join('/');
+    if (identityOf(primary.badging) !== identityOf(arm64.badging) || identityOf(primary.badging) !== identityOf(secondary.badging)) throw new Error('ABI APKs do not share one package identity');
+    // Validate each variant through the same policy checks as primary.
+    createUpdateManifest({ device: opts['--device'], badging: arm64.badging, signature: arm64.signature, bytes: arm64.bytes, sha256: arm64.sha256, filename: arm64.filename });
+    createUpdateManifest({ device: opts['--device'], badging: secondary.badging, signature: secondary.signature, bytes: secondary.bytes, sha256: secondary.sha256, filename: secondary.filename });
     const urlOf = name => `https://github.com/${REPO}/releases/download/v${/versionName='([^']+)'/.exec(primary.badging)?.[1]}/${name}`;
-    abis = {
-      'arm64-v8a': { apkUrl: urlOf(primary.filename), size: primary.bytes, sha256: primary.sha256 },
-      'armeabi-v7a': { apkUrl: urlOf(secondary.filename), size: secondary.bytes, sha256: secondary.sha256 },
-    };
+    const arm64Entry = { apkUrl: urlOf(arm64.filename), size: arm64.bytes, sha256: arm64.sha256 };
+    const armeabiEntry = { apkUrl: urlOf(secondary.filename), size: secondary.bytes, sha256: secondary.sha256 };
+    abis = opts['--device'] === 'tvnative'
+      ? { 'arm64-v8a': arm64Entry, 'armeabi-v7a': armeabiEntry }
+      : { 'arm64-v8a': arm64Entry, 'armeabi-v7a': armeabiEntry, 'x86_64': armeabiEntry, 'x86': armeabiEntry };
   }
   const manifest = createUpdateManifest({ device: opts['--device'], badging: primary.badging, signature: primary.signature, bytes: primary.bytes,
     sha256: primary.sha256, filename: primary.filename,

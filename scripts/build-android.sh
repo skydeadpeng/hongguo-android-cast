@@ -122,17 +122,25 @@ else
   fi
   SUFFIX="$DEVICE-release"
   [[ "$MODE" != *-release-compatible ]] || SUFFIX="$DEVICE-release-compatible"
-  OUTPUT="dist/android/Hongguo-$VERSION-$SUFFIX.apk"
-  # ABI splits (added for tvNative 0.1.22) apply to every flavor; the phone/TV
-  # WebView channels ship one universal APK, same as before the splits existed.
+  OUTPUT_BASE="dist/android/Hongguo-$VERSION-$SUFFIX"
+  OUTPUT="$OUTPUT_BASE.apk"
+  # ABI splits apply to every flavor. Since 0.12.91 libhongguo_sdk.so is built for
+  # arm64-v8a only, so the universal APK contains lib/arm64-v8a/ without lib/armeabi-v7a/
+  # and fails installation (-113) on 32-bit devices. Export per-ABI APKs alongside the
+  # legacy filename so update manifests route arm64-v8a and 32-bit devices cleanly.
   cp "android/app/build/outputs/apk/$DEVICE/release/app-$DEVICE-universal-release.apk" "$OUTPUT"
-  CHECK_ARGS=(--apk "$OUTPUT" --device "$DEVICE")
-  if [[ "$MODE" == *-release-compatible && -n "${HONGGUO_COMPAT_REFERENCE_APK:-}" ]]; then
-    CHECK_ARGS+=(--compatible-with "$HONGGUO_COMPAT_REFERENCE_APK")
-  fi
-  node scripts/check-android-release.mjs "${CHECK_ARGS[@]}"
+  for ABI in arm64-v8a armeabi-v7a; do
+    cp "android/app/build/outputs/apk/$DEVICE/release/app-$DEVICE-$ABI-release.apk" "$OUTPUT_BASE-$ABI.apk"
+  done
+  for APK in "$OUTPUT" "$OUTPUT_BASE-arm64-v8a.apk" "$OUTPUT_BASE-armeabi-v7a.apk"; do
+    CHECK_ARGS=(--apk "$APK" --device "$DEVICE")
+    if [[ "$MODE" == *-release-compatible && -n "${HONGGUO_COMPAT_REFERENCE_APK:-}" ]]; then
+      CHECK_ARGS+=(--compatible-with "$HONGGUO_COMPAT_REFERENCE_APK")
+    fi
+    node scripts/check-android-release.mjs "${CHECK_ARGS[@]}"
+  done
   SUMS="dist/android/SHA256SUMS-$VERSION-$SUFFIX.txt"
-  shasum -a 256 "$OUTPUT" > "$SUMS"
+  shasum -a 256 "$OUTPUT" "$OUTPUT_BASE-arm64-v8a.apk" "$OUTPUT_BASE-armeabi-v7a.apk" > "$SUMS"
 fi
 printf '\nAPK_OUTPUT=%s/dist/android\n' "$ROOT"
 cat "$SUMS"

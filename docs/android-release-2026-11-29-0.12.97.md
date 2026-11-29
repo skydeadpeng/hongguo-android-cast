@@ -27,10 +27,19 @@
 
 | 资产 | SHA256 | 字节 |
 |---|---|---|
-| [phone 0.12.97/code120](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-phone-release-compatible.apk) | `632c19f8e1f2167dfea192b13ae4a3b0fc8c1ad6facf19bc7b41595e3bd62c13` | 2775098 |
-| [tv 0.12.97/code120](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-tv-release-compatible.apk) | `b3e35b4bc0e5a7e23f21ea9f6e6c92e8d569349f0324be4cda53ec56cabbe6e9` | 2774842 |
+| [phone 0.12.97/code120（兼容/arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-phone-release-compatible.apk) | `632c19f8e1f2167dfea192b13ae4a3b0fc8c1ad6facf19bc7b41595e3bd62c13` | 2775098 |
+| [phone 0.12.97/code120（arm64-v8a）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-phone-release-compatible-arm64-v8a.apk) | `632c19f8e1f2167dfea192b13ae4a3b0fc8c1ad6facf19bc7b41595e3bd62c13` | 2775098 |
+| [phone 0.12.97/code120（armeabi-v7a / 32 位）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-phone-release-compatible-armeabi-v7a.apk) | `3addfb5bccaf893e0579cd6a001543fbd0260527d64eadf57ea79d089fadb90f` | 2751637 |
+| [tv 0.12.97/code120（兼容/arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-tv-release-compatible.apk) | `b3e35b4bc0e5a7e23f21ea9f6e6c92e8d569349f0324be4cda53ec56cabbe6e9` | 2774842 |
+| [tv 0.12.97/code120（arm64-v8a）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-tv-release-compatible-arm64-v8a.apk) | `b3e35b4bc0e5a7e23f21ea9f6e6c92e8d569349f0324be4cda53ec56cabbe6e9` | 2774842 |
+| [tv 0.12.97/code120（armeabi-v7a / 32 位）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.97/Hongguo-0.12.97-tv-release-compatible-armeabi-v7a.apk) | `fb46f04153d7c1e1db7b8544635bdadf27e9b9b115ccc1f606da1208b3c6634d` | 2749829 |
 
-两个包均已匿名整包下载回读，SHA256 与冻结构建产物一致。
+全部 6 个包均来自冻结提交 `846329d` 的同一次构建，均已匿名整包下载回读且 SHA256 与构建产物一致。
+
+### 分架构自动更新补充说明（同日修复 32 位电视安装失败 `-113`）
+
+- 原因：自 `0.12.91` 引入 `arm64-v8a` 专用 `libhongguo_sdk.so` 后，`universal` 包仅含 `lib/arm64-v8a/` 而不含 `lib/armeabi-v7a/`，32 位 `armeabi-v7a` 电视（如实测 TCL Android 11 电视）触发系统安装器 `INSTALL_FAILED_NO_MATCHING_ABIS (errorCode=-113)`。
+- 修复：在 `v0.12.97` 补齐冻结同构的 `arm64-v8a` 与纯 Java 无 `lib/` 的 `armeabi-v7a` 分架构包，并在 `android/update-tv.json` 与 `android/update-phone.json` 写入 `abis`（映射 `arm64-v8a`、`armeabi-v7a`、`x86_64`、`x86`）；同步升级 `scripts/build-android.sh` 与 `scripts/generate-android-update.mjs`，保证后续版本始终输出并校验分架构包。已有 0.12.80+ 客户端内置 `abis` 选择逻辑，无需卸载即可按设备架构自动更新。
 
 ## 限制
 
