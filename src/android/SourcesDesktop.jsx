@@ -392,6 +392,7 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
   const [updating, setUpdating] = useState('');
   const epoch = useRef(0);
   const pending = useRef(false);
+  const manageButton = useRef(null);
   const load = useCallback(async () => {
     const current = ++epoch.current;
     setSources(previous => ({ ...previous, busy: true, error: '' }));
@@ -403,10 +404,22 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
     } catch (error) { if (current === epoch.current) setSources(previous => ({ ...previous, busy: false, error: failureText(error) })); }
   }, [api]);
   useEffect(() => { load(); return () => { epoch.current++; }; }, [load]);
+  useEffect(() => {
+    const back = event => {
+      if (managing && !document.querySelector('.sources-detail')) {
+        event.preventDefault();
+        setManaging(false);
+        requestAnimationFrame(() => manageButton.current?.isConnected && manageButton.current.focus());
+      }
+    };
+    window.addEventListener('desktopsourcesback', back);
+    return () => window.removeEventListener('desktopsourcesback', back);
+  }, [managing]);
   const update = async source => {
     if (pending.current) return;
     pending.current = true;
     const current = epoch.current;
+    const focused = document.activeElement;
     setUpdating(source.id);
     try {
       const items = await api.settings({ sourceId: source.id, enabled: !source.enabled });
@@ -414,7 +427,13 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
       if (!Array.isArray(items)) throw new Error('来源设置返回无效。');
       setSources({ busy: false, items: items.filter(Boolean), error: '' });
     } catch (error) { if (current === epoch.current) setSources(previous => ({ ...previous, error: failureText(error) })); }
-    finally { pending.current = false; if (current === epoch.current) setUpdating(''); }
+    finally {
+      pending.current = false;
+      if (current === epoch.current) {
+        setUpdating('');
+        requestAnimationFrame(() => focused?.isConnected && !focused.disabled && focused.focus());
+      }
+    }
   };
   const selected = sources.items.find(item => item.id === selectedId);
   const builtIn = item => sourceButtons && item?.nativePlayback === true;
@@ -424,7 +443,7 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
     // Keep the newly selected source visible without opening a new page.
     if (sourceButtons && selected) activeChoice.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [sourceButtons, selectedId]);
-  const managementButton = <button type="button" className="button" aria-expanded={managing} aria-controls={sourceButtons && managing ? "android-source-management" : undefined} onClick={() => setManaging(value => !value)}>{managing ? '收起来源管理' : '管理来源'}</button>;
+  const managementButton = <button ref={manageButton} type="button" className="button" aria-expanded={managing} aria-controls={sourceButtons && managing ? "android-source-management" : undefined} onClick={() => setManaging(value => !value)}>{managing ? '收起来源管理' : '管理来源'}</button>;
   return <section className={sourceButtons ? "desktop-sources android-source-page" : "desktop-sources"} aria-label="影视来源">
     <header className="page-heading"><h1>影视来源</h1><p>{sourceButtons ? '浏览各来源的片单，也可以搜索片名。' : '选择来源后浏览分类或搜索，使用统一播放器在线播放。'}</p></header>
     <Status busy={sources.busy} error={sources.error} preserve={sources.items.length > 0} onRetry={load} empty={!sources.items.length && { title: '暂无已接入来源', text: '请重试读取来源列表。' }}>

@@ -123,3 +123,27 @@ test('vertical up retraces through the between-sections action in reverse', () =
   assert.equal(pickSpatialCandidate(sparse, at('p21'), 'ArrowUp')?.element, 'homeNext');
   assert.equal(pickSpatialCandidate(sparse, at('p11'), 'ArrowUp')?.element, 'p01');
 });
+
+test('TV 4-column sources directory navigates rows, columns, toolbar and left sidebar cleanly', () => {
+  const SOURCES = {};
+  const srcCard = (row, col) => ({
+    element: `s${row}${col}`,
+    kind: 'chip',
+    boundary: SOURCES,
+    rect: rect(250 + col * 240, 160 + row * 80, 224, 66),
+  });
+  const sourcesPage = [
+    nav('发现', 40), nav('搜索', 116), nav('影视来源', 192), nav('追剧', 268), nav('下载', 344), nav('关于', 420),
+    { element: 'manage', kind: 'button', boundary: null, rect: rect(1020, 84, 140, 54) },
+    srcCard(0, 0), srcCard(0, 1), srcCard(0, 2), srcCard(0, 3),
+    srcCard(1, 0), srcCard(1, 1), srcCard(1, 2), srcCard(1, 3),
+  ];
+  const at = name => sourcesPage.find(control => control.element === name);
+  assert.equal(pickSpatialCandidate(sourcesPage, at('s01'), 'ArrowRight')?.element, 's02');
+  assert.equal(pickSpatialCandidate(sourcesPage, at('s03'), 'ArrowRight'), null);
+  assert.equal(pickSpatialCandidate(sourcesPage, at('s00'), 'ArrowLeft')?.element, '影视来源');
+  assert.equal(pickSpatialCandidate(sourcesPage, at('s01'), 'ArrowDown')?.element, 's11');
+  assert.equal(pickSpatialCandidate(sourcesPage, at('s02'), 'ArrowUp')?.element, 'manage');
+  assert.equal(pickSpatialCandidate(sourcesPage, at('manage'), 'ArrowDown')?.element, 's03');
+  assert.equal(pickSpatialCandidate(sourcesPage, at('影视来源'), 'ArrowRight')?.element, 's00');
+});

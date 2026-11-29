@@ -863,7 +863,7 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
     {sourcesSettings && <section className="about-section" aria-label="影视来源设置">
       <h2>影视来源</h2>
       <div className="playback-setting">
-        <div><strong>显示影视来源</strong><p id="sources-entry-description">第三方影视来源入口，默认关闭。开启后在发现页显示「影视来源」，仅支持在线播放。</p></div>
+        <div><strong>显示影视来源</strong><p id="sources-entry-description">第三方影视来源入口，默认关闭。开启后可浏览 21 个外部影视来源（TV 端显示在左侧导航，手机端显示在发现页），仅支持在线播放。</p></div>
         <button className="setting-switch" type="button" role="switch" aria-label="显示影视来源" aria-describedby="sources-entry-description" aria-checked={sourcesSettings.enabled} onClick={() => sourcesSettings.onToggle(!sourcesSettings.enabled)}>{sourcesSettings.enabled ? '开启' : '关闭'}</button>
       </div>
       {sourcesSettings.enabled && <div className="about-links"><button type="button" className="button" onClick={sourcesSettings.onOpen}><Film size={16} />打开影视来源</button></div>}
@@ -1399,13 +1399,12 @@ function useTvNavigation(isTv) {
       if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(event.key)) return;
       const focused = document.activeElement;
       if (event.key === 'Enter') {
-        if (focused?.matches('button, [role="button"], summary')) { event.preventDefault(); focused.click(); }
+        if (focused?.matches('button, [role="button"], summary, input[type="checkbox"]')) { event.preventDefault(); focused.click(); }
         return;
       }
       if (focused?.matches('input,textarea') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-      // The account form is a linear task. Spatial scoring otherwise jumps from
-      // a wide password input to distant cache controls rather than Login.
-      const accountForm = focused?.closest('.account-form');
+      // Linear forms step vertically in DOM order instead of spatial scoring sideways.
+      const accountForm = focused?.closest('.account-form, .sources-login');
       if (accountForm && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
         const fields = [...accountForm.querySelectorAll('input:not(:disabled),button:not(:disabled)')].filter(element => element.getClientRects().length);
         const at = fields.indexOf(focused), next = at + (event.key === 'ArrowDown' ? 1 : -1);
@@ -1545,8 +1544,9 @@ export default function App() {
   const sourceEntry = useRef(null);
   const restoreSourceEntry = useRef(false);
   const closeSources = useCallback(() => { restoreSourceEntry.current = true; setTab('discover'); }, []);
-  const mobileSourcesSupported = !!sourcesApi && !info.isTv;
-  const mobileSourcesShortcut = mobileSourcesSupported && sourcesEntryEnabled;
+  const sourcesSupported = !!sourcesApi;
+  const mobileSourcesShortcut = sourcesSupported && !info.isTv && sourcesEntryEnabled;
+  const tvSourcesNav = sourcesSupported && !!info.isTv && sourcesEntryEnabled;
   const [library, setLibrary] = useState(EMPTY_LIBRARY);
   const [libraryBusy, setLibraryBusy] = useState(true);
   const [libraryError, setLibraryError] = useState('');
@@ -1651,7 +1651,8 @@ export default function App() {
       if (window.__androidOpenSeries) delete window.__androidOpenSeries;
     };
   }, [detail, tab, closeDetail, closeSources, androidSourcesApi, info.isTv, notify]);
-  const navItems = juguoEnabled ? [...NAV.slice(0, 1), { id: 'juguo', label: '剧果', Icon: Film }, ...NAV.slice(1)] : NAV;
+  const baseNav = tvSourcesNav ? [...NAV.slice(0, 2), { id: 'sources', label: '影视来源', Icon: Film }, ...NAV.slice(2)] : NAV;
+  const navItems = juguoEnabled ? [...baseNav.slice(0, 1), { id: 'juguo', label: '剧果', Icon: Film }, ...baseNav.slice(1)] : baseNav;
   return <div className={`android-app ${info.isTv ? 'tv-layout' : 'phone-layout'}${polishUi ? ' android-ui-polish' : ''}`}>
     <nav className="app-nav" aria-label="主要导航"><div className="nav-brand"><span><Play size={21} /></span><strong>红果短剧</strong></div><div className="nav-items">{navItems.map(({ id, label, Icon }) => <button key={id} aria-current={!detail && tab === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={22} /><span>{label === '我的追剧' ? <><span className="nav-word">我的</span><span className="nav-word">追剧</span></> : label}</span></button>)}</div>{info.isTv && <p className="nav-version">遥控器方向键选择<br />v{info.version || '—'}</p>}</nav>
     <div className="content-shell"><div className="phone-brand"><span><Play size={18} /></span><strong>红果短剧</strong>{(!polishUi || !detail && tab !== 'discover' && tab !== 'search') && <button className="brand-search" type="button" aria-label="搜索短剧" onClick={() => navigate('search')}><Search size={20} /></button>}</div>{infoError && <div className="environment-error" role="alert"><span>{infoError}</span><button onClick={loadInfo}>重试连接</button></div>}<main ref={content} className={`main-content${detail ? ' detail-open' : ''}`} id="main-content" data-page={detail ? 'detail' : tab}>
@@ -1663,7 +1664,7 @@ export default function App() {
         {tab === 'search' && <SearchPage onOpen={openDetail} />}
         {tab === 'library' && <Library library={library} error={libraryError} busy={libraryBusy} onRetry={loadLibrary} onOpen={openDetail} onAccount={() => { navigate('about'); setAccountFocus(value => value + 1); }} onLibrary={replaceLibrary} notify={notify} />}
         {tab === 'downloads' && !detail && <Downloads notify={notify} />}
-        {tab === 'about' && <About info={info} notify={notify} accountFocus={accountFocus} announcementsRef={announcements} juguoSettings={juguoApi && juguoSettings} sourcesSettings={mobileSourcesSupported ? { enabled: sourcesEntryEnabled, onToggle: toggleSourcesEntry, onOpen: () => navigate('sources') } : null} />}
+        {tab === 'about' && <About info={info} notify={notify} accountFocus={accountFocus} announcementsRef={announcements} juguoSettings={juguoApi && juguoSettings} sourcesSettings={sourcesSupported ? { enabled: sourcesEntryEnabled, onToggle: toggleSourcesEntry, onOpen: () => navigate('sources') } : null} />}
       </div>
     </main></div>{notice && <div className="toast" role="status">{notice}</div>}
     {announcement && <AnnouncementDialog announcement={announcement} onClose={closeAnnouncement} />}

@@ -225,20 +225,52 @@
 }
 
 .tv-layout .android-source-page .sources-toolbar { padding: 14px; }
+.tv-layout .android-source-page .sources-choices:not(.has-selection) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-gap: 12px;
+  overflow: visible;
+  padding: 6px;
+}
+.tv-layout .android-source-page .sources-choices:not(.has-selection) > button {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: break-word;
+}
+.tv-layout .android-source-page .sources-choices:not(.has-selection) .source-choice-state {
+  white-space: normal;
+}
 .tv-layout .android-source-page .sources-choices > button {
   min-width: 118px;
   min-height: 66px;
   padding: 10px 14px;
   font-size: 1.125rem;
+  scroll-margin-inline: 20px;
+  scroll-margin-block: 24px;
 }
-.tv-layout .android-source-page .sources-choices > button + button { margin-left: 12px; }
+.tv-layout .android-source-page .sources-choices.has-selection > button + button { margin-left: 12px; }
 /* The directional focus ring must remain visible at both ends of the clipped rail. */
-.tv-layout .android-source-page .sources-choices > button:focus { outline-offset: -4px; }
+.tv-layout .android-source-page .sources-choices.has-selection > button:focus { outline-offset: -4px; }
 .tv-layout .android-source-page .source-choice-state { font-size: .9375rem; }
 .tv-layout .android-source-page .source-directory-heading h2,
 .tv-layout .android-source-page .source-catalog-title { font-size: 1.375rem; }
 .tv-layout .android-source-page .source-results-heading h3 { font-size: 1.25rem; }
 .tv-layout .android-source-page .source-directory-heading p { font-size: 1rem; }
+.tv-layout .android-source-page .source-directory-heading button,
+.tv-layout .android-source-page .sources-browser .search-controls > .button {
+  min-height: 54px;
+  font-size: 1.0625rem;
+}
+.tv-layout .android-source-page .sources-browser .search-controls input {
+  min-height: 54px;
+  font-size: 1.0625rem;
+}
+.tv-layout .android-source-page .sources-browser .category-tabs > button {
+  min-height: 50px;
+  font-size: 1.0625rem;
+  scroll-margin-inline: 20px;
+}
+.tv-layout .android-source-page .sources-browser .category-tabs > button:focus { outline-offset: -4px; }
 .tv-layout .android-source-page .sources-detail .detail-summary {
   grid-template-columns: 156px minmax(0, 1fr);
   gap: 20px;
