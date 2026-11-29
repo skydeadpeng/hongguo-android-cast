@@ -48,6 +48,12 @@
 - 21 个外部影视来源暂不做投屏（用户 2026-11-29 决定不做）；可行方案留档：电视走「整集下载 → 解密 → TS 转 MP4 → 现有投屏流程」，浏览器接收端走局域网转发 m3u8。
 - 手机 / TV WebView **0.12.94 / code 117** 已于 2026-11-29 正式发布（冻结提交 `34f8ef9`，匿名下载回读 SHA256 一致，更新清单已切至 0.12.94；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-11-29-0.12.94.md`。
 
+## 手机切其他 App 投屏自动下一集修复与 0.12.95 发行（2026-11-29）
+
+- 根因：一是 `HongguoApplication` 未挂载 `PlaybackSources.attachNative(RegisteredPlaybackLookup::resolve)`，导致投屏服务回落到已暂停的 `MainActivity` WebView 取源（切 App 后超时/挂起）；二是 `DlnaSession` 原片尾窗口仅 1.2–2.5s，后台定时合并延迟 3–15s 时遇电视播完即清零进度与地址（如 TCL/雷鸟 Platinum DMR）会漏判；三是前台服务仅声明 `connectedDevice` 且后台换集重复调 `startForeground`。
+- 修复：`HongguoApplication` 进程级挂载纯 Java 取源；`DlnaSession` 增 15s 内壁钟推进片尾判定（两次终态确认，保持全部防误跳守卫）并改用 `SystemClock.elapsedRealtime()`；两套投屏服务升级为 `connectedDevice|mediaPlayback`，首次提升后改用 `NotificationManager.notify` 更新通知；新增 `CastBackgroundGuard` 提供一键关闭电池优化入口并在「投屏诊断」输出电池/通知状态。
+- 手机 / TV WebView **0.12.95 / code 118** 已于 2026-11-29 正式发布（冻结提交 `8534a46`，匿名下载回读 SHA256 一致，更新清单已切至 0.12.95；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-11-29-0.12.95.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

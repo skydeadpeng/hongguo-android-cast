@@ -3,12 +3,12 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 117,
-  "versionName": "0.12.94",
+  "versionCode": 118,
+  "versionName": "0.12.95",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.94/Hongguo-0.12.94-tv-release-compatible.apk",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.12.95/Hongguo-0.12.95-tv-release-compatible.apk",
   "size": 2773110,
-  "sha256": "00c58bfecfa87223cc106f667e94bb23e864e1f378203b52531f371b21108c9d",
-  "notes": "红果 Android 0.12.94\n\n- 投屏后可在锁屏和下拉通知栏直接切集：媒体卡片显示剧名、集数与连播状态，提供上一集、播放/暂停、下一集和停止投屏按钮；蓝牙耳机、车机的媒体按键也能切集。DLNA 电视投屏与浏览器投屏都支持。\n- 投屏切到后台更稳：Android 10 及以上改用低延迟 Wi-Fi 锁，减少锁屏后断连。\n- DLNA 投屏遇到短暂断网后会在后台自动重连，恢复后继续自动播下一集；电视已换成别的内容时不会误切。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
-  "publishedAt": "2026-11-29T09:03:19.691Z"
+  "sha256": "d4c4d49f908d8f74cce5b9622dee812807961bf900a0f9549314079fbf1bb479",
+  "notes": "红果 Android 0.12.95\n\n- 修复手机切到其他 App 后投屏无法自动下一集：投屏后台取源改为纯 Java 链路，不再依赖已退到后台的 WebView，第 4 集及之后也能持续预取与切换。\n- 优化 DLNA 后台片尾判定：兼容切后台后系统延迟轮询以及电视播完立即清零进度与地址的情况；同步改用系统运行时间钟避免休眠漂移。\n- 投屏前台服务升级为 connectedDevice|mediaPlayback，后台切集改用通知更新避免重复启动校验。\n- 「投屏中」菜单与「投屏诊断」新增「后台保活：关闭省电限制」一键入口，方便国产系统放行后台运行。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
+  "publishedAt": "2026-11-29T11:07:17.000Z"
 }
