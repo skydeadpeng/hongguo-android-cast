@@ -90,6 +90,12 @@
 - 测试验收：完成离线单测与检查（`SourceCastProxyTest` 31/31、`ExternalQueueConnectTest` 5/5、`check-android-browser-receiver.mjs` 8 组/42 项、`check-android-source-proxy.mjs`、`npm run check:android` 57/57），并在静音模拟器实测魔都资源、黄果视频（Chrome 浏览器接收 + `ffprobe` + `MockDmr` + 真实 Kodi 21.3 双模式全屏硬件解码 + 真实 YAACC 6.0.0 SSDP/DIDL 接收 + `SourceHistoryStore` 隔离核对）；测试期临时 `phoneLab` (`casttest`) 风味已于合并前清理。
 - 手机版 **0.13.1 / code 124** 已于 2026-11-30 正式发布（冻结提交 `ad1a228`，标签 `v0.13.1`，3 个分架构与双架构通用手机包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 已切至 `0.13.1` 带 `abis` 字段；TV WebView 无改动维持 `0.13.0` 且 `android/update-tv.json` 不变，`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-11-30-0.13.1.md`。
 
+## IPTV 电视直播、默认源与智能测速精选与 0.13.2 发行（2026-11-30）
+
+- 手机与 TV WebView 完整接入 IPTV 电视直播（手机底部导航增为 6 项直达「直播」，TV 左侧导航新增「直播」大屏网格与遥控器方向键导航）：支持 M3U/M3U8 与 TVBox TXT（URL / 粘贴 / SAF 本地文件）、多线路自动聚合、收藏/常看/续看、彩色字母徽章台标兜底、独立全屏播放器 `IptvPlayerActivity`（自动切线、4 档画面比例、左侧频道抽屉、TV 静默换台 OSD）及手机端 DLNA / 浏览器实时直播投屏（含滑动窗口 live HLS / AES-128 解密与持续 `udpxy` MPEG-TS 直播流）。
+- 默认直播源与网络规则（继承并升级自 `~/Desktop/iptv`）：空库首启自动经镜像拉取 `精选直播（vbskycn）`（删除后记 `bootstrapped` 不反复强塞，可随时一键恢复）；内置「智能测速精选」引擎 `IptvAutoEngine`（4 个公开源 `vbskycn`/`Guovin`/`Meroser`/`Fanmingming` + 6 省运营商 HTTP 单播注册表、IP 归属识别与手动锁定省份/运营商、16 并发 5s 测 TTFB 并校验 `.m3u8` `#EXTM3U`、2 并发 8s 复测上限 80 条、同名按延迟保留最快 5 条线路、24h 本地测速缓存）；所有 `raw.githubusercontent.com` 订阅自动走 `UpdatePolicy.PROXY_HOSTS` + `jsDelivr` → 直连镜像梯子；`IptvStore.safeIptvDns()` 识别路由 Fake-IP（`198.18.0.0/15`）回落可信 DoH，同时放行局域网 `udpxy` 并继续拦截回环 SSRF，维持全局 `usesCleartextTraffic="false"`；IPTV 数据存于 `filesDir/iptv/`，与红果 `LibraryStore`/云同步完全隔离。
+- 手机 / TV WebView **0.13.2 / code 125** 已于 2026-11-30 正式发布（冻结提交 `3223189`，标签 `v0.13.2`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.2` 带 `abis` 字段；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-11-30-0.13.2.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 124,
-  "versionName": "0.13.1",
+  "versionCode": 125,
+  "versionName": "0.13.2",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.1/Hongguo-0.13.1-phone-release-compatible.apk",
-  "size": 3115831,
-  "sha256": "1a87d7523219d29fa8d65e40a8a779515a77d7e2ba0b679346bdbd08950fb6c1",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.2/Hongguo-0.13.2-phone-release-compatible.apk",
+  "size": 3191563,
+  "sha256": "b117444f8f9ade935be0383b8803d038ffc7b692c931ffa170cb9c62226c1bd1",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.1/Hongguo-0.13.1-phone-release-compatible-arm64-v8a.apk",
-      "size": 2919835,
-      "sha256": "6c5dad9754874b572171b7f9c9a9799280f4da0fa756d5599f97188319e85b3d"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.2/Hongguo-0.13.2-phone-release-compatible-arm64-v8a.apk",
+      "size": 2995567,
+      "sha256": "afc775a7e198d011747028d30505768196fd38d07b0bb6111a7809542320cebc"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.1/Hongguo-0.13.1-phone-release-compatible-armeabi-v7a.apk",
-      "size": 3106906,
-      "sha256": "e3b72a93cb456643840f1e298f82b140107a3a7ab483253a40aaa3b0a8e726c6"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.2/Hongguo-0.13.2-phone-release-compatible-armeabi-v7a.apk",
+      "size": 3182638,
+      "sha256": "dd3711f6cb4a08c3c130102dc4af2e3dc3fbc2ff6046e3db38fd41b64c0ad1a5"
     }
   },
-  "notes": "红果 Android 0.13.1（手机版）\n\n- 21 个内置影视来源全面支持手机 DLNA 投屏与浏览器接收（含锁屏与通知栏控播、切集、连播及进度恢复）。\n- 投屏提供双模式自由切换：默认「代理直投」（手机局域网本地代理并透明剥离 AES-128 加密与源站鉴权头，秒开低占用），兼容模式「转 MP4 兼容」（整集无损转封装 ISO MP4 供不支持 HLS 的老旧电视播放）。\n- 浏览器接收页内置轻量 hls.js（零外链依赖，局域网离线可用），支持 Chrome / Edge / Safari 及苹果设备隔空播放。\n- 本轮为手机版独立更新，同包名同证书覆盖升级，数据不迁移不清理。TV WebView 维持 0.13.0，原生电视版维持 0.1.42。\n",
-  "publishedAt": "2026-11-30T04:37:37.878Z"
+  "notes": "红果 Android 0.13.2（手机版）\n\n- 新增「直播（IPTV）」频道页（底部导航直达，保留原有 5 项入口）：支持标准 M3U / M3U8 与常见 TXT 直播表，自动聚合同名多线路，支持收藏、常看与上次频道续看。\n- 内置开箱即用默认直播源：首次进入自动拉取精选直播源（vbskycn），同时内置「智能测速精选」引擎（聚合 4 个公开源与 6 省运营商 HTTP 单播注册表，支持 IP 归属识别与手动锁定省份/运营商、16 并发测速与低并发复测、同名按延迟保留最快 5 条线路及 24h 缓存），所有 GitHub 源自动走镜像加速，Fake-IP 环境下自动回落 DoH。\n- 独立全屏直播播放器：支持多线路自动故障切换、4 档画面比例（适应 / 铺满 / 16:9 / 4:3）、左侧滑出频道抽屉、横竖屏切换及手势控播。\n- 手机直播投屏：支持 DLNA 电视与浏览器接收端实时投屏（含滑动窗口 live HLS / AES-128 解密与持续 MPEG-TS / udpxy 直播流）。\n- IPTV 数据完全隔离存储，不影响红果追剧与云同步。同包名同证书覆盖升级；原生电视版维持 0.1.42。\n",
+  "publishedAt": "2026-11-30T07:09:02.628Z"
 }
