@@ -5,7 +5,7 @@
 
 **红果短剧的 Android 客户端：手机选剧，电视接着看。** 面向 Android 手机与 Android TV，看红果短剧（免费短剧平台）的独立客户端，支持局域网 DLNA 视频投屏与苹果/浏览器接收：手机选电视、选集控播、锁屏与通知栏后台切集、切其他 App 持续自动下一集、断线后台自动重连、提前缓存后 5 集、看过的临时缓存自动清理；支持按剧分组下载、整部无损合并导出、扫码/手机号登录后云同步收藏与观看进度。
 
-**手机版与 TV WebView 版内置 21 个多源「影视来源」（含苹果CMS 采集源、综合影视、韩剧、动漫与短剧源，默认隐藏，可在「关于 → 影视来源 → 显示影视来源」中开启）。** 涵盖爱看机器人（ikanbot）、韩小圈、鬼片、青空、量子资源、暴风资源、非凡资源、极速资源、红牛资源、魔都资源、360资源，以及黄果 AI、黄果视频、禁果短剧、剧果、帝果、野果、黑桃、笔盒、Hanime1、MissAV 等，点开即在线播放（手机支持横竖屏切换，TV 支持遥控器方向键选源选集）。
+**手机版与 TV WebView 版内置 21 个多源「影视来源」（含苹果CMS 采集源、综合影视、韩剧、动漫与短剧源，默认隐藏，可在「关于 → 影视来源 → 显示影视来源」中开启）。** 涵盖爱看机器人（ikanbot）、韩小圈、鬼片、青空、量子资源、暴风资源、非凡资源、极速资源、红牛资源、魔都资源、360资源，以及黄果 AI、黄果视频、禁果短剧、剧果、帝果、野果、黑桃、笔盒、Hanime1、MissAV 等，点开即在线播放（手机支持横竖屏切换与 DLNA／浏览器投屏，TV 支持遥控器方向键选源选集）。
 
 <p align="center">
   <a href="https://github.com/skydeadpeng/hongguo-android-cast/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/skydeadpeng/hongguo-android-cast?style=flat-square"></a>
@@ -13,10 +13,14 @@
   <a href="LICENSE"><img alt="GPL-3.0 许可证" src="https://img.shields.io/badge/license-GPL--3.0-555555?style=flat-square"></a>
 </p>
 
-[下载安装](#下载与安装) · [内置影视来源（21 源）](#内置影视来源手机--tv-webview-21-源) · [近期更新](#近期更新01291--0130) · [Android 详细说明](ANDROID.md) · [应用内更新](docs/ANDROID-UPDATES.md) · [客户端总览](docs/CLIENTS.md) · [上游项目](https://github.com/jackotom/hongguo-drama)
+[下载安装](#下载与安装) · [内置影视来源（21 源）](#内置影视来源手机--tv-webview-21-源) · [近期更新](#近期更新01291--0131) · [Android 详细说明](ANDROID.md) · [应用内更新](docs/ANDROID-UPDATES.md) · [客户端总览](docs/CLIENTS.md) · [上游项目](https://github.com/jackotom/hongguo-drama)
 
-## 近期更新（0.12.91 ～ 0.13.0）
+## 近期更新（0.12.91 ～ 0.13.1）
 
+- **0.13.1（2026-11-30，手机版）—— 21 个外部影视来源全面支持 DLNA 与浏览器投屏**（[发行记录](docs/android-release-2026-11-30-0.13.1.md)）
+  - 手机端全部 21 个内置影视来源开放 DLNA 电视投屏与浏览器接收，接入系统锁屏/通知栏控播、切集与连播，且外部源续播记录保持与红果账号云同步隔离。
+  - 提供「代理直投」（默认：局域网本地 HLS 代理，透明剥离 AES-128 加密与源站鉴权头、秒开低占用）与「转 MP4 兼容」（整集无损转封装 ISO MP4，兼容不支持 HLS 的老旧电视）双模式，随时可切换。
+  - 浏览器接收页内置轻量 `hls.light.min.js`，零外链依赖、局域网离线可用，支持 Chrome / Edge / Safari 及苹果设备隔空播放；TV WebView 维持 `0.13.0`。
 - **0.13.0（2026-11-30）—— 32 位 SDK 子进程自愈、播放器手势与画面比例、21 源聚合搜索与续播**（[发行记录](docs/android-release-2026-11-30-0.13.0.md)）
   - 32 位电视 / 盒子低内存回收空闲 SDK 子进程后自动校验本地镜像并重启恢复（最多 2 次）；应用内更新器持久化最近最快可用线路并缩短代理超时。
   - 手机播放器新增手势操控（长按临时 2× 倍速松手复原、双击暂停/继续、横滑拖进度、左滑亮度、右滑音量、中区上下滑切集），手机与 TV 均新增「适应 ↔ 铺满」等比居中铺满切换。
@@ -83,7 +87,7 @@
 | **Hanime1** | `hanime1` | 分类视频、在线搜索、多清晰度（日本 IP 无法访问） |
 | **MissAV** | `missav` | 分类视频、在线搜索（受上游 Cloudflare 校验影响） |
 
-> 说明：上述 21 个外部影视来源面向手机版与 TV WebView 版提供**在线播放**（不支持下载、收藏与 DLNA 投屏）；实际播放可用性取决于对应源站状态与当前网络线路（如部分苹果CMS CDN 仅限国内直连 IP）。原生 TV 版保持专注红果短剧。
+> 说明：上述 21 个外部影视来源面向手机版与 TV WebView 版提供**在线播放**（不支持下载与收藏）；**手机版自 0.13.1 起支持 DLNA 电视投屏与浏览器接收**（支持「代理直投」与「转 MP4 兼容」双模式），TV WebView 版仅在线播放。实际播放与投屏可用性取决于对应源站状态与当前网络线路（如部分苹果CMS CDN 仅限国内直连 IP）。原生 TV 版保持专注红果短剧。
 
 ## 为大屏连续观看而做
 
@@ -99,11 +103,11 @@
 
 ## 下载与安装
 
-当前发行（2026-11-30）：手机 / TV WebView **0.13.0**，原生 TV **0.1.42**。按设备下载一个 APK 安装即可；手机／TV WebView 要求 Android 8.0+，原生 TV 支持 Android 6.0+。手机与 TV WebView 均含四大热播榜与题材筛选、21 个可选影视来源（含全源并发搜索与独立续播）、32 位子进程 SDK 自愈、更新最速线路记忆与画面比例切换；手机版另含手势操控、紧凑美化播放器与点击即隐、锁屏通知栏切集与切其他 App 后台自动下一集修复，包体约 2.7～2.9 MB。
+当前发行（2026-11-30）：手机 **0.13.1**，TV WebView **0.13.0**，原生 TV **0.1.42**。按设备下载一个 APK 安装即可；手机／TV WebView 要求 Android 8.0+，原生 TV 支持 Android 6.0+。手机与 TV WebView 均含四大热播榜与题材筛选、21 个可选影视来源（含全源并发搜索与独立续播）、32 位子进程 SDK 自愈、更新最速线路记忆与画面比例切换；手机版另含 21 源 DLNA／浏览器投屏（代理直投 / 转 MP4 兼容双模式）、手势操控、紧凑美化播放器与点击即隐、锁屏通知栏切集与切其他 App 后台自动下一集修复，包体约 2.7～3.0 MB。
 
 | 客户端 | 版本 | 下载 | 说明 |
 |---|---|---|---|
-| Android 手机 / 平板 | 0.13.0 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.0/Hongguo-0.13.0-phone-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.0/Hongguo-0.13.0-phone-release-compatible-armeabi-v7a.apk) | 触屏手势操控、画面比例切换、四大热播榜/题材筛选、紧凑美化播放器与点击即隐、DLNA/浏览器投屏（含后台切集与连播）、21 源聚合搜索与独立续播、扫码/手机号登录云同步 |
+| Android 手机 / 平板 | 0.13.1 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.1/Hongguo-0.13.1-phone-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.1/Hongguo-0.13.1-phone-release-compatible-armeabi-v7a.apk) | 21 源 DLNA/浏览器投屏（代理直投 / 转 MP4 兼容双模式）、触屏手势操控、画面比例切换、四大热播榜/题材筛选、紧凑美化播放器与点击即隐、后台切集与连播、21 源聚合搜索与独立续播、扫码/手机号登录云同步 |
 | Android TV / 盒子（WebView） | 0.13.0 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.0/Hongguo-0.13.0-tv-release-compatible-arm64-v8a.apk) · [32 位电视](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.0/Hongguo-0.13.0-tv-release-compatible-armeabi-v7a.apk) | 遥控器友好的 WebView 界面（含热播榜、题材筛选、21 源聚合搜索与续播、画面比例切换），原生解码播放；32 位电视子进程 SDK 取源与低内存自愈（应用内更新自动匹配架构） |
 | Android 原生 TV | 0.1.42 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-armeabi-v7a.apk) | 不依赖系统 WebView 的全原生电视界面，支持 Android 6.0+，解码方式可设（含内置软解） |
 

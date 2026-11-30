@@ -84,6 +84,12 @@
 - 21 源聚合搜索、记忆上次来源与外部源独立续播：`SourcesDesktop` 新增顶部 4 路并发全源搜索（单源 15s 超时、流式出结果、按源筛选、返回保留结果）与记住上次来源快捷按钮；新增独立 `SourceHistoryStore`（`android-source-history-v1`，最多 40 条，与红果 `LibraryStore`/云同步完全隔离），提供「继续观看（外部来源）」横滑卡片与详情页续播主按钮，并修复外部源启动播放未传 `coverUrl`。
 - 手机 / TV WebView **0.13.0 / code 123** 已于 2026-11-30 正式发布（冻结提交 `85973c0`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，更新清单已切至 `0.13.0`；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-11-30-0.13.0.md`。
 
+## 21 源手机投屏（代理直投 / 转 MP4 兼容）与 0.13.1 手机版发行（2026-11-30）
+
+- 应用户要求推翻 2026-11-29 暂不做外部源投屏的限制，在手机端为全部 21 个内置影视来源接入 DLNA 与浏览器接收投屏（取代原 `暂不做` 决定，历史发行文档按惯例不改）：默认「代理直投」（`SourceCastProxy` 局域网 HLS 代理，重写分片、剥离 `#EXT-X-KEY` 并透明 AES-128 解密与注入源站鉴权头），并提供「转 MP4 兼容模式」（`SourceCastRemuxer` 用 Android `MediaExtractor + MediaMuxer` 无损转封装 ISO MP4 供老旧电视使用）；浏览器接收页内置离线 `hls.light.min.js`（CSP 收敛至 `media-src 'self' blob:`）；`SourceService` 升级为进程级共享实例并在详情命中当前集时复用缓存，外部源保持单集会话与独立续播存储，与红果 `LibraryStore`/云同步完全隔离；`AppUpdater` 仅对正式官方包名开放更新。
+- 测试验收：完成离线单测与检查（`SourceCastProxyTest` 31/31、`ExternalQueueConnectTest` 5/5、`check-android-browser-receiver.mjs` 8 组/42 项、`check-android-source-proxy.mjs`、`npm run check:android` 57/57），并在静音模拟器实测魔都资源、黄果视频（Chrome 浏览器接收 + `ffprobe` + `MockDmr` + 真实 Kodi 21.3 双模式全屏硬件解码 + 真实 YAACC 6.0.0 SSDP/DIDL 接收 + `SourceHistoryStore` 隔离核对）；测试期临时 `phoneLab` (`casttest`) 风味已于合并前清理。
+- 手机版 **0.13.1 / code 124** 已于 2026-11-30 正式发布（冻结提交 `ad1a228`，标签 `v0.13.1`，3 个分架构与双架构通用手机包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 已切至 `0.13.1` 带 `abis` 字段；TV WebView 无改动维持 `0.13.0` 且 `android/update-tv.json` 不变，`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-11-30-0.13.1.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

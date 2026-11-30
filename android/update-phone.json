@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 123,
-  "versionName": "0.13.0",
+  "versionCode": 124,
+  "versionName": "0.13.1",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.0/Hongguo-0.13.0-phone-release-compatible.apk",
-  "size": 2969874,
-  "sha256": "6442ca95b30a1a92121fbb49f682fd39cab4dff1a5a98f95ce2ce8b94503a30a",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.1/Hongguo-0.13.1-phone-release-compatible.apk",
+  "size": 3115831,
+  "sha256": "1a87d7523219d29fa8d65e40a8a779515a77d7e2ba0b679346bdbd08950fb6c1",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.0/Hongguo-0.13.0-phone-release-compatible-arm64-v8a.apk",
-      "size": 2773878,
-      "sha256": "38301feef3ca1da7bffc44cf8a391a6b9d1a9e65bcd178ead569e687bf24d5fb"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.1/Hongguo-0.13.1-phone-release-compatible-arm64-v8a.apk",
+      "size": 2919835,
+      "sha256": "6c5dad9754874b572171b7f9c9a9799280f4da0fa756d5599f97188319e85b3d"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.0/Hongguo-0.13.0-phone-release-compatible-armeabi-v7a.apk",
-      "size": 2960949,
-      "sha256": "627b08ef3dc36121ead2940c662c23c3bc4c4865dd9121b5430fbd77dde7af6d"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.1/Hongguo-0.13.1-phone-release-compatible-armeabi-v7a.apk",
+      "size": 3106906,
+      "sha256": "e3b72a93cb456643840f1e298f82b140107a3a7ab483253a40aaa3b0a8e726c6"
     }
   },
-  "notes": "红果 Android 0.13.0\n\n- 手机播放器新增手势操控（长按临时 2× 倍速松手复原、双击暂停/继续、横滑拖进度、左滑调亮度、右滑调音量、中区上下滑切集）与顶部栏「适应 ↔ 铺满」画面比例切换。\n- 21 个影视来源新增顶部 4 路并发「全源聚合搜索」（流式出结果、按源筛选、返回保留结果）、独立本机「继续观看（外部来源）」续播记录与记住上次来源快捷入口。\n- 32 位设备 SDK 摘要子进程支持低内存回收后自动重启恢复；应用内更新器记忆最近最快可用线路并缩短代理切换超时。\n- 同包名同证书覆盖升级，数据不迁移不清理。原生电视版维持 0.1.42。\n",
-  "publishedAt": "2026-11-29T16:36:13.535Z"
+  "notes": "红果 Android 0.13.1（手机版）\n\n- 21 个内置影视来源全面支持手机 DLNA 投屏与浏览器接收（含锁屏与通知栏控播、切集、连播及进度恢复）。\n- 投屏提供双模式自由切换：默认「代理直投」（手机局域网本地代理并透明剥离 AES-128 加密与源站鉴权头，秒开低占用），兼容模式「转 MP4 兼容」（整集无损转封装 ISO MP4 供不支持 HLS 的老旧电视播放）。\n- 浏览器接收页内置轻量 hls.js（零外链依赖，局域网离线可用），支持 Chrome / Edge / Safari 及苹果设备隔空播放。\n- 本轮为手机版独立更新，同包名同证书覆盖升级，数据不迁移不清理。TV WebView 维持 0.13.0，原生电视版维持 0.1.42。\n",
+  "publishedAt": "2026-11-30T04:37:37.878Z"
 }
