@@ -6,9 +6,9 @@
 
 | 平台 | 版本线 | 下载 | 一句话说明 |
 | --- | --- | --- | --- |
-| Android 手机 | 0.12.x | [Releases](https://github.com/skydeadpeng/hongguo-android-cast/releases) `Hongguo-*-phone-*.apk` | 触屏操作、本机播放、DLNA 投屏、按剧下载、扫码登录云同步 |
-| Android TV / 电视盒子 | 0.12.x | [Releases](https://github.com/skydeadpeng/hongguo-android-cast/releases) `Hongguo-*-tv-*.apk` | 遥控器友好的 WebView 界面，原生解码播放 |
-| Android 原生 TV | 0.1.x | [Releases](https://github.com/skydeadpeng/hongguo-android-cast/releases) `HongguoNative-*.apk` | 不依赖系统 WebView 的全原生电视界面 |
+| Android 手机 | 0.13.x（当前 0.13.3） | [Releases](https://github.com/skydeadpeng/hongguo-android-cast/releases/latest) `Hongguo-*-phone-*.apk` | 红果短剧、IPTV 电视直播（默认源/智能测速/原画投屏）、21 个影视来源（多清晰度与线路切换）、DLNA/浏览器投屏、按剧下载、云同步 |
+| Android TV / 电视盒子 | 0.13.x（当前 0.13.3） | [Releases](https://github.com/skydeadpeng/hongguo-android-cast/releases/latest) `Hongguo-*-tv-*.apk` | 遥控器友好的大屏 WebView 界面（含红果短剧、IPTV 直播静默换台与智能测速、21 个影视来源与清晰度切换），原生解码播放 |
+| Android 原生 TV | 0.1.x（当前 0.1.42） | [Releases](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.42) `HongguoNative-*.apk` | 不依赖系统 WebView 的全原生电视界面，Android 6.0+，含内置软解 |
 | Windows 电脑 | 以上游为准 | [上游 Releases](https://github.com/jackotom/hongguo-drama/releases/latest) `hongguo-downloader-*-win-x64-setup.exe` / `*-win-x64.zip` | 电脑看短剧，批量下载 + 一键合并导出 mp4；由上游项目发布 |
 | macOS 电脑（Apple Silicon / Intel） | 以上游为准 | [上游 Releases](https://github.com/jackotom/hongguo-drama/releases/latest) `Hongguo-*-mac-*.dmg` / `.zip` | 同 Windows 版功能，macOS 13+；由上游项目发布 |
 | Linux 电脑 | 以上游为准 | [上游 Releases](https://github.com/jackotom/hongguo-drama/releases/latest) `hongguo-downloader-*-linux-x64.AppImage` | AppImage 双击即用；由上游项目发布 |
@@ -39,7 +39,7 @@ Android 客户端由本仓库发布；桌面三端（Windows / macOS / Linux）�
 
 ## 常见搜索入口
 
-红果短剧 TV 版下载 · 红果短剧 电脑版 · 红果短剧 Windows 客户端 · 红果短剧 Mac 客户端 · 红果短剧 Linux · 红果免费短剧 电视 · 红果短剧 APK · 红果短剧 投屏 · 短剧 DLNA · 红果短剧 合并下载 · 红果短剧 离线缓存 · 红果短剧 webOS · 红果短剧 Apple TV
+红果短剧 TV 版下载 · 红果短剧 APK · 红果短剧 投屏 · 短剧 DLNA · Android IPTV 电视直播 · IPTV M3U8 播放器 · 电视直播 DLNA 投屏 · IPTV 智能测速 · TVBox TXT 直播源 · 苹果CMS 多源播放器 · 爱看机器人 · 韩小圈 · 黄果短剧 · 红果短剧 电脑版 · 红果短剧 Windows / Mac / Linux · 红果短剧 合并下载 · 红果短剧 离线缓存 · 红果短剧 webOS · 红果短剧 Apple TV
 
 ## 相关文档
 

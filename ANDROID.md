@@ -6,15 +6,31 @@
 
 | 版本 | 当前发行 | 应用 ID | 界面 |
 | --- | --- | --- | --- |
-| 手机 | 0.12.92 / code115 | `io.github.jackotom.hongguo.android` | WebView + 原生播放器，含手机投屏控制 |
-| TV WebView | 0.12.92 / code115 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 原生播放器 |
+| 手机 | 0.13.3 / code126 | `io.github.jackotom.hongguo.android` | WebView + 原生播放器，含 IPTV 直播、21 源与手机投屏控制 |
+| TV WebView | 0.13.3 / code126 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 原生播放器，含 IPTV 直播与 21 源 |
 | 原生 TV 独立版 | 0.1.42 / code43 | `io.github.jackotom.hongguo.android.tvnative` | 原生 Java 横屏界面、Java 取源、共享原生播放器 |
 
-手机 / TV WebView 版支持 Android 8.0（API26）及以上；原生 TV 0.1.22 起最低支持 Android 6.0（API23）。三包可以共存；原生 TV 不依赖系统 WebView。各包私有记录与下载独立，不进行跨包自动迁移。`release-compatible` 是非 debuggable 的 release 构建，沿用既有安装证书，在同包内覆盖更新保留本机记录。原生 TV 0.1.22 起内置软解（libVLC，仅 tvNative flavor），按设备架构分发 arm64 / 32 位安装包，应用内更新按设备支持的 ABI 自动选择对应包。
+手机 / TV WebView 版支持 Android 8.0（API26）及以上；原生 TV 0.1.22 起最低支持 Android 6.0（API23）。三包可以共存；原生 TV 不依赖系统 WebView。各包私有记录与下载独立，不进行跨包自动迁移。`release-compatible` 是非 debuggable 的 release 构建，沿用既有安装证书，在同包内覆盖更新保留本机记录。原生 TV 0.1.22 起内置软解（libVLC，仅 tvNative flavor），手机 / TV WebView 自 0.12.98 起同样按设备架构分发 `arm64-v8a` / `armeabi-v7a` 安装包，应用内更新按设备支持的 ABI 自动选择对应包。
 
 原生 TV 提供海报分类、搜索、收藏、观看历史与续播、分季选集、官方账号入口、下载 / 离线播放 / 删除、遥控焦点及完整滚动设置。自动检查默认开启：成功检查间隔24小时，失败15分钟后重试；下载与系统安装分别确认，播放期间不弹窗。原生版本使用自己的 `update-tvnative.json`，不混用手机 / TV WebView 渠道。
 
-下载：[手机 / TV WebView 0.12.92](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.12.92) · [原生 TV 0.1.42](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.42)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下旧版段落保留为历史记录。
+下载：[手机 / TV WebView 0.13.3](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.3) · [原生 TV 0.1.42](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.42)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+
+## 0.13.3 IPTV 投屏原画分辨率修复与 21 源清晰度/线路切换（2026-11-30）
+
+- IPTV 电视直播投屏原画修复：投屏前停本地播放避免单连接高清源降级，统一常规浏览器 UA 修复芒果 4K 等高清台 403/418，主清单分辨率优先与 4 级嵌套解包，新增纯 Java MPEG-TS 实时分辨率探测与投屏中切换线路，智能测速健康低延迟内优先 4K / 1080P。
+- 21 个外部影视来源播放器内清晰度 / 线路切换：多档 HLS 主清单支持无缝原位锁定清晰度与自动切换，模块多档/多线路（含 7 个多线路苹果CMS 源）支持播中切档并跨集沿用，单档源展示解码后实际分辨率；外源投屏自动继承所选清晰度与线路。
+- 详情见 [0.13.3 发行记录](docs/android-release-2026-11-30-0.13.3.md)。
+
+## 0.13.2 IPTV 电视直播、默认源与智能测速精选（2026-11-30）
+
+- 手机与 TV WebView 接入「直播（IPTV）」频道页、开箱默认精选源、4 公开源 + 6 省运营商 HTTP 单播智能测速精选、独立全屏直播播放器及手机端 DLNA / 浏览器实时直播投屏，数据与红果账号完全隔离。详情见 [0.13.2 发行记录](docs/android-release-2026-11-30-0.13.2.md)。
+
+## 0.12.93 ～ 0.13.1 重点演进（2026-11-29 ～ 30）
+
+- **0.13.1**：手机端 21 个外部影视来源全面支持 DLNA 与浏览器投屏（「代理直投」/「转 MP4 兼容」双模式，离线 `hls.light.min.js`）。见 [0.13.1 发行记录](docs/android-release-2026-11-30-0.13.1.md)。
+- **0.13.0**：32 位 SDK 子进程自愈、手机播放器手势操控、手机/TV 画面比例切换、21 源全源聚合搜索与独立续播。见 [0.13.0 发行记录](docs/android-release-2026-11-30-0.13.0.md)。
+- **0.12.93 ～ 0.12.99**：手机与 TV WebView 接入 21 个可选影视来源、四大热播榜/题材筛选、32 位 64 位内核子进程 SDK 取源、手机播放器紧凑美化与点击即隐、锁屏通知栏切集与切其他 App 后台连播修复。详情见 [README 近期更新](README.md#近期更新01291--0133)。
 
 ## 0.12.92 / 0.1.42 官网分集改版适配（2026-11-27）
 
