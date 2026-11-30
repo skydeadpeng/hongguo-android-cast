@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 125,
-  "versionName": "0.13.2",
+  "versionCode": 126,
+  "versionName": "0.13.3",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.2/Hongguo-0.13.2-tv-release-compatible.apk",
-  "size": 3188255,
-  "sha256": "cd7ad67107725783cc3a63d0772bd91d78a2dd4e2f339bbc07a835ec25f10011",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.3/Hongguo-0.13.3-tv-release-compatible.apk",
+  "size": 3205527,
+  "sha256": "a0f823b9c3ea6117e1f5c0ace5a98f307191caa98221ab1565bae64fcc0a1900",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.2/Hongguo-0.13.2-tv-release-compatible-arm64-v8a.apk",
-      "size": 2992259,
-      "sha256": "ae9282ea86f250b2277b416bf96f9db77f37c8019b5e59e9e6de49e129e3061c"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.3/Hongguo-0.13.3-tv-release-compatible-arm64-v8a.apk",
+      "size": 3009531,
+      "sha256": "b54b5ede2319c9f6b84bf4b5637d66b190455488534e3ac73bffffce8577cc06"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.2/Hongguo-0.13.2-tv-release-compatible-armeabi-v7a.apk",
-      "size": 3179330,
-      "sha256": "540e52d3dff5dab5485f103cda5d6966b89edad8eadb4cd1c8db8f737de1cdde"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.3/Hongguo-0.13.3-tv-release-compatible-armeabi-v7a.apk",
+      "size": 3196598,
+      "sha256": "89f0a4dc47ed7390ad54283470ee76d97974eea070a7a4155dd2103813514df8"
     }
   },
-  "notes": "红果 Android 0.13.2（TV 版）\n\n- 左侧导航新增「直播（IPTV）」入口：专为电视大屏适配深色网格、彩色台标徽章与遥控器方向键完整操控（支持 M3U / M3U8 / TXT 导入、分组浏览、搜索、收藏、常看与一键续看）。\n- 内置开箱即用默认直播源：首次进入自动拉取精选直播源（vbskycn），并内置「智能测速精选」（4 个公开源 + 6 省运营商 HTTP 单播注册表，支持归属自动识别/手动锁定、客户端并发测速去死台、同名保留最快 5 条线路与 24h 缓存），GitHub 源自动走镜像加速，Fake-IP 环境下自动回落 DoH。\n- 独立电视全屏直播播放器：方向键上/下静默换台并显示左上角轻提示，OK / 左键呼出频道列表抽屉，右键快速切换线路，菜单键调整画面比例（适应 / 铺满 / 16:9 / 4:3），支持多线路自动故障切换。\n- IPTV 数据独立存储，与红果追剧及云同步完全隔离。同包名同证书覆盖升级；原生电视版维持 0.1.42。\n",
-  "publishedAt": "2026-11-30T07:09:03.299Z"
+  "notes": "红果 Android 0.13.3（TV 版）\n\n- 21 个外部影视来源新增播放器内清晰度 / 线路切换：多档 HLS 主清单源（如 1080P / 720P / 480P）支持无缝原位锁定清晰度与自动切换；模块多清晰度 / 多线路源（含升级后的 7 个多线路苹果CMS 源）支持遥控器直接切换清晰度或线路并保留进度，同剧切集自动沿用偏好；单档源解码后展示实际分辨率（如 1080P · 单档）。\n- 优化 IPTV 直播代理与智能测速精选：统一默认浏览器 UA 修复芒果 4K 等高清台拒连；智能测速在健康低延迟线路中优先保留 4K / 1080P 高清线路并自动标注画质标签。\n- 同包名同证书覆盖升级；原生电视版维持 0.1.42。\n",
+  "publishedAt": "2026-11-30T09:24:54.498Z"
 }

@@ -96,6 +96,12 @@
 - 默认直播源与网络规则（继承并升级自 `~/Desktop/iptv`）：空库首启自动经镜像拉取 `精选直播（vbskycn）`（删除后记 `bootstrapped` 不反复强塞，可随时一键恢复）；内置「智能测速精选」引擎 `IptvAutoEngine`（4 个公开源 `vbskycn`/`Guovin`/`Meroser`/`Fanmingming` + 6 省运营商 HTTP 单播注册表、IP 归属识别与手动锁定省份/运营商、16 并发 5s 测 TTFB 并校验 `.m3u8` `#EXTM3U`、2 并发 8s 复测上限 80 条、同名按延迟保留最快 5 条线路、24h 本地测速缓存）；所有 `raw.githubusercontent.com` 订阅自动走 `UpdatePolicy.PROXY_HOSTS` + `jsDelivr` → 直连镜像梯子；`IptvStore.safeIptvDns()` 识别路由 Fake-IP（`198.18.0.0/15`）回落可信 DoH，同时放行局域网 `udpxy` 并继续拦截回环 SSRF，维持全局 `usesCleartextTraffic="false"`；IPTV 数据存于 `filesDir/iptv/`，与红果 `LibraryStore`/云同步完全隔离。
 - 手机 / TV WebView **0.13.2 / code 125** 已于 2026-11-30 正式发布（冻结提交 `3223189`，标签 `v0.13.2`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.2` 带 `abis` 字段；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-11-30-0.13.2.md`。
 
+## IPTV 投屏原画分辨率修复、21 源清晰度/线路切换与 0.13.3 发行（2026-11-30）
+
+- IPTV 电视直播投屏原画修复：`IptvPlayerActivity` 投屏前先停本地播避免单连接高清源被拒后降级标清；`IptvCastProxy`/`IptvMediaProxy` 统一默认 UA 为 `IptvStore.SUB_UA` 修复芒果 4K 等高清台 403/418；重写 `IptvCastProxy.pickBestVariantInfo()` 按分辨率优先、跳过纯音频轨、支持 4 级主清单嵌套解包与动态令牌刷新；新增纯 Java 零拷贝 `MpegTsVideoProbe`（H.264/HEVC/MPEG-2）实时回传原画分辨率，支持投屏中直接切线路，浏览器接收页同步显示解码宽高；`IptvAutoEngine` 测速改为健康低延迟内按画质（4K > 1080P > 标准 > 标清）优先排序并缓存分辨率。
+- 21 个外部影视来源播放器内清晰度 / 线路切换与投屏画质继承：新增纯 Java `HlsVariantSelector` 并修复 `SourceModuleRuntime.playlist()` 与 `SourceCastProxy.pickBestMasterVariant()` 选流为分辨率优先；`SourceMediaProxy` 与 `SourcePlaybackSessions` 实时解析并支持 `/v<N>/` 原位锁定多档 HLS 清晰度；7 个苹果CMS 模块（`scripts/templates/maccms-module.js`）透出全部可播 `$$$` 线路并更新 `vendor/source-modules/index.json` SHA-256；`PlayerActivity`（手机 + TV）支持多档 HLS 清晰度与模块多档/多线路无损切档保进度并跨集沿用偏好，单档源诚实展示真实解码分辨率（如 `1080P · 单档`）；`SourceCastSource` 投屏自动继承选定的线路与目标清晰度。
+- 手机 / TV WebView **0.13.3 / code 126** 已于 2026-11-30 正式发布（冻结提交 `4bb50ca`，标签 `v0.13.3`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.3` 带 `abis` 字段；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-11-30-0.13.3.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。
