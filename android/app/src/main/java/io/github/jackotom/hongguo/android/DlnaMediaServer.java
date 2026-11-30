@@ -193,7 +193,7 @@ final class DlnaMediaServer implements AutoCloseable {
     Publication publishProxy(StreamHandler handler, Runnable retain, Runnable release) throws IOException {
         if (handler == null || retain == null || release == null) throw new IOException("外源投屏代理无效");
         String entry = handler.entryName();
-        if (!"index.m3u8".equals(entry) && !"video.mp4".equals(entry)) throw new IOException("外源投屏入口无效");
+        if (!"index.m3u8".equals(entry) && !"video.mp4".equals(entry) && !"stream.ts".equals(entry)) throw new IOException("外源投屏入口无效");
         byte[] tokenBytes = new byte[32]; RANDOM.nextBytes(tokenBytes); StringBuilder hex = new StringBuilder(64);
         for (byte b : tokenBytes) hex.append(String.format(Locale.ROOT, "%02x", b & 255));
         String token = hex.toString();
@@ -243,6 +243,7 @@ final class DlnaMediaServer implements AutoCloseable {
         final long started = System.nanoTime();
         volatile long progress = started;
         volatile boolean streaming;
+        volatile boolean continuousLive;
         private boolean done;
         private Publication leased;
         private FileChannel file;
@@ -276,7 +277,7 @@ final class DlnaMediaServer implements AutoCloseable {
         long now = System.nanoTime();
         for (Client client : clients) {
             long age = TimeUnit.NANOSECONDS.toMillis(now - client.started), idle = TimeUnit.NANOSECONDS.toMillis(now - client.progress);
-            if (age >= timeouts.lifetimeMillis) client.close(ConnectionError.CONNECTION_LIFETIME);
+            if (!client.continuousLive && age >= timeouts.lifetimeMillis) client.close(ConnectionError.CONNECTION_LIFETIME);
             else if (!client.streaming && age >= timeouts.headerMillis) client.close(ConnectionError.HEADER_TIMEOUT);
             else if (client.streaming && idle >= timeouts.writeIdleMillis) client.close(ConnectionError.WRITE_IDLE_TIMEOUT);
         }
@@ -336,7 +337,7 @@ final class DlnaMediaServer implements AutoCloseable {
     }
 
     private void handleProxy(Client client, Request request, OutputStream output) throws IOException {
-        if (!request.path.matches("/ext/[a-f0-9]{64}/(?:index\\.m3u8|video\\.mp4|seg/[A-Za-z0-9_.-]{1,64})") || request.path.contains("..")) {
+        if (!request.path.matches("/ext/[a-f0-9]{64}/(?:index\\.m3u8|video\\.mp4|stream\\.ts|seg/[A-Za-z0-9_.-]{1,64})") || request.path.contains("..")) {
             error(output, 404, "Not Found", "");
             return;
         }
@@ -350,6 +351,7 @@ final class DlnaMediaServer implements AutoCloseable {
         }
         mediaRequest(request.method.equals("HEAD"));
         client.streaming = true;
+        client.continuousLive = "stream.ts".equals(subPath);
         client.progress = System.nanoTime();
         item.stream.serve(
             subPath,

@@ -21,7 +21,11 @@ public final class MainActivity extends Activity {
     private FrameLayout webContainer;
     private NativeBridge bridge;
     private OfficialSeriesBridge officialSeries;
+    private IptvBridge iptvBridge;
     private AppUpdater updates;
+    private static final int REQUEST_IPTV_FILE = 4901;
+    interface IptvFileCallback { void onPicked(Uri uri, String error); }
+    private IptvFileCallback pendingIptvFileCallback;
     private boolean loaded;
     /** The system recreated us after a background process death; the page may restore the session. */
     private boolean processRestored;
@@ -139,6 +143,8 @@ public final class MainActivity extends Activity {
             candidate.addJavascriptInterface(bridge, "AndroidBridge");
             officialSeries = new OfficialSeriesBridge(this);
             candidate.addJavascriptInterface(officialSeries, "AndroidSeries");
+            iptvBridge = new IptvBridge(this);
+            candidate.addJavascriptInterface(iptvBridge, "AndroidIptv");
             candidate.addJavascriptInterface(updates.new Bridge(), "AndroidUpdates");
             candidate.addJavascriptInterface(new CryptoBridge(), "AndroidCrypto");
             candidate.addJavascriptInterface(new StartupBridge(candidate, token), "AndroidStartup");
@@ -310,12 +316,15 @@ public final class MainActivity extends Activity {
         if (updates != null) updates.pageUnavailable();
         OfficialSeriesBridge oldSeries = officialSeries; officialSeries = null;
         if (oldSeries != null) oldSeries.close();
+        IptvBridge oldIptv = iptvBridge; iptvBridge = null;
+        if (oldIptv != null) oldIptv.close();
+        pendingIptvFileCallback = null;
         NativeBridge oldBridge = bridge; bridge = null;
         if (oldBridge != null) oldBridge.close();
         WebView oldWeb = web; web = null;
         if (oldWeb != null) {
             try {
-                oldWeb.removeJavascriptInterface("AndroidSeries"); oldWeb.removeJavascriptInterface("AndroidBridge"); oldWeb.removeJavascriptInterface("AndroidCrypto"); oldWeb.removeJavascriptInterface("AndroidStartup"); oldWeb.removeJavascriptInterface("AndroidUpdates");
+                oldWeb.removeJavascriptInterface("AndroidSeries"); oldWeb.removeJavascriptInterface("AndroidIptv"); oldWeb.removeJavascriptInterface("AndroidBridge"); oldWeb.removeJavascriptInterface("AndroidCrypto"); oldWeb.removeJavascriptInterface("AndroidStartup"); oldWeb.removeJavascriptInterface("AndroidUpdates");
                 oldWeb.stopLoading();
             } catch (RuntimeException ignored) { /* A dead renderer may reject operations; removal and destruction still follow. */ }
             finally {
@@ -344,6 +353,34 @@ public final class MainActivity extends Activity {
             return true;
         }
         return super.dispatchKeyEvent(event);
+    }
+    boolean pickIptvFile(IptvFileCallback callback) {
+        if (isFinishing() || callback == null) return false;
+        IptvFileCallback previous = pendingIptvFileCallback;
+        pendingIptvFileCallback = callback;
+        if (previous != null) previous.onPicked(null, null);
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            startActivityForResult(intent, REQUEST_IPTV_FILE);
+            return true;
+        } catch (RuntimeException error) {
+            pendingIptvFileCallback = null;
+            return false;
+        }
+    }
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQUEST_IPTV_FILE) {
+            IptvFileCallback cb = pendingIptvFileCallback;
+            pendingIptvFileCallback = null;
+            if (cb != null) {
+                Uri uri = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
+                cb.onPicked(uri, null);
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
     @Override public void onBackPressed() {
         if (manualDiagnostics) { closeManualDiagnostics(); return; }

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Home, Search, Bookmark, Download, Settings, Play, Heart, Clock, ChevronRight, ExternalLink, RefreshCw, Film } from '../components/icons.jsx';
+import { Home, Search, Bookmark, Download, Settings, Play, Heart, Clock, ChevronRight, ExternalLink, RefreshCw, Film, Tv } from '../components/icons.jsx';
 import { getPlaybackPreferences, nativeCall, requestHtml, setPlaybackPreference } from './bridge.mjs';
 import { updateCall } from './update-bridge.mjs';
 import { CATEGORIES, createSource } from './source.mjs';
@@ -9,6 +9,7 @@ import { fetchAppPlayUrl } from './generated/mac-app-source.mjs';
 import gplLicense from '../../LICENSE?raw';
 import AccountPanel from './AccountPanel.jsx';
 import UpdatePanel from './UpdatePanel.jsx';
+import IptvPage from './IptvPage.jsx';
 import { JuguoPage, JuguoSettings, useJuguoSettings } from './JuguoDesktop.jsx';
 import { SourcesDesktop } from './SourcesDesktop.jsx';
 import { getAndroidSourcesApi } from './android-sources.mjs';
@@ -27,8 +28,9 @@ const seasonLookup = createOfficialSeasonLookup(requestOfficialSeries, createSea
 const EMPTY_LIBRARY = { favorites: [], history: [] };
 const NAV = [
   { id: 'discover', label: '发现', Icon: Home },
+  { id: 'iptv', label: '直播', Icon: Tv },
   { id: 'search', label: '搜索', Icon: Search },
-  { id: 'library', label: '我的追剧', Icon: Bookmark },
+  { id: 'library', label: '我的追剧', shortLabel: '追剧', Icon: Bookmark },
   { id: 'downloads', label: '下载', Icon: Download },
   { id: 'about', label: '关于', Icon: Settings },
 ];
@@ -1393,7 +1395,7 @@ function useTvNavigation(isTv) {
     if (!isTv) return;
     // Horizontal grids whose rows must not leak focus sideways. The sidebar
     // stays out: it is a vertical list, and right must leave into content.
-    const GRID_SELECTORS = '.poster-grid,.episode-grid,.category-tabs,.filter-chips,.sort-toggle,.section-tabs';
+    const GRID_SELECTORS = '.poster-grid,.episode-grid,.category-tabs,.filter-chips,.sort-toggle,.section-tabs,.iptv-grid,.iptv-import-tabs';
     const keydown = (event) => {
       if (event.defaultPrevented) return;
       if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(event.key)) return;
@@ -1404,9 +1406,9 @@ function useTvNavigation(isTv) {
       }
       if (focused?.matches('input,textarea') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
       // Linear forms step vertically in DOM order instead of spatial scoring sideways.
-      const accountForm = focused?.closest('.account-form, .sources-login');
+      const accountForm = focused?.closest('.account-form, .sources-login, .iptv-form');
       if (accountForm && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
-        const fields = [...accountForm.querySelectorAll('input:not(:disabled),button:not(:disabled)')].filter(element => element.getClientRects().length);
+        const fields = [...accountForm.querySelectorAll('input:not(:disabled),select:not(:disabled),button:not(:disabled)')].filter(element => element.getClientRects().length);
         const at = fields.indexOf(focused), next = at + (event.key === 'ArrowDown' ? 1 : -1);
         if (at >= 0 && next >= 0 && next < fields.length) {
           event.preventDefault(); fields[next].focus(); fields[next].scrollIntoView({ block: 'nearest', inline: 'nearest' }); return;
@@ -1639,7 +1641,7 @@ export default function App() {
   }, [tab]);
   useEffect(() => { if (content.current) content.current.scrollTop = detail ? 0 : previousScroll.current; if (detail) content.current?.querySelector('.back-button')?.focus(); }, [detail?.seed?.seriesId]);
   useEffect(() => {
-    const back = () => { if (!window.dispatchEvent(new CustomEvent('androiddownloadback', { cancelable: true }))) return true; if (tab === 'juguo' && !window.dispatchEvent(new CustomEvent('juguoback', { cancelable: true }))) return true; if (tab === 'sources' && !window.dispatchEvent(new CustomEvent('desktopsourcesback', { cancelable: true }))) return true; if (detail) { closeDetail(); return true; } if (tab === 'sources' && androidSourcesApi && !info.isTv) { closeSources(); return true; } if (tab !== 'discover') { setTab('discover'); return true; } return false; };
+    const back = () => { if (!window.dispatchEvent(new CustomEvent('androiddownloadback', { cancelable: true }))) return true; if (tab === 'iptv' && !window.dispatchEvent(new CustomEvent('iptvback', { cancelable: true }))) return true; if (tab === 'juguo' && !window.dispatchEvent(new CustomEvent('juguoback', { cancelable: true }))) return true; if (tab === 'sources' && !window.dispatchEvent(new CustomEvent('desktopsourcesback', { cancelable: true }))) return true; if (detail) { closeDetail(); return true; } if (tab === 'sources' && androidSourcesApi && !info.isTv) { closeSources(); return true; } if (tab !== 'discover') { setTab('discover'); return true; } return false; };
     window.__androidBack = back;
     // A share link resolves to a series id natively; only an exact numeric id may open a detail.
     window.__androidOpenSeries = (seriesId) => { const id = String(seriesId || ''); if (/^\d{1,30}$/.test(id)) openDetail({ seriesId: id, title: '' }); };
@@ -1651,14 +1653,15 @@ export default function App() {
       if (window.__androidOpenSeries) delete window.__androidOpenSeries;
     };
   }, [detail, tab, closeDetail, closeSources, androidSourcesApi, info.isTv, notify]);
-  const baseNav = tvSourcesNav ? [...NAV.slice(0, 2), { id: 'sources', label: '影视来源', Icon: Film }, ...NAV.slice(2)] : NAV;
+  const baseNav = tvSourcesNav ? [...NAV.slice(0, 3), { id: 'sources', label: '影视来源', Icon: Film }, ...NAV.slice(3)] : NAV;
   const navItems = juguoEnabled ? [...baseNav.slice(0, 1), { id: 'juguo', label: '剧果', Icon: Film }, ...baseNav.slice(1)] : baseNav;
   return <div className={`android-app ${info.isTv ? 'tv-layout' : 'phone-layout'}${polishUi ? ' android-ui-polish' : ''}`}>
-    <nav className="app-nav" aria-label="主要导航"><div className="nav-brand"><span><Play size={21} /></span><strong>红果短剧</strong></div><div className="nav-items">{navItems.map(({ id, label, Icon }) => <button key={id} aria-current={!detail && tab === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={22} /><span>{label === '我的追剧' ? <><span className="nav-word">我的</span><span className="nav-word">追剧</span></> : label}</span></button>)}</div>{info.isTv && <p className="nav-version">遥控器方向键选择<br />v{info.version || '—'}</p>}</nav>
+    <nav className="app-nav" aria-label="主要导航"><div className="nav-brand"><span><Play size={21} /></span><strong>红果短剧</strong></div><div className="nav-items">{navItems.map(({ id, label, shortLabel, Icon }) => <button key={id} aria-current={!detail && tab === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={info.isTv ? 22 : 20} /><span>{!info.isTv && shortLabel ? shortLabel : label === '我的追剧' ? <><span className="nav-word">我的</span><span className="nav-word">追剧</span></> : label}</span></button>)}</div>{info.isTv && <p className="nav-version">遥控器方向键选择<br />v{info.version || '—'}</p>}</nav>
     <div className="content-shell"><div className="phone-brand"><span><Play size={18} /></span><strong>红果短剧</strong>{(!polishUi || !detail && tab !== 'discover' && tab !== 'search') && <button className="brand-search" type="button" aria-label="搜索短剧" onClick={() => navigate('search')}><Search size={20} /></button>}</div>{infoError && <div className="environment-error" role="alert"><span>{infoError}</span><button onClick={loadInfo}>重试连接</button></div>}<main ref={content} className={`main-content${detail ? ' detail-open' : ''}`} id="main-content" data-page={detail ? 'detail' : tab}>
       {detail && <SeasonDetails key={detail.seed.seriesId} {...detail} library={library} onBack={closeDetail} onLibrary={replaceLibrary} notify={notify} isTv={!!info.isTv} polishUi={polishUi} />}
       <div className="page-slot" hidden={!!detail}>
         {tab === 'discover' && <Discover onOpen={openDetail} library={library} onSearch={() => navigate('search')} onUpdates={() => navigate('about')} onSources={mobileSourcesShortcut ? () => navigate('sources') : undefined} sourceEntry={sourceEntry} polishUi={polishUi} />}
+        {tab === 'iptv' && <IptvPage isTv={!!info.isTv} notify={notify} />}
         {tab === 'sources' && sourcesApi && sourcesEntryEnabled && <>{mobileSourcesShortcut && <button type="button" className="back-button source-discover-back" autoFocus onClick={closeSources}><ChevronRight />返回发现</button>}<SourcesDesktop api={sourcesApi} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={openDetail} onOpenNativeHongguo={() => navigate('discover')} sourceButtons={!!androidSourcesApi} /></>}
         {tab === 'juguo' && juguoEnabled && <JuguoPage api={juguoApi} PosterGrid={PosterGrid} Status={Status} />}
         {tab === 'search' && <SearchPage onOpen={openDetail} />}

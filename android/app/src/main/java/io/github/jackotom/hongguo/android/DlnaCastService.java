@@ -100,17 +100,22 @@ public final class DlnaCastService extends Service {
                     }
                     public void revoke(DlnaSession.Publication item){server.revoke((DlnaMediaServer.Publication)item.handle);}public void close(){server.close();}
                 };
-                boolean external=request.series.optString("seriesId","").indexOf(':')>0;
+                String rawSid=request.series.optString("seriesId","");
+                boolean iptv=rawSid.startsWith("iptv:");
+                boolean external=!iptv&&rawSid.indexOf(':')>0;
                 final DlnaSession.Source mediaSource;
                 final java.util.function.Supplier<String> sourceDiag;
-                if(external){
+                if(iptv){
+                    IptvCastSource iptvSource=new IptvCastSource(DlnaCastService.this,request.series,request.episodes);
+                    mediaSource=iptvSource;sourceDiag=iptvSource::diagnostics;
+                }else if(external){
                     SourceCastSource extSource=new SourceCastSource(DlnaCastService.this,request.series,request.episodes,true,SourceCastSource.readMode(DlnaCastService.this));
                     mediaSource=extSource;sourceDiag=extSource::diagnostics;
                 }else{
                     FileSource fileSource=new FileSource(request);
                     mediaSource=fileSource;sourceDiag=fileSource::diagnostics;
                 }
-                DlnaSession created=new DlnaSession(new RuntimeScheduler(),controller,mediaSource,supply,value->main.post(()->accept(token,value)),request.identity,request.series.optString("title"),request.device.name,request.episodes.size(),request.quality,request.autoplay,request.cleanup);made=created;
+                DlnaSession created=new DlnaSession(new RuntimeScheduler(),controller,mediaSource,supply,value->main.post(()->accept(token,value)),request.identity,request.series.optString("title"),request.device.name,request.episodes.size(),request.quality,iptv?false:request.autoplay,request.cleanup);made=created;
                 main.post(()->{if(destroyed||token!=serial){created.close();return;}diagnosticReader=()->remote.diagnostics()+"\n"+server.diagnostics()+"\n"+sourceDiag.get()+"\n"+created.diagnostics()+"\n"+CastBackgroundGuard.summary(DlnaCastService.this);session=created;created.start(request.current,request.resume);});
             }catch(Exception failure){if(made!=null)made.close();else if(mediaServer!=null)mediaServer.close();main.post(()->{if(token==serial&&!destroyed){publish(DlnaSession.Snapshot.idle("投屏连接未完成："+cleanMessage(failure)));releaseLocks();stopForeground(true);stopSelf();}});}
         });

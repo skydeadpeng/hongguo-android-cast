@@ -212,6 +212,11 @@ final class NetworkGuard {
             catch (IOException systemError) { throw dohError; }
         }
     }
+    /** Package-private DoH entry point reused by IPTV DNS when a router returns VPN Fake-IP (198.18/15). */
+    static InetAddress[] resolvePublicViaDoh(String rawHost, long deadline) throws IOException {
+        if (rawHost == null || rawHost.trim().isEmpty()) throw new UnknownHostException("主机名为空");
+        return resolveViaDoh(rawHost.trim(), rawHost.trim().toLowerCase(Locale.ROOT), deadline);
+    }
     private static InetAddress[] resolveViaDoh(String rawHost, String hostname, long deadline) throws IOException {
         if (dohProbe == null) {
             CachedDoh cached = DOH_CACHE.get(hostname);

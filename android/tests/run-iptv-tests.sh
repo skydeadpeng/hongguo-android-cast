@@ -1,0 +1,56 @@
+#!/bin/bash
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+JAVA_HOME="${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}"
+JSON_JAR="${JSON_JAR:-$HOME/.m2/repository/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar}"
+OKHTTP_JAR="$(find "$HOME/.gradle/caches" -name 'okhttp-4.12.0.jar' | head -1)"
+OKIO_JAR="$(find "$HOME/.gradle/caches" -name 'okio-jvm-3.*.jar' | head -1)"
+KOTLIN_JAR="$(find "$HOME/.gradle/caches" -name 'kotlin-stdlib-1.*.jar' | head -1)"
+if [[ -z "$OKHTTP_JAR" || -z "$OKIO_JAR" ]]; then
+  echo "Missing cached OkHttp/Okio jars in ~/.gradle/caches" >&2
+  exit 1
+fi
+CP="$JSON_JAR:$OKHTTP_JAR:$OKIO_JAR${KOTLIN_JAR:+:$KOTLIN_JAR}"
+SRC="$ROOT/android/app/src/main/java/io/github/jackotom/hongguo/android"
+TMP="$(mktemp -d -t hongguo-iptv-test.XXXXXX)"
+trap 'rm -rf "$TMP"' EXIT
+
+mkdir -p "$TMP/android/content" "$TMP/android/os"
+cat > "$TMP/android/content/Context.java" <<'EOF'
+package android.content;
+import java.io.File;
+public class Context {
+  public Context getApplicationContext() { return this; }
+  public File getFilesDir() { return new File(System.getProperty("java.io.tmpdir")); }
+}
+EOF
+cat > "$TMP/android/os/Build.java" <<'EOF'
+package android.os;
+public final class Build {
+  public static final class VERSION { public static final int SDK_INT = 34; }
+}
+EOF
+
+"$JAVA_HOME/bin/javac" --release 17 -encoding UTF-8 -cp "$CP" -d "$TMP" \
+  "$TMP/android/content/Context.java" \
+  "$TMP/android/os/Build.java" \
+  "$SRC/LegacyText.java" \
+  "$SRC/MediaQuality.java" \
+  "$SRC/UpdatePolicy.java" \
+  "$SRC/NetworkGuard.java" \
+  "$SRC/DlnaSession.java" \
+  "$SRC/DlnaNetwork.java" \
+  "$SRC/DlnaXml.java" \
+  "$SRC/DlnaDevice.java" \
+  "$SRC/DlnaControl.java" \
+  "$SRC/IptvParser.java" \
+  "$SRC/IptvDefaults.java" \
+  "$SRC/IptvHttp.java" \
+  "$SRC/IptvAutoEngine.java" \
+  "$SRC/IptvStore.java" \
+  "$SRC/IptvMediaProxy.java" \
+  "$SRC/IptvCastProxy.java" \
+  "$HERE/IptvTest.java"
+
+"$JAVA_HOME/bin/java" -cp "$TMP:$CP" io.github.jackotom.hongguo.android.IptvTest

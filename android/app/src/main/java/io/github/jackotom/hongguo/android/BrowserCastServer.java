@@ -173,7 +173,7 @@ final class BrowserCastServer implements DlnaSession.Server, AutoCloseable {
         if (prepared != null && prepared.proxyStream != null) {
             if (prepared.retain == null || prepared.release == null) throw new IOException("网页投屏外源代理无效");
             String entry = prepared.proxyStream.entryName();
-            if (!"index.m3u8".equals(entry) && !"video.mp4".equals(entry)) throw new IOException("网页投屏外源入口无效");
+            if (!"index.m3u8".equals(entry) && !"video.mp4".equals(entry) && !"stream.ts".equals(entry)) throw new IOException("网页投屏外源入口无效");
             synchronized (publications) {
                 if (closed.get() || publications.size() + proxyPublications.size() >= PUBLICATIONS) throw new IOException("网页投屏服务已停止或片源请求较多");
                 try { prepared.retain.run(); } catch (RuntimeException error) { quietly(prepared.release); throw new IOException("网页投屏代理保护未成功", error); }
@@ -220,7 +220,7 @@ final class BrowserCastServer implements DlnaSession.Server, AutoCloseable {
         }
     }
     private final class Client implements Closeable {
-        final Socket socket; final long started = System.nanoTime(); volatile long progress = started; volatile boolean responding;
+        final Socket socket; final long started = System.nanoTime(); volatile long progress = started; volatile boolean responding; volatile boolean continuousLive;
         boolean done, head; Media leased; FileChannel file;
         Client(Socket socket) { this.socket = socket; }
         synchronized boolean acquire(Media media) { if (done || !media.acquire()) return false; leased = media; return true; }
@@ -237,7 +237,7 @@ final class BrowserCastServer implements DlnaSession.Server, AutoCloseable {
         long now = System.nanoTime();
         for (Client client : clients) {
             long age = TimeUnit.NANOSECONDS.toMillis(now - client.started), idle = TimeUnit.NANOSECONDS.toMillis(now - client.progress);
-            if (age >= timeouts.lifetimeMs) client.close(Failure.LIFETIME);
+            if (!client.continuousLive && age >= timeouts.lifetimeMs) client.close(Failure.LIFETIME);
             else if (!client.responding && age >= timeouts.readMs) client.close(Failure.READ_TIMEOUT);
             else if (client.responding && idle >= timeouts.writeIdleMs) client.close(Failure.WRITE_TIMEOUT);
         }
@@ -375,9 +375,10 @@ final class BrowserCastServer implements DlnaSession.Server, AutoCloseable {
     }
     private void serveExternal(Client client, Request request) throws IOException {
         if (!request.method.equals("GET") && !request.method.equals("HEAD")) throw new HttpFailure(405);
-        if (!request.path.matches("/ext/[a-f0-9]{64}/(?:index\\.m3u8|video\\.mp4|seg/[A-Za-z0-9_.-]{1,64})") || request.path.contains("..")) throw new HttpFailure(404);
+        if (!request.path.matches("/ext/[a-f0-9]{64}/(?:index\\.m3u8|video\\.mp4|stream\\.ts|seg/[A-Za-z0-9_.-]{1,64})") || request.path.contains("..")) throw new HttpFailure(404);
         String token = request.path.substring(5, 69);
         String subPath = request.path.substring(70);
+        if ("stream.ts".equals(subPath)) client.continuousLive = true;
         Media media; synchronized (publications) { media = proxyPublications.get(token); }
         if (media == null || media.stream == null || !client.acquire(media)) throw new HttpFailure(404);
         synchronized (diagnosticsLock) { if (request.method.equals("HEAD")) mediaHeads = add(mediaHeads, 1); else mediaGets = add(mediaGets, 1); }

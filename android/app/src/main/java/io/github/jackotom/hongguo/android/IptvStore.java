@@ -1,0 +1,884 @@
+package io.github.jackotom.hongguo.android;
+
+import android.content.Context;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.InetAddress;
+import java.net.URI;
+import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import okhttp3.Dns;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Process-scoped IPTV subscription, channel cache, favorite, and recent-watch store.
+ *  Stored strictly under filesDir/iptv/ and fully isolated from Hongguo LibraryStore & cloud sync. */
+final class IptvStore {
+    private static final int MAX_SUBSCRIPTIONS = 20;
+    private static final int MAX_AUTO_SOURCES = 20;
+    private static final int MAX_RECENT = 24;
+    private static final int MAX_FAVORITES = 200;
+    private static final int MAX_FETCH_BYTES = 4 * 1024 * 1024;
+    static final String SUB_UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
+
+    private static volatile IptvStore instance;
+    private static volatile String preferredGithubRoute = "";
+    /** Package-private test seam for Fake-IP DoH fallback verification. */
+    static volatile Function<String, List<InetAddress>> dohFallbackOverride;
+    /** Package-private test seam for system DNS lookup verification. */
+    static volatile Function<String, List<InetAddress>> systemDnsOverride;
+
+    private final File rootDir;
+    private final File indexFile;
+    private final Object lock = new Object();
+    private final IptvAutoEngine autoEngine;
+
+    static IptvStore shared(Context context) {
+        IptvStore existing = instance;
+        if (existing != null) return existing;
+        synchronized (IptvStore.class) {
+            if (instance == null) {
+                instance = new IptvStore(new File(context.getApplicationContext().getFilesDir(), "iptv"));
+            }
+            return instance;
+        }
+    }
+
+    /** Package-private constructor for offline tests. */
+    IptvStore(File rootDir) {
+        this.rootDir = rootDir;
+        this.indexFile = new File(rootDir, "index.json");
+        this.autoEngine = new IptvAutoEngine(this);
+    }
+
+    IptvAutoEngine autoEngine() {
+        return autoEngine;
+    }
+
+    File probeCacheFile() {
+        return new File(rootDir, "probe_cache.json");
+    }
+
+    static final class ChannelRecord {
+        final String id;
+        final String name;
+        final String group;
+        final String logo;
+        final List<IptvParser.Line> lines;
+
+        ChannelRecord(String id, String name, String group, String logo, List<IptvParser.Line> lines) {
+            this.id = id;
+            this.name = name;
+            this.group = group;
+            this.logo = logo;
+            this.lines = lines;
+        }
+
+        JSONObject toJson() throws JSONException {
+            JSONArray lineArr = new JSONArray();
+            for (IptvParser.Line line : lines) {
+                lineArr.put(new JSONObject()
+                    .put("url", line.url)
+                    .put("ua", line.userAgent)
+                    .put("referer", line.referer)
+                    .put("label", line.label));
+            }
+            return new JSONObject()
+                .put("id", id)
+                .put("name", name)
+                .put("group", group)
+                .put("logo", logo)
+                .put("lineCount", lines.size())
+                .put("lines", lineArr);
+        }
+
+        JSONObject toSummaryJson() throws JSONException {
+            return new JSONObject()
+                .put("id", id)
+                .put("name", name)
+                .put("group", group)
+                .put("logo", logo)
+                .put("lineCount", lines.size());
+        }
+
+        static ChannelRecord fromJson(JSONObject obj) {
+            if (obj == null) return null;
+            String id = obj.optString("id", "");
+            String name = obj.optString("name", "");
+            String group = obj.optString("group", IptvParser.DEFAULT_GROUP);
+            String logo = obj.optString("logo", "");
+            JSONArray arr = obj.optJSONArray("lines");
+            List<IptvParser.Line> lines = new ArrayList<>();
+            if (arr != null) {
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject row = arr.optJSONObject(i);
+                    if (row == null) continue;
+                    String url = row.optString("url", "");
+                    if (!url.isEmpty()) {
+                        lines.add(new IptvParser.Line(url, row.optString("ua", ""), row.optString("referer", ""), row.optString("label", "")));
+                    }
+                }
+            }
+            if (id.isEmpty() || name.isEmpty() || lines.isEmpty()) return null;
+            return new ChannelRecord(id, name, group, logo, lines);
+        }
+    }
+
+    static final class Catalog {
+        final List<String> groups;
+        final List<ChannelRecord> channels;
+
+        Catalog(List<String> groups, List<ChannelRecord> channels) {
+            this.groups = groups;
+            this.channels = channels;
+        }
+    }
+
+    JSONObject getState() throws JSONException {
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            String activeId = index.optString("activeSourceId", "");
+            JSONArray subs = index.optJSONArray("subscriptions");
+            if (subs == null) subs = new JSONArray();
+            boolean activeFound = false;
+            for (int i = 0; i < subs.length(); i++) {
+                JSONObject s = subs.optJSONObject(i);
+                if (s != null && activeId.equals(s.optString("id"))) { activeFound = true; break; }
+            }
+            if (!activeFound && subs.length() > 0) {
+                JSONObject first = subs.optJSONObject(0);
+                activeId = first == null ? "" : first.optString("id", "");
+                index.put("activeSourceId", activeId);
+                writeIndexLocked(index);
+            }
+
+            JSONArray groupsArr = new JSONArray();
+            JSONArray channelsArr = new JSONArray();
+            if (!activeId.isEmpty()) {
+                Catalog catalog = readCatalogLocked(activeId);
+                for (String g : catalog.groups) groupsArr.put(g);
+                for (ChannelRecord ch : catalog.channels) channelsArr.put(ch.toSummaryJson());
+            }
+
+            JSONArray favArr = index.optJSONArray("favorites");
+            if (favArr == null) favArr = new JSONArray();
+            JSONArray recentArr = index.optJSONArray("recent");
+            if (recentArr == null) recentArr = new JSONArray();
+            JSONObject last = index.optJSONObject("lastWatched");
+
+            return new JSONObject()
+                .put("subscriptions", subs)
+                .put("activeSourceId", activeId)
+                .put("groups", groupsArr)
+                .put("channels", channelsArr)
+                .put("favorites", favArr)
+                .put("recent", recentArr)
+                .put("lastWatched", last == null ? JSONObject.NULL : last)
+                .put("bootstrapped", index.optBoolean("bootstrapped", false))
+                .put("autoConfig", buildAutoConfigJsonLocked(index))
+                .put("autoJob", autoEngine.snapshotJson());
+        }
+    }
+
+    /** Instant starter default subscription (vbskycn IPTV4) for first-launch or manual restore.
+     *  When force=false, skips network if already bootstrapped or user already has subscriptions. */
+    JSONObject seedStarterDefault(boolean force) throws Exception {
+        return seedStarterDefault(force, IptvStore::fetchTextWithMirrors);
+    }
+
+    JSONObject seedStarterDefault(boolean force, IptvAutoEngine.Fetcher fetcher) throws Exception {
+        if (!force) {
+            synchronized (lock) {
+                JSONObject index = readIndexLocked();
+                JSONArray subs = index.optJSONArray("subscriptions");
+                if (index.optBoolean("bootstrapped", false) || (subs != null && subs.length() > 0)) {
+                    return getState();
+                }
+            }
+        }
+        URI uri = IptvParser.validateStreamUri(IptvDefaults.STARTER_SOURCE_URL);
+        if (uri == null) throw new IOException("默认直播源地址无效");
+        String body = fetcher.fetch(uri, 6_000, 18_000, () -> true);
+        IptvParser.Playlist parsed = IptvParser.parse(body);
+        if (parsed.channels.isEmpty()) throw new IOException("默认直播源暂未返回有效频道，请稍后重试或改用智能测速");
+        synchronized (lock) {
+            return upsertFixedSubscriptionLocked(
+                IptvDefaults.STARTER_SOURCE_ID,
+                IptvDefaults.STARTER_SOURCE_NAME,
+                "url",
+                IptvDefaults.STARTER_SOURCE_URL,
+                parsed,
+                force
+            );
+        }
+    }
+
+    /** Save/replace the deterministic smart auto-source subscription after speed probing. */
+    JSONObject saveAutoSubscription(IptvParser.Playlist parsed, String summary) throws IOException, JSONException {
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONObject autoCfg = index.optJSONObject("autoConfig");
+            if (autoCfg == null) { autoCfg = new JSONObject(); index.put("autoConfig", autoCfg); }
+            autoCfg.put("lastRunAt", System.currentTimeMillis());
+            autoCfg.put("lastSummary", summary == null ? "" : summary);
+            writeIndexLocked(index);
+            return upsertFixedSubscriptionLocked(
+                IptvDefaults.AUTO_SOURCE_ID,
+                IptvDefaults.AUTO_SOURCE_NAME,
+                "auto",
+                "",
+                parsed,
+                true
+            );
+        }
+    }
+
+    List<IptvDefaults.SourceSpec> getAutoSources() {
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONObject autoCfg = index.optJSONObject("autoConfig");
+            JSONArray custom = autoCfg == null ? null : autoCfg.optJSONArray("sources");
+            if (custom == null) return IptvDefaults.PUBLIC_SOURCES;
+            List<IptvDefaults.SourceSpec> out = new ArrayList<>();
+            for (int i = 0; i < custom.length(); i++) {
+                JSONObject item = custom.optJSONObject(i);
+                if (item == null) continue;
+                String url = item.optString("url", "").trim();
+                String name = item.optString("name", "").trim();
+                if (IptvParser.validateStreamUri(url) != null) {
+                    out.add(new IptvDefaults.SourceSpec(name.isEmpty() ? url : name, url));
+                }
+            }
+            return out.isEmpty() ? IptvDefaults.PUBLIC_SOURCES : out;
+        }
+    }
+
+    JSONObject saveAutoSources(JSONArray rawSources) throws Exception {
+        if (rawSources == null || rawSources.length() == 0) {
+            throw new IOException("请至少保留一个自动测速来源，或点击「恢复默认清单」");
+        }
+        if (rawSources.length() > MAX_AUTO_SOURCES) {
+            throw new IOException("自动测速来源最多保存 " + MAX_AUTO_SOURCES + " 个");
+        }
+        JSONArray clean = new JSONArray();
+        Set<String> seen = new LinkedHashSet<>();
+        for (int i = 0; i < rawSources.length(); i++) {
+            JSONObject row = rawSources.optJSONObject(i);
+            if (row == null) continue;
+            String rawUrl = row.optString("url", "").trim();
+            URI uri = IptvParser.validateStreamUri(rawUrl);
+            if (uri == null) throw new IOException("包含无效的直播源链接，仅支持 http / https 地址");
+            String canonical = uri.toASCIIString();
+            if (!seen.add(canonical)) continue;
+            String name = normalizeSubName(row.optString("name", ""), defaultNameFromUri(uri));
+            clean.put(new JSONObject().put("name", name).put("url", canonical));
+        }
+        if (clean.length() == 0) throw new IOException("未找到有效的直播源链接");
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONObject autoCfg = index.optJSONObject("autoConfig");
+            if (autoCfg == null) { autoCfg = new JSONObject(); index.put("autoConfig", autoCfg); }
+            autoCfg.put("sources", clean);
+            writeIndexLocked(index);
+        }
+        return getState();
+    }
+
+    JSONObject resetAutoSources() throws JSONException {
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONObject autoCfg = index.optJSONObject("autoConfig");
+            if (autoCfg != null) {
+                autoCfg.remove("sources");
+                writeIndexLocked(index);
+            }
+        }
+        return getState();
+    }
+
+    String[] getGeoOverride() {
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONObject autoCfg = index.optJSONObject("autoConfig");
+            if (autoCfg == null) return null;
+            String p = IptvDefaults.normalizeProvince(autoCfg.optString("geoProvince", ""));
+            String isp = IptvDefaults.normalizeIsp(autoCfg.optString("geoIsp", ""));
+            if (p.isEmpty() || "other".equals(isp)) return null;
+            return new String[]{p, isp};
+        }
+    }
+
+    JSONObject saveGeoOverride(String rawProvince, String rawIsp) throws JSONException {
+        String p = IptvDefaults.normalizeProvince(rawProvince);
+        String isp = IptvDefaults.normalizeIsp(rawIsp);
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONObject autoCfg = index.optJSONObject("autoConfig");
+            if (autoCfg == null) { autoCfg = new JSONObject(); index.put("autoConfig", autoCfg); }
+            if (!p.isEmpty() && !"other".equals(isp)) {
+                autoCfg.put("geoProvince", p);
+                autoCfg.put("geoIsp", isp);
+            } else {
+                autoCfg.remove("geoProvince");
+                autoCfg.remove("geoIsp");
+            }
+            writeIndexLocked(index);
+        }
+        return getState();
+    }
+
+    private JSONObject buildAutoConfigJsonLocked(JSONObject index) throws JSONException {
+        JSONObject autoCfg = index.optJSONObject("autoConfig");
+        JSONArray custom = autoCfg == null ? null : autoCfg.optJSONArray("sources");
+        boolean isCustom = custom != null && custom.length() > 0;
+        JSONArray sourcesJson = isCustom ? custom : IptvDefaults.specsToJson(IptvDefaults.PUBLIC_SOURCES);
+        String geoProvince = autoCfg == null ? "" : IptvDefaults.normalizeProvince(autoCfg.optString("geoProvince", ""));
+        String geoIsp = autoCfg == null ? "" : IptvDefaults.normalizeIsp(autoCfg.optString("geoIsp", ""));
+        if (geoProvince.isEmpty() || "other".equals(geoIsp)) { geoProvince = ""; geoIsp = ""; }
+        return new JSONObject()
+            .put("sources", sourcesJson)
+            .put("isCustomSources", isCustom)
+            .put("provinces", IptvDefaults.provincesJson())
+            .put("geoProvince", geoProvince)
+            .put("geoIsp", geoIsp)
+            .put("lastRunAt", autoCfg == null ? 0L : autoCfg.optLong("lastRunAt", 0L))
+            .put("lastSummary", autoCfg == null ? "" : autoCfg.optString("lastSummary", ""));
+    }
+
+    JSONObject addUrl(String rawName, String rawUrl) throws Exception {
+        URI uri = IptvParser.validateStreamUri(rawUrl);
+        if (uri == null) throw new IOException("订阅链接格式无效，仅支持 http / https 地址");
+        String body = fetchSubscription(uri);
+        IptvParser.Playlist parsed = IptvParser.parse(body);
+        if (parsed.channels.isEmpty()) throw new IOException("未能从该订阅链接解析出有效频道，请检查 M3U/TXT 内容");
+        String name = normalizeSubName(rawName, defaultNameFromUri(uri));
+        synchronized (lock) {
+            return saveNewSubscriptionLocked(name, "url", uri.toASCIIString(), parsed);
+        }
+    }
+
+    JSONObject addText(String rawName, String content, String kind) throws Exception {
+        if (content == null || content.trim().isEmpty()) throw new IOException("直播源内容为空");
+        if (content.length() > IptvParser.MAX_INPUT_CHARS) throw new IOException("直播源文件过大（上限 4 MB）");
+        IptvParser.Playlist parsed = IptvParser.parse(content);
+        if (parsed.channels.isEmpty()) throw new IOException("未解析出有效频道，请确认包含 #EXTM3U / #EXTINF 或「频道名,地址」行");
+        String cleanKind = "file".equals(kind) ? "file" : "text";
+        String name = normalizeSubName(rawName, "file".equals(cleanKind) ? "本地直播源" : "粘贴直播源");
+        synchronized (lock) {
+            return saveNewSubscriptionLocked(name, cleanKind, "", parsed);
+        }
+    }
+
+    JSONObject refresh(String sourceId) throws Exception {
+        String url;
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONObject sub = findSubscription(index, sourceId);
+            if (sub == null) throw new IOException("未找到该订阅源");
+            if (!"url".equals(sub.optString("kind"))) throw new IOException("仅 URL 订阅源支持在线刷新");
+            url = sub.optString("url", "");
+        }
+        URI uri = IptvParser.validateStreamUri(url);
+        if (uri == null) throw new IOException("订阅链接无效");
+        String body = fetchSubscription(uri);
+        IptvParser.Playlist parsed = IptvParser.parse(body);
+        if (parsed.channels.isEmpty()) throw new IOException("刷新失败：订阅返回了空频道列表，已保留旧缓存");
+
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONObject sub = findSubscription(index, sourceId);
+            if (sub == null) throw new IOException("订阅源已被删除");
+            writeCatalogLocked(sourceId, parsed);
+            sub.put("channelCount", parsed.channels.size());
+            sub.put("groupCount", parsed.groups.size());
+            sub.put("updatedAt", System.currentTimeMillis());
+            writeIndexLocked(index);
+        }
+        return getState();
+    }
+
+    JSONObject rename(String sourceId, String rawName) throws Exception {
+        String name = normalizeSubName(rawName, "");
+        if (name.isEmpty()) throw new IOException("请输入有效的订阅名称");
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONObject sub = findSubscription(index, sourceId);
+            if (sub == null) throw new IOException("未找到该订阅源");
+            sub.put("name", name);
+            writeIndexLocked(index);
+        }
+        return getState();
+    }
+
+    JSONObject remove(String sourceId) throws Exception {
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONArray subs = index.optJSONArray("subscriptions");
+            JSONArray next = new JSONArray();
+            boolean removed = false;
+            if (subs != null) {
+                for (int i = 0; i < subs.length(); i++) {
+                    JSONObject item = subs.optJSONObject(i);
+                    if (item == null) continue;
+                    if (sourceId != null && sourceId.equals(item.optString("id"))) {
+                        removed = true;
+                        continue;
+                    }
+                    next.put(item);
+                }
+            }
+            if (!removed) throw new IOException("未找到该订阅源");
+            index.put("subscriptions", next);
+            if (sourceId.equals(index.optString("activeSourceId"))) {
+                index.put("activeSourceId", next.length() > 0 ? next.getJSONObject(0).optString("id", "") : "");
+            }
+            JSONObject last = index.optJSONObject("lastWatched");
+            if (last != null && sourceId.equals(last.optString("sourceId"))) {
+                index.remove("lastWatched");
+            }
+            JSONArray recent = index.optJSONArray("recent");
+            if (recent != null) {
+                JSONArray kept = new JSONArray();
+                for (int i = 0; i < recent.length(); i++) {
+                    JSONObject r = recent.optJSONObject(i);
+                    if (r != null && !sourceId.equals(r.optString("sourceId"))) kept.put(r);
+                }
+                index.put("recent", kept);
+            }
+            writeIndexLocked(index);
+            File subFile = catalogFile(sourceId);
+            if (subFile.exists()) subFile.delete();
+        }
+        return getState();
+    }
+
+    JSONObject selectSource(String sourceId) throws Exception {
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            if (findSubscription(index, sourceId) == null) throw new IOException("未找到该订阅源");
+            index.put("activeSourceId", sourceId);
+            writeIndexLocked(index);
+        }
+        return getState();
+    }
+
+    boolean toggleFavorite(String channelName) throws JSONException {
+        String key = normalizeFavKey(channelName);
+        if (key.isEmpty()) return false;
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONArray arr = index.optJSONArray("favorites");
+            LinkedHashSet<String> favs = new LinkedHashSet<>();
+            if (arr != null) {
+                for (int i = 0; i < arr.length(); i++) {
+                    String s = normalizeFavKey(arr.optString(i, ""));
+                    if (!s.isEmpty()) favs.add(s);
+                }
+            }
+            boolean nowFav;
+            if (favs.contains(key)) {
+                favs.remove(key);
+                nowFav = false;
+            } else {
+                if (favs.size() >= MAX_FAVORITES) {
+                    String first = favs.iterator().next();
+                    favs.remove(first);
+                }
+                favs.add(key);
+                nowFav = true;
+            }
+            JSONArray out = new JSONArray();
+            for (String f : favs) out.put(f);
+            index.put("favorites", out);
+            writeIndexLocked(index);
+            return nowFav;
+        }
+    }
+
+    boolean isFavorite(String channelName) {
+        String key = normalizeFavKey(channelName);
+        if (key.isEmpty()) return false;
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONArray arr = index.optJSONArray("favorites");
+            if (arr == null) return false;
+            for (int i = 0; i < arr.length(); i++) {
+                if (key.equals(normalizeFavKey(arr.optString(i, "")))) return true;
+            }
+            return false;
+        }
+    }
+
+    Set<String> favoriteSet() {
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONArray arr = index.optJSONArray("favorites");
+            Set<String> out = new LinkedHashSet<>();
+            if (arr != null) {
+                for (int i = 0; i < arr.length(); i++) {
+                    String s = normalizeFavKey(arr.optString(i, ""));
+                    if (!s.isEmpty()) out.add(s);
+                }
+            }
+            return out;
+        }
+    }
+
+    void recordWatch(String sourceId, ChannelRecord channel, int lineIndex) {
+        if (sourceId == null || sourceId.isEmpty() || channel == null) return;
+        int safeLine = Math.max(0, Math.min(Math.max(0, channel.lines.size() - 1), lineIndex));
+        synchronized (lock) {
+            try {
+                JSONObject index = readIndexLocked();
+                JSONObject entry = new JSONObject()
+                    .put("sourceId", sourceId)
+                    .put("channelId", channel.id)
+                    .put("name", channel.name)
+                    .put("group", channel.group)
+                    .put("logo", channel.logo)
+                    .put("lineIndex", safeLine)
+                    .put("lineCount", channel.lines.size())
+                    .put("watchedAt", System.currentTimeMillis());
+                index.put("lastWatched", entry);
+
+                JSONArray existing = index.optJSONArray("recent");
+                JSONArray next = new JSONArray();
+                next.put(entry);
+                if (existing != null) {
+                    for (int i = 0; i < existing.length() && next.length() < MAX_RECENT; i++) {
+                        JSONObject item = existing.optJSONObject(i);
+                        if (item == null) continue;
+                        if (sourceId.equals(item.optString("sourceId")) && channel.id.equals(item.optString("channelId"))) continue;
+                        next.put(item);
+                    }
+                }
+                index.put("recent", next);
+                writeIndexLocked(index);
+            } catch (JSONException ignored) {}
+        }
+    }
+
+    Catalog loadCatalog(String sourceId) {
+        synchronized (lock) {
+            if (sourceId == null || sourceId.isEmpty()) return new Catalog(Collections.emptyList(), Collections.emptyList());
+            return readCatalogLocked(sourceId);
+        }
+    }
+
+    ChannelRecord findChannel(String sourceId, String channelId) {
+        if (sourceId == null || channelId == null) return null;
+        Catalog catalog = loadCatalog(sourceId);
+        for (ChannelRecord ch : catalog.channels) {
+            if (channelId.equals(ch.id)) return ch;
+        }
+        return null;
+    }
+
+    String subscriptionName(String sourceId) {
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONObject sub = findSubscription(index, sourceId);
+            return sub == null ? "电视直播" : sub.optString("name", "电视直播");
+        }
+    }
+
+    private JSONObject saveNewSubscriptionLocked(String name, String kind, String url, IptvParser.Playlist parsed) throws IOException, JSONException {
+        JSONObject index = readIndexLocked();
+        JSONArray subs = index.optJSONArray("subscriptions");
+        if (subs == null) { subs = new JSONArray(); index.put("subscriptions", subs); }
+        if (subs.length() >= MAX_SUBSCRIPTIONS) {
+            throw new IOException("最多保存 " + MAX_SUBSCRIPTIONS + " 个直播订阅，请先删除旧订阅");
+        }
+        String id = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        writeCatalogLocked(id, parsed);
+        JSONObject meta = new JSONObject()
+            .put("id", id)
+            .put("name", name)
+            .put("kind", kind)
+            .put("url", url)
+            .put("channelCount", parsed.channels.size())
+            .put("groupCount", parsed.groups.size())
+            .put("updatedAt", System.currentTimeMillis());
+        subs.put(meta);
+        index.put("activeSourceId", id);
+        index.put("bootstrapped", true);
+        writeIndexLocked(index);
+        return getState();
+    }
+
+    private JSONObject upsertFixedSubscriptionLocked(String fixedId, String defaultName, String kind,
+                                                     String url, IptvParser.Playlist parsed,
+                                                     boolean selectAlways) throws IOException, JSONException {
+        JSONObject index = readIndexLocked();
+        JSONArray subs = index.optJSONArray("subscriptions");
+        if (subs == null) { subs = new JSONArray(); index.put("subscriptions", subs); }
+        JSONObject existing = findSubscription(index, fixedId);
+        if (existing == null && subs.length() >= MAX_SUBSCRIPTIONS) {
+            throw new IOException("最多保存 " + MAX_SUBSCRIPTIONS + " 个直播订阅，请先删除旧订阅");
+        }
+        writeCatalogLocked(fixedId, parsed);
+        long now = System.currentTimeMillis();
+        if (existing != null) {
+            existing.put("kind", kind);
+            existing.put("url", url);
+            existing.put("channelCount", parsed.channels.size());
+            existing.put("groupCount", parsed.groups.size());
+            existing.put("updatedAt", now);
+        } else {
+            JSONObject meta = new JSONObject()
+                .put("id", fixedId)
+                .put("name", defaultName)
+                .put("kind", kind)
+                .put("url", url)
+                .put("channelCount", parsed.channels.size())
+                .put("groupCount", parsed.groups.size())
+                .put("updatedAt", now);
+            // Insert fixed built-in/auto source at top for immediate visibility
+            JSONArray next = new JSONArray();
+            next.put(meta);
+            for (int i = 0; i < subs.length(); i++) next.put(subs.get(i));
+            index.put("subscriptions", next);
+        }
+        if (selectAlways || index.optString("activeSourceId", "").isEmpty()) {
+            index.put("activeSourceId", fixedId);
+        }
+        index.put("bootstrapped", true);
+        writeIndexLocked(index);
+        return getState();
+    }
+
+    private JSONObject findSubscription(JSONObject index, String sourceId) {
+        if (sourceId == null || sourceId.isEmpty()) return null;
+        JSONArray subs = index.optJSONArray("subscriptions");
+        if (subs == null) return null;
+        for (int i = 0; i < subs.length(); i++) {
+            JSONObject sub = subs.optJSONObject(i);
+            if (sub != null && sourceId.equals(sub.optString("id"))) return sub;
+        }
+        return null;
+    }
+
+    private File catalogFile(String sourceId) {
+        String safe = sourceId.replaceAll("[^A-Za-z0-9_-]", "");
+        return new File(rootDir, "sub_" + safe + ".json");
+    }
+
+    private Catalog readCatalogLocked(String sourceId) {
+        File file = catalogFile(sourceId);
+        if (!file.isFile()) return new Catalog(Collections.emptyList(), Collections.emptyList());
+        try {
+            JSONObject obj = new JSONObject(readFileText(file));
+            JSONArray groupsArr = obj.optJSONArray("groups");
+            JSONArray channelsArr = obj.optJSONArray("channels");
+            List<String> groups = new ArrayList<>();
+            if (groupsArr != null) {
+                for (int i = 0; i < groupsArr.length(); i++) {
+                    String g = groupsArr.optString(i, "");
+                    if (!g.isEmpty()) groups.add(g);
+                }
+            }
+            List<ChannelRecord> channels = new ArrayList<>();
+            if (channelsArr != null) {
+                for (int i = 0; i < channelsArr.length(); i++) {
+                    ChannelRecord record = ChannelRecord.fromJson(channelsArr.optJSONObject(i));
+                    if (record != null) channels.add(record);
+                }
+            }
+            return new Catalog(groups, channels);
+        } catch (Exception ignored) {
+            return new Catalog(Collections.emptyList(), Collections.emptyList());
+        }
+    }
+
+    private void writeCatalogLocked(String sourceId, IptvParser.Playlist parsed) throws IOException, JSONException {
+        ensureRootDir();
+        JSONArray groupsArr = new JSONArray();
+        for (String g : parsed.groups) groupsArr.put(g);
+        JSONArray channelsArr = new JSONArray();
+        for (IptvParser.Channel ch : parsed.channels) {
+            ChannelRecord record = new ChannelRecord(ch.id, ch.name, ch.group, ch.logo, ch.lines);
+            channelsArr.put(record.toJson());
+        }
+        JSONObject payload = new JSONObject()
+            .put("groups", groupsArr)
+            .put("channels", channelsArr);
+        writeAtomic(catalogFile(sourceId), payload.toString());
+    }
+
+    private JSONObject readIndexLocked() {
+        if (!indexFile.isFile()) return new JSONObject();
+        try {
+            return new JSONObject(readFileText(indexFile));
+        } catch (Exception ignored) {
+            return new JSONObject();
+        }
+    }
+
+    private void writeIndexLocked(JSONObject index) {
+        try {
+            ensureRootDir();
+            writeAtomic(indexFile, index.toString());
+        } catch (IOException ignored) {}
+    }
+
+    private void ensureRootDir() throws IOException {
+        if (!rootDir.exists() && !rootDir.mkdirs()) throw new IOException("无法创建直播目录");
+    }
+
+    private static void writeAtomic(File target, String content) throws IOException {
+        File tmp = new File(target.getParentFile(), target.getName() + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(content.getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();
+        }
+        if (!tmp.renameTo(target)) {
+            if (target.exists() && !target.delete()) throw new IOException("保存直播数据失败");
+            if (!tmp.renameTo(target)) throw new IOException("保存直播数据失败");
+        }
+    }
+
+    private static String readFileText(File file) throws IOException {
+        try (FileInputStream in = new FileInputStream(file);
+             ByteArrayOutputStream out = new ByteArrayOutputStream((int) Math.min(file.length(), 65536))) {
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+            return out.toString(StandardCharsets.UTF_8.name());
+        }
+    }
+
+    private static String fetchSubscription(URI uri) throws IOException {
+        return fetchTextWithMirrors(uri, 8_000, 18_000, () -> true);
+    }
+
+    /** Fetch subscription/playlist text, automatically trying GitHub mirrors + jsDelivr + direct
+     *  for raw.githubusercontent.com URLs and remembering the fastest working route. */
+    static String fetchTextWithMirrors(URI canonical, int connectTimeoutMs, int readTimeoutMs,
+                                       BooleanSupplier alive) throws IOException {
+        List<IptvDefaults.FetchCandidate> candidates = IptvDefaults.fetchCandidates(canonical, preferredGithubRoute);
+        IOException lastError = null;
+        boolean multi = candidates.size() > 1;
+        int perConnect = multi ? Math.min(connectTimeoutMs, 6_000) : connectTimeoutMs;
+        int perRead = multi ? Math.min(readTimeoutMs, 15_000) : readTimeoutMs;
+        for (IptvDefaults.FetchCandidate candidate : candidates) {
+            if (alive != null && !alive.getAsBoolean()) throw new IOException("订阅拉取已取消");
+            try {
+                String body = fetchSingleText(candidate.uri, perConnect, perRead, alive);
+                if (multi) preferredGithubRoute = candidate.routeKey;
+                return body;
+            } catch (IOException error) {
+                lastError = error;
+            }
+        }
+        throw lastError != null ? lastError : new IOException("订阅请求失败");
+    }
+
+    private static String fetchSingleText(URI uri, int connectTimeoutMs, int readTimeoutMs,
+                                          BooleanSupplier alive) throws IOException {
+        try (IptvHttp.Reply reply = IptvHttp.open(uri, SUB_UA, "", null, false, connectTimeoutMs, readTimeoutMs, alive)) {
+            if (reply.code < 200 || reply.code >= 300 || reply.stream == null) {
+                throw new IOException("订阅请求失败（HTTP " + reply.code + "）");
+            }
+            if (reply.contentLength > MAX_FETCH_BYTES) throw new IOException("订阅文件超过 4 MB 上限");
+            try (ByteArrayOutputStream out = new ByteArrayOutputStream(32768)) {
+                byte[] buf = new byte[16384];
+                int total = 0, n;
+                while ((n = reply.stream.read(buf)) != -1) {
+                    if (alive != null && !alive.getAsBoolean()) throw new IOException("订阅拉取已取消");
+                    total += n;
+                    if (total > MAX_FETCH_BYTES) throw new IOException("订阅文件超过 4 MB 上限");
+                    out.write(buf, 0, n);
+                }
+                return out.toString(StandardCharsets.UTF_8.name());
+            }
+        }
+    }
+
+    /** Allow public & private LAN (udpxy) & IPv6 addresses, while blocking loopback SSRF
+     *  and falling back to trusted DoH whenever a router returns VPN Fake-IP (198.18/15). */
+    static Dns safeIptvDns() {
+        return hostname -> {
+            if (IptvParser.isBlockedLoopbackHost(hostname)) throw new UnknownHostException("禁止访问本机回环地址");
+            List<InetAddress> all = systemDnsOverride != null
+                ? systemDnsOverride.apply(hostname)
+                : Dns.SYSTEM.lookup(hostname);
+            if (all == null) all = Collections.emptyList();
+            List<InetAddress> allowed = new ArrayList<>(all.size());
+            boolean allFakeIp = !all.isEmpty();
+            for (InetAddress addr : all) {
+                if (addr == null || IptvParser.isBlockedLoopbackAddress(addr)) continue;
+                allowed.add(addr);
+                if (!IptvParser.isFakeIpAddress(addr)) allFakeIp = false;
+            }
+            if (allowed.isEmpty()) throw new UnknownHostException("目标地址被安全策略拦截");
+            if (allFakeIp) {
+                List<InetAddress> real = resolveFakeIpViaDoh(hostname);
+                if (!real.isEmpty()) return real;
+            }
+            return allowed;
+        };
+    }
+
+    private static List<InetAddress> resolveFakeIpViaDoh(String hostname) {
+        try {
+            List<InetAddress> raw;
+            Function<String, List<InetAddress>> override = dohFallbackOverride;
+            if (override != null) {
+                raw = override.apply(hostname);
+            } else {
+                InetAddress[] resolved = NetworkGuard.resolvePublicViaDoh(hostname, System.nanoTime() + 5_000_000_000L);
+                raw = resolved == null ? Collections.emptyList() : Arrays.asList(resolved);
+            }
+            if (raw == null || raw.isEmpty()) return Collections.emptyList();
+            List<InetAddress> clean = new ArrayList<>(raw.size());
+            for (InetAddress addr : raw) {
+                if (addr != null && !IptvParser.isBlockedLoopbackAddress(addr) && !IptvParser.isFakeIpAddress(addr)) {
+                    clean.add(addr);
+                }
+            }
+            return clean;
+        } catch (Exception ignored) {
+            return Collections.emptyList();
+        }
+    }
+
+    private static String normalizeSubName(String raw, String fallback) {
+        String clean = raw == null ? "" : raw.replaceAll("[\\p{Cc}\\p{Cf}]", " ").trim();
+        if (clean.length() > 40) clean = clean.substring(0, 40);
+        return clean.isEmpty() ? fallback : clean;
+    }
+
+    private static String defaultNameFromUri(URI uri) {
+        String path = uri.getPath();
+        if (path != null && !path.isEmpty()) {
+            int slash = path.lastIndexOf('/');
+            String file = slash >= 0 ? path.substring(slash + 1) : path;
+            file = file.replaceAll("(?i)\\.(m3u8?|txt)$", "").trim();
+            if (!file.isEmpty() && file.length() <= 32) return file;
+        }
+        String host = uri.getHost();
+        return host == null || host.isEmpty() ? "直播订阅" : host;
+    }
+
+    static String normalizeFavKey(String channelName) {
+        if (channelName == null) return "";
+        return channelName.trim().toLowerCase(Locale.ROOT);
+    }
+}

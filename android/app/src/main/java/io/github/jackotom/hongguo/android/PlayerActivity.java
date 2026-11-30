@@ -29,6 +29,8 @@ public final class PlayerActivity extends Activity {
     private static final long RETRY_LOOKUP_TIMEOUT_MS = 30_000L;
     private boolean registeredPlayer;
     static boolean hasLivePlayer() { return LIVE_PLAYERS.get() > 0; }
+    static void enterLivePlayer() { LIVE_PLAYERS.incrementAndGet(); }
+    static void exitLivePlayer() { LIVE_PLAYERS.decrementAndGet(); }
     private DanmakuController danmaku;
     private DanmakuOverlay danmakuOverlay;
     private Button danmakuButton;

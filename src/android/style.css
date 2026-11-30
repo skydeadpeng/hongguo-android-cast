@@ -102,8 +102,9 @@
 .phone-layout .detail-copy h1{font-size:1.53rem}
 .phone-layout .button{font-size:.94rem}
 .phone-layout .phone-brand{font-size:1.13rem}
-.phone-layout .nav-items>button{min-width:0;font-size:.74rem;white-space:normal;line-height:1.25}
-.phone-layout .nav-items>button>span{overflow-wrap:anywhere}
+.phone-layout .nav-items{gap:0}
+.phone-layout .nav-items>button{min-width:0;padding:5px 1px;font-size:.69rem;white-space:nowrap;line-height:1.2;gap:2px}
+.phone-layout .nav-items>button>span{overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .phone-layout .poster>strong{font-size:.94rem}
 .phone-layout .poster-caption{font-size:.8rem}
 .phone-layout .page-heading p,.phone-layout .result-caption{font-size:.94rem}

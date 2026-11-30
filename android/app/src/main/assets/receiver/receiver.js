@@ -267,7 +267,12 @@ export function createReceiver({ document, window, fetch: fetcher, setTimeout: l
     state = next; remember();
     ui['pair-section'].hidden = true; ui['player-section'].hidden = false; ui.connection.textContent = '已连接手机';
     ui.title.textContent = next.media?.title || '等待手机准备视频';
-    ui.quality.textContent = next.media ? `第 ${Number(next.media.episodeIndex)} 集 · ${next.media.quality || ''}` : '';
+    const isLive = next.media?.quality === '直播';
+    ui.quality.textContent = next.media ? (isLive ? `频道 ${Number(next.media.episodeIndex)} · 直播` : `第 ${Number(next.media.episodeIndex)} 集 · ${next.media.quality || ''}`) : '';
+    ui.previous.textContent = isLive ? '上一台' : '上一集';
+    ui.next.textContent = isLive ? '下一台' : '下一集';
+    const autoplayRow = typeof ui.autoplay?.closest === 'function' ? ui.autoplay.closest('label') : null;
+    if (autoplayRow) autoplayRow.hidden = isLive;
     if (next.media?.id !== old?.media?.id || next.sessionId !== old?.sessionId) {
       if (next.media) attachMedia(next.media);
       else { mediaEpoch++; unbindMedia(); sourceReady = false; applying = true; video.pause(); video.removeAttribute('src'); video.load(); applying = false; }

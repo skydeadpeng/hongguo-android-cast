@@ -86,16 +86,21 @@ public final class BrowserCastService extends Service {
                     public void command(JSONObject command){BrowserCastSession value=ref.get();if(value!=null)value.receiverCommand(command);}
                     public void paired(String name){BrowserCastSession value=ref.get();if(value!=null)value.receiverPaired(name);}
                 });
-                boolean external=request.series.optString("seriesId","").indexOf(':')>0;
+                String rawSid=request.series.optString("seriesId","");
+                boolean iptv=rawSid.startsWith("iptv:");
+                boolean external=!iptv&&rawSid.indexOf(':')>0;
                 final java.util.function.Supplier<String> sourceDiag;
-                if(external){
+                if(iptv){
+                    IptvCastSource iptvSource=new IptvCastSource(BrowserCastService.this,request.series,request.episodes);
+                    mediaSource=iptvSource;sourceDiag=iptvSource::diagnostics;
+                }else if(external){
                     SourceCastSource extSource=new SourceCastSource(BrowserCastService.this,request.series,request.episodes,false,SourceCastSource.readMode(BrowserCastService.this));
                     mediaSource=extSource;sourceDiag=extSource::diagnostics;
                 }else{
                     FileSource fileSource=new FileSource(request);
                     mediaSource=fileSource;sourceDiag=fileSource::diagnostics;
                 }
-                BrowserCastSession created=new BrowserCastSession(new RuntimeScheduler(),mediaSource,madeServer,value->main.post(()->accept(token,value)),request.identity,request.series.optString("title"),request.episodes.size(),request.quality,request.autoplay,request.cleanup);
+                BrowserCastSession created=new BrowserCastSession(new RuntimeScheduler(),mediaSource,madeServer,value->main.post(()->accept(token,value)),request.identity,request.series.optString("title"),request.episodes.size(),request.quality,iptv?false:request.autoplay,request.cleanup);
                 madeSession=created;ref.set(created);final BrowserCastServer supply=madeServer;
                 main.post(()->{if(destroyed||token!=serial){created.close();return;}session=created;server=supply;diagnosticReader=()->supply.diagnostics()+"\n"+sourceDiag.get()+"\n"+created.diagnostics()+"\n"+CastBackgroundGuard.summary(BrowserCastService.this);created.start(request.current,request.resume);});
             }catch(Exception failure){if(madeSession!=null)madeSession.close();else{if(madeServer!=null)madeServer.close();if(mediaSource!=null)mediaSource.close();}main.post(()->{if(token==serial&&!destroyed){publish(DlnaSession.Snapshot.idle("浏览器投屏连接未完成："+cleanMessage(failure)));releaseLocks();stopForeground(true);stopSelf();}});}
