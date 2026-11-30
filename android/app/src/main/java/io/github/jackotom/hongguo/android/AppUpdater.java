@@ -159,7 +159,15 @@ final class AppUpdater {
     void pause() { foreground = false; dismissPrompt(); }
     private void start() {
         started = true;
-        if (BuildConfig.DEBUG || installedCode <= 0) { state = "unsupported"; message = installedCode <= 0 ? "当前版本身份读取失败，请重启后重试" : "调试包不使用正式更新渠道"; publish(); return; }
+        String expectedPackage = BuildConfig.NATIVE_UI ? "io.github.jackotom.hongguo.android.tvnative" : BuildConfig.IS_TV ? "io.github.jackotom.hongguo.android.tv" : "io.github.jackotom.hongguo.android";
+        if (BuildConfig.DEBUG || installedCode <= 0 || !expectedPackage.equals(host.getPackageName())) {
+            state = "unsupported";
+            message = installedCode <= 0 ? "当前版本身份读取失败，请重启后重试"
+                : BuildConfig.DEBUG ? "调试包不使用正式更新渠道"
+                : "独立包名测试包不使用正式更新渠道";
+            publish();
+            return;
+        }
         busy = true; state = "restoring"; message = "正在读取更新状态…"; publish();
         final long operation = ++epoch;
         submit(operation, () -> {

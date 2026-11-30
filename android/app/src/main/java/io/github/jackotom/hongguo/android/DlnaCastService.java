@@ -53,11 +53,12 @@ public final class DlnaCastService extends Service {
         try {
             if(device==null||episodes==null||selectedPosition<0||selectedPosition>=episodes.length())throw new IOException("请选择有效设备和分集");
             JSONObject cleanSeries=LibraryStore.series(series),selected=episodes.getJSONObject(selectedPosition);
-            JSONArray clean=PlaybackPlaylist.normalize(cleanSeries,episodes,selected);List<JSONObject> queue=new ArrayList<>();
+            boolean external=cleanSeries.getString("seriesId").indexOf(':')>0;
+            JSONArray clean=external?LibraryStore.episodes(episodes,selected):PlaybackPlaylist.normalize(cleanSeries,episodes,selected);List<JSONObject> queue=new ArrayList<>();
             for(int i=0;i<clean.length();i++)queue.add(clean.getJSONObject(i));
             int position=PlaybackPlaylist.find(queue,PlaybackPlaylist.owner(cleanSeries,selected).getString("seriesId"),selected.getString("vid"),selected.getInt("index"),cleanSeries);
             if(position<0)throw new IOException("分集不在队列中");
-            Request request=new Request(device,LibraryStore.series(PlaybackPlaylist.owner(cleanSeries,selected)),Collections.unmodifiableList(queue),position,MediaQuality.normalize(preferredQuality),autoplay,cleanup,Math.max(0,resumeMs),mergeWindow);
+            Request request=new Request(device,LibraryStore.series(PlaybackPlaylist.owner(cleanSeries,selected)),Collections.unmodifiableList(queue),position,external?"auto":MediaQuality.normalize(preferredQuality),autoplay,cleanup,Math.max(0,resumeMs),external?1:mergeWindow);
             if(destroyed)return;
             if(session!=null&&session.snapshot().active){pending=request;session.stop();return;}
             begin(request);
@@ -81,12 +82,36 @@ public final class DlnaCastService extends Service {
                     public DlnaSession.Status status()throws Exception{DlnaControl.Status status=remote.status();return new DlnaSession.Status(status.state,status.mediaUri,status.positionMs,status.durationMs);}
                 };
                 DlnaSession.Server supply=new DlnaSession.Server(){
-                    public DlnaSession.Publication publish(DlnaSession.Prepared media)throws Exception{DlnaMediaServer.Publication item=server.publish(media.file,media.title,media.retain,media.release);return new DlnaSession.Publication(item.url,item);}
+                    public DlnaSession.Publication publish(DlnaSession.Prepared media)throws Exception{
+                        if(media.proxyStream!=null){
+                            final DlnaSession.ProxyStream stream=media.proxyStream;
+                            DlnaMediaServer.StreamHandler handler=new DlnaMediaServer.StreamHandler(){
+                                public String entryName(){return stream.entryName();}
+                                public void serve(String subPath,String method,String rangeHeader,String origin,String prefix,String extraHeaders,OutputStream output,java.util.function.BooleanSupplier alive,java.util.function.IntConsumer onBytes,java.util.function.IntConsumer onStatus)throws IOException{
+                                    stream.serve(subPath,method,rangeHeader,origin,prefix,extraHeaders,output,alive,onBytes,onStatus);
+                                }
+                                public void revoke(){stream.revoke();}
+                            };
+                            DlnaMediaServer.Publication item=server.publishProxy(handler,media.retain,media.release);
+                            return new DlnaSession.Publication(item.url,item);
+                        }
+                        DlnaMediaServer.Publication item=server.publish(media.file,media.title,media.retain,media.release);
+                        return new DlnaSession.Publication(item.url,item);
+                    }
                     public void revoke(DlnaSession.Publication item){server.revoke((DlnaMediaServer.Publication)item.handle);}public void close(){server.close();}
                 };
-                FileSource fileSource=new FileSource(request);
-                DlnaSession created=new DlnaSession(new RuntimeScheduler(),controller,fileSource,supply,value->main.post(()->accept(token,value)),request.identity,request.series.optString("title"),request.device.name,request.episodes.size(),request.quality,request.autoplay,request.cleanup);made=created;
-                main.post(()->{if(destroyed||token!=serial){created.close();return;}diagnosticReader=()->remote.diagnostics()+"\n"+server.diagnostics()+"\n"+fileSource.diagnostics()+"\n"+created.diagnostics()+"\n"+CastBackgroundGuard.summary(DlnaCastService.this);session=created;created.start(request.current,request.resume);});
+                boolean external=request.series.optString("seriesId","").indexOf(':')>0;
+                final DlnaSession.Source mediaSource;
+                final java.util.function.Supplier<String> sourceDiag;
+                if(external){
+                    SourceCastSource extSource=new SourceCastSource(DlnaCastService.this,request.series,request.episodes,true,SourceCastSource.readMode(DlnaCastService.this));
+                    mediaSource=extSource;sourceDiag=extSource::diagnostics;
+                }else{
+                    FileSource fileSource=new FileSource(request);
+                    mediaSource=fileSource;sourceDiag=fileSource::diagnostics;
+                }
+                DlnaSession created=new DlnaSession(new RuntimeScheduler(),controller,mediaSource,supply,value->main.post(()->accept(token,value)),request.identity,request.series.optString("title"),request.device.name,request.episodes.size(),request.quality,request.autoplay,request.cleanup);made=created;
+                main.post(()->{if(destroyed||token!=serial){created.close();return;}diagnosticReader=()->remote.diagnostics()+"\n"+server.diagnostics()+"\n"+sourceDiag.get()+"\n"+created.diagnostics()+"\n"+CastBackgroundGuard.summary(DlnaCastService.this);session=created;created.start(request.current,request.resume);});
             }catch(Exception failure){if(made!=null)made.close();else if(mediaServer!=null)mediaServer.close();main.post(()->{if(token==serial&&!destroyed){publish(DlnaSession.Snapshot.idle("投屏连接未完成："+cleanMessage(failure)));releaseLocks();stopForeground(true);stopSelf();}});}
         });
     }

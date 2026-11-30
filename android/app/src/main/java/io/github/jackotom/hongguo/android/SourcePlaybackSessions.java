@@ -144,6 +144,8 @@ final class SourcePlaybackSessions {
             for (Runnable cancel : cancellations) cancel.run();
         }
 
+        void closeSession() { revoke(); }
+
         private void revoke() {
             Runnable callback;
             synchronized (this) {
@@ -181,6 +183,16 @@ final class SourcePlaybackSessions {
         }
         if (previous != null) previous.revoke();
         return session.id;
+    }
+
+    /** Creates an immediately active session owned by a cast publication rather than the
+     *  single local playback slot, so preparing a next episode never revokes the current cast. */
+    static Session openIndependent(String sourceId, String title, JSONObject media, JSONObject manifest, KeyAuthorization authorization) throws Exception {
+        if (sourceId == null || !sourceId.matches("[a-z0-9][a-z0-9_-]{0,31}") || "hongguo".equals(sourceId) || manifest == null ||
+            title == null || title.trim().isEmpty() || title.length() > 512 || media == null) throw new IOException("来源媒体资料无效");
+        Session session = new Session(sourceId, title, media, manifest, authorization);
+        if (!session.claim(() -> {})) throw new IOException("来源播放授权未生效");
+        return session;
     }
 
     static boolean isPending(String id) {

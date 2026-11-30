@@ -57,11 +57,12 @@ public final class BrowserCastService extends Service {
         try{
             if(!DlnaNetwork.isPrivateIpv4(bind)||episodes==null||selectedPosition<0||selectedPosition>=episodes.length())throw new IOException("请选择 Wi-Fi 和有效分集");
             JSONObject cleanSeries=LibraryStore.series(series),selected=episodes.getJSONObject(selectedPosition);
-            JSONArray clean=PlaybackPlaylist.normalize(cleanSeries,episodes,selected);List<JSONObject> queue=new ArrayList<>();
+            boolean external=cleanSeries.getString("seriesId").indexOf(':')>0;
+            JSONArray clean=external?LibraryStore.episodes(episodes,selected):PlaybackPlaylist.normalize(cleanSeries,episodes,selected);List<JSONObject> queue=new ArrayList<>();
             for(int i=0;i<clean.length();i++)queue.add(clean.getJSONObject(i));
             int position=PlaybackPlaylist.find(queue,PlaybackPlaylist.owner(cleanSeries,selected).getString("seriesId"),selected.getString("vid"),selected.getInt("index"),cleanSeries);
             if(position<0)throw new IOException("分集不在队列中");
-            Request request=new Request(bind,LibraryStore.series(PlaybackPlaylist.owner(cleanSeries,selected)),Collections.unmodifiableList(queue),position,MediaQuality.normalize(preferredQuality),autoplay,cleanup,Math.max(0,resumeMs));
+            Request request=new Request(bind,LibraryStore.series(PlaybackPlaylist.owner(cleanSeries,selected)),Collections.unmodifiableList(queue),position,external?"auto":MediaQuality.normalize(preferredQuality),autoplay,cleanup,Math.max(0,resumeMs));
             if(destroyed)return;
             if(session!=null&&session.snapshot().active){pending=request;session.stop();return;}
             begin(request);
@@ -74,9 +75,10 @@ public final class BrowserCastService extends Service {
         catch(RuntimeException failure){publish(DlnaSession.Snapshot.idle("浏览器投屏前台服务启动未完成"));releaseLocks();stopSelf();return;}
         publish(DlnaSession.Snapshot.opening(request.identity,request.series.optString("title"),"苹果／浏览器接收端",request.current,request.quality,request.autoplay));
         connecting=lifecycle.submit(()->{
-            BrowserCastServer madeServer=null;BrowserCastSession madeSession=null;FileSource fileSource=null;
+            BrowserCastServer madeServer=null;BrowserCastSession madeSession=null;DlnaSession.Source mediaSource=null;
             try{
                 Map<String,byte[]> assets=new HashMap<>();assets.put("/",readAsset("receiver/index.html"));assets.put("/receiver.js",readAsset("receiver/receiver.js"));assets.put("/receiver.css",readAsset("receiver/receiver.css"));
+                try{assets.put("/hls.js",readAsset("receiver/hls.light.min.js"));}catch(IOException ignored){}
                 AtomicReference<BrowserCastSession> ref=new AtomicReference<>();
                 madeServer=new BrowserCastServer(InetAddress.getByName(request.bind),assets,new BrowserCastServer.Handler(){
                     public JSONObject state(){BrowserCastSession value=ref.get();return value==null?new JSONObject():value.receiverState();}
@@ -84,14 +86,22 @@ public final class BrowserCastService extends Service {
                     public void command(JSONObject command){BrowserCastSession value=ref.get();if(value!=null)value.receiverCommand(command);}
                     public void paired(String name){BrowserCastSession value=ref.get();if(value!=null)value.receiverPaired(name);}
                 });
-                fileSource=new FileSource(request);
-                BrowserCastSession created=new BrowserCastSession(new RuntimeScheduler(),fileSource,madeServer,value->main.post(()->accept(token,value)),request.identity,request.series.optString("title"),request.episodes.size(),request.quality,request.autoplay,request.cleanup);
-                madeSession=created;ref.set(created);final BrowserCastServer supply=madeServer;final FileSource source=fileSource;
-                main.post(()->{if(destroyed||token!=serial){created.close();return;}session=created;server=supply;diagnosticReader=()->supply.diagnostics()+"\n"+source.diagnostics()+"\n"+created.diagnostics()+"\n"+CastBackgroundGuard.summary(BrowserCastService.this);created.start(request.current,request.resume);});
-            }catch(Exception failure){if(madeSession!=null)madeSession.close();else{if(madeServer!=null)madeServer.close();if(fileSource!=null)fileSource.close();}main.post(()->{if(token==serial&&!destroyed){publish(DlnaSession.Snapshot.idle("浏览器投屏连接未完成："+cleanMessage(failure)));releaseLocks();stopForeground(true);stopSelf();}});}
+                boolean external=request.series.optString("seriesId","").indexOf(':')>0;
+                final java.util.function.Supplier<String> sourceDiag;
+                if(external){
+                    SourceCastSource extSource=new SourceCastSource(BrowserCastService.this,request.series,request.episodes,false,SourceCastSource.readMode(BrowserCastService.this));
+                    mediaSource=extSource;sourceDiag=extSource::diagnostics;
+                }else{
+                    FileSource fileSource=new FileSource(request);
+                    mediaSource=fileSource;sourceDiag=fileSource::diagnostics;
+                }
+                BrowserCastSession created=new BrowserCastSession(new RuntimeScheduler(),mediaSource,madeServer,value->main.post(()->accept(token,value)),request.identity,request.series.optString("title"),request.episodes.size(),request.quality,request.autoplay,request.cleanup);
+                madeSession=created;ref.set(created);final BrowserCastServer supply=madeServer;
+                main.post(()->{if(destroyed||token!=serial){created.close();return;}session=created;server=supply;diagnosticReader=()->supply.diagnostics()+"\n"+sourceDiag.get()+"\n"+created.diagnostics()+"\n"+CastBackgroundGuard.summary(BrowserCastService.this);created.start(request.current,request.resume);});
+            }catch(Exception failure){if(madeSession!=null)madeSession.close();else{if(madeServer!=null)madeServer.close();if(mediaSource!=null)mediaSource.close();}main.post(()->{if(token==serial&&!destroyed){publish(DlnaSession.Snapshot.idle("浏览器投屏连接未完成："+cleanMessage(failure)));releaseLocks();stopForeground(true);stopSelf();}});}
         });
     }
-    private byte[] readAsset(String name)throws IOException{try(InputStream in=getAssets().open(name);ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1){if(out.size()+n>256*1024)throw new IOException("接收页面过大");out.write(buffer,0,n);}return out.toByteArray();}}
+    private byte[] readAsset(String name)throws IOException{try(InputStream in=getAssets().open(name);ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1){if(out.size()+n>512*1024)throw new IOException("接收页面过大");out.write(buffer,0,n);}return out.toByteArray();}}
     private void accept(int token,DlnaSession.Snapshot value){
         if(destroyed||token!=serial)return;
         if(!value.active&&pending!=null){session=null;server=null;Request next=pending;pending=null;begin(next);return;}

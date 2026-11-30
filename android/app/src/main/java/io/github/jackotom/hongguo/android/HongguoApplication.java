@@ -24,6 +24,7 @@ public final class HongguoApplication extends Application {
         // Cast services and background downloads must resolve App episodes in pure Java without
         // routing through MainActivity's WebView, which Android pauses when switching apps.
         PlaybackSources.attachNative(RegisteredPlaybackLookup::resolve);
+        PlaybackSources.share(SourceService.shared(this));
         // Pre-register (or reload) the identity at process start so the first play tap
         // does not pay the registration round trip; a persisted identity loads locally.
         new Thread(() -> {

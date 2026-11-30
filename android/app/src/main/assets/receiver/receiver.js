@@ -11,6 +11,7 @@ export function createReceiver({ document, window, fetch: fetcher, setTimeout: l
   let eventQueue = [], pumping = false, retryTimer = null, lastProgressAt = 0, endedMedia = '';
   let unbindMedia = () => {}, off = [], aborters = new Set();
   let playbackObservation = null, confirmedPlaybackCommand = -1;
+  let hlsInstance = null, hlsUrl = '', hlsLoader = null;
 
   function listen(target, type, handler) { target.addEventListener(type, handler); return () => target.removeEventListener(type, handler); }
   function status(text, error = false) { ui.status.textContent = text; ui.status.dataset.error = String(error); }
@@ -20,7 +21,30 @@ export function createReceiver({ document, window, fetch: fetcher, setTimeout: l
   function current(ctx) { return !disposed && ctx.epoch === mediaEpoch && ctx.mediaId === state?.media?.id && ctx.sessionId === state?.sessionId; }
   function milliseconds(value) { return Number.isFinite(value) && value >= 0 ? Math.floor(value * 1000) : 0; }
   function sample() { return { positionMs: milliseconds(video.currentTime), durationMs: milliseconds(video.duration) }; }
-  function realSource() { return sourceReady && !!state?.media && video.currentSrc === new URL(state.media.url, window.location.href).href; }
+  function matchesMediaUrl(url) {
+    const expected = new URL(url, window.location.href).href;
+    if (hlsUrl && hlsUrl === expected) return !video.currentSrc || video.currentSrc.startsWith('blob:') || video.currentSrc === expected;
+    return video.currentSrc === expected;
+  }
+  function realSource() { return sourceReady && !!state?.media && matchesMediaUrl(state.media.url); }
+  function destroyHls() {
+    hlsUrl = '';
+    if (hlsInstance) { try { hlsInstance.destroy(); } catch (_) {} hlsInstance = null; }
+  }
+  function loadHlsScript() {
+    if (window.Hls) return Promise.resolve(window.Hls);
+    if (hlsLoader) return hlsLoader;
+    if (typeof document.createElement !== 'function' || !document.head) return Promise.resolve(null);
+    hlsLoader = new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = '/hls.js';
+      script.async = true;
+      script.onload = () => resolve(window.Hls || null);
+      script.onerror = () => { hlsLoader = null; resolve(null); };
+      document.head.appendChild(script);
+    });
+    return hlsLoader;
+  }
   function genericName() {
     const agent = window.navigator?.userAgent || '';
     if (/iPhone/.test(agent)) return 'iPhone Safari';
@@ -146,12 +170,14 @@ export function createReceiver({ document, window, fetch: fetcher, setTimeout: l
   }
   function attachMedia(media) {
     mediaEpoch++; actionEpoch++; eventQueue = []; playbackObservation = null; confirmedPlaybackCommand = -1; cancel(retryTimer); retryTimer = null;
-    unbindMedia(); sourceReady = false; appliedCommand = blockedCommand = -1; remoteSeek = null; remotePause = remotePlay = false; endedMedia = '';
-    applying = true; video.pause(); video.src = media.url; video.load(); applying = false;
+    unbindMedia(); destroyHls(); sourceReady = false; appliedCommand = blockedCommand = -1; remoteSeek = null; remotePause = remotePlay = false; endedMedia = '';
     const ctx = context(), listeners = [];
+    const expectedHref = new URL(media.url, window.location.href).href;
+    const isHls = /\.m3u8(?:$|\?)/i.test(media.url);
+    const nativeHls = typeof video.canPlayType === 'function' && Boolean(video.canPlayType('application/vnd.apple.mpegurl'));
     const bind = (type, fn) => listeners.push(listen(video, type, () => { if (current(ctx)) fn(); }));
     bind('loadedmetadata', () => {
-      if (video.currentSrc !== new URL(media.url, window.location.href).href) return;
+      if (!matchesMediaUrl(media.url)) return;
       sourceReady = true; applyIntent(); buttons();
     });
     bind('play', () => {
@@ -192,13 +218,44 @@ export function createReceiver({ document, window, fetch: fetcher, setTimeout: l
       status(state.autoplay && state.media.queuePosition < state.media.count - 1 ? '本集已播完，等待手机准备下一集。' : '本集已播完。'); enqueueEvent('ended'); buttons();
     });
     bind('error', () => {
-      if (!sourceReady) sourceReady = video.currentSrc === new URL(media.url, window.location.href).href;
+      if (!sourceReady) sourceReady = matchesMediaUrl(media.url);
       const code = Number(video.error?.code) || 0;
-      status(code === 4 ? '此浏览器不支持该视频格式，请在手机上更换画质后重试。' : '视频加载失败，请检查手机连接后重试。', true);
+      status(code === 4 ? '此浏览器不支持该视频格式，请在手机上更换画质或切换「转 MP4 兼容模式」后重试。' : '视频加载失败，请检查手机连接后重试。', true);
       enqueueEvent('error', { errorCode: code });
     });
-    unbindMedia = () => listeners.forEach(remove => remove());
+    unbindMedia = () => { destroyHls(); listeners.forEach(remove => remove()); };
     ui['start-play'].hidden = activated;
+    if (!isHls || nativeHls) {
+      applying = true; video.pause(); video.src = media.url; video.load(); applying = false;
+      return;
+    }
+    applying = true; video.pause(); video.removeAttribute('src'); video.load(); applying = false;
+    status('正在加载 HLS 播放组件…');
+    loadHlsScript().then((Hls) => {
+      if (!current(ctx)) return;
+      if (!Hls || !Hls.isSupported()) {
+        status('当前浏览器不支持 HLS 播放，请改用 Safari，或在手机投屏菜单切换为「转 MP4 兼容模式」。', true);
+        sourceReady = true; hlsUrl = expectedHref;
+        enqueueEvent('error', { errorCode: 4 });
+        return;
+      }
+      const instance = new Hls({ enableWorker: false, lowLatencyMode: false, maxBufferLength: 30, maxMaxBufferLength: 60 });
+      hlsInstance = instance;
+      hlsUrl = expectedHref;
+      let recoveredNetwork = false, recoveredMedia = false;
+      instance.on(Hls.Events.MEDIA_ATTACHED, () => {
+        if (current(ctx) && hlsInstance === instance) instance.loadSource(media.url);
+      });
+      instance.on(Hls.Events.ERROR, (_ev, data) => {
+        if (!current(ctx) || hlsInstance !== instance || !data?.fatal) return;
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && !recoveredNetwork) { recoveredNetwork = true; instance.startLoad(); return; }
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recoveredMedia) { recoveredMedia = true; instance.recoverMediaError(); return; }
+        sourceReady = true;
+        status('HLS 视频加载失败，请重试当前集或在手机切换「转 MP4 兼容模式」。', true);
+        enqueueEvent('error', { errorCode: data.type === Hls.ErrorTypes.NETWORK_ERROR ? 2 : 3 });
+      });
+      instance.attachMedia(video);
+    });
   }
   function acceptState(next) {
     if (!next || typeof next.sessionId !== 'string' || !next.intent || !Number.isFinite(next.intent.commandId)) throw new Error('INVALID_STATE');

@@ -184,8 +184,7 @@ public final class PlayerActivity extends Activity {
             String initial = state == null ? getIntent().getStringExtra("url") : null;
             loadAt(current, initial, position, restored && state.getBoolean("userPaused", false));
             main.post(tick);
-            if (!BuildConfig.IS_TV && !externalSource) {
-                // A loopback proxy address cannot be cast to another device.
+            if (!BuildConfig.IS_TV) {
                 castBound = bindService(new Intent(this, DlnaCastService.class), castConnection, BIND_AUTO_CREATE);
                 browserCastBound = bindService(new Intent(this, BrowserCastService.class), browserCastConnection, BIND_AUTO_CREATE);
             }
@@ -348,7 +347,6 @@ public final class PlayerActivity extends Activity {
         Button select = button("选集", this::selectEpisode);
         autoplayButton = button("连播 开", () -> { autoplay = !autoplay; if (!castCommand("autoplay", autoplay ? 1 : 0) && autoplay && prepared && !offline) schedulePrefetch(generation); updateButtons(); });
         castButton = BuildConfig.IS_TV ? null : button("投屏", this::showCastChoices);
-        if (externalSource && castButton != null) castButton.setVisibility(View.GONE);
         episodeActions = BuildConfig.IS_TV ? new Button[]{previous, toggle, next, select, autoplayButton} : new Button[]{previous, toggle, next, select, autoplayButton, castButton};
         for (Button b : episodeActions) actions.addView(b, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 50 : 34), 1));
         content.addView(actions); phoneActions = BuildConfig.IS_TV ? null : actions;
@@ -1751,6 +1749,36 @@ public final class PlayerActivity extends Activity {
             .setSingleChoiceItems(labels, selected, (dialog, which) -> { setCastMergeWindow(options[which]); dialog.dismiss(); })
             .setNegativeButton("取消", null).create());
     }
+    private String externalCastModeLabel() {
+        return SourceCastSource.MODE_MP4.equals(SourceCastSource.readMode(this)) ? "转 MP4 兼容" : "代理直投";
+    }
+    private void showExternalCastModeDialog() {
+        String current = SourceCastSource.readMode(this);
+        String[] values = {SourceCastSource.MODE_PROXY, SourceCastSource.MODE_MP4};
+        String[] labels = {
+            "代理直投（推荐）\n局域网实时解密转发，秒开、不占缓存",
+            "转 MP4 兼容模式\n整集转 MP4，适配老电视／车机（256／96MB）"
+        };
+        int selected = SourceCastSource.MODE_MP4.equals(current) ? 1 : 0;
+        showPlayerDialog(new AlertDialog.Builder(this).setTitle("外部来源投屏模式")
+            .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                SourceCastSource.saveMode(this, values[which]);
+                Toast.makeText(this, "外源投屏模式已设为：" + externalCastModeLabel() + "；重新连接投屏后生效", Toast.LENGTH_LONG).show();
+                dialog.dismiss();
+            })
+            .setNegativeButton("取消", null).create());
+    }
+    private void showExternalDlnaMenu() {
+        showPlayerDialog(new AlertDialog.Builder(this).setTitle("投屏到 " + castDiagnosticValue(castSnapshot.deviceName))
+            .setItems(new String[]{"选择其他电视", "重试当前集", "停止投屏，返回手机", "查看投屏诊断", "外源模式：" + externalCastModeLabel()}, (dialog, which) -> {
+                if (which == 0) searchCastDevices();
+                else if (which == 1) castService.select(castSnapshot.targetCurrent >= 0 ? castSnapshot.targetCurrent : current);
+                else if (which == 2) castService.stopCast();
+                else if (which == 3) showCastDiagnostics();
+                else if (which == 4) showExternalCastModeDialog();
+            }).setNeutralButton(castBackgroundButtonLabel(), (dialog, which) -> openCastBackgroundSettings())
+            .setNegativeButton("关闭", null).create());
+    }
     private void showCastChoices() {
         if (BuildConfig.IS_TV || destroyed) return;
         if (offline) { Toast.makeText(this, "请从在线剧集进入投屏；手动下载保持本地播放", Toast.LENGTH_LONG).show(); return; }
@@ -1764,7 +1792,19 @@ public final class PlayerActivity extends Activity {
             return;
         }
         if (hasBrowser) { showBrowserCastMenu(); return; }
-        if (hasDlna) { showCastDevices(); return; }
+        if (hasDlna) {
+            if (externalSource) showExternalDlnaMenu();
+            else showCastDevices();
+            return;
+        }
+        if (externalSource) {
+            showPlayerDialog(new AlertDialog.Builder(this).setTitle("选择投屏方式（外部影视来源）")
+                .setItems(new String[]{"电视／车机 · DLNA", "Mac／iPhone／iPad／浏览器 · 网页接收"}, (dialog, which) -> {
+                    if (which == 0) showCastDevices(); else startBrowserCast();
+                }).setNeutralButton("外源模式：" + externalCastModeLabel(), (dialog, which) -> showExternalCastModeDialog())
+                .setNegativeButton("取消", null).create());
+            return;
+        }
         showPlayerDialog(new AlertDialog.Builder(this).setTitle("选择投屏方式")
             .setItems(new String[]{"电视／车机 · DLNA", "Mac／iPhone／iPad · 浏览器接收"}, (dialog, which) -> {
                 if (which == 0) showCastDevices(); else startBrowserCast();
@@ -1787,13 +1827,17 @@ public final class PlayerActivity extends Activity {
         } catch (Exception error) { showBrowserPairWhenReady = false; Toast.makeText(this, "请连接同一 Wi-Fi 后重试浏览器投屏", Toast.LENGTH_LONG).show(); }
     }
     private void showBrowserCastMenu() {
+        String[] items = externalSource
+            ? new String[]{"查看接收地址／配对码", "重试当前集", "停止投屏，返回手机", "查看投屏诊断", "外源模式：" + externalCastModeLabel()}
+            : new String[]{"查看接收地址／配对码", "重试当前集", "停止投屏，返回手机", "查看投屏诊断"};
         showPlayerDialog(new AlertDialog.Builder(this).setTitle("浏览器投屏")
-            .setItems(new String[]{"查看接收地址／配对码", "重试当前集", "停止投屏，返回手机", "查看投屏诊断"}, (dialog, which) -> {
+            .setItems(items, (dialog, which) -> {
                 if (browserCastService == null) return;
                 if (which == 0) showBrowserPairing();
                 else if (which == 1) browserCastService.select(castSnapshot.targetCurrent >= 0 ? castSnapshot.targetCurrent : current);
                 else if (which == 2) browserCastService.stopCast();
-                else showCastDiagnostics();
+                else if (which == 3) showCastDiagnostics();
+                else if (which == 4) showExternalCastModeDialog();
             }).setNeutralButton(castBackgroundButtonLabel(), (dialog, which) -> openCastBackgroundSettings())
             .setNegativeButton("关闭", null).create());
     }
@@ -1801,8 +1845,8 @@ public final class PlayerActivity extends Activity {
         if (destroyed || browserCastService == null) return;
         String url = browserCastService.landingUrl(), code = browserCastService.pairCode();
         if (url.isEmpty()) { Toast.makeText(this, "接收页面正在启动", Toast.LENGTH_SHORT).show(); return; }
-        String info = "同一 Wi-Fi 下，在 Mac／iPhone／iPad 的 Safari 打开：\n\n" + url
-            + "\n\n配对码：" + code + "\n\n首次连接后，请在接收页点按开始播放。手机可切集、控制连播，连播开启时预缓存后 5 集。"
+        String info = "同一 Wi-Fi 下，在 Mac／iPhone／iPad 的 Safari" + (externalSource ? " 或 Chrome／Edge 浏览器" : "") + "打开：\n\n" + url
+            + "\n\n配对码：" + code + "\n\n首次连接后，请在接收页点按开始播放。" + (externalSource ? "外源投屏由手机实时解密转发（当前模式：" + externalCastModeLabel() + "）。" : "手机可切集、控制连播，连播开启时预缓存后 5 集。")
             + "\n\nApple TV：通过 Safari 的 AirPlay 按钮转投；不是安卓直接连接 AirPlay。配对码 10 分钟有效，过期后停止并重新开启。";
         showPlayerDialog(new AlertDialog.Builder(this).setTitle("苹果／浏览器接收")
             .setMessage(info).setPositiveButton("复制连接信息", (dialog, which) -> {
@@ -1889,7 +1933,7 @@ public final class PlayerActivity extends Activity {
                 requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 913);
             JSONArray episodes = new JSONArray(); for (JSONObject row : queue) episodes.put(row);
             long position = casting() ? castSnapshot.positionMs : prepared ? Math.max(0, video.getCurrentPosition()) : Math.max(0, resumeAt);
-            castService.connect(device, series, episodes, current, quality, autoplay, cleanup, position, castMergeWindow());
+            castService.connect(device, series, episodes, current, quality, autoplay, cleanup, position, externalSource ? 1 : castMergeWindow());
             hintCastBackgroundGuard();
         } catch (Exception error) { Toast.makeText(this, "投屏连接未完成，请重新选择电视", Toast.LENGTH_LONG).show(); }
     }

@@ -45,18 +45,34 @@ public final class DlnaSession implements AutoCloseable {
         void revoke(Publication publication);
         void close();
     }
+    /** Streaming proxy publication served on the same bound LAN HTTP server as local MP4s. */
+    interface ProxyStream {
+        /** Relative entry name under /ext/<token>/, e.g. "index.m3u8" or "video.mp4". */
+        String entryName();
+        void serve(String subPath, String method, String rangeHeader, String origin, String prefix,
+                   String extraHeaders, java.io.OutputStream output, BooleanSupplier alive,
+                   java.util.function.IntConsumer onBytes, java.util.function.IntConsumer onStatus) throws IOException;
+        default void revoke() { }
+    }
     static final class Publication { final String url; final Object handle; Publication(String url,Object handle){this.url=url;this.handle=handle;} }
     static final class Prepared {
-        final File file; final String title, quality; final int episodeIndex;
+        final File file; final ProxyStream proxyStream; final String title, quality; final int episodeIndex;
         /** Episodes covered by one published media; a merged window advances the queue by this count. */
         final int windowCount;
         final Runnable retain,release; private final AtomicBoolean owner=new AtomicBoolean(true);
         Prepared(File file,String title,String quality,int episodeIndex,Runnable retain,Runnable release) {
-            this(file,title,quality,episodeIndex,1,retain,release);
+            this(file,null,title,quality,episodeIndex,1,retain,release);
         }
         Prepared(File file,String title,String quality,int episodeIndex,int windowCount,Runnable retain,Runnable release) {
+            this(file,null,title,quality,episodeIndex,windowCount,retain,release);
+        }
+        static Prepared forProxy(ProxyStream proxyStream,String title,String quality,int episodeIndex,Runnable retain,Runnable release) {
+            if(proxyStream==null)throw new IllegalArgumentException("代理片源无效");
+            return new Prepared(null,proxyStream,title,quality,episodeIndex,1,retain,release);
+        }
+        private Prepared(File file,ProxyStream proxyStream,String title,String quality,int episodeIndex,int windowCount,Runnable retain,Runnable release) {
             if(windowCount<1)throw new IllegalArgumentException("合并窗口无效");
-            this.file=file;this.title=title;this.quality=quality;this.episodeIndex=episodeIndex;this.windowCount=windowCount;this.retain=retain;this.release=release;
+            this.file=file;this.proxyStream=proxyStream;this.title=title;this.quality=quality;this.episodeIndex=episodeIndex;this.windowCount=windowCount;this.retain=retain;this.release=release;
         }
         void releaseOwner(){if(owner.compareAndSet(true,false))release.run();}
     }
@@ -192,8 +208,9 @@ public final class DlnaSession implements AutoCloseable {
             if(pollIntent!=userIntent.get())resetPausedEvidence();
             if(pendingPublication!=null){
                 if(generation.get()!=pendingToken)return;
+                int confirmLimit=pendingMedia!=null&&pendingMedia.proxyStream!=null?20:MAX_CONFIRM_POLLS;
                 if(pendingPublication.url.equals(status.mediaUri)&&"PLAYING".equals(status.state))adopt(status);
-                else if(++confirmPolls>=MAX_CONFIRM_POLLS)candidateFailed(pendingToken,"电视在限定检查内未确认新视频播放；未跳集");
+                else if(++confirmPolls>=confirmLimit)candidateFailed(pendingToken,"电视在限定检查内未确认新视频播放；未跳集");
                 return;
             }
             if(currentPublication==null)return;

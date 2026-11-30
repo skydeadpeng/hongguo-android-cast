@@ -40,7 +40,7 @@ final class NativeBridge {
         this.activity = activity;
         store = new LibraryStore(activity);
         downloads = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
-        sources = new SourceService(activity);
+        sources = SourceService.shared(activity);
         PlaybackSources.share(sources);
     }
     @JavascriptInterface public void postMessage(String message) {
@@ -774,5 +774,5 @@ final class NativeBridge {
         });
     }
 
-    void close() { closed = true; PlaybackSources.unshare(sources); sources.close(); SourceMediaProxy.shutdownIfIdle(); closeRegisteredModels(); closeHttp(); worker.shutdownNow(); downloadWorker.shutdownNow(); searchWorker.shutdownNow(); accountWorker.shutdownNow(); try { AccountSync.get().cancelLogin(); } catch (Exception ignored) { } }
+    void close() { closed = true; SourceMediaProxy.shutdownIfIdle(); closeRegisteredModels(); closeHttp(); worker.shutdownNow(); downloadWorker.shutdownNow(); searchWorker.shutdownNow(); accountWorker.shutdownNow(); try { AccountSync.get().cancelLogin(); } catch (Exception ignored) { } }
 }

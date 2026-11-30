@@ -55,10 +55,11 @@ final class BrowserCastServer implements DlnaSession.Server, AutoCloseable {
     private static final long MAX_MEDIA_BYTES = 96L * 1024 * 1024;
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String SECURITY_HEADERS = "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n"
-            + "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'\r\n";
+            + "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'\r\n";
     private final Handler handler;
     private final Map<String, byte[]> assets = new HashMap<>();
     private final Map<String, Media> publications = new HashMap<>();
+    private final Map<String, Media> proxyPublications = new HashMap<>();
     private final Set<Client> clients = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final ServerSocket listener;
@@ -105,6 +106,10 @@ final class BrowserCastServer implements DlnaSession.Server, AutoCloseable {
             if (bytes == null || bytes.length == 0 || bytes.length > 512 * 1024) throw new IOException("网页接收资源缺失或过大");
             this.assets.put(path, bytes.clone());
         }
+        byte[] hlsAsset = assets.get("/hls.js");
+        if (hlsAsset != null && hlsAsset.length > 0 && hlsAsset.length <= 512 * 1024) {
+            this.assets.put("/hls.js", hlsAsset.clone());
+        }
         this.handler = handler; this.allowLoopback = allowLoopback; this.timeouts = timeouts;
         listener = new ServerSocket();
         try { listener.setReuseAddress(false); listener.bind(new InetSocketAddress(bind, 0), QUEUED); }
@@ -147,21 +152,42 @@ final class BrowserCastServer implements DlnaSession.Server, AutoCloseable {
     private void failure(Failure value) { synchronized (diagnosticsLock) { lastFailure = value; } }
 
     private final class Media {
-        final String path; final File file; final long size; final Runnable retain, release;
+        final String path, proxyToken; final File file; final DlnaSession.ProxyStream stream; final long size; final Runnable retain, release;
         boolean revoked;
-        Media(String path, File file, long size, Runnable retain, Runnable release) { this.path = path; this.file = file; this.size = size; this.retain = retain; this.release = release; }
+        Media(String path, File file, long size, Runnable retain, Runnable release) { this.path = path; this.proxyToken = null; this.file = file; this.stream = null; this.size = size; this.retain = retain; this.release = release; }
+        Media(String proxyToken, String entryName, DlnaSession.ProxyStream stream, Runnable retain, Runnable release) { this.path = "/ext/" + proxyToken + "/" + entryName; this.proxyToken = proxyToken; this.file = null; this.stream = stream; this.size = -1; this.retain = retain; this.release = release; }
+        synchronized boolean isRevoked() { return revoked; }
         synchronized boolean acquire() {
             if (revoked) return false;
             try { retain.run(); return true; } catch (RuntimeException error) { quietly(release); return false; }
         }
-        synchronized void revoke() { if (!revoked) { revoked = true; quietly(release); } }
+        synchronized void revoke() {
+            if (!revoked) {
+                revoked = true;
+                if (stream != null) { try { stream.revoke(); } catch (RuntimeException ignored) { } }
+                quietly(release);
+            }
+        }
     }
     @Override public DlnaSession.Publication publish(DlnaSession.Prepared prepared) throws IOException {
+        if (prepared != null && prepared.proxyStream != null) {
+            if (prepared.retain == null || prepared.release == null) throw new IOException("网页投屏外源代理无效");
+            String entry = prepared.proxyStream.entryName();
+            if (!"index.m3u8".equals(entry) && !"video.mp4".equals(entry)) throw new IOException("网页投屏外源入口无效");
+            synchronized (publications) {
+                if (closed.get() || publications.size() + proxyPublications.size() >= PUBLICATIONS) throw new IOException("网页投屏服务已停止或片源请求较多");
+                try { prepared.retain.run(); } catch (RuntimeException error) { quietly(prepared.release); throw new IOException("网页投屏代理保护未成功", error); }
+                String token = randomToken();
+                Media media = new Media(token, entry, prepared.proxyStream, prepared.retain, prepared.release);
+                proxyPublications.put(token, media);
+                return new DlnaSession.Publication(origin + media.path, media);
+            }
+        }
         if (prepared == null || prepared.file == null || prepared.retain == null || prepared.release == null || LegacyFiles.isSymbolicLink(prepared.file)) throw new IOException("网页投屏本地媒体无效");
         File file = prepared.file.getCanonicalFile(); long size = file.length();
         if (!file.isFile() || !file.canRead() || !file.getName().toLowerCase(Locale.ROOT).endsWith(".mp4") || size <= 0 || size > MAX_MEDIA_BYTES) throw new IOException("网页投屏媒体尚未准备完成");
         synchronized (publications) {
-            if (closed.get() || publications.size() >= PUBLICATIONS) throw new IOException("网页投屏服务已停止或片源请求较多");
+            if (closed.get() || publications.size() + proxyPublications.size() >= PUBLICATIONS) throw new IOException("网页投屏服务已停止或片源请求较多");
             try { prepared.retain.run(); } catch (RuntimeException error) { quietly(prepared.release); throw new IOException("网页投屏文件保护未成功", error); }
             String path = "/media/" + randomToken() + ".mp4";
             Media media = new Media(path, file, size, prepared.retain, prepared.release); publications.put(path, media);
@@ -171,7 +197,10 @@ final class BrowserCastServer implements DlnaSession.Server, AutoCloseable {
     @Override public void revoke(DlnaSession.Publication publication) {
         if (publication == null || !(publication.handle instanceof BrowserCastServer.Media)) return;
         Media media = (Media) publication.handle;
-        synchronized (publications) { if (!publications.remove(media.path, media)) return; }
+        synchronized (publications) {
+            boolean removed = media.proxyToken != null ? proxyPublications.remove(media.proxyToken, media) : publications.remove(media.path, media);
+            if (!removed) return;
+        }
         media.revoke();
     }
 
@@ -286,6 +315,7 @@ final class BrowserCastServer implements DlnaSession.Server, AutoCloseable {
         try {
             Request request = readRequest(client); if (request == null) return;
             if (request.path.startsWith("/media/")) { serveMedia(client, request); return; }
+            if (request.path.startsWith("/ext/")) { serveExternal(client, request); return; }
             byte[] asset = assets.get(request.path);
             if (asset != null) {
                 if (!request.method.equals("GET") && !request.method.equals("HEAD")) throw new HttpFailure(405);
@@ -342,6 +372,29 @@ final class BrowserCastServer implements DlnaSession.Server, AutoCloseable {
             handler.paired(sanitized.isEmpty() ? "浏览器" : sanitized);
         }
         json(client, 200, "{\"token\":\"" + value + "\"}");
+    }
+    private void serveExternal(Client client, Request request) throws IOException {
+        if (!request.method.equals("GET") && !request.method.equals("HEAD")) throw new HttpFailure(405);
+        if (!request.path.matches("/ext/[a-f0-9]{64}/(?:index\\.m3u8|video\\.mp4|seg/[A-Za-z0-9_.-]{1,64})") || request.path.contains("..")) throw new HttpFailure(404);
+        String token = request.path.substring(5, 69);
+        String subPath = request.path.substring(70);
+        Media media; synchronized (publications) { media = proxyPublications.get(token); }
+        if (media == null || media.stream == null || !client.acquire(media)) throw new HttpFailure(404);
+        synchronized (diagnosticsLock) { if (request.method.equals("HEAD")) mediaHeads = add(mediaHeads, 1); else mediaGets = add(mediaGets, 1); }
+        client.responding = true;
+        client.progress = System.nanoTime();
+        media.stream.serve(
+            subPath,
+            request.method,
+            request.headers.get("range"),
+            origin,
+            "/ext/" + token,
+            SECURITY_HEADERS,
+            client.socket.getOutputStream(),
+            () -> !closed.get() && !media.isRevoked(),
+            bytes -> { client.progress = System.nanoTime(); synchronized (diagnosticsLock) { mediaBytes = add(mediaBytes, bytes); } },
+            status -> { synchronized (diagnosticsLock) { lastStatus = status; } }
+        );
     }
     private void serveMedia(Client client, Request request) throws IOException {
         if (!request.method.equals("GET") && !request.method.equals("HEAD")) throw new HttpFailure(405);
@@ -403,7 +456,13 @@ final class BrowserCastServer implements DlnaSession.Server, AutoCloseable {
     @Override public void close() {
         if (!closed.compareAndSet(false, true)) return;
         closeQuietly(listener); watchdog.shutdownNow();
-        ArrayList<Media> old; synchronized (publications) { old = new ArrayList<>(publications.values()); publications.clear(); }
+        ArrayList<Media> old;
+        synchronized (publications) {
+            old = new ArrayList<>(publications.values());
+            old.addAll(proxyPublications.values());
+            publications.clear();
+            proxyPublications.clear();
+        }
         for (Media media : old) media.revoke();
         for (Client client : new ArrayList<>(clients)) client.close();
         workers.shutdownNow();

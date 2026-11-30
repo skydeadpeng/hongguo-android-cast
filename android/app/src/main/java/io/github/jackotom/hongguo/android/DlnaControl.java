@@ -101,9 +101,11 @@ public final class DlnaControl {
     public void setMedia(String url, String title) throws IOException {
         String uri = DlnaNetwork.mediaUri(url).toASCIIString();
         if (title == null || title.length() > 512) throw new IOException("投屏标题无效");
+        boolean hls = uri.toLowerCase(Locale.ROOT).endsWith(".m3u8");
+        String protocolInfo = hls ? "http-get:*:application/vnd.apple.mpegurl:*" : "http-get:*:video/mp4:DLNA.ORG_OP=01";
         String metadata = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
             "<item id=\"0\" parentID=\"-1\" restricted=\"1\"><dc:title>" + DlnaXml.escape(title) + "</dc:title><upnp:class>object.item.videoItem</upnp:class>" +
-            "<res protocolInfo=\"http-get:*:video/mp4:DLNA.ORG_OP=01\">" + DlnaXml.escape(uri) + "</res></item></DIDL-Lite>";
+            "<res protocolInfo=\"" + protocolInfo + "\">" + DlnaXml.escape(uri) + "</res></item></DIDL-Lite>";
         LinkedHashMap<String, String> args = args(); args.put("CurrentURI", uri); args.put("CurrentURIMetaData", metadata); action("SetAVTransportURI", args);
     }
     public void play() throws IOException { LinkedHashMap<String, String> args = args(); args.put("Speed", "1"); action("Play", args); }

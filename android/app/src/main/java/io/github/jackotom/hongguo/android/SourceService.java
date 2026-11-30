@@ -20,7 +20,12 @@ final class SourceService {
         void success(Object result, String playbackSession);
         void failure(String code, String message);
     }
+    private interface CastReply {
+        void success(SourcePlaybackSessions.Session session);
+        void failure(String code, String message);
+    }
     private static final long TIMEOUT_MS = 25000;
+    private static final long CAST_TIMEOUT_MS = 45000;
     private static final int DETAIL_LIMIT = 16;
     private static final int MAX_LIST = 1024;
     private static final int MAX_VARIANTS = 50;
@@ -37,10 +42,18 @@ final class SourceService {
     private final Map<String, Lane> sources = new LinkedHashMap<>();
     private final ArrayDeque<Runnable> initializationQueue = new ArrayDeque<>();
     private FutureTask<Void> initialization;
+    private static SourceService sharedInstance;
     private boolean registryReady;
     private boolean registryFailed;
     private Job activePlay;
     private boolean closed;
+
+    static synchronized SourceService shared(Context context) {
+        if (sharedInstance == null || sharedInstance.closed) {
+            sharedInstance = new SourceService(context);
+        }
+        return sharedInstance;
+    }
 
     SourceService(Context context) {
         this.context = context.getApplicationContext();
@@ -109,10 +122,10 @@ final class SourceService {
         java.util.concurrent.Semaphore done = new java.util.concurrent.Semaphore(0);
         JSONObject params = new JSONObject().put("operation", "play").put("sourceId", sourceId)
             .put("seriesId", seriesId).put("episodeId", episodeId);
-        submit(params, new Reply() {
+        main.post(() -> submitInternal(params, new Reply() {
             @Override public void success(Object value, String playbackSession) { session.set(playbackSession); done.release(); }
             @Override public void failure(String code, String message) { failure.set(message == null || message.isEmpty() ? code : message); done.release(); }
-        });
+        }, null, true));
         if (!done.tryAcquire(65, TimeUnit.SECONDS)) throw new IOException("来源分集取源超时");
         if (failure.get() != null) throw new IOException(failure.get());
         String playbackSession = session.get();
@@ -120,41 +133,97 @@ final class SourceService {
         return playbackSession;
     }
 
+    /** Blocking cast-only opener: resolves an external episode into an independent active
+     *  session without disturbing local playback or other cast episodes, auto-refreshing
+     *  expired detail entries during long playback/auto-next sessions. */
+    SourcePlaybackSessions.Session openCastSession(String sourceId, String seriesId, String episodeId, java.util.function.BooleanSupplier alive) throws Exception {
+        if (closed) throw new IOException("来源服务已关闭");
+        java.util.concurrent.atomic.AtomicReference<SourcePlaybackSessions.Session> session = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<String> failure = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<Job> jobRef = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.Semaphore done = new java.util.concurrent.Semaphore(0);
+        JSONObject params = new JSONObject().put("operation", "play").put("sourceId", sourceId)
+            .put("seriesId", seriesId).put("episodeId", episodeId);
+        main.post(() -> {
+            if (cancelled.get()) { done.release(); return; }
+            Job started = submitInternal(params, null, new CastReply() {
+                @Override public void success(SourcePlaybackSessions.Session created) {
+                    if (cancelled.get()) { if (created != null) created.closeSession(); }
+                    else session.set(created);
+                    done.release();
+                }
+                @Override public void failure(String code, String message) {
+                    failure.set(message == null || message.isEmpty() ? code : message);
+                    done.release();
+                }
+            }, true);
+            jobRef.set(started);
+        });
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(CAST_TIMEOUT_MS + 5000L);
+        while (true) {
+            if (Thread.currentThread().isInterrupted() || (alive != null && !alive.getAsBoolean())) {
+                cancelled.set(true);
+                main.post(() -> { Job j = jobRef.get(); if (j != null) retire(j, true, null, null); });
+                SourcePlaybackSessions.Session late = session.getAndSet(null);
+                if (late != null) late.closeSession();
+                throw new java.io.InterruptedIOException("投屏取源已取消");
+            }
+            if (done.tryAcquire(100, TimeUnit.MILLISECONDS)) break;
+            if (System.nanoTime() >= deadline) {
+                cancelled.set(true);
+                main.post(() -> { Job j = jobRef.get(); if (j != null) retire(j, true, null, null); });
+                throw new IOException("来源分集投屏取源超时");
+            }
+        }
+        if (failure.get() != null) throw new IOException(failure.get());
+        SourcePlaybackSessions.Session created = session.get();
+        if (created == null) throw new IOException("来源分集投屏取源未完成");
+        return created;
+    }
+
     /** Called on the main thread; network, parsing and modules never execute here. */
     void submit(JSONObject params, Reply reply) {
-        if (closed) { reply.failure("ERR_CANCELED", "来源页已关闭"); return; }
-        if (registryFailed) { reply.failure("SOURCE_INVALID", "捆绑来源清单校验失败"); return; }
+        submitInternal(params, reply, null, false);
+    }
+
+    private Job submitInternal(JSONObject params, Reply reply, CastReply castReply, boolean allowDetailRefresh) {
+        boolean forCast = castReply != null;
+        if (closed) { failReply(reply, castReply, "ERR_CANCELED", "来源页已关闭"); return null; }
+        if (registryFailed) { failReply(reply, castReply, "SOURCE_INVALID", "捆绑来源清单校验失败"); return null; }
         if (!registryReady) {
-            if (initializationQueue.size() >= INIT_QUEUE) { reply.failure("SOURCE_BUSY", "来源正在读取，请稍后重试"); return; }
-            initializationQueue.addLast(() -> submit(params, reply));
+            if (initializationQueue.size() >= INIT_QUEUE) { failReply(reply, castReply, "SOURCE_BUSY", "来源正在读取，请稍后重试"); return null; }
+            initializationQueue.addLast(() -> submitInternal(params, reply, castReply, allowDetailRefresh));
             initialize();
-            return;
+            return null;
         }
         try {
             String operation = string(params, "operation", 32, false);
-            if ("list".equals(operation)) { reply.success(list(), null); return; }
-            if ("history".equals(operation)) { reply.success(SourceHistoryStore.list(context), null); return; }
-            if ("removeHistory".equals(operation)) { reply.success(SourceHistoryStore.remove(context, string(params, "key", 200, false)), null); return; }
-            if ("clearHistory".equals(operation)) { reply.success(SourceHistoryStore.clear(context), null); return; }
+            if (!forCast) {
+                if ("list".equals(operation)) { reply.success(list(), null); return null; }
+                if ("history".equals(operation)) { reply.success(SourceHistoryStore.list(context), null); return null; }
+                if ("removeHistory".equals(operation)) { reply.success(SourceHistoryStore.remove(context, string(params, "key", 200, false)), null); return null; }
+                if ("clearHistory".equals(operation)) { reply.success(SourceHistoryStore.clear(context), null); return null; }
+            }
             Lane lane = sources.get(string(params, "sourceId", 32, false));
             if (lane == null) throw new Failure("INVALID_INPUT", "来源未接入");
-            if ("cancel".equals(operation)) {
+            if (!forCast && "cancel".equals(operation)) {
                 cancel(lane);
                 reply.success(new JSONObject().put("ok", true), null);
-                return;
+                return null;
             }
-            if ("settings".equals(operation)) {
+            if (!forCast && "settings".equals(operation)) {
                 Object setting = params.opt("enabled");
                 if (!(setting instanceof Boolean)) throw invalid();
                 if (lane.nativePlayback) {
                     if (!(Boolean) setting) throw new Failure("SOURCE_NATIVE", "红果由原有发现页提供");
                     reply.success(list(), null);
-                    return;
+                    return null;
                 }
                 preferences.edit().putBoolean(lane.id, (Boolean) setting).apply();
                 if (!(Boolean) setting) cancel(lane);
                 reply.success(list(), null);
-                return;
+                return null;
             }
             if (!enabled(lane)) throw new Failure("SOURCE_DISABLED", "来源未启用");
             if (lane.nativePlayback) throw new Failure("SOURCE_NATIVE", "请从发现页浏览红果");
@@ -167,23 +236,32 @@ final class SourceService {
 
             // Validate renderer-supplied IDs and parameters before creating any network work.
             Request request = Request.read(operation, params, lane.id);
-            if ("account".equals(operation) && ("savedStatus".equals(request.value) || "forgetSaved".equals(request.value))) {
+            request.allowDetailRefresh = allowDetailRefresh;
+            request.forCast = forCast;
+            if (!forCast && "account".equals(operation) && ("savedStatus".equals(request.value) || "forgetSaved".equals(request.value))) {
                 reply.success(new JSONObject().put("available", false).put("remembered", false), null);
-                return;
+                return null;
             }
-            if ("play".equals(operation) && activePlay != null) retire(activePlay, true, "ERR_CANCELED", "已选择其他分集");
-            Job job = new Job(lane, request, reply);
+            if (!forCast && "play".equals(operation) && activePlay != null) retire(activePlay, true, "ERR_CANCELED", "已选择其他分集");
+            Job job = new Job(lane, request, reply, castReply);
             lane.pending.add(job);
-            if ("play".equals(operation)) activePlay = job;
-            main.postDelayed(job.timeout, TIMEOUT_MS);
-            try { lane.worker.execute(job.task); }
-            catch (RejectedExecutionException error) { retire(job, true, "SOURCE_BUSY", "来源请求较多，请稍后重试"); }
+            if (!forCast && "play".equals(operation)) activePlay = job;
+            main.postDelayed(job.timeout, forCast || allowDetailRefresh ? CAST_TIMEOUT_MS : TIMEOUT_MS);
+            try { lane.worker.execute(job.task); return job; }
+            catch (RejectedExecutionException error) { retire(job, true, "SOURCE_BUSY", "来源请求较多，请稍后重试"); return null; }
         } catch (Failure error) {
-            reply.failure(error.code, error.getMessage());
+            failReply(reply, castReply, error.code, error.getMessage());
+            return null;
         } catch (Exception error) {
             android.util.Log.w("HongguoSources", "source submit rejected", error);
-            reply.failure("INVALID_INPUT", "来源参数无效");
+            failReply(reply, castReply, "INVALID_INPUT", "来源参数无效");
+            return null;
         }
+    }
+
+    private static void failReply(Reply reply, CastReply castReply, String code, String message) {
+        if (castReply != null) castReply.failure(code, message);
+        else if (reply != null) reply.failure(code, message);
     }
 
     private void cancel(Lane lane) {
@@ -213,43 +291,43 @@ final class SourceService {
             job.lane.cancelIfRunning(job);
             job.lane.worker.remove(job.task);
         }
-        if (!closed && code != null) job.reply.failure(code, message);
+        if (!closed && code != null) failReply(job.reply, job.castReply, code, message);
         return true;
     }
 
     private void deliver(Job job, Object value, Exception failure) {
         if (!retire(job, false, null, null) || closed) return;
         if (job.epoch != job.lane.epoch || !enabled(job.lane)) {
-            job.reply.failure("ERR_CANCELED", "来源操作已取消");
+            failReply(job.reply, job.castReply, "ERR_CANCELED", "来源操作已取消");
             return;
         }
         if (System.nanoTime() >= job.deadline) {
-            job.reply.failure("ETIMEDOUT", "来源请求超时，请重试");
+            failReply(job.reply, job.castReply, "ETIMEDOUT", "来源请求超时，请重试");
             return;
         }
         if (failure != null) {
             // Only our fixed messages and typed status codes reach the UI. Never return
             // arbitrary module/transport messages (which may contain a signed media URL).
-            if (failure instanceof Failure) job.reply.failure(((Failure) failure).code, failure.getMessage());
+            if (failure instanceof Failure) failReply(job.reply, job.castReply, ((Failure) failure).code, failure.getMessage());
             else if (failure instanceof SourceModuleRuntime.Failure) {
                 SourceModuleRuntime.Failure sourceFailure = (SourceModuleRuntime.Failure) failure;
-                if (sourceFailure.status >= 400 && sourceFailure.status <= 599) upstreamFailure(job.reply, Integer.toString(sourceFailure.status));
-                else if ("SOURCE_ACCESS".equals(sourceFailure.code)) job.reply.failure("SOURCE_ACCESS", "来源要求额外的访问验证，当前仅支持公开内容");
-                else if ("SOURCE_TIMEOUT".equals(sourceFailure.code)) job.reply.failure("ETIMEDOUT", "来源响应超时，请稍后重试");
-                else if ("SOURCE_NETWORK".equals(sourceFailure.code)) job.reply.failure("SOURCE_NETWORK", "网络连接失败，请检查设备联网状态后重试");
-                else if ("ABORT_ERR".equals(sourceFailure.code)) job.reply.failure("ERR_CANCELED", "来源操作已取消");
-                else if ("LOGIN_REQUIRED".equals(sourceFailure.code)) job.reply.failure("LOGIN_REQUIRED", "请先登录此来源");
-                else if ("SOURCE_SIZE".equals(sourceFailure.code)) job.reply.failure("SOURCE_SIZE", "来源返回的内容超过大小限制");
-                else if ("SOURCE_ADDRESS".equals(sourceFailure.code)) job.reply.failure("SOURCE_ADDRESS", "来源返回了不支持的地址");
-                else job.reply.failure("SOURCE_ERROR", job.accountTransition ? "账号请求未完成，请核对登录信息和验证码" : "来源请求未完成，请重试");
+                if (sourceFailure.status >= 400 && sourceFailure.status <= 599) upstreamFailure(job.reply, job.castReply, Integer.toString(sourceFailure.status));
+                else if ("SOURCE_ACCESS".equals(sourceFailure.code)) failReply(job.reply, job.castReply, "SOURCE_ACCESS", "来源要求额外的访问验证，当前仅支持公开内容");
+                else if ("SOURCE_TIMEOUT".equals(sourceFailure.code)) failReply(job.reply, job.castReply, "ETIMEDOUT", "来源响应超时，请稍后重试");
+                else if ("SOURCE_NETWORK".equals(sourceFailure.code)) failReply(job.reply, job.castReply, "SOURCE_NETWORK", "网络连接失败，请检查设备联网状态后重试");
+                else if ("ABORT_ERR".equals(sourceFailure.code)) failReply(job.reply, job.castReply, "ERR_CANCELED", "来源操作已取消");
+                else if ("LOGIN_REQUIRED".equals(sourceFailure.code)) failReply(job.reply, job.castReply, "LOGIN_REQUIRED", "请先登录此来源");
+                else if ("SOURCE_SIZE".equals(sourceFailure.code)) failReply(job.reply, job.castReply, "SOURCE_SIZE", "来源返回的内容超过大小限制");
+                else if ("SOURCE_ADDRESS".equals(sourceFailure.code)) failReply(job.reply, job.castReply, "SOURCE_ADDRESS", "来源返回了不支持的地址");
+                else failReply(job.reply, job.castReply, "SOURCE_ERROR", job.accountTransition ? "账号请求未完成，请核对登录信息和验证码" : "来源请求未完成，请重试");
             }
-            else if (failure instanceof java.net.SocketTimeoutException) job.reply.failure("ETIMEDOUT", "来源请求超时，请重试");
-            else job.reply.failure("SOURCE_ERROR", "来源请求未完成，请检查网络或稍后重试");
+            else if (failure instanceof java.net.SocketTimeoutException) failReply(job.reply, job.castReply, "ETIMEDOUT", "来源请求超时，请重试");
+            else failReply(job.reply, job.castReply, "SOURCE_ERROR", "来源请求未完成，请检查网络或稍后重试");
             return;
         }
         if (!(value instanceof Playback)) {
             if (job.accountTransition) cancel(job.lane);
-            job.reply.success(value, null);
+            if (job.reply != null) job.reply.success(value, null);
             return;
         }
         Playback play = (Playback) value;
@@ -257,29 +335,36 @@ final class SourceService {
             Lane lane = job.lane;
             SourcePlaybackSessions.KeyAuthorization auth = lane.hasMediaAuthorization()
                 ? (keyUrl, referer, deadline) -> lane.authorizeKey(job.epoch, keyUrl, referer, deadline) : null;
+            if (job.castReply != null) {
+                SourcePlaybackSessions.Session castSession = SourcePlaybackSessions.openIndependent(lane.id, play.title, play.media, lane.manifest, auth);
+                job.castReply.success(castSession);
+                return;
+            }
             String session = SourcePlaybackSessions.open(lane.id, play.title, play.media, lane.manifest, auth);
             job.reply.success(new JSONObject().put("ok", true).put("variants", play.variants), session);
         } catch (Exception error) {
-            job.reply.failure("SOURCE_MEDIA_INVALID", "此分集的播放地址、格式或授权未通过校验");
+            failReply(job.reply, job.castReply, "SOURCE_MEDIA_INVALID", "此分集的播放地址、格式或授权未通过校验");
         }
     }
 
-    private static void upstreamFailure(Reply reply, String status) {
-        reply.failure("HTTP_" + status, "来源返回 HTTP " + status + ("401".equals(status) || "403".equals(status) ? "，未授权播放或访问" : "，请稍后重试"));
+    private static void upstreamFailure(Reply reply, CastReply castReply, String status) {
+        failReply(reply, castReply, "HTTP_" + status, "来源返回 HTTP " + status + ("401".equals(status) || "403".equals(status) ? "，未授权播放或访问" : "，请稍后重试"));
     }
 
     private final class Job {
         final Lane lane;
         final Reply reply;
+        final CastReply castReply;
         final long epoch, deadline;
         final boolean accountTransition;
         final Runnable timeout;
         final FutureTask<Void> task;
-        Job(Lane lane, Request request, Reply reply) {
+        Job(Lane lane, Request request, Reply reply, CastReply castReply) {
             this.lane = lane;
             this.reply = reply;
+            this.castReply = castReply;
             epoch = lane.epoch;
-            deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS);
+            deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(request.forCast || request.allowDetailRefresh ? CAST_TIMEOUT_MS : TIMEOUT_MS);
             accountTransition = "account".equals(request.op) && ("login".equals(request.value) || "logout".equals(request.value));
             timeout = () -> retire(this, true, "ETIMEDOUT", "来源请求超时，请重试");
             task = new FutureTask<>(() -> {
@@ -299,6 +384,8 @@ final class SourceService {
         final String op, value, episode;
         final int page;
         int variant = -1;
+        boolean allowDetailRefresh;
+        boolean forCast;
         JSONObject payload;
         Request(String op, String value, String episode, int page) {
             this.op = op; this.value = value; this.episode = episode; this.page = page;
@@ -555,7 +642,7 @@ final class SourceService {
         }
 
         Object execute(Request request, long revision, long deadline) throws Exception {
-            NetworkGuard.remaining(deadline, 25000);
+            NetworkGuard.remaining(deadline, (int) (request.forCast || request.allowDetailRefresh ? CAST_TIMEOUT_MS : TIMEOUT_MS));
             if (epoch != revision) throw new Failure("ERR_CANCELED", "来源操作已取消");
             if (detailEpoch != revision) { details.clear(); issuedCaptcha = ""; detailEpoch = revision; }
             if (runtime == null) runtime = new SourceModuleRuntime(context, id);
@@ -567,9 +654,14 @@ final class SourceService {
                 case "account": return account(request, deadline);
                 case "play": {
                     Detail detail = details.get(request.value);
-                    if (detail == null || detail.expires <= System.nanoTime()) {
-                        // Never refetch or resolve an episode ID that the app did not issue.
-                        throw new Failure("SOURCE_DETAIL_EXPIRED", "分集列表已失效，请返回后重新打开详情");
+                    boolean expired = detail == null || detail.expires <= System.nanoTime();
+                    if (detail == null || (expired && (!request.allowDetailRefresh || !detail.episodes.containsKey(request.episode)))) {
+                        if (request.allowDetailRefresh) {
+                            detail = fetchDetail(request.value, deadline);
+                        } else {
+                            // Never refetch or resolve an episode ID that the app did not issue.
+                            throw new Failure("SOURCE_DETAIL_EXPIRED", "分集列表已失效，请返回后重新打开详情");
+                        }
                     }
                     Episode episode = detail.episodes.get(request.episode);
                     if (episode == null || !episode.display.getBoolean("playable"))

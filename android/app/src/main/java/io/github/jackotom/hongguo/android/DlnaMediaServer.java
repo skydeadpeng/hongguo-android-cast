@@ -38,7 +38,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** One selected receiver, local registered MP4s only, bounded HTTP/1.x byte serving. */
 final class DlnaMediaServer implements AutoCloseable {
     private static final int HEADER_BYTES = 8192, HEADER_COUNT = 40, PUBLICATIONS = 8;
-    private static final int WORKERS = 4, QUEUED = 8, BUFFER_BYTES = 32768;
+    private static final int WORKERS = 6, QUEUED = 10, BUFFER_BYTES = 32768;
     private static final String FEATURES = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000";
     private static final SecureRandom RANDOM = new SecureRandom();
     private final InetAddress tv;
@@ -50,7 +50,16 @@ final class DlnaMediaServer implements AutoCloseable {
     private final Timeouts timeouts;
     private final AtomicBoolean closed = new AtomicBoolean();
     private final Map<String, Publication> publications = new HashMap<>();
+    private final Map<String, Publication> proxyPublications = new HashMap<>();
     private final Set<Client> clients = ConcurrentHashMap.newKeySet();
+
+    interface StreamHandler {
+        String entryName();
+        void serve(String subPath, String method, String rangeHeader, String origin, String prefix,
+                   String extraHeaders, OutputStream output, java.util.function.BooleanSupplier alive,
+                   java.util.function.IntConsumer onBytes, java.util.function.IntConsumer onStatus) throws IOException;
+        default void revoke() { }
+    }
     private final Object diagnosticsLock = new Object();
     private long selectedConnections, rejectedPeers, mediaGets, mediaHeads, mediaBodyBytes;
     private int lastHttpStatus;
@@ -138,14 +147,19 @@ final class DlnaMediaServer implements AutoCloseable {
     static final class Publication {
         final String url;
         private final DlnaMediaServer owner;
-        private final String path;
+        private final String path, proxyToken;
         private final File file;
+        private final StreamHandler stream;
         private final long size;
         private final Runnable retain, release;
         private boolean revoked, ownerRetained = true;
         private Publication(DlnaMediaServer owner, String path, File file, long size, Runnable retain, Runnable release) {
-            this.owner = owner; this.path = path; this.file = file; this.size = size; this.retain = retain; this.release = release; this.url = owner.origin + path;
+            this.owner = owner; this.path = path; this.proxyToken = null; this.file = file; this.stream = null; this.size = size; this.retain = retain; this.release = release; this.url = owner.origin + path;
         }
+        private Publication(DlnaMediaServer owner, String proxyToken, String entryName, StreamHandler stream, Runnable retain, Runnable release) {
+            this.owner = owner; this.path = "/ext/" + proxyToken + "/" + entryName; this.proxyToken = proxyToken; this.file = null; this.stream = stream; this.size = -1; this.retain = retain; this.release = release; this.url = owner.origin + this.path;
+        }
+        synchronized boolean isRevoked() { return revoked; }
         synchronized boolean acquire() {
             if (revoked) return false;
             try { retain.run(); return true; }
@@ -154,6 +168,7 @@ final class DlnaMediaServer implements AutoCloseable {
         synchronized void releaseRequest() { quietly(release); }
         synchronized void revoke() {
             revoked = true;
+            if (stream != null) { try { stream.revoke(); } catch (RuntimeException ignored) { } }
             if (ownerRetained) { ownerRetained = false; quietly(release); }
         }
     }
@@ -167,7 +182,7 @@ final class DlnaMediaServer implements AutoCloseable {
         String path = "/media/" + hex + ".mp4";
         synchronized (publications) {
             if (closed.get()) throw new IOException("投屏服务已停止");
-            if (publications.size() >= PUBLICATIONS) throw new IOException("投屏片源请求较多");
+            if (publications.size() + proxyPublications.size() >= PUBLICATIONS) throw new IOException("投屏片源请求较多");
             try { retain.run(); }
             catch (RuntimeException error) { quietly(release); throw new IOException("投屏文件保护未成功", error); }
             Publication item = new Publication(this, path, file, file.length(), retain, release);
@@ -175,9 +190,29 @@ final class DlnaMediaServer implements AutoCloseable {
         }
     }
 
+    Publication publishProxy(StreamHandler handler, Runnable retain, Runnable release) throws IOException {
+        if (handler == null || retain == null || release == null) throw new IOException("外源投屏代理无效");
+        String entry = handler.entryName();
+        if (!"index.m3u8".equals(entry) && !"video.mp4".equals(entry)) throw new IOException("外源投屏入口无效");
+        byte[] tokenBytes = new byte[32]; RANDOM.nextBytes(tokenBytes); StringBuilder hex = new StringBuilder(64);
+        for (byte b : tokenBytes) hex.append(String.format(Locale.ROOT, "%02x", b & 255));
+        String token = hex.toString();
+        synchronized (publications) {
+            if (closed.get()) throw new IOException("投屏服务已停止");
+            if (publications.size() + proxyPublications.size() >= PUBLICATIONS) throw new IOException("投屏片源请求较多");
+            try { retain.run(); }
+            catch (RuntimeException error) { quietly(release); throw new IOException("外源投屏保护未成功", error); }
+            Publication item = new Publication(this, token, entry, handler, retain, release);
+            proxyPublications.put(token, item); return item;
+        }
+    }
+
     void revoke(Publication item) {
         if (item == null || item.owner != this) return;
-        synchronized (publications) { publications.remove(item.path, item); }
+        synchronized (publications) {
+            if (item.proxyToken != null) proxyPublications.remove(item.proxyToken, item);
+            else publications.remove(item.path, item);
+        }
         item.revoke();
     }
 
@@ -255,6 +290,10 @@ final class DlnaMediaServer implements AutoCloseable {
             phase = ConnectionError.RESPONSE_WRITE_IO;
             OutputStream output = client.socket.getOutputStream();
             if (!request.method.equals("GET") && !request.method.equals("HEAD")) { error(output, 405, "Method Not Allowed", "Allow: GET, HEAD\r\n"); return; }
+            if (request.path.startsWith("/ext/")) {
+                handleProxy(client, request, output);
+                return;
+            }
             if (!request.path.matches("/media/[a-f0-9]{64}\\.mp4")) { error(output, 404, "Not Found", ""); return; }
             Publication item;
             synchronized (publications) { item = publications.get(request.path); }
@@ -294,6 +333,36 @@ final class DlnaMediaServer implements AutoCloseable {
         } catch (RuntimeException error) {
             client.error(ConnectionError.INTERNAL_ERROR);
         } finally { client.close(); }
+    }
+
+    private void handleProxy(Client client, Request request, OutputStream output) throws IOException {
+        if (!request.path.matches("/ext/[a-f0-9]{64}/(?:index\\.m3u8|video\\.mp4|seg/[A-Za-z0-9_.-]{1,64})") || request.path.contains("..")) {
+            error(output, 404, "Not Found", "");
+            return;
+        }
+        String token = request.path.substring(5, 69);
+        String subPath = request.path.substring(70);
+        Publication item;
+        synchronized (publications) { item = proxyPublications.get(token); }
+        if (item == null || item.stream == null || !client.acquire(item)) {
+            error(output, 404, "Not Found", "");
+            return;
+        }
+        mediaRequest(request.method.equals("HEAD"));
+        client.streaming = true;
+        client.progress = System.nanoTime();
+        item.stream.serve(
+            subPath,
+            request.method,
+            request.headers.get("range"),
+            origin,
+            "/ext/" + token,
+            "transferMode.dlna.org: Streaming\r\n",
+            output,
+            () -> !closed.get() && !item.isRevoked(),
+            bytes -> { bodyWritten(bytes); client.progress = System.nanoTime(); },
+            this::response
+        );
     }
 
     private static final class Request {
@@ -354,7 +423,12 @@ final class DlnaMediaServer implements AutoCloseable {
         if (!closed.compareAndSet(false, true)) return;
         closeQuietly(listener); watchdog.shutdownNow();
         List<Publication> previous;
-        synchronized (publications) { previous = new ArrayList<>(publications.values()); publications.clear(); }
+        synchronized (publications) {
+            previous = new ArrayList<>(publications.values());
+            previous.addAll(proxyPublications.values());
+            publications.clear();
+            proxyPublications.clear();
+        }
         for (Publication item : previous) item.revoke();
         for (Client client : new ArrayList<>(clients)) client.close();
         workers.shutdownNow();
