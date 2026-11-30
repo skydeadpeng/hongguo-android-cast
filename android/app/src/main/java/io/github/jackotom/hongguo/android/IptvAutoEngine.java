@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.regex.Pattern;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -48,9 +49,14 @@ final class IptvAutoEngine {
     static final int FETCH_CONNECT_MS = 6_000;
     static final int FETCH_READ_MS = 18_000;
     static final int MAX_LINES_PER_CHANNEL = 5;
+    static final int HEALTHY_QUALITY_LATENCY_MS = 2_500;
     static final long PROBE_CACHE_TTL_MS = 24L * 60 * 60 * 1000;
     private static final int MAX_CACHE_ENTRIES = 6000;
     private static final long PROGRESS_THROTTLE_MS = 250L;
+    private static final Pattern HINT_4K = Pattern.compile("(?i)(?:^|[^a-z0-9])(4k|2160p?|uhd)(?:[^a-z0-9]|$)|超高清");
+    private static final Pattern HINT_1080 = Pattern.compile("(?i)(?:^|[^a-z0-9])(?:[0-9]+m)?(1080p?|fhd)(?:[^a-z0-9]|$)|1080p|蓝光|原画|超清");
+    private static final Pattern HINT_SD = Pattern.compile("(?i)(?:^|[^a-z0-9])(576p|540p|480p|360p)(?:[^a-z0-9]|$)|(?:[_/-](?:sd|md|ld)|(?:cctv[0-9+]*|ws)(?:sd|md|ld))(?:[._/?&-]|$)|标清|流畅");
+    private static final Pattern HINT_720 = Pattern.compile("(?i)(?:^|[^a-z0-9])720p?(?:[^a-z0-9]|$)");
 
     interface Fetcher {
         String fetch(URI uri, int connectMs, int readMs, BooleanSupplier alive) throws IOException;
@@ -70,13 +76,19 @@ final class IptvAutoEngine {
         final boolean unknown;
         final boolean timedOut;
         final long checkedAt;
+        final int heightHint;
 
         ProbeResult(boolean ok, int latencyMs, boolean unknown, boolean timedOut, long checkedAt) {
+            this(ok, latencyMs, unknown, timedOut, checkedAt, 0);
+        }
+
+        ProbeResult(boolean ok, int latencyMs, boolean unknown, boolean timedOut, long checkedAt, int heightHint) {
             this.ok = ok;
             this.latencyMs = latencyMs;
             this.unknown = unknown;
             this.timedOut = timedOut;
             this.checkedAt = checkedAt;
+            this.heightHint = Math.max(0, heightHint);
         }
 
         boolean isUsable() {
@@ -331,9 +343,9 @@ final class IptvAutoEngine {
                         ProbeResult r = e.getValue();
                         if (r.timedOut) {
                             // Still timed out at low concurrency -> conservatively mark unknown (ranked last)
-                            probeMap.put(e.getKey(), new ProbeResult(false, r.latencyMs, true, false, doneTs));
+                            probeMap.put(e.getKey(), new ProbeResult(false, r.latencyMs, true, false, doneTs, r.heightHint));
                         } else {
-                            probeMap.put(e.getKey(), new ProbeResult(r.ok, r.latencyMs, false, false, doneTs));
+                            probeMap.put(e.getKey(), new ProbeResult(r.ok, r.latencyMs, false, false, doneTs, r.heightHint));
                         }
                     }
                 }
@@ -535,7 +547,7 @@ final class IptvAutoEngine {
     }
 
     /** Probe a single IPTV stream URL: GET TTFB with tight timeout, check HTTP 2xx,
-     *  and for .m3u8 playlists read the first 1 KB to verify '#EXTM3U' (anti fake-HLS). */
+     *  verify '#EXTM3U' for HLS playlists, and extract declared/URL resolution hints. */
     static ProbeResult probeStreamHttp(IptvParser.Line line, int timeoutMs, BooleanSupplier alive) {
         long t0 = System.nanoTime();
         long now = System.currentTimeMillis();
@@ -550,16 +562,19 @@ final class IptvAutoEngine {
             if (reply.code < 200 || reply.code >= 300) {
                 return new ProbeResult(false, elapsed, false, false, System.currentTimeMillis());
             }
+            String head = "";
             if (isM3u8) {
                 if (reply.stream == null) {
                     return new ProbeResult(false, elapsed, false, false, System.currentTimeMillis());
                 }
-                String head = readPrefix(reply.stream, 1024);
+                head = readPrefix(reply.stream, 2048);
                 if (!head.contains("#EXTM3U")) {
                     return new ProbeResult(false, elapsed, false, false, System.currentTimeMillis());
                 }
             }
-            return new ProbeResult(true, Math.max(1, elapsed), false, false, System.currentTimeMillis());
+            String finalUrl = reply.finalUri == null ? line.url : reply.finalUri.toASCIIString();
+            int heightHint = inferHeightHint(finalUrl, line.url, line.label, head);
+            return new ProbeResult(true, Math.max(1, elapsed), false, false, System.currentTimeMillis(), heightHint);
         } catch (SocketTimeoutException timeout) {
             int elapsed = (int) Math.min(Integer.MAX_VALUE, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0));
             return new ProbeResult(false, elapsed, false, true, System.currentTimeMillis());
@@ -578,21 +593,55 @@ final class IptvAutoEngine {
             int n = in.read(buf, total, maxBytes - total);
             if (n <= 0) break;
             total += n;
-            if (total >= 16) {
+            if (total >= 512) {
                 String soFar = new String(buf, 0, total, StandardCharsets.UTF_8);
-                if (soFar.contains("#EXTM3U")) return soFar;
+                if (soFar.contains("#EXTM3U") && !soFar.contains("#EXT-X-STREAM-INF")) return soFar;
             }
         }
         return total > 0 ? new String(buf, 0, total, StandardCharsets.UTF_8) : "";
     }
 
+    static int inferHeightHint(String finalUrl, String originalUrl, String label, String playlistHead) {
+        if (playlistHead != null && playlistHead.contains("#EXT-X-STREAM-INF")) {
+            URI base = IptvParser.validateStreamUri(finalUrl != null ? finalUrl : originalUrl);
+            if (base != null) {
+                IptvCastProxy.VariantInfo best = IptvCastProxy.pickBestVariantInfo(playlistHead, base);
+                if (best != null && best.height > 0) return best.height;
+            }
+        }
+        int fromFinal = inferHeightFromText(finalUrl);
+        if (fromFinal > 0) return fromFinal;
+        int fromOrig = inferHeightFromText(originalUrl);
+        if (fromOrig > 0) return fromOrig;
+        return inferHeightFromText(label);
+    }
+
+    private static int inferHeightFromText(String text) {
+        if (text == null || text.isEmpty()) return 0;
+        if (HINT_4K.matcher(text).find()) return 2160;
+        if (HINT_1080.matcher(text).find()) return 1080;
+        if (HINT_SD.matcher(text).find()) return 540;
+        if (HINT_720.matcher(text).find()) return 720;
+        return 0;
+    }
+
+    private static int qualityTier(int heightHint, int latencyMs) {
+        if (latencyMs > HEALTHY_QUALITY_LATENCY_MS) return 0;
+        if (heightHint >= 2160) return 3;
+        if (heightHint >= 1080) return 2;
+        if (heightHint == 0 || heightHint >= 720) return 1;
+        return 0;
+    }
+
     private static final class ScoredLine {
         final IptvParser.Line line;
         final ProbeResult probe;
+        final int heightHint;
 
-        ScoredLine(IptvParser.Line line, ProbeResult probe) {
+        ScoredLine(IptvParser.Line line, ProbeResult probe, int heightHint) {
             this.line = line;
             this.probe = probe;
+            this.heightHint = heightHint;
         }
     }
 
@@ -635,13 +684,19 @@ final class IptvAutoEngine {
                 if (bucket.logo.isEmpty() && c.logo != null && !c.logo.isEmpty()) bucket.logo = c.logo;
                 if (bucket.tvgId.isEmpty() && c.tvgId != null && !c.tvgId.isEmpty()) bucket.tvgId = c.tvgId;
             }
-            bucket.scored.add(new ScoredLine(c.line, pr));
+            int effectiveHeight = pr.heightHint > 0 ? pr.heightHint : inferHeightHint(null, c.line.url, c.line.label, null);
+            bucket.scored.add(new ScoredLine(c.line, pr, effectiveHeight));
         }
 
         Comparator<ScoredLine> lineOrder = (a, b) -> {
             if (a.probe.ok != b.probe.ok) return a.probe.ok ? -1 : 1;
             int la = a.probe.latencyMs <= 0 ? Integer.MAX_VALUE : a.probe.latencyMs;
             int lb = b.probe.latencyMs <= 0 ? Integer.MAX_VALUE : b.probe.latencyMs;
+            if (a.probe.ok) {
+                int ta = qualityTier(a.heightHint, la);
+                int tb = qualityTier(b.heightHint, lb);
+                if (ta != tb) return Integer.compare(tb, ta);
+            }
             return Integer.compare(la, lb);
         };
 
@@ -655,7 +710,14 @@ final class IptvAutoEngine {
                 if (topLines.size() >= cap) break;
                 String label = sl.line.label;
                 if (label == null || label.isEmpty()) {
-                    label = sl.probe.ok ? (sl.probe.latencyMs + "ms") : "备用";
+                    if (sl.probe.ok) {
+                        String qTag = sl.heightHint >= 2160 ? "4K · "
+                            : sl.heightHint >= 1080 ? "1080P · "
+                            : (sl.heightHint > 0 && sl.heightHint < 720) ? "标清 · " : "";
+                        label = qTag + sl.probe.latencyMs + "ms";
+                    } else {
+                        label = "备用";
+                    }
                 }
                 topLines.add(new IptvParser.Line(sl.line.url, sl.line.userAgent, sl.line.referer, label));
             }
@@ -715,7 +777,8 @@ final class IptvAutoEngine {
                     row.optInt("ms", 0),
                     row.optBoolean("u", false),
                     false,
-                    at
+                    at,
+                    row.optInt("h", 0)
                 ));
             }
         } catch (Exception ignored) {}
@@ -735,11 +798,13 @@ final class IptvAutoEngine {
                 if (r == null || r.timedOut) continue; // Never persist transient timedOut state
                 long at = r.checkedAt > 0 ? r.checkedAt : now;
                 if (now - at >= PROBE_CACHE_TTL_MS) continue;
-                entries.put(e.getKey(), new JSONObject()
+                JSONObject row = new JSONObject()
                     .put("ok", r.ok)
                     .put("ms", r.latencyMs)
                     .put("u", r.unknown)
-                    .put("at", at));
+                    .put("at", at);
+                if (r.heightHint > 0) row.put("h", r.heightHint);
+                entries.put(e.getKey(), row);
                 count++;
             }
             JSONObject root = new JSONObject().put("updatedAt", now).put("entries", entries);

@@ -86,16 +86,16 @@ function playable(url) {
   return /^https?:\/\/[^\s]+\.(?:m3u8|mp4)(?:[?#][^\s]*)?$/i.test(url);
 }
 
-// vod_play_from "a$$$b", vod_play_url "第1集$url#第2集$url$$$..."; keep the line with
-// the most directly playable (m3u8/mp4) episodes, preferring m3u8 lines.
-function episodes(row) {
+// vod_play_from "a$$$b", vod_play_url "第1集$url#第2集$url$$$..."; collect every line
+// with directly playable (m3u8/mp4) episodes, ordered by episode count (m3u8 preferred).
+function playLines(row) {
+  const names = String(row.vod_play_from || "").split("$$$");
   const lines = String(row.vod_play_url || "").split("$$$");
-  let best = [];
-  let bestScore = -1;
-  for (const line of lines) {
+  const found = [];
+  for (let i = 0; i < lines.length; i++) {
     const list = [];
     let m3u8 = 0;
-    line.split("#").forEach((part, index) => {
+    lines[i].split("#").forEach((part, index) => {
       const cut = part.lastIndexOf("$");
       const name = text(cut > 0 ? part.slice(0, cut) : "", 64);
       const url = https(cut >= 0 ? part.slice(cut + 1) : part);
@@ -107,13 +107,19 @@ function episodes(row) {
       }
       list.push({ name: name || "第" + (index + 1) + "集", url });
     });
-    const score = list.length * 2 + (m3u8 === list.length && list.length > 0 ? 1 : 0);
-    if (score > bestScore) {
-      best = list;
-      bestScore = score;
+    if (list.length === 0) {
+      continue;
     }
+    const score = list.length * 2 + (m3u8 === list.length ? 1 : 0);
+    found.push({ from: text(names[i], 32), list, score });
   }
-  return best;
+  found.sort((a, b) => b.score - a.score);
+  return found;
+}
+
+function episodes(row) {
+  const lines = playLines(row);
+  return lines.length > 0 ? lines[0].list : [];
 }
 
 function detailRow(sourceId) {
@@ -195,11 +201,27 @@ module.exports = {
     const sourceId = task.dramaId.startsWith(prefix) ? task.dramaId.slice(prefix.length).trim() : "";
     const marker = host.chapterId(sourceId, "ep-");
     const index = task.chapter.id.startsWith(marker) ? parseInt(task.chapter.id.slice(marker.length), 10) : NaN;
-    const list = episodes(detailRow(sourceId));
-    const entry = index >= 1 ? list[index - 1] : null;
+    const lines = playLines(detailRow(sourceId));
+    const entry = lines.length > 0 && index >= 1 ? lines[0].list[index - 1] : null;
     if (!entry) {
       throw new Error(sourceName + "该集播放地址已失效，请刷新详情");
     }
-    return host.finishMedia({ url: entry.url, referer: "" });
+    const variants = [];
+    const seenUrls = new Set();
+    for (let i = 0; i < lines.length; i++) {
+      const candidate = lines[i].list[index - 1];
+      if (!candidate || !candidate.url || seenUrls.has(candidate.url)) {
+        continue;
+      }
+      seenUrls.add(candidate.url);
+      const format = /\.m3u8/i.test(candidate.url) ? "HLS" : "MP4";
+      const label = lines[i].from ? lines[i].from + " · " + format : "线路 " + (variants.length + 1) + " · " + format;
+      variants.push({ url: candidate.url, referer: "", label });
+    }
+    const payload = { url: entry.url, referer: "" };
+    if (variants.length > 1) {
+      payload.variants = variants;
+    }
+    return host.finishMedia(payload);
   },
 };

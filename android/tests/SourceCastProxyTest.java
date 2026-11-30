@@ -298,7 +298,87 @@ public final class SourceCastProxyTest {
         check(capturedDidl[0] != null && capturedDidl[0].contains("application/vnd.apple.mpegurl:*"), "DlnaControl emits HLS protocolInfo for .m3u8");
         check(capturedDidl[1] != null && capturedDidl[1].contains("video/mp4:DLNA.ORG_OP=01"), "DlnaControl preserves video/mp4 protocolInfo for .mp4");
 
-        // 6. External queue normalization in DlnaServiceHarness
-        System.out.println("PASS SourceCastProxyTest checks=" + checks + " hlsUnwrap=true aes128Decrypt=true fakeHeaderStrip=true mp4Range=true dlnaAndBrowserSockets=true hlsDidl=true");
+        // 6. HlsVariantSelector resolution-first sorting, filtering, target height, and Session auto-lock
+        URI masterBase = URI.create("https://cdn.example.com/hls/master.m3u8");
+        String multiMaster = "#EXTM3U\n"
+            + "#EXT-X-VERSION:4\n"
+            + "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"Default\",URI=\"audio.m3u8\"\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=128000,CODECS=\"mp4a.40.2\",VIDEO=\"NONE\"\n"
+            + "audio_only.m3u8\n"
+            + "#ext-x-stream-inf:BANDWIDTH=3200000,RESOLUTION = 1280 x 720,AUDIO=\"aud\"\n"
+            + "http://cdn.example.com/hls/720p.m3u8\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=2400000,RESOLUTION=1920x1080,AUDIO=\"aud\"\n"
+            + "1080p/index.m3u8\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=854x480,AUDIO=\"aud\"\n"
+            + "480p.m3u8\n";
+        java.util.List<HlsVariantSelector.Variant> parsedVars = HlsVariantSelector.parseMasterVariants(multiMaster, masterBase, true);
+        check(parsedVars.size() == 3, "HlsVariantSelector skips audio-only rendition and keeps 3 video tiers");
+        check(parsedVars.get(0).width == 1920 && parsedVars.get(0).height == 1080 && "1080P".equals(parsedVars.get(0).shortLabel),
+            "resolution-first puts 1080P (2.4M) ahead of 720P (3.2M)");
+        check(parsedVars.get(1).width == 1280 && parsedVars.get(1).height == 720 && "https://cdn.example.com/hls/720p.m3u8".equals(parsedVars.get(1).uri.toASCIIString()),
+            "720P tier parsed case-insensitively and upgraded http->https");
+        check("480P".equals(parsedVars.get(2).shortLabel), "480P tier sorted last");
+        check("1080P".equals(HlsVariantSelector.resolutionBadge(1080, 1920)) && "4K".equals(HlsVariantSelector.resolutionBadge(3840, 2160)),
+            "resolutionBadge handles portrait 1080x1920 and landscape 4K");
+
+        HlsVariantSelector.Variant picked720 = HlsVariantSelector.pickByTargetHeight(parsedVars, 720);
+        check(picked720 != null && picked720.height == 720, "pickByTargetHeight(720) picks exact 720P variant");
+        HlsVariantSelector.Variant pickedClosest = HlsVariantSelector.pickByTargetHeight(parsedVars, 540);
+        check(pickedClosest != null && pickedClosest.height == 480, "pickByTargetHeight(540) picks closest 480P variant");
+
+        String filteredMaster = HlsVariantSelector.filterMasterPlaylistToVariant(multiMaster, masterBase, picked720.uri, true);
+        check(filteredMaster.contains("#EXT-X-MEDIA:TYPE=AUDIO") && filteredMaster.contains("720p.m3u8")
+            && !filteredMaster.contains("1080p/index.m3u8") && !filteredMaster.contains("480p.m3u8"),
+            "filterMasterPlaylistToVariant preserves EXT-X-MEDIA and retains only locked 720P variant");
+
+        // SourceCastProxy honors resolution-first default and session preferredHlsHeight override
+        HlsVariantSelector.Variant castDefault = SourceCastProxy.selectMasterVariant(multiMaster, masterBase, 0);
+        check(castDefault != null && castDefault.height == 1080 && castDefault.uri.toASCIIString().endsWith("/1080p/index.m3u8"),
+            "SourceCastProxy default selects highest resolution 1080P over higher-bitrate 720P");
+        HlsVariantSelector.Variant cast720 = SourceCastProxy.selectMasterVariant(multiMaster, masterBase, 720);
+        check(cast720 != null && cast720.height == 720, "SourceCastProxy honors preferredHlsHeight=720");
+
+        // Session preferredHlsHeight auto-locks inside setHlsVariants and fires listener
+        AtomicInteger variantEvents = new AtomicInteger();
+        java.util.List<SourcePlaybackSessions.VariantOption> modOpts = Arrays.asList(
+            new SourcePlaybackSessions.VariantOption(0, "1080P"),
+            new SourcePlaybackSessions.VariantOption(1, "720P")
+        );
+        SourcePlaybackSessions.Session prefSession = SourcePlaybackSessions.openIndependent(
+            "missav",
+            "多档测试 · 第 1 集",
+            new JSONObject().put("url", "https://cdn.example.com/hls/master.m3u8").put("format", "hls"),
+            manifest("missav", "cdn.example.com", false),
+            null,
+            modOpts,
+            1
+        );
+        prefSession.setPreferredHlsHeight(720);
+        prefSession.setOnHlsVariantsChanged(variantEvents::incrementAndGet);
+        prefSession.setHlsVariants(parsedVars);
+        check(variantEvents.get() == 1 && prefSession.lockedHlsVariant() == 1,
+            "Session.setHlsVariants auto-locks matching preferredHlsHeight and notifies listener");
+        check("720P".equals(prefSession.activeModuleVariantLabel()), "Session preserves moduleVariants and active label");
+
+        SourceCastProxy.Upstream multiUpstream = (sess, target, method, range, deadline, alive) -> {
+            String u = target.toASCIIString();
+            if (u.equals("https://cdn.example.com/hls/master.m3u8")) {
+                byte[] b = multiMaster.getBytes(StandardCharsets.UTF_8);
+                return new SourceCastProxy.UpstreamReply(200, target, "application/vnd.apple.mpegurl", b.length, null, new ByteArrayInputStream(b), null);
+            }
+            if (u.equals("https://cdn.example.com/hls/720p.m3u8")) {
+                String leaf = "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXTINF:4.0,\nseg0.ts\n#EXT-X-ENDLIST\n";
+                byte[] b = leaf.getBytes(StandardCharsets.UTF_8);
+                return new SourceCastProxy.UpstreamReply(200, target, "application/vnd.apple.mpegurl", b.length, null, new ByteArrayInputStream(b), null);
+            }
+            throw new IOException("Unexpected URL (expected 720p.m3u8): " + u);
+        };
+        SourceCastProxy.Entry prefEntry = SourceCastProxy.prepare(prefSession, multiUpstream, () -> true);
+        check(prefEntry.selectedVariant != null && prefEntry.selectedVariant.height == 720
+            && prefEntry.diagnostics().contains("720P"),
+            "SourceCastProxy.prepare uses session.preferredHlsHeight and reports selectedVariant in diagnostics");
+        prefEntry.revoke();
+
+        System.out.println("PASS SourceCastProxyTest checks=" + checks + " hlsUnwrap=true aes128Decrypt=true fakeHeaderStrip=true mp4Range=true dlnaAndBrowserSockets=true hlsDidl=true hlsVariantSelector=true");
     }
 }

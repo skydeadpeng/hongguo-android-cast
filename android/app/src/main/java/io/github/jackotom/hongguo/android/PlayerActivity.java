@@ -47,6 +47,11 @@ public final class PlayerActivity extends Activity {
     private MediaPlayer mediaPlayer;
     private String quality = "auto", actualQuality = "auto", protectedQuality = "auto";
     private boolean externalSource;
+    private volatile SourcePlaybackSessions.Session activeExternalSession;
+    private volatile int externalModuleVariant = -1;
+    private int externalHlsVariant = -1;
+    private int externalPreferredHlsHeight;
+    private int externalHlsReloadSerial;
     private final Set<PreparedMedia> pendingMedia = new HashSet<>();
     private float requestedSpeed = 1f, actualSpeed = Float.NaN;
     private int videoWidth, videoHeight, qualitySerial;
@@ -778,8 +783,12 @@ public final class PlayerActivity extends Activity {
         if (castButton != null) { castButton.setText("投屏"); castButton.setContentDescription("选择 DLNA 电视投屏"); }
         previous.setEnabled(current > 0); next.setEnabled(current + 1 < queue.size());
         toggle.setEnabled(prepared); toggle.setText(prepared && video.isPlaying() ? "暂停" : completed ? "重播" : "播放");
-        qualityButton.setEnabled(prepared && !offline && !softActive && !externalSource);
-        qualityButton.setText(externalSource ? "来源画质 · 不可切" : offline ? "本地 · 清晰度不可切" : softActive ? "软解播放 · 清晰度不可切" : "清晰度 " + qualityLabel(quality) + (quality.equals(actualQuality) ? "" : " · 当前 " + qualityLabel(actualQuality)) + (qualitySwitch == null ? "" : " · 准备中"));
+        if (externalSource) {
+            updateExternalQualityButton();
+        } else {
+            qualityButton.setEnabled(prepared && !offline && !softActive);
+            qualityButton.setText(offline ? "本地 · 清晰度不可切" : softActive ? "软解播放 · 清晰度不可切" : "清晰度 " + qualityLabel(quality) + (quality.equals(actualQuality) ? "" : " · 当前 " + qualityLabel(actualQuality)) + (qualitySwitch == null ? "" : " · 准备中"));
+        }
         qualityButton.setContentDescription(qualityButton.getText());
         speedButton.setEnabled(prepared && !softActive);
         speedButton.setText(Float.isNaN(actualSpeed) ? prepared ? "倍速 设备未确认" : "倍速 待确认" : "倍速 " + rateLabel(actualSpeed));
@@ -906,11 +915,12 @@ public final class PlayerActivity extends Activity {
                 PlaybackSources.requireCurrentSource(media.seriesId, target.optString("vid"));
                 if (recovering) {
                     final String sid = media.seriesId, vid = target.optString("vid");
+                    final int extVar = externalModuleVariant;
                     if (boundedRefetch) {
-                        media.plan = resolveRetry(() -> PlaybackSources.resolvePlayback(sid, vid, stageQuality, ceiling, true, failedWeb, RegisteredPlaybackLookup::resolve));
+                        media.plan = resolveRetry(() -> PlaybackSources.resolvePlayback(sid, vid, stageQuality, ceiling, true, failedWeb, RegisteredPlaybackLookup::resolve, extVar));
                     } else {
                         cache.invalidate(sid, vid, target.optInt("index"), stageQuality, ceiling);
-                        media.plan = PlaybackSources.resolvePlayback(sid, vid, stageQuality, ceiling, true, failedWeb, RegisteredPlaybackLookup::resolve);
+                        media.plan = PlaybackSources.resolvePlayback(sid, vid, stageQuality, ceiling, true, failedWeb, RegisteredPlaybackLookup::resolve, extVar);
                     }
                 } else if (initialUrl != null && ceiling == 0) {
                     media.plan = PlaybackSources.find(initialUrl, stageQuality);
@@ -920,7 +930,7 @@ public final class PlayerActivity extends Activity {
                         info.put("requestedQuality", stageQuality);
                         media.plan = PlaybackSources.register(info, target.optString("vid"), false);
                     }
-                } else media.plan = PlaybackSources.resolvePlayback(media.seriesId, target.optString("vid"), stageQuality, ceiling, false, failedWeb, RegisteredPlaybackLookup::resolve);
+                } else media.plan = PlaybackSources.resolvePlayback(media.seriesId, target.optString("vid"), stageQuality, ceiling, false, failedWeb, RegisteredPlaybackLookup::resolve, externalModuleVariant);
                 if (destroyed || token != generation || Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("播放准备已取消");
                 if (media.plan.playbackCeiling != ceiling) throw new java.io.IOException("播放片源清晰度边界不匹配");
                 if ("source".equals(media.plan.source)) {
@@ -1068,6 +1078,7 @@ public final class PlayerActivity extends Activity {
     private void loadAtInternal(int position, String initialUrl, int startAt, boolean remainPaused, boolean recovering, boolean failedWeb) {
         if (destroyed || position < 0 || position >= queue.size()) return;
         SoftDecoder.stop(softLayer); softLayer = null; softActive = false; adoptedMedia = null;
+        activeExternalSession = null; externalHlsVariant = -1;
         cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false; if (!recovering) saveProgress(); video.stopPlayback(); releaseCurrent(); mediaPlayer = null;
         current = position; episode = queue.get(current); series = owner(episode); final JSONObject target = episode, targetSeries = series;
         if (!offline) {
@@ -1097,6 +1108,24 @@ public final class PlayerActivity extends Activity {
                 main.post(() -> {
                     if (destroyed || token != generation) { releasePrepared(media); return; }
                     adoptMedia(media);
+                    if (externalSource && media.uri != null) {
+                        SourcePlaybackSessions.Session extSession = SourceMediaProxy.sessionForUrl(media.uri.toString());
+                        activeExternalSession = extSession;
+                        if (extSession != null) {
+                            if (externalPreferredHlsHeight > 0) extSession.setPreferredHlsHeight(externalPreferredHlsHeight);
+                            if (externalModuleVariant < 0 && extSession.moduleVariants.size() > 1) {
+                                externalModuleVariant = extSession.activeModuleVariant;
+                            }
+                            externalHlsVariant = extSession.lockedHlsVariant();
+                            extSession.setOnHlsVariantsChanged(() -> main.post(() -> {
+                                if (!destroyed && token == generation && activeExternalSession == extSession) {
+                                    externalHlsVariant = extSession.lockedHlsVariant();
+                                    updateButtons();
+                                    renderStatus();
+                                }
+                            }));
+                        }
+                    }
                     currentKind = media.kind; currentManual = media.manual; currentCache = media.cached; currentWeb = false;
                     sourceShortEdge = media.plan != null && media.plan.width > 0 && media.plan.height > 0 ? Math.min(media.plan.width, media.plan.height) : 0; renderStatus();
                     VideoView targetView = video;
@@ -1104,27 +1133,7 @@ public final class PlayerActivity extends Activity {
                     // the hardware player and fall back to software decoding on device errors).
                     if ("sw".equals(decoderMode()) && launchSoftDecoder(token, media)) return;
                     bindPlayback(targetView, token, target);
-                    targetView.setOnPreparedListener(player -> {
-                        if (destroyed || token != generation || video != targetView) return;
-                        cancelPlaybackWatchdogs(); decoderPreparing = false;
-                        videoWidth = player.getVideoWidth(); videoHeight = player.getVideoHeight();
-                        if (!offline && !externalSource && !media.manual && (!MediaQuality.meets(videoWidth, videoHeight, playedQuality)
-                                || media.ceiling > 0 && (videoWidth <= 0 || videoHeight <= 0 || Math.min(videoWidth, videoHeight) > media.ceiling))) {
-                            failCurrentMedia(token, "当前片源实际分辨率不符合 " + qualityLabel(playedQuality) + " 播放档位", false); return;
-                        }
-                        mediaPlayer = player; prepared = true; completed = false;
-                        adoptedMedia = media;
-                        watchProgressSeeks(player, token, targetView);
-                        videoWidth = player.getVideoWidth(); videoHeight = player.getVideoHeight();
-                        applyAspectRatio();
-                        player.setOnVideoSizeChangedListener((mp, width, height) -> { if (video == targetView && token == generation) { videoWidth = width; videoHeight = height; applyAspectRatio(); renderStatus(); } });
-                        try { actualSpeed = PlayerOptions.setVerifiedSpeed(player, requestedSpeed, false); }
-                        catch (Exception error) { actualSpeed = PlayerOptions.observedSpeed(player); Toast.makeText(this, "设备未接受倍速设置，当前速度以播放器确认为准", Toast.LENGTH_LONG).show(); }
-                        if (resumeAt > 0 && (video.getDuration() <= 0 || resumeAt < video.getDuration() - 1500)) video.seekTo(resumeAt);
-                        if (active && !userPaused) video.start();
-                        recordProgress(targetSeries, target, resumeAt); renderStatus(); updateButtons();
-                        if (!offline && autoplay) schedulePrefetch(token);
-                    });
+                    attachPreparedListener(targetView, token, targetSeries, target, media, playedQuality);
                     Map<String, String> headers = new HashMap<>();
                     headers.put("User-Agent", media.plan == null ? NetworkGuard.UA : media.plan.userAgent); headers.put("Referer", media.plan == null ? NetworkGuard.REFERER : media.plan.referer);
                     try { armPreparationTimeout(token, targetView); targetView.setVideoURI(media.uri, headers); }
@@ -1135,6 +1144,37 @@ public final class PlayerActivity extends Activity {
                 android.util.Log.w("HongguoPlayer", "sourcePreparation failure=" + error.getClass().getSimpleName());
                 main.post(() -> playbackError(token, "片源准备异常，可重试或选择其他分集"));
             }
+        });
+    }
+    private void attachPreparedListener(VideoView targetView, int token, JSONObject targetSeries, JSONObject target, PreparedMedia media, String playedQuality) {
+        targetView.setOnPreparedListener(player -> {
+            if (destroyed || token != generation || video != targetView) return;
+            cancelPlaybackWatchdogs(); decoderPreparing = false;
+            videoWidth = player.getVideoWidth(); videoHeight = player.getVideoHeight();
+            if (!offline && !externalSource && !media.manual && (!MediaQuality.meets(videoWidth, videoHeight, playedQuality)
+                    || media.ceiling > 0 && (videoWidth <= 0 || videoHeight <= 0 || Math.min(videoWidth, videoHeight) > media.ceiling))) {
+                failCurrentMedia(token, "当前片源实际分辨率不符合 " + qualityLabel(playedQuality) + " 播放档位", false); return;
+            }
+            mediaPlayer = player; prepared = true; completed = false;
+            adoptedMedia = media;
+            if (externalSource) currentKind = media.kind;
+            watchProgressSeeks(player, token, targetView);
+            videoWidth = player.getVideoWidth(); videoHeight = player.getVideoHeight();
+            applyAspectRatio();
+            player.setOnVideoSizeChangedListener((mp, width, height) -> {
+                if (video == targetView && token == generation) {
+                    videoWidth = width; videoHeight = height;
+                    applyAspectRatio();
+                    renderStatus();
+                    if (externalSource) updateButtons();
+                }
+            });
+            try { actualSpeed = PlayerOptions.setVerifiedSpeed(player, requestedSpeed, false); }
+            catch (Exception error) { actualSpeed = PlayerOptions.observedSpeed(player); Toast.makeText(this, "设备未接受倍速设置，当前速度以播放器确认为准", Toast.LENGTH_LONG).show(); }
+            if (resumeAt > 0 && (video.getDuration() <= 0 || resumeAt < video.getDuration() - 1500)) video.seekTo(resumeAt);
+            if (active && !userPaused) video.start();
+            recordProgress(targetSeries, target, resumeAt); renderStatus(); updateButtons();
+            if (!offline && autoplay) schedulePrefetch(token);
         });
     }
     private void bindPlayback(VideoView view, int token, JSONObject target) {
@@ -1202,6 +1242,10 @@ public final class PlayerActivity extends Activity {
     private static String rateLabel(float value) { return String.format(Locale.ROOT, "%s×", value == (int) value ? Integer.toString((int) value) : Float.toString(value)); }
     private void renderStatus() {
         String size = videoWidth > 0 && videoHeight > 0 ? "实际 " + videoWidth + "×" + videoHeight : "实际分辨率待解码确认";
+        if (externalSource) {
+            status.setText(currentKind + " · " + externalQualitySummary() + " · " + size);
+            return;
+        }
         status.setText(currentKind + " · 当前 " + qualityLabel(actualQuality) + (quality.equals(actualQuality) ? "" : "（首选 " + qualityLabel(quality) + "）") + " · " + size);
     }
     private void selectSpeed() {
@@ -1243,12 +1287,182 @@ public final class PlayerActivity extends Activity {
         Toast.makeText(this, "保留当前播放；" + qualityLabel(job.quality) + " 切换未成功：" + (reason == null ? "对应片源暂未取得" : reason), Toast.LENGTH_LONG).show();
     }
     private void selectQuality() {
-        if (!prepared || offline || externalSource) return;
+        if (externalSource) { selectExternalQuality(); return; }
+        if (!prepared || offline) return;
         String[] values = { "auto", "720p", "1080p" }, labels = { "自动 · 可用片源", "720p · 实际短边至少 720", "1080p · 实际短边至少 1080" };
         int selected = Arrays.asList(values).indexOf(quality);
         showPlayerDialog(new AlertDialog.Builder(this).setTitle("清晰度 · 先准备，成功后切换").setSingleChoiceItems(labels, selected, (dialog, which) -> {
             dialog.dismiss(); if (!values[which].equals(quality) || !values[which].equals(actualQuality) || qualitySwitch != null) switchQuality(values[which]);
         }).setNegativeButton("关闭", null).create());
+    }
+    private static String compactLabel(String value, int maxChars) {
+        if (value == null) return "";
+        String clean = value.trim();
+        return clean.length() <= maxChars ? clean : clean.substring(0, Math.max(1, maxChars - 1)) + "…";
+    }
+    private String externalQualitySummary() {
+        SourcePlaybackSessions.Session session = activeExternalSession;
+        if (session == null) {
+            String badge = HlsVariantSelector.resolutionBadge(videoWidth, videoHeight);
+            return badge.isEmpty() ? "来源画质" : badge;
+        }
+        List<HlsVariantSelector.Variant> hls = session.hlsVariants();
+        List<SourcePlaybackSessions.VariantOption> mods = session.moduleVariants;
+        if (hls.size() > 1) {
+            int locked = session.lockedHlsVariant();
+            String hlsText = locked >= 0 && locked < hls.size() ? "清晰度 " + hls.get(locked).shortLabel : "清晰度 自动";
+            if (mods.size() > 1) {
+                String modText = session.activeModuleVariantLabel();
+                if (!modText.isEmpty()) return hlsText + " · " + modText;
+            }
+            return hlsText;
+        }
+        if (mods.size() > 1) {
+            String modText = session.activeModuleVariantLabel();
+            return modText.isEmpty() ? "多线路可选" : "当前 " + modText;
+        }
+        String badge = HlsVariantSelector.resolutionBadge(videoWidth, videoHeight);
+        return badge.isEmpty() ? "单档画质" : badge + " 单档";
+    }
+    private void updateExternalQualityButton() {
+        if (softActive) {
+            qualityButton.setEnabled(false);
+            qualityButton.setText("软解播放 · 画质不可切");
+            return;
+        }
+        SourcePlaybackSessions.Session session = activeExternalSession;
+        List<HlsVariantSelector.Variant> hls = session == null ? Collections.emptyList() : session.hlsVariants();
+        List<SourcePlaybackSessions.VariantOption> mods = session == null ? Collections.emptyList() : session.moduleVariants;
+        if (hls.size() > 1) {
+            int locked = session.lockedHlsVariant();
+            String label;
+            if (locked >= 0 && locked < hls.size()) {
+                label = "清晰度 " + hls.get(locked).shortLabel;
+            } else {
+                String badge = HlsVariantSelector.resolutionBadge(videoWidth, videoHeight);
+                label = badge.isEmpty() ? "清晰度 自动" : "清晰度 自动 · " + badge;
+            }
+            qualityButton.setEnabled(prepared);
+            qualityButton.setText(label);
+            return;
+        }
+        if (mods.size() > 1) {
+            String activeLabel = session.activeModuleVariantLabel();
+            String shortName = compactLabel(activeLabel.isEmpty() ? "线路 " + (session.activeModuleVariant + 1) : activeLabel, 12);
+            boolean looksLikeRes = activeLabel.matches("(?i).*\\b(?:2160|1440|1080|720|540|480|360)p\\b.*") || activeLabel.matches("(?i).*[24]k.*");
+            qualityButton.setEnabled(true);
+            qualityButton.setText((looksLikeRes ? "清晰度 " : "线路 ") + shortName);
+            return;
+        }
+        String badge = HlsVariantSelector.resolutionBadge(videoWidth, videoHeight);
+        qualityButton.setEnabled(false);
+        qualityButton.setText(badge.isEmpty() ? "来源画质 · 单档" : badge + " · 单档");
+    }
+    private void selectExternalQuality() {
+        SourcePlaybackSessions.Session session = activeExternalSession;
+        if (session == null || softActive) return;
+        List<HlsVariantSelector.Variant> hls = session.hlsVariants();
+        List<SourcePlaybackSessions.VariantOption> mods = session.moduleVariants;
+        if (hls.size() > 1 && prepared) {
+            String[] labels = new String[hls.size() + 1];
+            labels[0] = "自动（自适应）";
+            for (int i = 0; i < hls.size(); i++) labels[i + 1] = hls.get(i).label;
+            int locked = session.lockedHlsVariant();
+            int selected = locked >= 0 && locked < hls.size() ? locked + 1 : 0;
+            AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle("清晰度 · 当前源支持 " + hls.size() + " 档")
+                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                    dialog.dismiss();
+                    int targetIdx = which - 1;
+                    if (targetIdx != session.lockedHlsVariant()) reloadExternalHlsVariant(targetIdx);
+                })
+                .setNegativeButton("关闭", null);
+            if (mods.size() > 1) {
+                builder.setNeutralButton("切换线路 (" + mods.size() + ")", (dialog, which) -> showExternalModuleVariantDialog(session));
+            }
+            showPlayerDialog(builder.create());
+            return;
+        }
+        if (mods.size() > 1) {
+            showExternalModuleVariantDialog(session);
+        }
+    }
+    private void showExternalModuleVariantDialog(SourcePlaybackSessions.Session session) {
+        List<SourcePlaybackSessions.VariantOption> mods = session.moduleVariants;
+        if (mods.size() <= 1) return;
+        String[] labels = new String[mods.size()];
+        for (int i = 0; i < mods.size(); i++) {
+            String lbl = mods.get(i).label;
+            labels[i] = lbl.isEmpty() ? "线路 " + (i + 1) : lbl;
+        }
+        int selected = session.activeModuleVariant >= 0 && session.activeModuleVariant < mods.size() ? session.activeModuleVariant : 0;
+        showPlayerDialog(new AlertDialog.Builder(this)
+            .setTitle("切换清晰度 / 线路 · 共 " + mods.size() + " 项")
+            .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                dialog.dismiss();
+                if (which != session.activeModuleVariant) switchExternalModuleVariant(which);
+            })
+            .setNegativeButton("关闭", null)
+            .create());
+    }
+    private void reloadExternalHlsVariant(int hlsVariantIndex) {
+        SourcePlaybackSessions.Session session = activeExternalSession;
+        PreparedMedia media = adoptedMedia;
+        if (!externalSource || destroyed || session == null || !session.active() || media == null || media.uri == null || episode == null) return;
+        int pos = Math.max(0, lastGoodPosition);
+        try {
+            int cur = video.getCurrentPosition();
+            if (cur > 0) pos = cur;
+        } catch (RuntimeException ignored) { }
+        boolean wasPaused = userPaused;
+        List<HlsVariantSelector.Variant> hlsList = session.hlsVariants();
+        int clamped = hlsVariantIndex >= 0 && hlsVariantIndex < hlsList.size() ? hlsVariantIndex : -1;
+        externalHlsVariant = clamped;
+        externalPreferredHlsHeight = clamped >= 0 ? hlsList.get(clamped).shortEdge() : 0;
+        session.setPreferredHlsHeight(externalPreferredHlsHeight);
+        session.setLockedHlsVariant(clamped);
+
+        final int token = ++generation;
+        final JSONObject target = episode, targetSeries = owner(episode);
+        cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false;
+        if (resolution != null) resolution.cancel(true);
+        saveProgress();
+        video.stopPlayback();
+        mediaPlayer = null;
+        prepared = false; completed = false; buffering = false;
+        userPaused = wasPaused;
+        resumeAt = pos; lastGoodPosition = pos;
+        videoWidth = videoHeight = 0;
+
+        Uri nextUri = Uri.parse(SourceMediaProxy.urlWithVariantTag(media.uri.toString(), ++externalHlsReloadSerial));
+        media.uri = nextUri;
+        String chosenDesc = clamped >= 0 ? hlsList.get(clamped).shortLabel : "自动";
+        currentKind = "正在切换至 " + chosenDesc;
+        status.setText(currentKind);
+        showControls();
+        updateButtons();
+
+        VideoView targetView = video;
+        bindPlayback(targetView, token, target);
+        attachPreparedListener(targetView, token, targetSeries, target, media, actualQuality);
+        Map<String, String> headers = new HashMap<>();
+        headers.put("User-Agent", media.plan == null ? NetworkGuard.UA : media.plan.userAgent);
+        headers.put("Referer", media.plan == null ? NetworkGuard.REFERER : media.plan.referer);
+        try { armPreparationTimeout(token, targetView); targetView.setVideoURI(nextUri, headers); }
+        catch (RuntimeException error) { failCurrentMedia(token, "切换清晰度未成功：" + error.getMessage(), false); }
+    }
+    private void switchExternalModuleVariant(int variantIndex) {
+        if (!externalSource || destroyed) return;
+        int pos = Math.max(0, lastGoodPosition);
+        try {
+            int cur = video.getCurrentPosition();
+            if (cur > 0) pos = cur;
+        } catch (RuntimeException ignored) { }
+        boolean wasPaused = userPaused;
+        externalModuleVariant = variantIndex;
+        externalHlsVariant = -1;
+        externalPreferredHlsHeight = 0;
+        loadAtInternal(current, null, pos, wasPaused, false, false);
     }
     private void switchQuality(String requested) {
         if (!prepared || offline || destroyed) return;
@@ -1823,6 +2037,7 @@ public final class PlayerActivity extends Activity {
                 requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 914);
             JSONArray episodes = new JSONArray(); for (JSONObject row : queue) episodes.put(row);
             long position = prepared ? Math.max(0, video.getCurrentPosition()) : Math.max(0, resumeAt);
+            if (externalSource) SourceCastSource.rememberSelection(series.optString("seriesId", ""), externalModuleVariant, externalPreferredHlsHeight);
             showBrowserPairWhenReady = true;
             browserCastService.connect(bind, series, episodes, current, quality, autoplay, cleanup, position);
             hintCastBackgroundGuard();
@@ -1935,6 +2150,7 @@ public final class PlayerActivity extends Activity {
                 requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 913);
             JSONArray episodes = new JSONArray(); for (JSONObject row : queue) episodes.put(row);
             long position = casting() ? castSnapshot.positionMs : prepared ? Math.max(0, video.getCurrentPosition()) : Math.max(0, resumeAt);
+            if (externalSource) SourceCastSource.rememberSelection(series.optString("seriesId", ""), externalModuleVariant, externalPreferredHlsHeight);
             castService.connect(device, series, episodes, current, quality, autoplay, cleanup, position, externalSource ? 1 : castMergeWindow());
             hintCastBackgroundGuard();
         } catch (Exception error) { Toast.makeText(this, "投屏连接未完成，请重新选择电视", Toast.LENGTH_LONG).show(); }

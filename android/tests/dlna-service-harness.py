@@ -36,7 +36,7 @@ class DlnaServiceHarness extends CastServiceBase {
  static final String KEEP="io.github.jackotom.hongguo.DLNA_KEEP",STOP="io.github.jackotom.hongguo.DLNA_STOP",PREV="io.github.jackotom.hongguo.DLNA_PREV",TOGGLE="io.github.jackotom.hongguo.DLNA_TOGGLE",NEXT="io.github.jackotom.hongguo.DLNA_NEXT";
  interface Listener {void onSnapshot(DlnaSession.Snapshot value);}
  final IBinder binder=new Binder();final CastHandler main=new CastHandler();final Set<Listener> listeners=new CopyOnWriteArraySet<>();
- final CastLifecycle lifecycle=new CastLifecycle();java.util.function.Supplier<String> diagnosticReader;DlnaSession session;DlnaSession.Snapshot snapshot=DlnaSession.Snapshot.idle("");boolean destroyed;int serial;Future<?> connecting;Request pending;
+ final CastLifecycle lifecycle=new CastLifecycle();java.util.function.Supplier<String> diagnosticReader;DlnaSession session;Object activeIptvSource;DlnaSession.Snapshot snapshot=DlnaSession.Snapshot.idle("");boolean destroyed;int serial;Future<?> connecting;Request pending;
  int foregrounds,releases,begins;Request lastRequest;
  void ensureForeground(){foregrounds++;}void releaseLocks(){releases++;}
  void begin(Request request){begins++;lastRequest=request;pending=null;serial++;snapshot=DlnaSession.Snapshot.opening(request.series.optString("seriesId"),request.series.optString("title"),request.device.name,request.current,request.quality,request.autoplay);}

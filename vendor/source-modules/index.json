@@ -208,7 +208,7 @@
       "tag": "v1.0.0",
       "sha256": {
         "manifest.json": "5e1702442d24e964ff8311bbd0c8823265ffa43e805c41fe7029150659c4cf90",
-        "main.js": "31c3f01ab5ca48ac9151d625354e7c8d5bddd87431d7a07e61fc2285f10187a6"
+        "main.js": "27d7e07b5d0cd583081e73ad3407ef3f3bc6bb2e7e81d420509564512ec1245a"
       }
     },
     {
@@ -222,7 +222,7 @@
       "tag": "v1.0.0",
       "sha256": {
         "manifest.json": "508e58d76444e4cb9b12889742764f06771cc6eaaa545b68b2bbd84b0028d54a",
-        "main.js": "b752360b68e84bd9682542cc662c9599b828960a592ae2788ae6701b9face729"
+        "main.js": "5a6fc29258f89667ecefc80172037d828705e2963f8570bf1ad30e565210995d"
       }
     },
     {
@@ -236,7 +236,7 @@
       "tag": "v1.0.0",
       "sha256": {
         "manifest.json": "d07d3ca418909561b7fff55bb2c07226dbb1c2c52e9ac5f6bc7c324a09ac4d45",
-        "main.js": "5011ebde077c66745a622a6bd2d1543bfaa6485b2b8065a839889e3695ecd53e"
+        "main.js": "9096bb8c46e51575eddd14016aa4531ddcc4b0b7a6527983fdb408f99ba0f868"
       }
     },
     {
@@ -250,7 +250,7 @@
       "tag": "v1.0.0",
       "sha256": {
         "manifest.json": "117074108bb78688b0f20f5f9221cb42338fbd22eb3e332f3d7113be51f26b75",
-        "main.js": "528f238877af476ccb868fd3c5d2b1709db3acbf34c53cab6fd002e7acec8a9f"
+        "main.js": "f437131cd33804a57043c8bfeb782235bd783d3d925a198c2684a40b84de5baa"
       }
     },
     {
@@ -264,7 +264,7 @@
       "tag": "v1.0.0",
       "sha256": {
         "manifest.json": "d0281457444e912ce871248f72845541d8f5823c5774dc4b4567d58bd8d04b37",
-        "main.js": "098ab92e2cbd9698ec7a5a71e1189d89c73f6b0fbc1423de8456d1c32fcadded"
+        "main.js": "fde37389487f2a3313f5108f6576041746d0be25b58d1235fd7c0dfd77a4aed5"
       }
     },
     {
@@ -278,7 +278,7 @@
       "tag": "v1.0.0",
       "sha256": {
         "manifest.json": "d3629b1198d099b950b8bde6b9fb83b7f3f5e7ce582df4916d052fa52c6dd007",
-        "main.js": "0a9d1775441f1db61c4feee23de579ccfd36d15d9f0fafe95eb9cd70a78848cf"
+        "main.js": "a02a6577c2eae7e456b2408ea73c41f845d01bcceed055c87b914c622b438184"
       }
     },
     {
@@ -292,7 +292,7 @@
       "tag": "v1.0.0",
       "sha256": {
         "manifest.json": "b5a59fae943b6d220d29b10fa86b815ddb6c75c467d0083db660e89a8cff7d81",
-        "main.js": "828855329c18148a78d33d29d87395b900559c3e63f3847458411653540ba33e"
+        "main.js": "5a501ede92709560911698daca52103b90611fbecf24e51d951d7e0c4c291065"
       }
     }
   ]

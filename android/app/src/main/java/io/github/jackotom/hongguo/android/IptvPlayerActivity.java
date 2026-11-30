@@ -139,6 +139,7 @@ public final class IptvPlayerActivity extends Activity {
     private Future<?> castDiscovery;
     private volatile AtomicBoolean castDiscoveryCancelled;
     private String lastCastError = "";
+    private Runnable castMetaRefreshTask;
 
     private final DlnaCastService.Listener dlnaListener = s -> onCastSnapshot(false, s);
     private final BrowserCastService.Listener browserListener = s -> onCastSnapshot(true, s);
@@ -288,7 +289,15 @@ public final class IptvPlayerActivity extends Activity {
             videoWidth = mp.getVideoWidth();
             videoHeight = mp.getVideoHeight();
             mp.setOnVideoSizeChangedListener((player, w, h) -> {
-                if (w > 0 && h > 0) { videoWidth = w; videoHeight = h; applyAspectRatio(); }
+                if (w > 0 && h > 0) {
+                    videoWidth = w;
+                    videoHeight = h;
+                    applyAspectRatio();
+                    if (!casting()) {
+                        IptvStore.ChannelRecord ch = currentChannel();
+                        if (ch != null) statusView.setText(channelSubText(ch));
+                    }
+                }
             });
             mp.setOnInfoListener((player, what, extra) -> {
                 if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) {
@@ -763,8 +772,7 @@ public final class IptvPlayerActivity extends Activity {
         currentLine = (currentLine + 1) % ch.lines.size();
         triedLines = 0;
         if (casting()) {
-            Toast.makeText(this, "已切至线路 " + (currentLine + 1) + "/" + ch.lines.size() + "，重新连接投屏生效", Toast.LENGTH_SHORT).show();
-            updateHudButtons();
+            castSwitchLine(ch, currentLine);
         } else {
             playCurrent(true);
         }
@@ -780,14 +788,13 @@ public final class IptvPlayerActivity extends Activity {
             labels[i] = "线路 " + (i + 1) + extra;
         }
         showDialog(new AlertDialog.Builder(this)
-            .setTitle(ch.name + " · 选择线路")
+            .setTitle(ch.name + (casting() ? " · 投屏切换线路" : " · 选择线路"))
             .setSingleChoiceItems(labels, currentLine, (dialog, which) -> {
                 currentLine = which;
                 triedLines = 0;
                 dialog.dismiss();
                 if (casting()) {
-                    Toast.makeText(this, "投屏中如需强制换线路，请点「投屏中 → 停止投屏」后重投", Toast.LENGTH_SHORT).show();
-                    updateHudButtons();
+                    castSwitchLine(ch, which);
                 } else {
                     playCurrent(true);
                 }
@@ -862,7 +869,11 @@ public final class IptvPlayerActivity extends Activity {
 
     private String channelSubText(IptvStore.ChannelRecord ch) {
         String grp = ch.group.isEmpty() ? "直播" : ch.group;
-        return grp + " · 线路 " + (currentLine + 1) + "/" + Math.max(1, ch.lines.size());
+        String base = grp + " · 线路 " + (currentLine + 1) + "/" + Math.max(1, ch.lines.size());
+        if (videoWidth > 0 && videoHeight > 0) {
+            return base + " · " + videoWidth + "×" + videoHeight;
+        }
+        return base;
     }
 
     private void updateHudButtons() {
@@ -1073,15 +1084,19 @@ public final class IptvPlayerActivity extends Activity {
                 IptvStore.ChannelRecord castCh = castQueueChannels.get(shownQueuePos);
                 int idx = findIndexById(channels, castCh.id);
                 if (idx >= 0) currentIndex = idx;
+                String activeChId = fromBrowser && browserService != null ? browserService.activeIptvChannelId()
+                    : dlnaService != null ? dlnaService.activeIptvChannelId() : "";
+                int activeLine = fromBrowser && browserService != null ? browserService.activeIptvLineIndex()
+                    : dlnaService != null ? dlnaService.activeIptvLineIndex() : -1;
+                if (castCh.id.equals(activeChId) && activeLine >= 0 && activeLine < castCh.lines.size()) {
+                    currentLine = activeLine;
+                }
             }
             if (fromBrowser && showBrowserPairWhenReady && browserService != null && !browserService.landingUrl().isEmpty()) {
                 showBrowserPairWhenReady = false;
                 showBrowserPairing();
             }
-            String modeLabel = fromBrowser ? "浏览器投屏" : "DLNA 投屏";
-            String detail = snapshot.preparing ? "正在准备直播流" : snapshot.playing ? "正在直播" : snapshot.state;
-            statusView.setText(modeLabel + " · " + safeText(snapshot.deviceName) + " · " + detail
-                + (snapshot.error == null || snapshot.error.isEmpty() ? "" : " · " + safeText(snapshot.error)));
+            renderCastStatus(fromBrowser, snapshot);
             if (snapshot.error != null && !snapshot.error.isEmpty() && !snapshot.error.equals(lastCastError)) {
                 lastCastError = snapshot.error;
                 Toast.makeText(this, "投屏：" + safeText(snapshot.error), Toast.LENGTH_LONG).show();
@@ -1094,9 +1109,75 @@ public final class IptvPlayerActivity extends Activity {
             castWasActive = false;
             castSnapshot = null;
             showBrowserPairWhenReady = false;
+            cancelCastMetaRefresh();
             updateHudButtons();
             playCurrent(false);
         }
+    }
+
+    private void renderCastStatus(boolean fromBrowser, DlnaSession.Snapshot snapshot) {
+        if (destroyed || snapshot == null) return;
+        String modeLabel = fromBrowser ? "浏览器投屏" : "DLNA 投屏";
+        String detail = snapshot.preparing ? "正在准备直播流" : snapshot.playing ? "正在直播" : snapshot.state;
+        int activeLine = fromBrowser && browserService != null ? browserService.activeIptvLineIndex()
+            : dlnaService != null ? dlnaService.activeIptvLineIndex() : -1;
+        int activeTotal = fromBrowser && browserService != null ? browserService.activeIptvLineCount()
+            : dlnaService != null ? dlnaService.activeIptvLineCount() : 0;
+        String res = fromBrowser && browserService != null ? browserService.activeIptvResolution()
+            : dlnaService != null ? dlnaService.activeIptvResolution() : "";
+        StringBuilder sb = new StringBuilder(modeLabel).append(" · ").append(safeText(snapshot.deviceName)).append(" · ").append(detail);
+        if (activeLine >= 0 && activeTotal > 0) {
+            sb.append(" · 线路 ").append(activeLine + 1).append('/').append(activeTotal);
+        }
+        if (res != null && !res.isEmpty()) {
+            sb.append(" · ").append(res);
+            cancelCastMetaRefresh();
+        } else if (snapshot.active && (snapshot.playing || "WAITING_TV".equals(snapshot.state) || "WAITING_RECEIVER_PLAY".equals(snapshot.state))) {
+            scheduleCastMetaRefresh();
+        }
+        if (snapshot.error != null && !snapshot.error.isEmpty()) {
+            sb.append(" · ").append(safeText(snapshot.error));
+        }
+        statusView.setText(sb.toString());
+    }
+
+    private void scheduleCastMetaRefresh() {
+        if (castMetaRefreshTask != null) return;
+        castMetaRefreshTask = () -> {
+            castMetaRefreshTask = null;
+            if (destroyed || !casting() || castSnapshot == null) return;
+            renderCastStatus(browserSelected, castSnapshot);
+        };
+        main.postDelayed(castMetaRefreshTask, 1500);
+    }
+
+    private void cancelCastMetaRefresh() {
+        if (castMetaRefreshTask != null) {
+            main.removeCallbacks(castMetaRefreshTask);
+            castMetaRefreshTask = null;
+        }
+    }
+
+    private void castSwitchLine(IptvStore.ChannelRecord ch, int lineIndex) {
+        int pos = findIndexById(castQueueChannels, ch.id);
+        if (pos < 0) {
+            Toast.makeText(this, "该频道不在当前投屏分组中，请停止投屏后重新投屏", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        cancelCastMetaRefresh();
+        if (browserSelected && browserService != null) browserService.selectIptvLine(pos, lineIndex);
+        else if (dlnaService != null) dlnaService.selectIptvLine(pos, lineIndex);
+        updateHudButtons();
+        showOsd(ch.name + "\n投屏切至线路 " + (lineIndex + 1) + "/" + Math.max(1, ch.lines.size()));
+    }
+
+    private void stopLocalPlaybackForCast() {
+        ++generation;
+        cancelPrepareTimeout();
+        if (pendingOpen != null) { pendingOpen.cancel(true); pendingOpen = null; }
+        closeActiveProxy();
+        prepared = false;
+        try { video.stopPlayback(); } catch (Exception ignored) {}
     }
 
     private void castSwitchToCurrent() {
@@ -1107,6 +1188,7 @@ public final class IptvPlayerActivity extends Activity {
             Toast.makeText(this, "该频道不在当前投屏分组中，请停止投屏后重新投屏", Toast.LENGTH_SHORT).show();
             return;
         }
+        cancelCastMetaRefresh();
         if (browserSelected && browserService != null) browserService.select(pos);
         else if (dlnaService != null) dlnaService.select(pos);
         showOsd("投屏切台：" + ch.name);
@@ -1308,9 +1390,12 @@ public final class IptvPlayerActivity extends Activity {
             JSONObject seriesObj = new JSONObject();
             JSONArray episodesArr = new JSONArray();
             int pos = prepareCastQueue(seriesObj, episodesArr);
+            // Release phone local stream first so single-connection HD IPTV servers don't reject the TV cast.
+            stopLocalPlaybackForCast();
             dlnaService.connect(device, seriesObj, episodesArr, pos, "auto", false, false, 0, 1);
         } catch (Exception error) {
             Toast.makeText(this, "DLNA 直播投屏启动失败，请重试", Toast.LENGTH_LONG).show();
+            if (!casting()) playCurrent(false);
         }
     }
 
@@ -1330,10 +1415,12 @@ public final class IptvPlayerActivity extends Activity {
             JSONArray episodesArr = new JSONArray();
             int pos = prepareCastQueue(seriesObj, episodesArr);
             showBrowserPairWhenReady = true;
+            stopLocalPlaybackForCast();
             browserService.connect(bind, seriesObj, episodesArr, pos, "auto", false, false, 0);
         } catch (Exception error) {
             showBrowserPairWhenReady = false;
             Toast.makeText(this, "请连接同一 Wi-Fi 后重试浏览器投屏", Toast.LENGTH_LONG).show();
+            if (!casting()) playCurrent(false);
         }
     }
 

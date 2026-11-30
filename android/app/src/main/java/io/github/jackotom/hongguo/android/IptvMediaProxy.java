@@ -38,7 +38,7 @@ import okhttp3.ResponseBody;
 final class IptvMediaProxy {
     private static final int MAX_PLAYLIST_BYTES = 2 * 1024 * 1024;
     private static final int MAX_REDIRECTS = 6;
-    private static final String DEFAULT_UA = "okhttp/4.12.0";
+    private static final String DEFAULT_UA = IptvStore.SUB_UA;
     private static final Pattern URI_ATTR = Pattern.compile("(URI|URL)=\"([^\"]*)\"");
     private static final Pattern RANGE = Pattern.compile("bytes=(\\d+)-(\\d*)");
 

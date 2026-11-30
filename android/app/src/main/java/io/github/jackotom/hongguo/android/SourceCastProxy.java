@@ -131,6 +131,7 @@ final class SourceCastProxy {
         final double durationSeconds;
         final URI resolvedMp4Uri;
         final long knownMp4Length;
+        final HlsVariantSelector.Variant selectedVariant;
         private final String playlistTemplate;
         private final Map<String, SegmentSpec> segments;
         private final List<SegmentSpec> orderedSegments;
@@ -145,7 +146,8 @@ final class SourceCastProxy {
 
         private Entry(SourcePlaybackSessions.Session session, Upstream upstream, boolean hls,
                       boolean hasInitMap, double durationSeconds, URI resolvedMp4Uri, long knownMp4Length,
-                      String playlistTemplate, LinkedHashMap<String, SegmentSpec> segments) {
+                      String playlistTemplate, LinkedHashMap<String, SegmentSpec> segments,
+                      HlsVariantSelector.Variant selectedVariant) {
             this.session = session;
             this.upstream = upstream;
             this.hls = hls;
@@ -153,6 +155,7 @@ final class SourceCastProxy {
             this.durationSeconds = durationSeconds;
             this.resolvedMp4Uri = resolvedMp4Uri;
             this.knownMp4Length = knownMp4Length;
+            this.selectedVariant = selectedVariant;
             this.playlistTemplate = playlistTemplate;
             if (segments != null) {
                 this.segments = Collections.unmodifiableMap(new LinkedHashMap<>(segments));
@@ -193,7 +196,11 @@ final class SourceCastProxy {
         }
 
         String diagnostics() {
+            String variantInfo = selectedVariant != null && !selectedVariant.label.isEmpty()
+                ? "，画质=" + selectedVariant.label
+                : (!session.activeModuleVariantLabel().isEmpty() ? "，线路=" + session.activeModuleVariantLabel() : "");
             return "外源代理(" + session.sourceId + ")：格式=" + (hls ? "HLS" : "MP4")
+                + variantInfo
                 + (hls ? "，分片数=" + orderedSegments.size() + "，清单GET=" + playlistGets.get() + "，分片GET=" + segmentGets.get()
                     : "，MP4 GET=" + mp4Gets.get())
                 + "，上游失败=" + upstreamErrors.get()
@@ -456,12 +463,14 @@ final class SourceCastProxy {
             }
         }
         checkAlive(alive, deadline);
-        return new Entry(session, upstream, false, false, 0, finalUri, totalLen, null, null);
+        return new Entry(session, upstream, false, false, 0, finalUri, totalLen, null, null, null);
     }
 
     private static Entry prepareHls(SourcePlaybackSessions.Session session, Upstream upstream,
                                     long deadline, BooleanSupplier alive) throws IOException {
         URI current = session.url;
+        int preferredHeight = session.preferredHlsHeight();
+        HlsVariantSelector.Variant chosenVariant = null;
         for (int depth = 0; depth < 4; depth++) {
             checkAlive(alive, deadline);
             byte[] bytes;
@@ -474,14 +483,15 @@ final class SourceCastProxy {
             SourcePlaybackSessions.checkPlaylist(bytes);
             String text = new String(bytes, StandardCharsets.UTF_8);
             if (text.startsWith("\uFEFF")) text = text.substring(1);
-            URI variant = pickBestMasterVariant(text, baseUri);
+            HlsVariantSelector.Variant variant = selectMasterVariant(text, baseUri, preferredHeight);
             if (variant != null) {
-                current = variant;
+                chosenVariant = variant;
+                current = variant.uri;
                 continue;
             }
             ParsedPlaylist parsed = parseMediaPlaylist(text, baseUri);
             Entry entry = new Entry(session, upstream, true, parsed.hasInitMap, parsed.totalSeconds,
-                null, -1, parsed.template, parsed.segments);
+                null, -1, parsed.template, parsed.segments, chosenVariant);
             if (parsed.firstKeyUri != null) {
                 try {
                     entry.fetchKey(parsed.firstKeyUri, deadline, alive);
@@ -496,33 +506,27 @@ final class SourceCastProxy {
     }
 
     static URI pickBestMasterVariant(String text, URI baseUri) throws IOException {
-        String[] lines = text.split("\\r?\\n", -1);
-        URI best = null;
-        long bestBandwidth = -1;
+        HlsVariantSelector.Variant chosen = selectMasterVariant(text, baseUri, 0);
+        return chosen == null ? null : chosen.uri;
+    }
+
+    static HlsVariantSelector.Variant selectMasterVariant(String text, URI baseUri, int preferredHeight) throws IOException {
         boolean sawStreamInf = false;
-        long pendingBandwidth = -1;
-        for (String raw : lines) {
-            String line = raw.trim();
-            if (line.isEmpty()) continue;
-            if (line.startsWith("#EXT-X-STREAM-INF:")) {
+        for (String raw : text.split("\\r?\\n", -1)) {
+            if (raw.trim().regionMatches(true, 0, "#EXT-X-STREAM-INF:", 0, 18)) {
                 sawStreamInf = true;
-                pendingBandwidth = 0;
-                Map<String, String> attrs = parseAttributes(line.substring("#EXT-X-STREAM-INF:".length()));
-                String bw = attrs.get("BANDWIDTH");
-                if (bw != null && bw.matches("[0-9]{1,12}")) pendingBandwidth = Long.parseLong(bw);
-            } else if (line.startsWith("#")) {
-                continue;
-            } else if (pendingBandwidth >= 0) {
-                URI resolved = resolveHttps(baseUri, line);
-                if (best == null || pendingBandwidth > bestBandwidth) {
-                    best = resolved;
-                    bestBandwidth = pendingBandwidth;
-                }
-                pendingBandwidth = -1;
+                break;
             }
         }
-        if (sawStreamInf && best == null) throw new IOException("外源主清单缺少可用子流地址");
-        return best;
+        if (!sawStreamInf) return null;
+        List<HlsVariantSelector.Variant> variants = HlsVariantSelector.parseMasterVariants(text, baseUri, true);
+        HlsVariantSelector.Variant chosen = preferredHeight > 0
+            ? HlsVariantSelector.pickByTargetHeight(variants, preferredHeight)
+            : HlsVariantSelector.pickBest(variants);
+        if (chosen == null) throw new IOException("外源主清单缺少可用子流地址");
+        URI validated = SourcePlaybackSessions.mediaAddress(chosen.uri.toASCIIString());
+        return new HlsVariantSelector.Variant(validated, chosen.width, chosen.height, chosen.bandwidth,
+            chosen.frameRate, chosen.audioOnly, chosen.label, chosen.shortLabel);
     }
 
     static ParsedPlaylist parseMediaPlaylist(String text, URI baseUri) throws IOException {

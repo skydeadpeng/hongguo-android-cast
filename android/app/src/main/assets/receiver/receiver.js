@@ -178,8 +178,9 @@ export function createReceiver({ document, window, fetch: fetcher, setTimeout: l
     const bind = (type, fn) => listeners.push(listen(video, type, () => { if (current(ctx)) fn(); }));
     bind('loadedmetadata', () => {
       if (!matchesMediaUrl(media.url)) return;
-      sourceReady = true; applyIntent(); buttons();
+      sourceReady = true; updateQualityLabel(); applyIntent(); buttons();
     });
+    bind('resize', () => { if (realSource()) updateQualityLabel(); });
     bind('play', () => {
       if (!realSource()) return;
       if (remotePlay || applying) { remotePlay = false; return; }
@@ -257,6 +258,16 @@ export function createReceiver({ document, window, fetch: fetcher, setTimeout: l
       instance.attachMedia(video);
     });
   }
+  function updateQualityLabel() {
+    const media = state?.media;
+    if (!media) { ui.quality.textContent = ''; return; }
+    const isLive = media.quality === '直播';
+    const w = Number(video.videoWidth) || 0, h = Number(video.videoHeight) || 0;
+    const dims = w > 0 && h > 0 ? ` · ${w}×${h}` : '';
+    ui.quality.textContent = isLive
+      ? `频道 ${Number(media.episodeIndex)} · 直播${dims}`
+      : `第 ${Number(media.episodeIndex)} 集 · ${media.quality || ''}${dims}`;
+  }
   function acceptState(next) {
     if (!next || typeof next.sessionId !== 'string' || !next.intent || !Number.isFinite(next.intent.commandId)) throw new Error('INVALID_STATE');
     if (state?.sessionId === next.sessionId && Number(next.revision) < Number(state.revision)) return;
@@ -268,7 +279,7 @@ export function createReceiver({ document, window, fetch: fetcher, setTimeout: l
     ui['pair-section'].hidden = true; ui['player-section'].hidden = false; ui.connection.textContent = '已连接手机';
     ui.title.textContent = next.media?.title || '等待手机准备视频';
     const isLive = next.media?.quality === '直播';
-    ui.quality.textContent = next.media ? (isLive ? `频道 ${Number(next.media.episodeIndex)} · 直播` : `第 ${Number(next.media.episodeIndex)} 集 · ${next.media.quality || ''}`) : '';
+    updateQualityLabel();
     ui.previous.textContent = isLive ? '上一台' : '上一集';
     ui.next.textContent = isLive ? '下一台' : '下一集';
     const autoplayRow = typeof ui.autoplay?.closest === 'function' ? ui.autoplay.closest('label') : null;

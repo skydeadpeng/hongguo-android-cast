@@ -40,6 +40,7 @@ EOF
   "$SRC/LegacyText.java" \
   "$SRC/MediaQuality.java" \
   "$SRC/NetworkGuard.java" \
+  "$SRC/HlsVariantSelector.java" \
   "$SRC/SourcePlaybackSessions.java" \
   "$SRC/DlnaSession.java" \
   "$SRC/DlnaNetwork.java" \

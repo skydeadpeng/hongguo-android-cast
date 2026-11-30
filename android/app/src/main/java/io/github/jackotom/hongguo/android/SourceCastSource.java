@@ -3,6 +3,8 @@ package io.github.jackotom.hongguo.android;
 import android.content.Context;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import org.json.JSONObject;
 
@@ -12,6 +14,15 @@ import org.json.JSONObject;
 final class SourceCastSource implements DlnaSession.Source {
     static final String MODE_PROXY = "proxy";
     static final String MODE_MP4 = "mp4";
+    private static final class Selection {
+        final int moduleVariant;
+        final int preferredHlsHeight;
+        Selection(int moduleVariant, int preferredHlsHeight) {
+            this.moduleVariant = moduleVariant;
+            this.preferredHlsHeight = preferredHlsHeight;
+        }
+    }
+    private static final Map<String, Selection> REMEMBERED_SELECTIONS = new ConcurrentHashMap<>();
     private final Context context;
     private final JSONObject series;
     private final List<JSONObject> episodes;
@@ -19,8 +30,16 @@ final class SourceCastSource implements DlnaSession.Source {
     private final String rawSeriesId;
     private final boolean dlna;
     private final String mode;
+    private final int preferredModuleVariant;
+    private final int preferredHlsHeight;
     private volatile SourceCastProxy.Entry lastEntry;
     private volatile String lastStage = "尚未开始";
+
+    static void rememberSelection(String compositeSeriesId, int moduleVariant, int preferredHlsHeight) {
+        if (compositeSeriesId == null || compositeSeriesId.isEmpty()) return;
+        if (REMEMBERED_SELECTIONS.size() > 64) REMEMBERED_SELECTIONS.clear();
+        REMEMBERED_SELECTIONS.put(compositeSeriesId, new Selection(moduleVariant, Math.max(0, preferredHlsHeight)));
+    }
 
     SourceCastSource(Context context, JSONObject series, List<JSONObject> episodes, boolean dlna, String mode) throws IOException {
         this.context = context.getApplicationContext();
@@ -33,6 +52,9 @@ final class SourceCastSource implements DlnaSession.Source {
         if (parts == null) throw new IOException("外部影视来源剧集标识无效");
         this.sourceId = parts[0];
         this.rawSeriesId = parts[1];
+        Selection sel = REMEMBERED_SELECTIONS.get(composite);
+        this.preferredModuleVariant = sel == null ? -1 : sel.moduleVariant;
+        this.preferredHlsHeight = sel == null ? 0 : sel.preferredHlsHeight;
     }
 
     static String readMode(Context context) {
@@ -55,7 +77,8 @@ final class SourceCastSource implements DlnaSession.Source {
         String title = series.optString("title", "外源影视") + " · 第 " + index + " 集";
         lastStage = "正在向 " + sourceId + " 解析第 " + index + " 集";
         SourcePlaybackSessions.Session session = SourceService.shared(context)
-            .openCastSession(sourceId, rawSeriesId, episodeId, alive);
+            .openCastSession(sourceId, rawSeriesId, episodeId, preferredModuleVariant, alive);
+        if (preferredHlsHeight > 0) session.setPreferredHlsHeight(preferredHlsHeight);
         SourceCastProxy.Entry entry = null;
         boolean handedOff = false;
         try {

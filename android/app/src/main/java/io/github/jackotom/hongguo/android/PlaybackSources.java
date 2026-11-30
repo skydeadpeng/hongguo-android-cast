@@ -277,11 +277,11 @@ final class PlaybackSources {
     static void share(SourceService service) { sharedSource=service; }
     static void unshare(SourceService service) { if (sharedSource==service) sharedSource=null; }
     static boolean isExternalSid(String sid) { return sid!=null&&sid.matches("[a-z0-9][a-z0-9_-]{0,31}:.{1,256}"); }
-    private static Plan resolveExternal(String sid,String vid,String requested,int ceiling) throws Exception {
+    private static Plan resolveExternal(String sid,String vid,String requested,int ceiling,int variantIndex) throws Exception {
         SourceService service=sharedSource;
         if (service==null) throw new IOException("来源播放通道不可用");
         int split=sid.indexOf(':');
-        String session=service.openPlaybackSession(sid.substring(0,split),sid.substring(split+1),vid);
+        String session=service.openPlaybackSession(sid.substring(0,split),sid.substring(split+1),vid,variantIndex);
         String url=SourceMediaProxy.openBySessionId(session);
         Plan plan=new Plan(url,null,"","","source",vid,sid,requested,0,0,requested,Collections.emptyList(),ceiling);
         synchronized(plans) { plans.put(planKey(plan.url,plan.requestedQuality),plan); while(plans.size()>128) plans.remove(plans.keySet().iterator().next()); }
@@ -300,10 +300,13 @@ final class PlaybackSources {
     }
     /** The explicit strategy belongs only to this playback plan, never the URL index or bridge JSON. */
     static Plan resolvePlayback(String sid,String vid,String quality,int ceiling,boolean fresh,boolean failedWeb,NativeLookup lookup) throws Exception {
+        return resolvePlayback(sid,vid,quality,ceiling,fresh,failedWeb,lookup,-1);
+    }
+    static Plan resolvePlayback(String sid,String vid,String quality,int ceiling,boolean fresh,boolean failedWeb,NativeLookup lookup,int externalVariant) throws Exception {
         String requested=MediaQuality.normalize(quality);
         if (isExternalSid(sid)) {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("播放恢复已取消");
-            return resolveExternal(sid,vid,requested,ceiling);
+            return resolveExternal(sid,vid,requested,ceiling,externalVariant);
         }
         requireIdentity(sid,vid);
         if(ceiling<0||ceiling>16384)throw new IllegalArgumentException("播放清晰度边界无效");

@@ -41,5 +41,5 @@ assert.equal(fs.existsSync(path.join(dir, 'source-modules/index.json')), true);
 NODE
 CP="$JSON_JAR:$SDK_JAR:$RHINO_JAR:$OKHTTP_JAR:$OKIO_JAR:$KOTLIN_JAR:$JSOUP_JAR"
 SRC="$ROOT/android/app/src/main/java/io/github/jackotom/hongguo/android"
-"$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$CP" -d "$TMP/classes" "$SRC/NetworkGuard.java" "$SRC/SourceModuleRuntime.java" "$SRC/SourceRuntimeSupport.java" "$SRC/SourceRuntimeState.java" "$ROOT/android/tests/SourceModuleRuntimeTest.java"
+"$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$CP" -d "$TMP/classes" "$SRC/NetworkGuard.java" "$SRC/HlsVariantSelector.java" "$SRC/SourceModuleRuntime.java" "$SRC/SourceRuntimeSupport.java" "$SRC/SourceRuntimeState.java" "$ROOT/android/tests/SourceModuleRuntimeTest.java"
 "$JAVA_HOME/bin/java" -cp "$TMP/classes:$CP" io.github.jackotom.hongguo.android.SourceModuleRuntimeTest "$TMP/source-modules"

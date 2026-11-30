@@ -7,7 +7,10 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -31,11 +34,27 @@ final class SourcePlaybackSessions {
         String token(String keyUrl, String referer, long deadlineNanos) throws Exception;
     }
 
+    static final class VariantOption {
+        final int index;
+        final String label;
+
+        VariantOption(int index, String label) {
+            this.index = index;
+            this.label = label == null ? "" : label;
+        }
+    }
+
     static final class Session {
         final String id = UUID.randomUUID().toString();
         final String sourceId, title, userAgent, referer, mimeType;
         final URI url;
         final boolean hls;
+        final List<VariantOption> moduleVariants;
+        final int activeModuleVariant;
+        private volatile List<HlsVariantSelector.Variant> hlsVariants = Collections.emptyList();
+        private volatile int lockedHlsVariant = -1;
+        private volatile int preferredHlsHeight = 0;
+        private volatile Runnable onHlsVariantsChanged;
         private final Set<String> metadataHosts;
         private final String credentialOrigin, cookie;
         private final long expiresMs;
@@ -48,11 +67,17 @@ final class SourcePlaybackSessions {
         private final Set<Runnable> requests = new HashSet<>();
         private int requestCount;
 
-        Session(String sourceId, String title, JSONObject media, JSONObject manifest, KeyAuthorization authorization) throws Exception {
+        Session(String sourceId, String title, JSONObject media, JSONObject manifest, KeyAuthorization authorization,
+                List<VariantOption> moduleVariants, int activeModuleVariant) throws Exception {
             if (!sourceId.equals(manifest.opt("id")) || manifest.optInt("api") != 1 || !"js".equals(manifest.opt("runtime")))
                 throw new IOException("来源媒体清单无效");
             this.sourceId = sourceId;
             this.title = title;
+            this.moduleVariants = moduleVariants == null || moduleVariants.isEmpty()
+                ? Collections.emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(moduleVariants));
+            this.activeModuleVariant = activeModuleVariant >= 0 && activeModuleVariant < this.moduleVariants.size()
+                ? activeModuleVariant : 0;
             this.metadataHosts = hosts(manifest);
             for (String field : new String[]{"cookie", "headers", "authorization", "contentKey", "cencKey", "hlsKey"}) {
                 if (media.has(field) && !media.isNull(field)) throw new IOException("该来源媒体授权格式尚未适配");
@@ -144,6 +169,41 @@ final class SourcePlaybackSessions {
             for (Runnable cancel : cancellations) cancel.run();
         }
 
+        List<HlsVariantSelector.Variant> hlsVariants() { return hlsVariants; }
+        int lockedHlsVariant() { return lockedHlsVariant; }
+        int preferredHlsHeight() { return preferredHlsHeight; }
+        void setPreferredHlsHeight(int height) { preferredHlsHeight = Math.max(0, height); }
+        void setLockedHlsVariant(int index) {
+            List<HlsVariantSelector.Variant> list = hlsVariants;
+            lockedHlsVariant = index >= 0 && index < list.size() ? index : -1;
+        }
+        void setOnHlsVariantsChanged(Runnable listener) { onHlsVariantsChanged = listener; }
+        void setHlsVariants(List<HlsVariantSelector.Variant> variants) {
+            if (variants == null || variants.isEmpty()) return;
+            List<HlsVariantSelector.Variant> prev = hlsVariants;
+            if (prev.size() == variants.size()
+                    && prev.get(0).uri.equals(variants.get(0).uri)
+                    && prev.get(prev.size() - 1).uri.equals(variants.get(variants.size() - 1).uri)) {
+                return;
+            }
+            List<HlsVariantSelector.Variant> next = Collections.unmodifiableList(new ArrayList<>(variants));
+            hlsVariants = next;
+            if (lockedHlsVariant >= next.size()) lockedHlsVariant = -1;
+            if (lockedHlsVariant < 0 && preferredHlsHeight > 0 && next.size() > 1) {
+                HlsVariantSelector.Variant matched = HlsVariantSelector.pickByTargetHeight(next, preferredHlsHeight);
+                if (matched != null) {
+                    int idx = next.indexOf(matched);
+                    if (idx >= 0) lockedHlsVariant = idx;
+                }
+            }
+            Runnable listener = onHlsVariantsChanged;
+            if (listener != null) listener.run();
+        }
+        String activeModuleVariantLabel() {
+            return activeModuleVariant >= 0 && activeModuleVariant < moduleVariants.size()
+                ? moduleVariants.get(activeModuleVariant).label : "";
+        }
+
         void closeSession() { revoke(); }
 
         private void revoke() {
@@ -173,9 +233,14 @@ final class SourcePlaybackSessions {
     }
 
     static String open(String sourceId, String title, JSONObject media, JSONObject manifest, KeyAuthorization authorization) throws Exception {
+        return open(sourceId, title, media, manifest, authorization, Collections.emptyList(), 0);
+    }
+
+    static String open(String sourceId, String title, JSONObject media, JSONObject manifest, KeyAuthorization authorization,
+                       List<VariantOption> moduleVariants, int activeModuleVariant) throws Exception {
         if (sourceId == null || !sourceId.matches("[a-z0-9][a-z0-9_-]{0,31}") || "hongguo".equals(sourceId) || manifest == null ||
             title == null || title.trim().isEmpty() || title.length() > 512 || media == null) throw new IOException("来源媒体资料无效");
-        Session session = new Session(sourceId, title, media, manifest, authorization);
+        Session session = new Session(sourceId, title, media, manifest, authorization, moduleVariants, activeModuleVariant);
         Session previous;
         synchronized (LOCK) {
             previous = current;
@@ -188,9 +253,14 @@ final class SourcePlaybackSessions {
     /** Creates an immediately active session owned by a cast publication rather than the
      *  single local playback slot, so preparing a next episode never revokes the current cast. */
     static Session openIndependent(String sourceId, String title, JSONObject media, JSONObject manifest, KeyAuthorization authorization) throws Exception {
+        return openIndependent(sourceId, title, media, manifest, authorization, Collections.emptyList(), 0);
+    }
+
+    static Session openIndependent(String sourceId, String title, JSONObject media, JSONObject manifest, KeyAuthorization authorization,
+                                   List<VariantOption> moduleVariants, int activeModuleVariant) throws Exception {
         if (sourceId == null || !sourceId.matches("[a-z0-9][a-z0-9_-]{0,31}") || "hongguo".equals(sourceId) || manifest == null ||
             title == null || title.trim().isEmpty() || title.length() > 512 || media == null) throw new IOException("来源媒体资料无效");
-        Session session = new Session(sourceId, title, media, manifest, authorization);
+        Session session = new Session(sourceId, title, media, manifest, authorization, moduleVariants, activeModuleVariant);
         if (!session.claim(() -> {})) throw new IOException("来源播放授权未生效");
         return session;
     }

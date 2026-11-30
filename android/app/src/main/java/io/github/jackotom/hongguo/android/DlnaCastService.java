@@ -22,6 +22,7 @@ public final class DlnaCastService extends Service {
     private final Set<Listener> listeners=new CopyOnWriteArraySet<>();
     private final ExecutorService lifecycle=Executors.newSingleThreadExecutor();
     private volatile DlnaSession session;
+    private volatile IptvCastSource activeIptvSource;
     private volatile java.util.function.Supplier<String> diagnosticReader;
     private volatile DlnaSession.Snapshot snapshot=DlnaSession.Snapshot.idle("");
     private volatile boolean destroyed;private boolean foregroundActive;private int serial,activeCount;private Future<?> connecting;
@@ -65,7 +66,7 @@ public final class DlnaCastService extends Service {
         }catch(Exception failure){String error="投屏启动未完成："+cleanMessage(failure);publish(snapshot.active?snapshot.withError(error):DlnaSession.Snapshot.idle(error));}
     }
     private void begin(Request request) {
-        final int token=++serial;pending=null;diagnosticReader=null;activeCount=request.episodes.size();
+        final int token=++serial;pending=null;diagnosticReader=null;activeIptvSource=null;activeCount=request.episodes.size();
         if(connecting!=null)connecting.cancel(true);
         try {Intent keep=new Intent(this,DlnaCastService.class).setAction(KEEP);if(Build.VERSION.SDK_INT>=26)startForegroundService(keep);else startService(keep);ensureForeground();acquireLocks();}
         catch(RuntimeException failure){publish(DlnaSession.Snapshot.idle("投屏前台服务启动未完成"));releaseLocks();stopSelf();return;}
@@ -105,34 +106,40 @@ public final class DlnaCastService extends Service {
                 boolean external=!iptv&&rawSid.indexOf(':')>0;
                 final DlnaSession.Source mediaSource;
                 final java.util.function.Supplier<String> sourceDiag;
+                final IptvCastSource iptvRef;
                 if(iptv){
                     IptvCastSource iptvSource=new IptvCastSource(DlnaCastService.this,request.series,request.episodes);
-                    mediaSource=iptvSource;sourceDiag=iptvSource::diagnostics;
+                    mediaSource=iptvSource;sourceDiag=iptvSource::diagnostics;iptvRef=iptvSource;
                 }else if(external){
                     SourceCastSource extSource=new SourceCastSource(DlnaCastService.this,request.series,request.episodes,true,SourceCastSource.readMode(DlnaCastService.this));
-                    mediaSource=extSource;sourceDiag=extSource::diagnostics;
+                    mediaSource=extSource;sourceDiag=extSource::diagnostics;iptvRef=null;
                 }else{
                     FileSource fileSource=new FileSource(request);
-                    mediaSource=fileSource;sourceDiag=fileSource::diagnostics;
+                    mediaSource=fileSource;sourceDiag=fileSource::diagnostics;iptvRef=null;
                 }
                 DlnaSession created=new DlnaSession(new RuntimeScheduler(),controller,mediaSource,supply,value->main.post(()->accept(token,value)),request.identity,request.series.optString("title"),request.device.name,request.episodes.size(),request.quality,iptv?false:request.autoplay,request.cleanup);made=created;
-                main.post(()->{if(destroyed||token!=serial){created.close();return;}diagnosticReader=()->remote.diagnostics()+"\n"+server.diagnostics()+"\n"+sourceDiag.get()+"\n"+created.diagnostics()+"\n"+CastBackgroundGuard.summary(DlnaCastService.this);session=created;created.start(request.current,request.resume);});
+                main.post(()->{if(destroyed||token!=serial){created.close();return;}activeIptvSource=iptvRef;diagnosticReader=()->remote.diagnostics()+"\n"+server.diagnostics()+"\n"+sourceDiag.get()+"\n"+created.diagnostics()+"\n"+CastBackgroundGuard.summary(DlnaCastService.this);session=created;created.start(request.current,request.resume);});
             }catch(Exception failure){if(made!=null)made.close();else if(mediaServer!=null)mediaServer.close();main.post(()->{if(token==serial&&!destroyed){publish(DlnaSession.Snapshot.idle("投屏连接未完成："+cleanMessage(failure)));releaseLocks();stopForeground(true);stopSelf();}});}
         });
     }
     private void accept(int token,DlnaSession.Snapshot value){
         if(destroyed||token!=serial)return;
-        if(!value.active&&pending!=null){session=null;Request next=pending;pending=null;begin(next);return;}
+        if(!value.active&&pending!=null){session=null;activeIptvSource=null;Request next=pending;pending=null;begin(next);return;}
         publish(value);
-        if(!value.active){session=null;releaseLocks();stopForeground(true);stopSelf();}
+        if(!value.active){session=null;activeIptvSource=null;releaseLocks();stopForeground(true);stopSelf();}
     }
     private void publish(DlnaSession.Snapshot value){snapshot=value;main.post(()->{if(destroyed||value!=snapshot)return;for(Listener listener:listeners)try{listener.onSnapshot(value);}catch(RuntimeException ignored){}if(value.active)try{ensureForeground();}catch(RuntimeException ignored){}});}
     public void select(int queuePosition){DlnaSession current=session;if(current!=null)current.select(queuePosition);}
+    public void selectIptvLine(int queuePosition,int lineIndex){IptvCastSource src=activeIptvSource;if(src!=null)src.setPreferredLine(queuePosition,lineIndex);select(queuePosition);}
+    public int activeIptvLineIndex(){IptvCastSource src=activeIptvSource;return src==null?-1:src.activeLineIndex();}
+    public int activeIptvLineCount(){IptvCastSource src=activeIptvSource;return src==null?0:src.activeLineCount();}
+    public String activeIptvChannelId(){IptvCastSource src=activeIptvSource;return src==null?"":src.activeChannelId();}
+    public String activeIptvResolution(){IptvCastSource src=activeIptvSource;return src==null?"":src.activeResolution();}
     public void play(){DlnaSession current=session;if(current!=null)current.play();}
     public void pause(){DlnaSession current=session;if(current!=null)current.pause();}
     public void seek(long ms){DlnaSession current=session;if(current!=null)current.seek(ms);}
     public void setAutoplay(boolean value){DlnaSession current=session;if(current!=null)current.setAutoplay(value);}
-    public void stopCast(){pending=null;if(connecting!=null)connecting.cancel(true);DlnaSession current=session;if(current!=null)current.stop();else{++serial;publish(DlnaSession.Snapshot.idle("本机供流已关闭"));releaseLocks();stopForeground(true);stopSelf();}}
+    public void stopCast(){pending=null;activeIptvSource=null;if(connecting!=null)connecting.cancel(true);DlnaSession current=session;if(current!=null)current.stop();else{++serial;publish(DlnaSession.Snapshot.idle("本机供流已关闭"));releaseLocks();stopForeground(true);stopSelf();}}
     private final class FileSource implements DlnaSession.Source {
         private final Request request;private final PlaybackCache cache=PlaybackCache.get(DlnaCastService.this);private final LibraryStore store=new LibraryStore(DlnaCastService.this);
         private final PlaybackCache.QueueWindow window;
@@ -289,5 +296,5 @@ public final class DlnaCastService extends Service {
     }
     private void releaseLocks(){foregroundActive=false;if(mediaControls!=null)mediaControls.release();if(multicast!=null){if(multicast.isHeld())multicast.release();multicast=null;}if(wifi!=null){if(wifi.isHeld())wifi.release();wifi=null;}if(cpu!=null){if(cpu.isHeld())cpu.release();cpu=null;}}
     private static String cleanMessage(Exception failure){String text=failure.getMessage();if(text==null)return "操作未完成";text=text.replaceAll("https?://[^\\s\"'<>]+","[地址]").replaceAll("[\\p{Cntrl}]"," ");return text.substring(0,Math.min(160,text.length()));}
-    @Override public void onDestroy(){destroyed=true;++serial;pending=null;if(connecting!=null)connecting.cancel(true);DlnaSession current=session;session=null;if(current!=null){current.close();snapshot=current.snapshot();}else snapshot=DlnaSession.Snapshot.idle("本机投屏服务已关闭");lifecycle.shutdownNow();releaseLocks();listeners.clear();stopForeground(true);super.onDestroy();}
+    @Override public void onDestroy(){destroyed=true;++serial;pending=null;activeIptvSource=null;if(connecting!=null)connecting.cancel(true);DlnaSession current=session;session=null;if(current!=null){current.close();snapshot=current.snapshot();}else snapshot=DlnaSession.Snapshot.idle("本机投屏服务已关闭");lifecycle.shutdownNow();releaseLocks();listeners.clear();stopForeground(true);super.onDestroy();}
 }

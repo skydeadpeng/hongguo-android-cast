@@ -7,5 +7,5 @@ SDK_JAR="${SDK_JAR:-${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sd
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 SOURCE="$ROOT/app/src/main/java/io/github/jackotom/hongguo/android"
-"$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$JSON_JAR:$SDK_JAR" -d "$TMP" "$SOURCE/NetworkGuard.java" "$SOURCE/SourcePlaybackSessions.java" "$ROOT/tests/SourcePlaybackSessionsTest.java"
+"$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$JSON_JAR:$SDK_JAR" -d "$TMP" "$SOURCE/NetworkGuard.java" "$SOURCE/HlsVariantSelector.java" "$SOURCE/SourcePlaybackSessions.java" "$ROOT/tests/SourcePlaybackSessionsTest.java"
 "$JAVA_HOME/bin/java" -cp "$TMP:$JSON_JAR:$SDK_JAR" io.github.jackotom.hongguo.android.SourcePlaybackSessionsTest

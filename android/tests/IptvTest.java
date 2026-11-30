@@ -35,13 +35,17 @@ public final class IptvTest {
         testUrlSecurityPolicy();
         testMediaProxyPlaylistRewrite();
         testCastProxyLiveHlsAesAndMaster();
+        testCastProxyMasterVariantEdgeCasesAndFallback();
         testCastProxyContinuousTs();
+        testMpegTsVideoProbeH264AndHevc();
+        testCastSourceLiveLineSwitch();
         testDlnaControlTsProtocolInfo();
         testIptvStorePersistence();
         testDefaultsAndGitHubMirrorRouting();
         testFakeIpDnsFallbackAndLanPreservation();
         testStarterSeedAndAutoConfigPersistence();
         testAutoEngineProbingRetryRankingAndCache();
+        testAutoEngineQualityRanking();
         System.out.println("PASS IptvTest checks=" + checks);
     }
 
@@ -138,9 +142,9 @@ public final class IptvTest {
 
         AtomicInteger mediaPlaylistHits = new AtomicInteger();
         String masterBody = "#EXTM3U\n"
-            + "#EXT-X-STREAM-INF:BANDWIDTH=800000\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360\n"
             + "sd.m3u8\n"
-            + "#EXT-X-STREAM-INF:BANDWIDTH=4200000\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=4200000,RESOLUTION=1920x1080\n"
             + "hd/live.m3u8\n";
 
         IptvCastProxy.Upstream mock = (uri, ua, ref, head, alive) -> {
@@ -151,7 +155,7 @@ public final class IptvTest {
             }
             if ("/hd/live.m3u8".equals(p)) {
                 int hit = mediaPlaylistHits.incrementAndGet();
-                long seq = 9 + hit; // hit=1 -> seq 10, hit=2 -> seq 11 (sliding window!)
+                long seq = 8 + hit; // hit=1 during open() -> seq 9; hit=2 first serve -> seq 10; hit=3 second serve -> seq 11
                 String media = "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:" + seq + "\n"
                     + "#EXT-X-KEY:METHOD=AES-128,URI=\"k.key\"\n"
                     + "#EXTINF:4.0,\nseg_" + seq + ".ts\n";
@@ -171,7 +175,9 @@ public final class IptvTest {
         IptvCastProxy.Entry entry = IptvCastProxy.open(line, () -> true, mock);
         check(entry.hls, "master detected as HLS");
         check("index.m3u8".equals(entry.entryName()), "HLS entryName is index.m3u8");
-        check("/hd/live.m3u8".equals(entry.streamUri.getPath()), "unwrapped highest-bandwidth variant");
+        check("/hd/live.m3u8".equals(entry.streamUri.getPath()), "unwrapped highest-resolution/bandwidth variant");
+        check("1920×1080".equals(entry.resolutionLabel()), "master variant resolution exposed on entry");
+        check(entry.diagnostics().contains("1920×1080") && entry.diagnostics().contains("共2档"), "diagnostics reports picked master variant");
 
         ByteArrayOutputStream out1 = new ByteArrayOutputStream();
         entry.serve("index.m3u8", "GET", null, "http://192.168.1.5:9000", "/ext/" + "a".repeat(64), "", out1, () -> true, null, null);
@@ -201,6 +207,169 @@ public final class IptvTest {
         entry.serve("index.m3u8", "GET", null, "http://192.168.1.5:9000", "/ext/" + "a".repeat(64), "", out2, () -> true, null, null);
         check(out2.toString(StandardCharsets.UTF_8.name()).contains("#EXT-X-MEDIA-SEQUENCE:11"), "second live playlist fetch refreshed to seq 11");
         entry.revoke();
+    }
+
+    private static void testCastProxyMasterVariantEdgeCasesAndFallback() throws Exception {
+        URI base = new URI("http://live.example.com/root/master.m3u8");
+
+        // 1. Missing or equal/dummy BANDWIDTH=1 -> RESOLUTION pixel area MUST pick 1080p over 360p!
+        String equalBwMaster = "#EXTM3U\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=640x360\n"
+            + "360p.m3u8\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1920x1080\n"
+            + "1080p.m3u8\n";
+        IptvCastProxy.VariantInfo v1 = IptvCastProxy.pickBestVariantInfo(equalBwMaster, base);
+        check(v1 != null && "/root/1080p.m3u8".equals(v1.uri.getPath()) && v1.width == 1920 && v1.height == 1080,
+            "RESOLUTION wins over tied/dummy BANDWIDTH=1");
+
+        // 2. Lowercase attributes, whitespace around '=' and trailing spaces, AVERAGE-BANDWIDTH only
+        String messyMaster = "#EXTM3U\n"
+            + "#ext-x-stream-inf: average-bandwidth = 800000 , resolution = 854x480 \n"
+            + "sd.m3u8\n"
+            + "#ext-x-stream-inf: average-bandwidth = 6500000 , resolution = 3840X2160 , frame-rate = 50.000 \n"
+            + "uhd.m3u8\n";
+        IptvCastProxy.VariantInfo v2 = IptvCastProxy.pickBestVariantInfo(messyMaster, base);
+        check(v2 != null && "/root/uhd.m3u8".equals(v2.uri.getPath()) && v2.width == 3840 && v2.height == 2160 && v2.totalVariants == 2,
+            "lowercase + whitespace + AVERAGE-BANDWIDTH picks 4K variant");
+
+        // 3. Audio-only variant MUST NOT beat a video variant even if listed first or higher bandwidth
+        String audioOnlyMaster = "#EXTM3U\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=5000000,CODECS=\"mp4a.40.2\"\n"
+            + "audio_only.m3u8\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=1500000,RESOLUTION=1280x720,CODECS=\"avc1.64001f,mp4a.40.2\"\n"
+            + "video_720p.m3u8\n";
+        IptvCastProxy.VariantInfo v3 = IptvCastProxy.pickBestVariantInfo(audioOnlyMaster, base);
+        check(v3 != null && "/root/video_720p.m3u8".equals(v3.uri.getPath()) && !v3.audioOnly,
+            "video variant beats audio-only variant");
+
+        // 4. Same resolution -> higher bandwidth or frame-rate wins
+        String sameResMaster = "#EXTM3U\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1920x1080,FRAME-RATE=25.0\n"
+            + "1080p25.m3u8\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,FRAME-RATE=50.0\n"
+            + "1080p50.m3u8\n";
+        IptvCastProxy.VariantInfo v4 = IptvCastProxy.pickBestVariantInfo(sameResMaster, base);
+        check(v4 != null && "/root/1080p50.m3u8".equals(v4.uri.getPath()),
+            "same RESOLUTION prefers higher bandwidth/frame-rate");
+
+        // 5. Nested master playlist + dynamic session token expiry re-resolve from entryUri
+        AtomicInteger entryHits = new AtomicInteger();
+        AtomicInteger oldTokenHits = new AtomicInteger();
+        IptvCastProxy.Upstream nestedMock = (uri, ua, ref, head, alive) -> {
+            String p = uri.getPath();
+            String q = uri.getQuery() == null ? "" : uri.getQuery();
+            if ("/entry.m3u8".equals(p)) {
+                int hit = entryHits.incrementAndGet();
+                String sub = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1920x1080\nsub.m3u8?tok=" + hit + "\n";
+                byte[] b = sub.getBytes(StandardCharsets.UTF_8);
+                return new IptvCastProxy.UpstreamReply(200, uri, "application/vnd.apple.mpegurl", b.length, new ByteArrayInputStream(b), () -> {});
+            }
+            if ("/sub.m3u8".equals(p) && "tok=1".equals(q)) {
+                if (oldTokenHits.incrementAndGet() >= 2) {
+                    return new IptvCastProxy.UpstreamReply(403, uri, "text/plain", 0, new ByteArrayInputStream(new byte[0]), () -> {});
+                }
+                String m = "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:1\n#EXTINF:4.0,\nseg1.ts\n";
+                byte[] b = m.getBytes(StandardCharsets.UTF_8);
+                return new IptvCastProxy.UpstreamReply(200, uri, "application/vnd.apple.mpegurl", b.length, new ByteArrayInputStream(b), () -> {});
+            }
+            if ("/sub.m3u8".equals(p) && "tok=2".equals(q)) {
+                String m = "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:2\n#EXTINF:4.0,\nseg2.ts\n";
+                byte[] b = m.getBytes(StandardCharsets.UTF_8);
+                return new IptvCastProxy.UpstreamReply(200, uri, "application/vnd.apple.mpegurl", b.length, new ByteArrayInputStream(b), () -> {});
+            }
+            return new IptvCastProxy.UpstreamReply(404, uri, "text/plain", 0, new ByteArrayInputStream(new byte[0]), () -> {});
+        };
+        IptvCastProxy.Entry entry = IptvCastProxy.open(new IptvParser.Line("http://live.example.com/entry.m3u8", "", "", ""), () -> true, nestedMock);
+        check(IptvStore.SUB_UA.equals(entry.userAgent), "IptvCastProxy defaults to browser UA to avoid okhttp 403 blacklists");
+        check("tok=1".equals(entry.streamUri.getQuery()), "initial open resolved tok=1");
+        ByteArrayOutputStream refreshed = new ByteArrayOutputStream();
+        entry.serve("index.m3u8", "GET", null, "http://192.168.1.5:9000", "/ext/" + "d".repeat(64), "", refreshed, () -> true, null, null);
+        String body = refreshed.toString(StandardCharsets.UTF_8.name());
+        check(body.contains("HTTP/1.1 200 OK") && body.contains("#EXT-X-MEDIA-SEQUENCE:2"), "expired variant token auto-re-resolved from entryUri");
+        check("tok=2".equals(entry.streamUri.getQuery()), "streamUri updated to refreshed tok=2");
+        entry.revoke();
+    }
+
+    private static void testMpegTsVideoProbeH264AndHevc() throws Exception {
+        byte[] sps1080 = hexToBytes("67640032acc8701e0089f97012dc000003000400000300c83c60c29e");
+        byte[] sps576Anamorphic = hexToBytes("6764001eacd940b4126ffc010000b440000003004000000c83c58b6580");
+        byte[] spsHevc4k = hexToBytes("420101016000000300900000030000030096a001e020021c596566924caf016808000003000800000300c840");
+
+        byte[] ts1080 = buildMinimalTs(0x1B, sps1080);
+        MpegTsVideoProbe.VideoInfo info1080 = MpegTsVideoProbe.probe(ts1080, ts1080.length);
+        check(info1080 != null && info1080.width == 1920 && info1080.height == 1080 && "H.264".equals(info1080.codec),
+            "MpegTsVideoProbe detects H.264 1920x1080 (got " + (info1080 == null ? "null" : info1080.displayLabel()) + ")");
+        check("1920×1080 H.264".equals(info1080.displayLabel()), "1080p H.264 displayLabel");
+
+        byte[] ts576 = buildMinimalTs(0x1B, sps576Anamorphic);
+        MpegTsVideoProbe.VideoInfo info576 = MpegTsVideoProbe.probe(ts576, ts576.length);
+        check(info576 != null && info576.width == 720 && info576.height == 576,
+            "MpegTsVideoProbe detects H.264 720x576 anamorphic (got " + (info576 == null ? "null" : info576.displayLabel()) + ")");
+        check("720×576(16:9) H.264".equals(info576.displayLabel()), "anamorphic 576p reports (16:9) DAR");
+
+        byte[] ts4k = buildMinimalTs(0x24, spsHevc4k);
+        MpegTsVideoProbe.VideoInfo info4k = MpegTsVideoProbe.probe(ts4k, ts4k.length);
+        check(info4k != null && info4k.width == 3840 && info4k.height == 2160 && "HEVC".equals(info4k.codec),
+            "MpegTsVideoProbe detects HEVC 3840x2160 (got " + (info4k == null ? "null" : info4k.displayLabel()) + ")");
+        check("3840×2160 HEVC".equals(info4k.displayLabel()), "4K HEVC displayLabel");
+
+        // Verify passive zero-copy probing through IptvCastProxy.serve("stream.ts") does not alter bytes
+        IptvCastProxy.Upstream tsMock = (uri, ua, ref, head, alive) ->
+            new IptvCastProxy.UpstreamReply(200, uri, "video/mp2t", -1, new ByteArrayInputStream(ts4k), () -> {});
+        IptvCastProxy.Entry entry = IptvCastProxy.open(new IptvParser.Line("http://192.168.1.1:4022/rtp/239.0.0.1:5000", "", "", ""), () -> true, tsMock);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        entry.serve("stream.ts", "GET", null, "http://192.168.1.5:9000", "/ext/" + "e".repeat(64), "", out, () -> true, null, null);
+        byte[] raw = out.toByteArray();
+        int bodyIdx = indexOfHeaderEnd(raw);
+        check(Arrays.equals(ts4k, Arrays.copyOfRange(raw, bodyIdx, raw.length)), "passive TS probe preserves exact stream bytes");
+        check("3840×2160 HEVC".equals(entry.resolutionLabel()), "Entry exposes passively probed 4K HEVC resolution");
+        check(entry.diagnostics().contains("3840×2160 HEVC"), "Entry diagnostics reports probed resolution");
+        entry.revoke();
+    }
+
+    private static void testCastSourceLiveLineSwitch() throws Exception {
+        File dir = Files.createTempDirectory("iptv-castsrc-test").toFile();
+        try {
+            IptvStore store = new IptvStore(dir);
+            String m3u = "#EXTM3U\n"
+                + "#EXTINF:-1 group-title=\"央视\",CCTV-1\nhttp://203.0.113.1/c1_720.m3u8\n"
+                + "#EXTINF:-1 group-title=\"央视\",CCTV-1\nhttp://203.0.113.1/c1_dead.m3u8\n"
+                + "#EXTINF:-1 group-title=\"央视\",CCTV-1\nhttp://203.0.113.1/c1_4k.m3u8\n";
+            JSONObject st = store.addText("测试", m3u, "text");
+            String subId = st.getString("activeSourceId");
+            String chId = st.getJSONArray("channels").getJSONObject(0).getString("id");
+            JSONObject series = new JSONObject().put("seriesId", "iptv:" + subId).put("title", "测试").put("seasonIndex", 0);
+            List<JSONObject> queue = Collections.singletonList(new JSONObject().put("vid", chId).put("index", 1));
+
+            IptvCastProxy.Upstream mock = (uri, ua, ref, head, alive) -> {
+                String p = uri.getPath();
+                if (p.contains("dead")) {
+                    return new IptvCastProxy.UpstreamReply(503, uri, "text/plain", 0, new ByteArrayInputStream(new byte[0]), () -> {});
+                }
+                if (p.contains("c1_4k")) {
+                    String m = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=3840x2160\n4k_media.m3u8\n";
+                    byte[] b = m.getBytes(StandardCharsets.UTF_8);
+                    return new IptvCastProxy.UpstreamReply(200, uri, "application/vnd.apple.mpegurl", b.length, new ByteArrayInputStream(b), () -> {});
+                }
+                String m = "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:1\n#EXTINF:4.0,\nseg.ts\n";
+                byte[] b = m.getBytes(StandardCharsets.UTF_8);
+                return new IptvCastProxy.UpstreamReply(200, uri, "application/vnd.apple.mpegurl", b.length, new ByteArrayInputStream(b), () -> {});
+            };
+
+            IptvCastSource src = new IptvCastSource(store, mock, series, queue);
+            DlnaSession.Prepared p1 = src.prepare(0, "auto", () -> true);
+            check(src.activeLineIndex() == 0 && src.activeLineCount() == 3, "starts on preferred line 0");
+            p1.releaseOwner();
+
+            // Live switch to dead line 1 -> automatically fails over to line 2 (4K) and updates activeLineIndex + resolution!
+            src.setPreferredLine(0, 1);
+            DlnaSession.Prepared p2 = src.prepare(0, "auto", () -> true);
+            check(src.activeLineIndex() == 2, "failover from dead line 1 lands on line 2 and reports activeLineIndex=2");
+            check("3840×2160".equals(src.activeResolution()), "activeResolution reflects switched 4K line");
+            p2.releaseOwner();
+        } finally {
+            deleteTree(dir);
+        }
     }
 
     private static void testCastProxyContinuousTs() throws Exception {
@@ -487,6 +656,80 @@ public final class IptvTest {
         } finally {
             deleteTree(dir);
         }
+    }
+
+    private static void testAutoEngineQualityRanking() {
+        long now = System.currentTimeMillis();
+        check(IptvAutoEngine.inferHeightHint("http://cdn.example.com/shandong/live.m3u8", null, null, null) == 0,
+            "shandong province path is NOT misclassified as SD");
+        check(IptvAutoEngine.inferHeightHint("http://cdn.example.com/live/cctv1md.m3u8", "http://gslb/cctv1hd.m3u8", null, null) == 540,
+            "final redirected cctv1md URL overrides original cctv1hd hint");
+        check(IptvAutoEngine.inferHeightHint("http://cdn.example.com/live/master.m3u8", null, null,
+            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360\nsd.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080\nhd.m3u8\n") == 1080,
+            "master playlist RESOLUTION overrides URL text");
+
+        List<IptvAutoEngine.RawCandidate> cands = Arrays.asList(
+            new IptvAutoEngine.RawCandidate("CCTV-1", "央视频道", "", "", new IptvParser.Line("http://203.0.113.1/cctv1md.m3u8", "", "", "")),
+            new IptvAutoEngine.RawCandidate("CCTV-1", "央视频道", "", "", new IptvParser.Line("http://203.0.113.1/cctv1_plain.m3u8", "", "", "")),
+            new IptvAutoEngine.RawCandidate("CCTV-1", "央视频道", "", "", new IptvParser.Line("http://203.0.113.1/cctv1_1080p.m3u8", "", "", "")),
+            new IptvAutoEngine.RawCandidate("CCTV-1", "央视频道", "", "", new IptvParser.Line("http://203.0.113.1/cctv1_4k_fast.m3u8", "", "", "")),
+            new IptvAutoEngine.RawCandidate("CCTV-1", "央视频道", "", "", new IptvParser.Line("http://203.0.113.1/cctv1_4k_laggy.m3u8", "", "", ""))
+        );
+        Map<String, IptvAutoEngine.ProbeResult> map = new LinkedHashMap<>();
+        map.put("http://203.0.113.1/cctv1md.m3u8", new IptvAutoEngine.ProbeResult(true, 60, false, false, now, 540));
+        map.put("http://203.0.113.1/cctv1_plain.m3u8", new IptvAutoEngine.ProbeResult(true, 150, false, false, now, 0));
+        map.put("http://203.0.113.1/cctv1_1080p.m3u8", new IptvAutoEngine.ProbeResult(true, 220, false, false, now, 1080));
+        map.put("http://203.0.113.1/cctv1_4k_fast.m3u8", new IptvAutoEngine.ProbeResult(true, 300, false, false, now, 2160));
+        map.put("http://203.0.113.1/cctv1_4k_laggy.m3u8", new IptvAutoEngine.ProbeResult(true, 3500, false, false, now, 2160));
+
+        IptvParser.Playlist pl = IptvAutoEngine.assembleRankedPlaylist(cands, map, 5);
+        List<IptvParser.Line> lines = pl.channels.get(0).lines;
+        check(lines.get(0).url.contains("4k_fast") && "4K · 300ms".equals(lines.get(0).label), "healthy 4K ranks #1 with 4K label");
+        check(lines.get(1).url.contains("1080p") && "1080P · 220ms".equals(lines.get(1).label), "healthy 1080p ranks #2 with 1080P label");
+        check(lines.get(2).url.contains("plain") && "150ms".equals(lines.get(2).label), "unmarked standard stream ranks #3 ahead of SD");
+        check(lines.get(3).url.contains("cctv1md") && "标清 · 60ms".equals(lines.get(3).label), "fast SD demoted below HD/unmarked with 标清 label");
+        check(lines.get(4).url.contains("4k_laggy"), "laggy >2.5s 4K stream ranks last");
+    }
+
+    private static byte[] hexToBytes(String hex) {
+        int len = hex.length() / 2;
+        byte[] out = new byte[len];
+        for (int i = 0; i < len; i++) {
+            out[i] = (byte) Integer.parseInt(hex.substring(i * 2, i * 2 + 2), 16);
+        }
+        return out;
+    }
+
+    private static byte[] buildMinimalTs(int streamType, byte[] spsNal) {
+        byte[] ts = new byte[188 * 3];
+        // Packet 0: PAT (PID 0x0000 -> Program 1 -> PMT PID 0x1000)
+        ts[0] = 0x47; ts[1] = 0x40; ts[2] = 0x00; ts[3] = 0x10;
+        ts[4] = 0x00; // pointer_field
+        ts[5] = 0x00; // table_id PAT
+        ts[6] = (byte) 0xB0; ts[7] = 0x0D; // section_length = 13
+        ts[8] = 0x00; ts[9] = 0x01; ts[10] = (byte) 0xC1; ts[11] = 0x00; ts[12] = 0x00;
+        ts[13] = 0x00; ts[14] = 0x01; // program_number = 1
+        ts[15] = (byte) 0xF0; ts[16] = 0x00; // PMT PID = 0x1000
+        // Packet 1: PMT (PID 0x1000 -> ES streamType on PID 0x0100)
+        int p1 = 188;
+        ts[p1] = 0x47; ts[p1 + 1] = 0x50; ts[p1 + 2] = 0x00; ts[p1 + 3] = 0x10;
+        ts[p1 + 4] = 0x00; // pointer_field
+        ts[p1 + 5] = 0x02; // table_id PMT
+        ts[p1 + 6] = (byte) 0xB0; ts[p1 + 7] = 0x12; // section_length = 18
+        ts[p1 + 8] = 0x00; ts[p1 + 9] = 0x01; ts[p1 + 10] = (byte) 0xC1; ts[p1 + 11] = 0x00; ts[p1 + 12] = 0x00;
+        ts[p1 + 13] = (byte) 0xE1; ts[p1 + 14] = 0x00; // PCR PID = 0x0100
+        ts[p1 + 15] = (byte) 0xF0; ts[p1 + 16] = 0x00; // program_info_length = 0
+        ts[p1 + 17] = (byte) streamType;
+        ts[p1 + 18] = (byte) 0xE1; ts[p1 + 19] = 0x00; // ES PID = 0x0100
+        ts[p1 + 20] = (byte) 0xF0; ts[p1 + 21] = 0x00; // es_info_length = 0
+        // Packet 2: Video PES (PID 0x0100) containing Annex-B start code + SPS NAL
+        int p2 = 376;
+        ts[p2] = 0x47; ts[p2 + 1] = 0x41; ts[p2 + 2] = 0x00; ts[p2 + 3] = 0x10;
+        ts[p2 + 4] = 0x00; ts[p2 + 5] = 0x00; ts[p2 + 6] = 0x01; ts[p2 + 7] = (byte) 0xE0;
+        ts[p2 + 8] = 0x00; ts[p2 + 9] = 0x00; ts[p2 + 10] = (byte) 0x80; ts[p2 + 11] = 0x00; ts[p2 + 12] = 0x00;
+        ts[p2 + 13] = 0x00; ts[p2 + 14] = 0x00; ts[p2 + 15] = 0x00; ts[p2 + 16] = 0x01;
+        System.arraycopy(spsNal, 0, ts, p2 + 17, Math.min(spsNal.length, 188 - 17));
+        return ts;
     }
 
     private static void deleteTree(File dir) {

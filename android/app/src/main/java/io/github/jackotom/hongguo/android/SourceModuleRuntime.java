@@ -697,11 +697,9 @@ final class SourceModuleRuntime {
                 throw new Failure("SOURCE_INVALID","来源未返回有效 HLS 清单");
             boolean master=false;
             double duration=0;
-            String next=null;
             for (String line:body.split("\\r?\\n")) {
                 String value=line.trim();
-                if (value.startsWith("#EXT-X-STREAM-INF:")) master=true;
-                if (master&&!value.isEmpty()&&!value.startsWith("#")) { next=value; break; }
+                if (value.regionMatches(true,0,"#EXT-X-STREAM-INF:",0,18)) master=true;
                 if (value.startsWith("#EXTINF:")) {
                     String time=value.substring(8).split(",",2)[0].trim();
                     if (time.matches("[0-9]{1,8}(?:\\.[0-9]{1,9})?")) duration+=Double.parseDouble(time);
@@ -709,8 +707,9 @@ final class SourceModuleRuntime {
             }
             if (!master) return new JSONObject().put("playlist",body).put("url",fetched.address.toString())
                 .put("durationMs",Math.round(duration*1000));
-            if (next==null) throw new Failure("SOURCE_INVALID","来源 HLS 子清单缺失");
-            address=validateMedia(resolve(fetched.address,next).toString());
+            HlsVariantSelector.Variant chosen=HlsVariantSelector.pickBest(HlsVariantSelector.parseMasterVariants(body,fetched.address,true));
+            if (chosen==null) throw new Failure("SOURCE_INVALID","来源 HLS 子清单缺失");
+            address=validateMedia(chosen.uri.toString());
             if (!SourceRuntimeSupport.origin(address).equals(SourceRuntimeSupport.origin(fetched.address))) {
                 request.headers.remove("cookie"); request.headers.remove("referer");
             }

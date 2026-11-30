@@ -116,12 +116,19 @@ final class SourceService {
     /** Blocking opener for the player's resolver lane: awaits one play reply and returns
      *  the pending playback session id (claimed by SourceMediaProxy). */
     String openPlaybackSession(String sourceId, String seriesId, String episodeId) throws Exception {
+        return openPlaybackSession(sourceId, seriesId, episodeId, -1);
+    }
+
+    String openPlaybackSession(String sourceId, String seriesId, String episodeId, int variantIndex) throws Exception {
         if (closed) throw new IOException("来源服务已关闭");
         java.util.concurrent.atomic.AtomicReference<String> session = new java.util.concurrent.atomic.AtomicReference<>();
         java.util.concurrent.atomic.AtomicReference<String> failure = new java.util.concurrent.atomic.AtomicReference<>();
         java.util.concurrent.Semaphore done = new java.util.concurrent.Semaphore(0);
         JSONObject params = new JSONObject().put("operation", "play").put("sourceId", sourceId)
             .put("seriesId", seriesId).put("episodeId", episodeId);
+        if (variantIndex >= 0 && variantIndex < MAX_VARIANTS) {
+            params.put("variant", String.valueOf(variantIndex));
+        }
         main.post(() -> submitInternal(params, new Reply() {
             @Override public void success(Object value, String playbackSession) { session.set(playbackSession); done.release(); }
             @Override public void failure(String code, String message) { failure.set(message == null || message.isEmpty() ? code : message); done.release(); }
@@ -137,6 +144,10 @@ final class SourceService {
      *  session without disturbing local playback or other cast episodes, auto-refreshing
      *  expired detail entries during long playback/auto-next sessions. */
     SourcePlaybackSessions.Session openCastSession(String sourceId, String seriesId, String episodeId, java.util.function.BooleanSupplier alive) throws Exception {
+        return openCastSession(sourceId, seriesId, episodeId, -1, alive);
+    }
+
+    SourcePlaybackSessions.Session openCastSession(String sourceId, String seriesId, String episodeId, int variantIndex, java.util.function.BooleanSupplier alive) throws Exception {
         if (closed) throw new IOException("来源服务已关闭");
         java.util.concurrent.atomic.AtomicReference<SourcePlaybackSessions.Session> session = new java.util.concurrent.atomic.AtomicReference<>();
         java.util.concurrent.atomic.AtomicReference<String> failure = new java.util.concurrent.atomic.AtomicReference<>();
@@ -145,6 +156,9 @@ final class SourceService {
         java.util.concurrent.Semaphore done = new java.util.concurrent.Semaphore(0);
         JSONObject params = new JSONObject().put("operation", "play").put("sourceId", sourceId)
             .put("seriesId", seriesId).put("episodeId", episodeId);
+        if (variantIndex >= 0 && variantIndex < MAX_VARIANTS) {
+            params.put("variant", String.valueOf(variantIndex));
+        }
         main.post(() -> {
             if (cancelled.get()) { done.release(); return; }
             Job started = submitInternal(params, null, new CastReply() {
@@ -336,11 +350,11 @@ final class SourceService {
             SourcePlaybackSessions.KeyAuthorization auth = lane.hasMediaAuthorization()
                 ? (keyUrl, referer, deadline) -> lane.authorizeKey(job.epoch, keyUrl, referer, deadline) : null;
             if (job.castReply != null) {
-                SourcePlaybackSessions.Session castSession = SourcePlaybackSessions.openIndependent(lane.id, play.title, play.media, lane.manifest, auth);
+                SourcePlaybackSessions.Session castSession = SourcePlaybackSessions.openIndependent(lane.id, play.title, play.media, lane.manifest, auth, play.variantOptions, play.selectedVariant);
                 job.castReply.success(castSession);
                 return;
             }
-            String session = SourcePlaybackSessions.open(lane.id, play.title, play.media, lane.manifest, auth);
+            String session = SourcePlaybackSessions.open(lane.id, play.title, play.media, lane.manifest, auth, play.variantOptions, play.selectedVariant);
             job.reply.success(new JSONObject().put("ok", true).put("variants", play.variants), session);
         } catch (Exception error) {
             failReply(job.reply, job.castReply, "SOURCE_MEDIA_INVALID", "此分集的播放地址、格式或授权未通过校验");
@@ -541,7 +555,15 @@ final class SourceService {
         final String title;
         final JSONObject media;
         final JSONArray variants;
-        Playback(String title, JSONObject media, JSONArray variants) { this.title = title; this.media = media; this.variants = variants; }
+        final List<SourcePlaybackSessions.VariantOption> variantOptions;
+        final int selectedVariant;
+        Playback(String title, JSONObject media, JSONArray variants, List<SourcePlaybackSessions.VariantOption> variantOptions, int selectedVariant) {
+            this.title = title;
+            this.media = media;
+            this.variants = variants;
+            this.variantOptions = variantOptions;
+            this.selectedVariant = selectedVariant;
+        }
     }
     private static final class Episode {
         final JSONObject chapter;
@@ -666,7 +688,7 @@ final class SourceService {
                     Episode episode = detail.episodes.get(request.episode);
                     if (episode == null || !episode.display.getBoolean("playable"))
                         throw new Failure("EPISODE_NOT_OPEN", "此分集未开放或不属于当前剧集");
-                    if (request.variant >= episode.issuedVariants) {
+                    if (!request.allowDetailRefresh && request.variant >= episode.issuedVariants) {
                         throw new Failure("SOURCE_VARIANT_INVALID", "请先播放当前分集，再选择该分集的线路");
                     }
                     String title = detail.display.getString("title");
@@ -675,7 +697,7 @@ final class SourceService {
                         .put("index", episode.display.getInt("index")).put("total", detail.episodes.size())
                         .put("outPath", "").put("releaseStatus", detail.releaseStatus).put("downloadQuality", 0);
                     JSONObject media = object(invoke("resolveMedia", deadline, task));
-                    return selectMedia(media, episode, request.variant, text(title + " · " + episode.display.getString("title"), 512));
+                    return selectMedia(media, episode, request.variant, text(title + " · " + episode.display.getString("title"), 512), request.allowDetailRefresh);
                 }
                 default: throw invalid();
             }
@@ -718,25 +740,38 @@ final class SourceService {
             return new JSONObject().put("loggedIn", loggedIn).put("name", name);
         }
 
-        Playback selectMedia(JSONObject resolved, Episode episode, int selected, String title) throws Exception {
+        Playback selectMedia(JSONObject resolved, Episode episode, int selected, String title, boolean allowDetailRefresh) throws Exception {
             JSONArray raw = resolved.optJSONArray("variants");
             if (raw == null || raw.length() == 0) raw = new JSONArray().put(resolved);
             if (raw.length() > MAX_VARIANTS) throw invalidResult();
             int chosenIndex = selected < 0 ? 0 : selected;
+            if (chosenIndex >= raw.length() && allowDetailRefresh) chosenIndex = 0;
             JSONObject chosen = raw.optJSONObject(chosenIndex);
             if (chosen == null) throw new Failure("SOURCE_VARIANT_INVALID", "此分集的线路已变化，请重新打开详情");
             String main = string(resolved, "url", 8192, false);
             String url = string(chosen, "url", 8192, false);
             SourceModuleRuntime.validateMedia(url);
+            Map<Integer, Integer> qualityCounts = new HashMap<>();
+            for (int i = 0; i < raw.length(); i++) {
+                JSONObject row = object(raw.opt(i));
+                int q = number(row.opt("quality"));
+                if (q > 0) qualityCounts.put(q, qualityCounts.getOrDefault(q, 0) + 1);
+            }
             JSONArray variants = new JSONArray();
+            List<SourcePlaybackSessions.VariantOption> options = new ArrayList<>(raw.length());
             for (int i = 0; i < raw.length(); i++) {
                 JSONObject row = object(raw.opt(i));
                 String label = text(row.opt("label"), 64);
                 if (label.isEmpty()) {
                     int quality = number(row.opt("quality"));
-                    label = (quality > 0 ? quality + "P · " : "") + "线路 " + (i + 1);
+                    if (quality > 0 && qualityCounts.getOrDefault(quality, 0) == 1) {
+                        label = quality + "P";
+                    } else {
+                        label = (quality > 0 ? quality + "P · " : "") + "线路 " + (i + 1);
+                    }
                 }
                 variants.put(new JSONObject().put("id", String.valueOf(i)).put("label", label));
+                options.add(new SourcePlaybackSessions.VariantOption(i, label));
             }
             JSONObject media = new JSONObject().put("url", url);
             for (String name : Arrays.asList("referer", "userAgent", "credentials", "format", "durationMs", "playlist", "hlsKey", "cencKey")) {
@@ -745,7 +780,7 @@ final class SourceService {
                 if (field != null) media.put(name, field);
             }
             episode.issuedVariants = variants.length();
-            return new Playback(title, media, variants);
+            return new Playback(title, media, variants, options, chosenIndex);
         }
         JSONArray categories(Object raw) throws Exception {
             JSONArray rows = array(raw instanceof JSONObject ? ((JSONObject) raw).opt("items") : raw), result = new JSONArray();

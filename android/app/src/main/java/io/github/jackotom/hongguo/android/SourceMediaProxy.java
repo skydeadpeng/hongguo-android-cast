@@ -14,6 +14,7 @@ import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -62,6 +63,51 @@ final class SourceMediaProxy {
         // check matches network-security-config domain entries by hostname.
         String encoded = session.hls ? encodePlaylist(session.url.toString()) : encode(session.url.toString());
         return "http://localhost:" + listener.getLocalPort() + "/s/" + sessionId + "/" + encoded;
+    }
+
+    /** Look up the active playback session backing a loopback URL returned by openBySessionId(). */
+    static SourcePlaybackSessions.Session sessionForUrl(String loopbackUrl) {
+        if (loopbackUrl == null || loopbackUrl.isEmpty()) return null;
+        try {
+            URI uri = new URI(loopbackUrl);
+            String path = uri.getRawPath();
+            if (path == null) return null;
+            String[] segments = path.split("/", 4);
+            if (segments.length < 4 || !"s".equals(segments[1])) return null;
+            return SESSIONS.get(segments[2]);
+        } catch (URISyntaxException ignored) {
+            return null;
+        }
+    }
+
+    /** Build a cache-busted loopback URL on the same active session that still terminates in ".m3u8"
+     *  so VideoView/MediaPlayer reloads a newly locked HLS master variant cleanly. */
+    static String urlWithVariantTag(String loopbackUrl, int tag) {
+        if (loopbackUrl == null || loopbackUrl.isEmpty()) return loopbackUrl;
+        try {
+            URI uri = new URI(loopbackUrl);
+            String path = uri.getRawPath();
+            if (path == null) return loopbackUrl;
+            String[] segments = path.split("/", 4);
+            if (segments.length < 4 || !"s".equals(segments[1])) return loopbackUrl;
+            String rest = stripVariantPrefix(segments[3]);
+            String host = uri.getHost() == null ? "localhost" : uri.getHost();
+            int port = uri.getPort();
+            String authority = port > 0 ? host + ":" + port : host;
+            return "http://" + authority + "/s/" + segments[2] + "/v" + Math.max(1, tag) + "/" + rest;
+        } catch (URISyntaxException ignored) {
+            return loopbackUrl;
+        }
+    }
+
+    private static String stripVariantPrefix(String encodedPart) {
+        if (encodedPart != null && encodedPart.startsWith("v")) {
+            int slash = encodedPart.indexOf('/');
+            if (slash > 1 && encodedPart.substring(1, slash).matches("[0-9]{1,8}")) {
+                return encodedPart.substring(slash + 1);
+            }
+        }
+        return encodedPart;
     }
 
     /** Stop the loopback listener when no playback session is left; openBySessionId restarts it. */
@@ -131,13 +177,16 @@ final class SourceMediaProxy {
             while ((header = reader.readLine()) != null && !header.isEmpty()) {
                 if (header.regionMatches(true, 0, "Range:", 0, 6)) range = header.substring(6).trim();
             }
-            String[] segments = parts[1].split("/", 4);
+            String requestPath = parts[1];
+            int qIdx = requestPath.indexOf('?');
+            if (qIdx >= 0) requestPath = requestPath.substring(0, qIdx);
+            String[] segments = requestPath.split("/", 4);
             if (segments.length < 4 || !"s".equals(segments[1])) { respondError(socket, 404, "path"); return; }
             String sessionId = segments[2];
             SourcePlaybackSessions.Session session = SESSIONS.get(sessionId);
             if (session == null) { respondError(socket, 404, "gone"); return; }
             if (!session.active()) { SESSIONS.remove(sessionId); respondError(socket, 410, "gone"); return; }
-            URI target = decodeTarget(segments[3]);
+            URI target = decodeTarget(stripVariantPrefix(segments[3]));
             boolean entry = session.hls && target.equals(session.url);
             boolean playlist = entry || (target.getPath() != null && target.getPath().toLowerCase(Locale.ROOT).endsWith(".m3u8"));
             String rangeHeader = range != null && RANGE.matcher(range).matches() && !playlist ? range : null;
@@ -245,7 +294,18 @@ final class SourceMediaProxy {
             if (playlist) {
                 byte[] bytes = readBounded(body.byteStream(), MAX_PLAYLIST);
                 SourcePlaybackSessions.checkPlaylist(bytes);
-                byte[] rewritten = rewritePlaylist(new String(bytes, StandardCharsets.UTF_8), current, sessionId);
+                String playlistText = new String(bytes, StandardCharsets.UTF_8);
+                if (session.hls) {
+                    List<HlsVariantSelector.Variant> variants = HlsVariantSelector.parseMasterVariants(playlistText, current, true);
+                    if (variants.size() > 1) {
+                        session.setHlsVariants(variants);
+                        int locked = session.lockedHlsVariant();
+                        if (locked >= 0 && locked < variants.size()) {
+                            playlistText = HlsVariantSelector.filterMasterPlaylistToVariant(playlistText, current, variants.get(locked).uri, true);
+                        }
+                    }
+                }
+                byte[] rewritten = rewritePlaylist(playlistText, current, sessionId);
                 writeResponse(socket, 200, "application/vnd.apple.mpegurl", rewritten, null);
                 return;
             }
