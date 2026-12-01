@@ -29,6 +29,18 @@ final class TvBoxStandardSite {
 
     private TvBoxStandardSite() {}
 
+    /** Fast single-request health probe for MacCMS JSON sites (verifies live non-empty catalog). */
+    static int probeMacCmsJson(JSONObject site, int timeoutMs) throws Exception {
+        String api = site.optString("api", "").trim();
+        if (api.isEmpty()) throw new IOException("地址为空");
+        Map<String, String> headers = extractSiteHeaders(site);
+        String url = appendParams(api, mapOf("ac", "detail", "pg", "1"));
+        JSONObject resp = parseJsonObject(TvBoxHttp.fetchText(url, headers, timeoutMs));
+        JSONArray list = resp.optJSONArray("list");
+        if (list != null && list.length() > 0) return list.length();
+        throw new IOException("无影片");
+    }
+
     static JSONObject home(JSONObject site) throws Exception {
         int type = site.optInt("type", 1);
         String api = site.optString("api", "").trim();
@@ -310,7 +322,20 @@ final class TvBoxStandardSite {
     static JSONArray filterCategoriesArray(JSONArray classes, JSONObject site) throws JSONException {
         if (classes == null) return new JSONArray();
         JSONArray allowed = site == null ? null : site.optJSONArray("categories");
-        if (allowed == null || allowed.length() == 0) return classes;
+        if (allowed == null || allowed.length() == 0) {
+            if (site != null && site.optBoolean("cleanCategories", false)) {
+                JSONArray cleaned = new JSONArray();
+                for (int i = 0; i < classes.length(); i++) {
+                    JSONObject c = classes.optJSONObject(i);
+                    if (c == null) continue;
+                    String n = c.optString("type_name", "").trim();
+                    if (n.isEmpty() || isAdultCategoryName(n)) continue;
+                    cleaned.put(c);
+                }
+                return cleaned.length() > 0 ? cleaned : classes;
+            }
+            return classes;
+        }
         List<String> order = new ArrayList<>();
         Set<String> allowSet = new HashSet<>();
         for (int i = 0; i < allowed.length(); i++) {
@@ -330,6 +355,15 @@ final class TvBoxStandardSite {
             if (c != null) out.put(c);
         }
         return out.length() > 0 ? out : classes;
+    }
+
+    private static boolean isAdultCategoryName(String name) {
+        if (name == null || name.isEmpty()) return false;
+        String lower = name.toLowerCase(Locale.ROOT);
+        return lower.contains("伦理") || lower.contains("论理") || lower.contains("福利")
+            || lower.contains("色情") || lower.contains("成人") || lower.contains("里番")
+            || lower.contains("写真") || lower.contains("午夜") || lower.contains("情色")
+            || lower.contains("av解说") || lower.contains("三级");
     }
 
     static JSONArray normalizeVodList(JSONArray raw) throws JSONException {

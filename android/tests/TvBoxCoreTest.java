@@ -235,7 +235,9 @@ public final class TvBoxCoreTest {
             JSONObject fav0 = favState.getJSONArray("favorites").getJSONObject(0);
             check("favorites wrap hotlink/http poster via /tvbox-img while preserving vodPicRaw",
                 fav0.getString("vodPic").contains("/tvbox-img?u=") && fav0.getString("vodPicRaw").contains("doubanio.com"));
-            check("getState includes curated popular presets", favState.getJSONArray("presets").length() >= 10);
+            JSONArray presetsArr = favState.getJSONArray("presets");
+            check("getState includes curated popular presets",
+                presetsArr.length() >= 6 && "builtin_maccms".equals(presetsArr.getJSONObject(0).getString("id")));
         } finally {
             deleteRec(tmpDir);
         }
@@ -247,8 +249,11 @@ public final class TvBoxCoreTest {
         try {
             TvBoxStore store = new TvBoxStore(tmpDir);
             JSONObject st = store.addPreset("builtin_maccms");
-            check("builtin_maccms preset imports 7 MacCMS sites",
-                st.getJSONArray("sites").length() == 7 && "ffzy".equals(st.getString("activeSiteKey")));
+            check("builtin_maccms preset imports 20 verified HTTPS MacCMS sites",
+                st.getJSONArray("sites").length() == 20 && "hnzy".equals(st.getString("activeSiteKey")));
+            check("curated presets exclude dead/bloated repos",
+                TvBoxPresets.find("wangxiaoer") == null && TvBoxPresets.find("tvyuan_full") == null
+                    && TvBoxPresets.find("fantaiying") != null && TvBoxPresets.find("xiaosa") != null);
 
             // Mixed jar + rule config should select non-Jar rule site when allowJar=false
             String mixed = "{\"sites\":[{\"key\":\"j1\",\"name\":\"Jar站\",\"type\":3,\"api\":\"csp_Quark\"},{\"key\":\"r1\",\"name\":\"规则站\",\"type\":3,\"api\":\"csp_XBPQ\",\"ext\":\"{}\"}]}";
@@ -669,6 +674,74 @@ public final class TvBoxCoreTest {
                 && "keep_me".equals(filledObj.getString("uc_cookie"))
                 && "ali_tok_1234567890abcdef".equals(filledObj.getString("aliToken"))
                 && "UID=1; CID=2; SEID=3".equals(filledObj.getString("cookie115")));
+
+        // 3. Direct .m3u8 line auto-promotion ahead of HTML share wrappers on MacCMS sites
+        JSONArray promoted = TvBoxEngine.parsePlayLines(
+            "feifan$$$ffm3u8",
+            "第1集$https://share.ffzy.test/play/123$$$第1集$https://cdn.ffzy.test/123/index.m3u8",
+            true);
+        check("parsePlayLines promotes direct .m3u8 line ahead of HTML wrapper for MacCMS",
+            promoted.length() == 2 && "ffm3u8".equals(promoted.getJSONObject(0).getString("flag")));
+
+        // 4. cleanCategories filters adult categories on built-in pack while preserving normal categories
+        JSONArray rawCls = new JSONArray()
+            .put(new JSONObject().put("type_id", "1").put("type_name", "电影"))
+            .put(new JSONObject().put("type_id", "2").put("type_name", "伦理片"))
+            .put(new JSONObject().put("type_id", "3").put("type_name", "福利视频"))
+            .put(new JSONObject().put("type_id", "4").put("type_name", "连续剧"));
+        JSONArray cleanCls = TvBoxStandardSite.filterCategoriesArray(rawCls, new JSONObject().put("cleanCategories", true));
+        check("cleanCategories filters adult categories cleanly",
+            cleanCls.length() == 2
+                && "电影".equals(cleanCls.getJSONObject(0).getString("type_name"))
+                && "连续剧".equals(cleanCls.getJSONObject(1).getString("type_name")));
+
+        // 5. Site health probe persistence, fastest-first sorting, and auto-switch away from dead active site
+        File healthTmp = Files.createTempDirectory("tvbox-health-test-").toFile();
+        try {
+            TvBoxStore hStore = new TvBoxStore(healthTmp);
+            String cfg = "{\"sites\":["
+                + "{\"key\":\"s_dead\",\"name\":\"失效站\",\"type\":1,\"api\":\"https://dead.test/api\"},"
+                + "{\"key\":\"s_slow\",\"name\":\"慢速站\",\"type\":1,\"api\":\"https://slow.test/api\"},"
+                + "{\"key\":\"s_fast\",\"name\":\"极速站\",\"type\":1,\"api\":\"https://fast.test/api\"},"
+                + "{\"key\":\"s_jar\",\"name\":\"Jar站\",\"type\":3,\"api\":\"csp_Quark\"}"
+                + "]}";
+            JSONObject stInit = hStore.addConfigText("测速仓", cfg, "text");
+            String cfgId = stInit.getString("activeConfigId");
+            check("initial activeSiteKey is s_dead before health probe", "s_dead".equals(stInit.getString("activeSiteKey")));
+            JSONObject hMap = new JSONObject()
+                .put("s_dead", new JSONObject().put("status", "dead").put("latencyMs", 6000).put("reason", "超时"))
+                .put("s_slow", new JSONObject().put("status", "ok").put("latencyMs", 1400).put("reason", ""))
+                .put("s_fast", new JSONObject().put("status", "ok").put("latencyMs", 180).put("reason", ""))
+                .put("s_jar", new JSONObject().put("status", "need_jar").put("latencyMs", -1).put("reason", "需开Jar"));
+            JSONObject stProbed = hStore.saveSiteHealth(cfgId, hMap, true);
+            JSONArray sortedSites = stProbed.getJSONArray("sites");
+            JSONObject summary = stProbed.getJSONObject("siteHealthSummary");
+            check("saveSiteHealth sorts fastest ok first and dead last",
+                "s_fast".equals(sortedSites.getJSONObject(0).getString("key"))
+                    && "s_slow".equals(sortedSites.getJSONObject(1).getString("key"))
+                    && "s_jar".equals(sortedSites.getJSONObject(2).getString("key"))
+                    && "s_dead".equals(sortedSites.getJSONObject(3).getString("key")));
+            check("saveSiteHealth auto-switches dead activeSiteKey to fastest ok site",
+                "s_fast".equals(stProbed.getString("activeSiteKey"))
+                    && summary.getBoolean("probed") && summary.getInt("ok") == 2 && summary.getInt("dead") == 1);
+            check("looksUtilityOrBannerSite detects 饭太硬 点我切源 banner site",
+                TvBoxStore.looksUtilityOrBannerSite("点我切源", "片单┃ <修复夸父扫码>", "csp_Douban")
+                    && !TvBoxStore.looksUtilityOrBannerSite("玩偶", "👽玩偶哥哥┃4K弹幕", "csp_WoGG"));
+            check("proxy URL playlist & DASH extension detection handles query-encoded m3u8 and mpd",
+                TvBoxProxyServer.looksLikePlaylist("http://127.0.0.1:9978/proxy?do=m3u8&url=https%3A%2F%2Fa.test%2Findex.m3u8&seg=1")
+                    && ".mpd".equals(TvBoxProxyServer.guessExtension("http://127.0.0.1:9978/proxy?do=bili&aid=1&cid=2&qn=32&type=mpd")));
+            String rawMpd = "<MPD><Period>"
+                + "<AdaptationSet><Representation id=\"1\" codecs=\"avc1.64001F\"><BaseURL>https://upos.bilivideo.com/v.m4s?a=1&amp;b=2</BaseURL></Representation></AdaptationSet>"
+                + "<AdaptationSet><Representation id=\"2\" codecs=\"hvc1.1.6.L120.90\"><BaseURL>https://upos.bilivideo.com/h.m4s</BaseURL></Representation></AdaptationSet>"
+                + "</Period></MPD>";
+            String rewrittenMpd = TvBoxProxyServer.rewriteDashManifest(rawMpd, java.net.URI.create("http://127.0.0.1:9978/proxy?do=bili"), 9978, "abc12345");
+            check("rewriteDashManifest proxies BaseURL through loopback /media/<sid>/ and drops redundant hvc1 alongside avc1",
+                rewrittenMpd.contains("<BaseURL>http://127.0.0.1:9978/media/abc12345/")
+                    && !rewrittenMpd.contains("https://upos.bilivideo.com/")
+                    && !rewrittenMpd.contains("hvc1.1.6"));
+        } finally {
+            deleteRec(healthTmp);
+        }
     }
 
     private static byte[] pad16(byte[] src) {

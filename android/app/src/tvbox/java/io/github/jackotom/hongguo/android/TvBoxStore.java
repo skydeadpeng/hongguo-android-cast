@@ -29,6 +29,7 @@ final class TvBoxStore {
     private final File rootDir;
     private final File indexFile;
     private final File panFile;
+    private final File healthFile;
     private final File panDir;
     private final File jarDir;
     private final File jsCacheDir;
@@ -49,6 +50,7 @@ final class TvBoxStore {
         this.rootDir = rootDir;
         this.indexFile = new File(rootDir, "index.json");
         this.panFile = new File(rootDir, "pan.json");
+        this.healthFile = new File(rootDir, "site_health.json");
         this.panDir = new File(rootDir, "pan");
         this.jarDir = new File(rootDir, "jars");
         this.jsCacheDir = new File(rootDir, "js");
@@ -125,12 +127,25 @@ final class TvBoxStore {
                 writeIndexLocked(idx);
             }
 
-            JSONArray siteSummaries = new JSONArray();
+            JSONObject healthRoot = activeId.isEmpty() ? null : readConfigHealthLocked(activeId);
+            JSONObject healthSites = healthRoot == null ? null : healthRoot.optJSONObject("sites");
+            List<JSONObject> summaryList = new ArrayList<>();
+            int okCount = 0;
+            int deadCount = 0;
+            int needJarCount = 0;
             for (int i = 0; i < sites.length(); i++) {
                 JSONObject s = sites.optJSONObject(i);
                 if (s == null) continue;
-                siteSummaries.put(new JSONObject()
-                    .put("key", s.optString("key"))
+                String sKey = s.optString("key");
+                JSONObject h = healthSites == null ? null : healthSites.optJSONObject(sKey);
+                String hStatus = h == null ? "" : h.optString("status", "");
+                int latencyMs = h == null ? -1 : h.optInt("latencyMs", -1);
+                String hReason = h == null ? "" : h.optString("reason", "");
+                if ("ok".equals(hStatus)) okCount++;
+                else if ("dead".equals(hStatus)) deadCount++;
+                else if ("need_jar".equals(hStatus)) needJarCount++;
+                summaryList.add(new JSONObject()
+                    .put("key", sKey)
                     .put("name", s.optString("name"))
                     .put("type", s.optInt("type", 3))
                     .put("api", s.optString("api"))
@@ -138,8 +153,34 @@ final class TvBoxStore {
                     .put("searchable", s.optInt("searchable", 1))
                     .put("quickSearch", s.optInt("quickSearch", 1))
                     .put("filterable", s.optInt("filterable", 1))
-                    .put("changeable", s.optInt("changeable", 1)));
+                    .put("changeable", s.optInt("changeable", 1))
+                    .put("healthStatus", hStatus)
+                    .put("latencyMs", latencyMs)
+                    .put("healthReason", hReason));
             }
+            if (healthSites != null && healthSites.length() > 0) {
+                summaryList.sort((a, b) -> {
+                    int ra = healthSortRank(a.optString("healthStatus", ""));
+                    int rb = healthSortRank(b.optString("healthStatus", ""));
+                    if (ra != rb) return Integer.compare(ra, rb);
+                    if (ra == 0) {
+                        int la = a.optInt("latencyMs", Integer.MAX_VALUE);
+                        int lb = b.optInt("latencyMs", Integer.MAX_VALUE);
+                        return Integer.compare(la < 0 ? Integer.MAX_VALUE : la, lb < 0 ? Integer.MAX_VALUE : lb);
+                    }
+                    return 0;
+                });
+            }
+            JSONArray siteSummaries = new JSONArray();
+            for (JSONObject item : summaryList) siteSummaries.put(item);
+
+            JSONObject healthSummary = new JSONObject()
+                .put("probed", healthSites != null && healthSites.length() > 0)
+                .put("ok", okCount)
+                .put("dead", deadCount)
+                .put("needJar", needJarCount)
+                .put("total", summaryList.size())
+                .put("updatedAt", healthRoot == null ? 0L : healthRoot.optLong("updatedAt", 0L));
 
             JSONArray lives = activePayload.optJSONArray("lives");
             if (lives == null) lives = new JSONArray();
@@ -156,6 +197,7 @@ final class TvBoxStore {
                 .put("repos", activeMeta == null || activeMeta.optJSONArray("repos") == null ? new JSONArray() : activeMeta.optJSONArray("repos"))
                 .put("activeSiteKey", activeSiteKey)
                 .put("sites", siteSummaries)
+                .put("siteHealthSummary", healthSummary)
                 .put("lives", lives)
                 .put("parses", parses)
                 .put("activeParseName", idx.optString("activeParseName", ""))
@@ -249,7 +291,7 @@ final class TvBoxStore {
             }
             if (!"other".equals(kind)) {
                 if (firstPlayable.isEmpty()) firstPlayable = s.optString("key", "");
-                if (!looksUtilityOrBannerSite(name, api)) {
+                if (!looksUtilityOrBannerSite(s.optString("key", ""), name, api)) {
                     return s.optString("key", "");
                 }
             } else if (firstJarOrOther.isEmpty()) {
@@ -262,16 +304,25 @@ final class TvBoxStore {
         return first == null ? "" : first.optString("key", "");
     }
 
-    private static boolean looksUtilityOrBannerSite(String name, String api) {
+    static boolean looksUtilityOrBannerSite(String name, String api) {
+        return looksUtilityOrBannerSite("", name, api);
+    }
+
+    static boolean looksUtilityOrBannerSite(String key, String name, String api) {
         String a = api == null ? "" : api.toLowerCase(java.util.Locale.ROOT);
         if (a.contains("config") || a.contains("mypan") || a.contains("mydrive") || a.contains("local")
                 || a.contains("push") || a.contains("notice")) {
             return true;
         }
+        String k = key == null ? "" : key;
+        if (k.contains("切源") || k.contains("公告") || k.contains("说明") || k.contains("配置")) {
+            return true;
+        }
         String n = name == null ? "" : name;
         return n.contains("更新日期") || n.contains("免费分享") || n.contains("配置") || n.contains("设置中心")
             || n.contains("我的网盘") || n.contains("我的云盘") || n.contains("文件浏览") || n.contains("使用说明")
-            || n.contains("公告");
+            || n.contains("公告") || n.contains("点我切源") || n.contains("切源") || n.contains("修复")
+            || n.contains("扫码");
     }
 
     JSONObject getActiveConfigPayload() {
@@ -499,6 +550,7 @@ final class TvBoxStore {
             JSONObject meta = findConfigMetaLocked(idx, targetConfigId);
             if (meta == null) throw new IOException("配置源已被删除");
             writeConfigPayloadLocked(targetConfigId, payload);
+            clearConfigHealthLocked(targetConfigId);
             meta.put("activeRepoUrl", repoUrl);
             meta.put("activeRepoName", targetRepoName);
             if (expandedRepos != null) meta.put("repos", expandedRepos);
@@ -568,6 +620,7 @@ final class TvBoxStore {
             idx.put("configs", next);
             File f = configPayloadFile(configId);
             if (f.exists()) f.delete();
+            clearConfigHealthLocked(configId);
             if (configId.equals(idx.optString("activeConfigId"))) {
                 String nextId = next.length() > 0 ? next.getJSONObject(0).optString("id", "") : "";
                 idx.put("activeConfigId", nextId);
@@ -858,6 +911,93 @@ final class TvBoxStore {
             f.delete();
         }
         return total;
+    }
+
+    String getActiveConfigId() {
+        synchronized (lock) {
+            return readIndexLocked().optString("activeConfigId", "");
+        }
+    }
+
+    JSONObject getSiteHealthMap(String configId) {
+        if (configId == null || configId.isEmpty()) return new JSONObject();
+        synchronized (lock) {
+            JSONObject entry = readConfigHealthLocked(configId);
+            JSONObject sites = entry == null ? null : entry.optJSONObject("sites");
+            return sites == null ? new JSONObject() : sites;
+        }
+    }
+
+    JSONObject saveSiteHealth(String configId, JSONObject siteResults, boolean autoSwitchFastest) throws JSONException {
+        if (configId == null || configId.isEmpty() || siteResults == null) return getState();
+        synchronized (lock) {
+            JSONObject all = readJsonFile(healthFile);
+            if (all == null) all = new JSONObject();
+            JSONObject entry = new JSONObject()
+                .put("updatedAt", System.currentTimeMillis())
+                .put("sites", siteResults);
+            all.put(configId, entry);
+            writeJsonFile(healthFile, all);
+
+            if (autoSwitchFastest) {
+                JSONObject idx = readIndexLocked();
+                if (configId.equals(idx.optString("activeConfigId", ""))) {
+                    String curKey = idx.optString("activeSiteKey", "");
+                    JSONObject curHealth = siteResults.optJSONObject(curKey);
+                    boolean curHealthy = curHealth != null && "ok".equals(curHealth.optString("status"));
+                    if (!curHealthy) {
+                        String bestKey = "";
+                        int bestMs = Integer.MAX_VALUE;
+                        Iterator<String> keys = siteResults.keys();
+                        while (keys.hasNext()) {
+                            String k = keys.next();
+                            JSONObject h = siteResults.optJSONObject(k);
+                            if (h != null && "ok".equals(h.optString("status"))) {
+                                int ms = h.optInt("latencyMs", Integer.MAX_VALUE);
+                                if (ms < bestMs) {
+                                    bestMs = ms;
+                                    bestKey = k;
+                                }
+                            }
+                        }
+                        if (!bestKey.isEmpty()) {
+                            idx.put("activeSiteKey", bestKey);
+                            writeIndexLocked(idx);
+                        }
+                    }
+                }
+            }
+        }
+        return getState();
+    }
+
+    private void clearConfigHealthLocked(String configId) {
+        if (configId == null || configId.isEmpty()) return;
+        JSONObject all = readJsonFile(healthFile);
+        if (all != null && all.has(configId)) {
+            all.remove(configId);
+            writeJsonFile(healthFile, all);
+        }
+    }
+
+    private JSONObject readConfigHealthLocked(String configId) {
+        JSONObject all = readJsonFile(healthFile);
+        if (all == null) return null;
+        JSONObject entry = all.optJSONObject(configId);
+        if (entry == null) return null;
+        long updatedAt = entry.optLong("updatedAt", 0L);
+        if (updatedAt > 0 && System.currentTimeMillis() - updatedAt > 24L * 3600L * 1000L) {
+            return null; // expire stale 24h probe cache
+        }
+        return entry;
+    }
+
+    private static int healthSortRank(String status) {
+        if ("ok".equals(status)) return 0;
+        if (status == null || status.isEmpty()) return 1;
+        if ("search_only".equals(status)) return 2;
+        if ("need_jar".equals(status) || "utility".equals(status)) return 3;
+        return 4; // dead
     }
 
     // ---- Low-level file I/O ----

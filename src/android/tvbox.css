@@ -737,6 +737,27 @@
   font-size: 17px;
 }
 
+.tvbox-site-item.dead {
+  opacity: 0.55;
+}
+
+.tvbox-badge.ok {
+  background: rgba(52, 199, 89, 0.16);
+  color: #2f9e44;
+  border: 1px solid rgba(52, 199, 89, 0.35);
+}
+
+.tvbox-badge.dead {
+  background: rgba(224, 72, 72, 0.14);
+  color: var(--error);
+}
+
+@media (prefers-color-scheme: dark) {
+  .tvbox-badge.ok {
+    color: #74e38d;
+  }
+}
+
 .tv-layout .tvbox-card:focus,
 .tv-layout .tvbox-chip:focus,
 .tv-layout .tvbox-ep-btn:focus,

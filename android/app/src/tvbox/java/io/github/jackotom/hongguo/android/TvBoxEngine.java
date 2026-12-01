@@ -26,6 +26,10 @@ import org.json.JSONObject;
 final class TvBoxEngine {
     private static final int AGG_CONCURRENCY = 4;
     private static final long AGG_SITE_TIMEOUT_MS = 12_000L;
+    private static final int PROBE_CONCURRENCY = 6;
+    private static final long PROBE_SITE_TIMEOUT_MS = 6_500L;
+    private static final long PROBE_JAR_TIMEOUT_MS = 9_000L;
+    private static final int PROBE_MAX_SITES = 60;
     private static volatile TvBoxEngine instance;
 
     private final Context appContext;
@@ -34,6 +38,11 @@ final class TvBoxEngine {
     private final TvBoxJsEngine jsEngine;
     private final ExecutorService searchPool = Executors.newFixedThreadPool(AGG_CONCURRENCY, r -> {
         Thread t = new Thread(r, "tvbox-search");
+        t.setDaemon(true);
+        return t;
+    });
+    private final ExecutorService probePool = Executors.newFixedThreadPool(PROBE_CONCURRENCY, r -> {
+        Thread t = new Thread(r, "tvbox-probe");
         t.setDaemon(true);
         return t;
     });
@@ -135,7 +144,8 @@ final class TvBoxEngine {
         } else {
             throw new IOException("当前站源暂不支持详情读取");
         }
-        return normalizeDetailResponse(raw, siteKey, site.optString("name", siteKey), vodId);
+        return normalizeDetailResponse(raw, siteKey, site.optString("name", siteKey), vodId,
+            "maccms_json".equals(kind) || "maccms_xml".equals(kind));
     }
 
     JSONObject search(String siteKey, String keyword, String page) throws Exception {
@@ -161,12 +171,35 @@ final class TvBoxEngine {
                 if (s != null) targets.add(s);
             }
         } else {
-            for (int i = 0; i < allSites.length() && targets.size() < 16; i++) {
+            JSONObject healthMap = store.getSiteHealthMap(store.getActiveConfigId());
+            List<JSONObject> verifiedOk = new ArrayList<>();
+            List<JSONObject> untested = new ArrayList<>();
+            for (int i = 0; i < allSites.length(); i++) {
                 JSONObject s = allSites.optJSONObject(i);
                 if (s == null || s.optInt("searchable", 1) == 0) continue;
                 String kind = s.optString("engineKind", "other");
                 if ("builtin".equals(kind) || "other".equals(kind)) continue;
                 if ("jar".equals(kind) && !allowJar) continue;
+                if (TvBoxStore.looksUtilityOrBannerSite(s.optString("name", ""), s.optString("api", ""))) continue;
+                JSONObject h = healthMap.optJSONObject(s.optString("key", ""));
+                String st = h == null ? "" : h.optString("status", "");
+                if ("dead".equals(st) || "utility".equals(st)) continue;
+                if ("ok".equals(st)) verifiedOk.add(s);
+                else untested.add(s);
+            }
+            verifiedOk.sort((a, b) -> {
+                JSONObject ha = healthMap.optJSONObject(a.optString("key", ""));
+                JSONObject hb = healthMap.optJSONObject(b.optString("key", ""));
+                int la = ha == null ? Integer.MAX_VALUE : ha.optInt("latencyMs", Integer.MAX_VALUE);
+                int lb = hb == null ? Integer.MAX_VALUE : hb.optInt("latencyMs", Integer.MAX_VALUE);
+                return Integer.compare(la, lb);
+            });
+            for (JSONObject s : verifiedOk) {
+                if (targets.size() >= 16) break;
+                targets.add(s);
+            }
+            for (JSONObject s : untested) {
+                if (targets.size() >= 16) break;
                 targets.add(s);
             }
         }
@@ -278,6 +311,181 @@ final class TvBoxEngine {
         return TvBoxParserResolver.resolve(appContext, payload, site, flag, rawPlay, preferredParseName);
     }
 
+    /** Concurrently probe active config's sites, record real latency/health, sort fastest first,
+     *  and automatically switch away from a dead active site. */
+    JSONObject probeActiveSites() throws Exception {
+        String configId = store.getActiveConfigId();
+        JSONObject payload = store.getActiveConfigPayload();
+        JSONArray allSites = payload.optJSONArray("sites");
+        if (configId.isEmpty() || allSites == null || allSites.length() == 0) {
+            throw new IOException("当前配置暂无可测速的站源");
+        }
+        boolean allowJar = store.isAllowJar();
+        JSONObject results = new JSONObject();
+        List<JSONObject> toProbe = new ArrayList<>();
+        int needJarCount = 0;
+
+        for (int i = 0; i < allSites.length(); i++) {
+            JSONObject s = allSites.optJSONObject(i);
+            if (s == null) continue;
+            String key = s.optString("key", "").trim();
+            if (key.isEmpty()) continue;
+            String kind = s.optString("engineKind", "other");
+            String name = s.optString("name", "");
+            String api = s.optString("api", "");
+            if ("builtin".equals(kind) || TvBoxStore.looksUtilityOrBannerSite(key, name, api)) {
+                results.put(key, new JSONObject().put("status", "utility").put("latencyMs", -1).put("reason", "辅助"));
+                continue;
+            }
+            if ("jar".equals(kind) && !allowJar) {
+                needJarCount++;
+                results.put(key, new JSONObject().put("status", "need_jar").put("latencyMs", -1).put("reason", "需开Jar"));
+                continue;
+            }
+            if ("other".equals(kind)) {
+                results.put(key, new JSONObject().put("status", "dead").put("latencyMs", -1).put("reason", "不支持"));
+                continue;
+            }
+            if (toProbe.size() < PROBE_MAX_SITES) {
+                toProbe.add(s);
+            }
+        }
+
+        List<Future<JSONObject>> futures = new ArrayList<>();
+        for (JSONObject site : toProbe) {
+            futures.add(probePool.submit(() -> probeSingleSite(payload, site)));
+        }
+
+        int okCount = 0;
+        int deadCount = 0;
+        for (int i = 0; i < futures.size(); i++) {
+            JSONObject site = toProbe.get(i);
+            String key = site.optString("key", "");
+            long budget = "jar".equals(site.optString("engineKind")) ? PROBE_JAR_TIMEOUT_MS : PROBE_SITE_TIMEOUT_MS;
+            JSONObject row;
+            try {
+                row = futures.get(i).get(budget, TimeUnit.MILLISECONDS);
+            } catch (Exception timeout) {
+                futures.get(i).cancel(true);
+                row = new JSONObject().put("status", "dead").put("latencyMs", (int) budget).put("reason", "超时");
+            }
+            results.put(key, row);
+            String st = row.optString("status");
+            if ("ok".equals(st)) okCount++;
+            else if ("dead".equals(st)) deadCount++;
+        }
+
+        JSONObject nextState = store.saveSiteHealth(configId, results, true);
+        return new JSONObject()
+            .put("state", nextState)
+            .put("okCount", okCount)
+            .put("deadCount", deadCount)
+            .put("needJarCount", needJarCount)
+            .put("probedCount", toProbe.size());
+    }
+
+    private JSONObject probeSingleSite(JSONObject payload, JSONObject site) throws JSONException {
+        long start = System.currentTimeMillis();
+        String kind = site.optString("engineKind", "other");
+        try {
+            int vodCount = 0;
+            int classCount = 0;
+            if ("maccms_json".equals(kind)) {
+                vodCount = TvBoxStandardSite.probeMacCmsJson(site, (int) PROBE_SITE_TIMEOUT_MS - 500);
+            } else if ("maccms_xml".equals(kind) || "remote_api".equals(kind)) {
+                JSONObject raw = TvBoxStandardSite.home(site);
+                vodCount = countVodItems(raw);
+                classCount = countClasses(raw);
+                if (vodCount == 0 && classCount > 0) {
+                    String tid = firstClassId(raw);
+                    if (!tid.isEmpty()) vodCount = countVodItems(TvBoxStandardSite.category(site, tid, "1", null));
+                }
+            } else if ("rule".equals(kind)) {
+                JSONObject raw = TvBoxRuleEngine.home(site);
+                vodCount = countVodItems(raw);
+                classCount = countClasses(raw);
+                if (vodCount == 0 && classCount > 0) {
+                    String tid = firstClassId(raw);
+                    if (!tid.isEmpty()) vodCount = countVodItems(TvBoxRuleEngine.category(site, tid, "1", new HashMap<>()));
+                }
+            } else if ("js".equals(kind)) {
+                JSONObject raw = jsEngine.home(site);
+                vodCount = countVodItems(raw);
+                classCount = countClasses(raw);
+                if (vodCount == 0 && classCount > 0) {
+                    String tid = firstClassId(raw);
+                    if (!tid.isEmpty()) vodCount = countVodItems(jsEngine.category(site, tid, "1", new HashMap<>()));
+                }
+            } else if ("jar".equals(kind)) {
+                Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
+                JSONObject raw = parseSpiderJson(spider.homeContent(true));
+                vodCount = countVodItems(raw);
+                classCount = countClasses(raw);
+                if (vodCount == 0) {
+                    try {
+                        vodCount = countVodItems(parseSpiderJson(spider.homeVideoContent()));
+                    } catch (Throwable ignored) {}
+                }
+                if (vodCount == 0 && classCount > 0) {
+                    String tid = firstClassId(raw);
+                    if (!tid.isEmpty()) {
+                        try {
+                            vodCount = countVodItems(parseSpiderJson(spider.categoryContent(tid, "1", false, new HashMap<>())));
+                        } catch (Throwable ignored) {}
+                    }
+                }
+            }
+            int ms = (int) Math.max(1L, System.currentTimeMillis() - start);
+            if (vodCount > 0) {
+                return new JSONObject().put("status", "ok").put("latencyMs", ms).put("items", vodCount).put("reason", "");
+            }
+            if (isSearchOnlySite(site, classCount)) {
+                return new JSONObject().put("status", "search_only").put("latencyMs", -1).put("items", 0).put("reason", "仅搜索");
+            }
+            return new JSONObject().put("status", "dead").put("latencyMs", ms).put("reason", "无影片");
+        } catch (Throwable err) {
+            int ms = (int) Math.max(1L, System.currentTimeMillis() - start);
+            return new JSONObject().put("status", "dead").put("latencyMs", ms).put("reason", shortProbeError(err));
+        }
+    }
+
+    private static int countVodItems(JSONObject raw) {
+        if (raw == null) return 0;
+        JSONArray list = raw.optJSONArray("list");
+        return list == null ? 0 : list.length();
+    }
+
+    private static int countClasses(JSONObject raw) {
+        if (raw == null) return 0;
+        JSONArray cls = raw.optJSONArray("class");
+        return cls == null ? 0 : cls.length();
+    }
+
+    private static String firstClassId(JSONObject raw) {
+        if (raw == null) return "";
+        JSONArray cls = raw.optJSONArray("class");
+        if (cls == null || cls.length() == 0) return "";
+        JSONObject first = cls.optJSONObject(0);
+        return first == null ? "" : first.optString("type_id", "").trim();
+    }
+
+    private static boolean isSearchOnlySite(JSONObject site, int classCount) {
+        if (site == null || classCount <= 0 || site.optInt("searchable", 0) != 1) return false;
+        String name = site.optString("name", "") + " " + site.optString("key", "");
+        return classCount <= 2 || name.contains("搜") || name.contains("盘") || name.contains("磁力");
+    }
+
+    private static String shortProbeError(Throwable err) {
+        String msg = err == null || err.getMessage() == null ? "" : err.getMessage().toLowerCase(Locale.ROOT);
+        if (msg.contains("timeout") || msg.contains("timed out") || msg.contains("超时")) return "超时";
+        if (msg.contains("403")) return "403";
+        if (msg.contains("404")) return "404";
+        if (msg.contains("502") || msg.contains("503") || msg.contains("500")) return "服务异常";
+        if (msg.contains("resolve") || msg.contains("unknownhost") || msg.contains("解析")) return "域名失效";
+        if (msg.contains("json") || msg.contains("html")) return "接口失效";
+        return "不可用";
+    }
+
     /** Invoke CatVod Spider.action(action) for cloud-drive QR login, cookie prompts, and config cards. */
     JSONObject siteAction(String siteKey, String actionStr) throws Exception {
         JSONObject payload = store.getActiveConfigPayload();
@@ -345,7 +553,7 @@ final class TvBoxEngine {
         return out;
     }
 
-    private JSONObject normalizeDetailResponse(JSONObject raw, String siteKey, String siteName, String fallbackVodId) throws Exception {
+    private JSONObject normalizeDetailResponse(JSONObject raw, String siteKey, String siteName, String fallbackVodId, boolean preferDirectMedia) throws Exception {
         JSONArray list = raw.optJSONArray("list");
         JSONObject row = (list != null && list.length() > 0) ? list.optJSONObject(0) : null;
         if (row == null) throw new IOException("未获取到影片详情");
@@ -365,11 +573,15 @@ final class TvBoxEngine {
         vod.put("vod_actor", TvBoxStandardSite.stripHtml(row.optString("vod_actor", "")));
         vod.put("vod_director", TvBoxStandardSite.stripHtml(row.optString("vod_director", "")));
         vod.put("vod_content", TvBoxStandardSite.stripHtml(row.optString("vod_content", row.optString("vod_blurb", ""))));
-        vod.put("lines", parsePlayLines(row.optString("vod_play_from", ""), row.optString("vod_play_url", "")));
+        vod.put("lines", parsePlayLines(row.optString("vod_play_from", ""), row.optString("vod_play_url", ""), preferDirectMedia));
         return vod;
     }
 
     static JSONArray parsePlayLines(String playFrom, String playUrl) throws JSONException {
+        return parsePlayLines(playFrom, playUrl, false);
+    }
+
+    static JSONArray parsePlayLines(String playFrom, String playUrl, boolean preferDirectMedia) throws JSONException {
         JSONArray lines = new JSONArray();
         if (playUrl == null || playUrl.trim().isEmpty()) return lines;
         String[] fromParts = (playFrom == null ? "" : playFrom).split("\\$\\$\\$", -1);
@@ -401,6 +613,30 @@ final class TvBoxEngine {
             }
             if (episodes.length() > 0) {
                 lines.put(new JSONObject().put("flag", flag).put("episodes", episodes));
+            }
+        }
+        // For MacCMS sites, stably promote direct-playable media lines (.m3u8/.mp4/etc.) ahead of HTML share wrappers
+        // (e.g. "feifan$$$ffm3u8", "liangzi$$$lzm3u8", "hnyun$$$hnm3u8") without disturbing Jar/4K pan line order.
+        if (preferDirectMedia && lines.length() > 1) {
+            List<JSONObject> direct = new ArrayList<>();
+            List<JSONObject> other = new ArrayList<>();
+            for (int i = 0; i < lines.length(); i++) {
+                JSONObject ln = lines.optJSONObject(i);
+                if (ln == null) continue;
+                JSONArray eps = ln.optJSONArray("episodes");
+                String firstUrl = (eps != null && eps.length() > 0) ? eps.optJSONObject(0).optString("url", "") : "";
+                String fl = ln.optString("flag", "").toLowerCase(Locale.ROOT);
+                if (TvBoxStandardSite.looksDirectMedia(firstUrl) || fl.contains("m3u8")) {
+                    direct.add(ln);
+                } else {
+                    other.add(ln);
+                }
+            }
+            if (!direct.isEmpty() && !other.isEmpty()) {
+                JSONArray sorted = new JSONArray();
+                for (JSONObject ln : direct) sorted.put(ln);
+                for (JSONObject ln : other) sorted.put(ln);
+                return sorted;
             }
         }
         return lines;

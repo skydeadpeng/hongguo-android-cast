@@ -4,8 +4,9 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Curated, live-verified popular TVBox single-repo, multi-repo, and built-in no-Jar presets.
- *  Users can import any preset in one tap without hunting for working URLs. */
+/** Curated, live-verified TVBox presets.
+ *  Focuses on quality over quantity: a 20-site verified built-in direct MacCMS pack (no Jar, direct .m3u8
+ *  prioritized) plus actively maintained community repos; bloated/dead packs have been removed. */
 final class TvBoxPresets {
     static final class Preset {
         final String id;
@@ -33,66 +34,26 @@ final class TvBoxPresets {
     static final Preset[] ALL = new Preset[]{
         new Preset(
             "builtin_maccms",
-            "精选采集仓",
+            "精选直连仓",
             "",
-            "免Jar · 推荐",
-            "内置 7 个稳定苹果CMS 站，开箱直连",
+            "免Jar · 20站优选",
+            "内置 20 个实测高可用 HTTPS 直连站，直出 m3u8 秒播",
             false, false, true
-        ),
-        new Preset(
-            "tvyuan_full",
-            "25175 全量源",
-            "https://raw.githubusercontent.com/25175/tvyuan/master/tvbox_full.json",
-            "免Jar可用",
-            "每小时测速聚合，含 500+ 免 Jar 站",
-            false, false, false
-        ),
-        new Preset(
-            "xyq",
-            "香雅情",
-            "https://raw.githubusercontent.com/xyq254245/xyqonlinerule/main/XYQTVBox.json",
-            "免Jar可用",
-            "规则 + QuickJS 仓，含直播源",
-            false, false, false
-        ),
-        new Preset(
-            "gao_js",
-            "高天流云 JS",
-            "https://raw.githubusercontent.com/gaotianliuyun/gao/master/js.json",
-            "免Jar · JS",
-            "drpy / QuickJS 站点集合",
-            false, false, false
-        ),
-        new Preset(
-            "tvboxorg_multi",
-            "TVboxorg 多仓",
-            "https://raw.githubusercontent.com/TVboxorg/TVbox/main/dist/tvbox.json",
-            "多仓 · 21线",
-            "聚合 21 条主流子仓，随时切换",
-            true, false, false
-        ),
-        new Preset(
-            "tvyuan_multi",
-            "25175 多仓",
-            "https://raw.githubusercontent.com/25175/tvyuan/master/tvbox_multi.json",
-            "多仓 · 87线",
-            "自动维护的 87 条主流子仓",
-            true, false, false
-        ),
-        new Preset(
-            "noimank_multi",
-            "noimank 多仓",
-            "https://raw.githubusercontent.com/noimank/tvbox/main/tvboxmuti.json",
-            "多仓 · 15线",
-            "饭太硬 / 香雅情等 15 条精选线",
-            true, false, false
         ),
         new Preset(
             "fantaiying",
             "饭太硬",
             "http://www.饭太硬.net/tv",
             "网盘4K · 需Jar",
-            "经典主仓，50 站 + 网盘 4K 源",
+            "口碑经典主仓，直连与夸克/阿里网盘 4K（建议导入后一键测速筛选）",
+            false, true, false
+        ),
+        new Preset(
+            "xiaosa",
+            "潇洒",
+            "https://qist.wyfc.qzz.io/xiaosa/api.json",
+            "网盘4K · HTTPS",
+            "HTTPS 稳定综合大仓，导入后可一键测速隐藏失效站",
             false, true, false
         ),
         new Preset(
@@ -100,32 +61,32 @@ final class TvBoxPresets {
             "摸鱼儿",
             "http://我不是.摸鱼儿.top",
             "网盘4K · 需Jar",
-            "100+ 站点，直连与网盘 4K",
-            false, true, false
-        ),
-        new Preset(
-            "wangxiaoer",
-            "王小二",
-            "http://tvbox.王二小放牛娃.top",
-            "网盘4K · 需Jar",
-            "95 站网盘 4K 线路",
-            false, true, false
-        ),
-        new Preset(
-            "xiaosa",
-            "潇洒",
-            "https://qist.wyfc.qzz.io/xiaosa/api.json",
-            "网盘4K · 需Jar",
-            "HTTPS 稳定综合大仓，110+ 站",
+            "热门综合主仓，支持网盘 4K 与弹幕",
             false, true, false
         ),
         new Preset(
             "nanfeng",
             "南风 XC",
             "https://raw.githubusercontent.com/yoursmile66/TVBox/main/XC.json",
-            "网盘4K · 需Jar",
-            "经典综合仓，96 站 + 直播源",
+            "综合仓 · 含直播",
+            "长期维护综合仓，含点播与直播源",
             false, true, false
+        ),
+        new Preset(
+            "tvboxorg_multi",
+            "TVboxorg 多仓",
+            "https://raw.githubusercontent.com/TVboxorg/TVbox/main/dist/tvbox.json",
+            "多仓 · 21线",
+            "聚合 21 条主流子仓，随时切换备用",
+            true, false, false
+        ),
+        new Preset(
+            "noimank_multi",
+            "noimank 多仓",
+            "https://raw.githubusercontent.com/noimank/tvbox/main/tvboxmuti.json",
+            "多仓 · 15线",
+            "精简 15 条口碑子仓，含饭太硬等主线",
+            true, false, false
         ),
     };
 
@@ -155,17 +116,32 @@ final class TvBoxPresets {
         return arr;
     }
 
-    /** Instant offline-generated built-in MacCMS JSON config using live-verified providers. */
+    /** Instant offline-generated built-in MacCMS JSON config with 20 live-verified HTTPS stations.
+     *  Top 7 stations pass end-to-end M3U8 even across international/proxy exits; all 20 serve full
+     *  HTTPS JSON catalogs with direct .m3u8 lines auto-promoted first by TvBoxEngine.parsePlayLines(). */
     static String builtinMacCmsJson() {
         return "{\n"
             + "  \"sites\": [\n"
-            + "    {\"key\":\"ffzy\",\"name\":\"非凡资源\",\"type\":1,\"api\":\"https://cj.ffzyapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1},\n"
-            + "    {\"key\":\"jszy\",\"name\":\"极速资源\",\"type\":1,\"api\":\"https://jszyapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1},\n"
-            + "    {\"key\":\"lzzy\",\"name\":\"量子资源\",\"type\":1,\"api\":\"https://cj.lziapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1},\n"
-            + "    {\"key\":\"bfzy\",\"name\":\"暴风资源\",\"type\":1,\"api\":\"https://bfzyapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1},\n"
-            + "    {\"key\":\"hnzy\",\"name\":\"红牛资源\",\"type\":1,\"api\":\"https://hongniuzy2.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1},\n"
-            + "    {\"key\":\"modu\",\"name\":\"魔都资源\",\"type\":1,\"api\":\"https://www.mdzyapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1},\n"
-            + "    {\"key\":\"zy360\",\"name\":\"360资源\",\"type\":1,\"api\":\"https://360zy.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1}\n"
+            + "    {\"key\":\"hnzy\",\"name\":\"红牛资源\",\"type\":1,\"api\":\"https://www.hongniuzy2.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"modu\",\"name\":\"魔都资源\",\"type\":1,\"api\":\"https://www.mdzyapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"zy360\",\"name\":\"360资源\",\"type\":1,\"api\":\"https://360zy.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"ryzy\",\"name\":\"如意资源\",\"type\":1,\"api\":\"https://cj.rycjapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"jyzy\",\"name\":\"金鹰资源\",\"type\":1,\"api\":\"https://jyzyapi.com/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"yhzy\",\"name\":\"樱花资源\",\"type\":1,\"api\":\"https://m3u8.apiyhzy.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"ikun\",\"name\":\"爱坤资源\",\"type\":1,\"api\":\"https://ikunzyapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"ffzy\",\"name\":\"非凡资源\",\"type\":1,\"api\":\"https://cj.ffzyapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"lzzy\",\"name\":\"量子资源\",\"type\":1,\"api\":\"https://cj.lziapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"bfzy\",\"name\":\"暴风资源\",\"type\":1,\"api\":\"https://bfzyapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"jszy\",\"name\":\"极速资源\",\"type\":1,\"api\":\"https://jszyapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"snzy\",\"name\":\"索尼资源\",\"type\":1,\"api\":\"https://suoniapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"wjzy\",\"name\":\"无尽资源\",\"type\":1,\"api\":\"https://api.wujinapi.me/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"zdzy\",\"name\":\"最大资源\",\"type\":1,\"api\":\"https://api.zuidapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"gszy\",\"name\":\"光速资源\",\"type\":1,\"api\":\"https://api.guangsuapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"sdzy\",\"name\":\"闪电资源\",\"type\":1,\"api\":\"https://sdzyapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"hhzy\",\"name\":\"豪华资源\",\"type\":1,\"api\":\"https://hhzyapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"sbzy\",\"name\":\"速播资源\",\"type\":1,\"api\":\"https://subocaiji.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"mtzy\",\"name\":\"茅台资源\",\"type\":1,\"api\":\"https://caiji.maotaizy.cc/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true},\n"
+            + "    {\"key\":\"dytt\",\"name\":\"电影天堂\",\"type\":1,\"api\":\"https://caiji.dyttzyapi.com/api.php/provide/vod/\",\"searchable\":1,\"quickSearch\":1,\"filterable\":1,\"cleanCategories\":true}\n"
             + "  ],\n"
             + "  \"parses\": [],\n"
             + "  \"lives\": []\n"

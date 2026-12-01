@@ -438,6 +438,25 @@ final class TvBoxProxyServer {
                 return;
             }
 
+            boolean isDash = isDashResponse(targetUrl, reply.contentType);
+            if (isDash && !"HEAD".equals(method) && code >= 200 && code < 300) {
+                byte[] bytes = TvBoxHttp.readBounded(reply.stream, MAX_PLAYLIST_BYTES, () -> true);
+                String text = new String(bytes, StandardCharsets.UTF_8);
+                if (text.contains("<MPD")) {
+                    String rewritten = rewriteDashManifest(text, reply.finalUri, port, sid);
+                    byte[] outBytes = rewritten.getBytes(StandardCharsets.UTF_8);
+                    Map<String, String> hdrs = new LinkedHashMap<>();
+                    hdrs.put("Content-Length", String.valueOf(outBytes.length));
+                    hdrs.put("Accept-Ranges", "none");
+                    streamHttpResponse(out, 200, "application/dash+xml", hdrs, new ByteArrayInputStream(outBytes));
+                    return;
+                }
+                Map<String, String> hdrs = new LinkedHashMap<>();
+                hdrs.put("Content-Length", String.valueOf(bytes.length));
+                streamHttpResponse(out, code, normalizeSegmentMime(reply.contentType, targetUrl), hdrs, new ByteArrayInputStream(bytes));
+                return;
+            }
+
             Map<String, String> hdrs = new LinkedHashMap<>();
             if (reply.contentLength >= 0) hdrs.put("Content-Length", String.valueOf(reply.contentLength));
             if (reply.contentRange != null && !reply.contentRange.isEmpty() && code == 206) {
@@ -496,12 +515,61 @@ final class TvBoxProxyServer {
         return looksLikePlaylist(url);
     }
 
-    private static boolean looksLikePlaylist(String url) {
+    static boolean looksLikePlaylist(String url) {
         if (url == null) return false;
         String lower = url.toLowerCase(Locale.ROOT);
         int q = lower.indexOf('?');
         String path = q >= 0 ? lower.substring(0, q) : lower;
-        return path.endsWith(".m3u8") || path.endsWith(".m3u") || lower.contains(".m3u8?");
+        return path.endsWith(".m3u8") || path.endsWith(".m3u")
+            || lower.contains(".m3u8?") || lower.contains(".m3u8&")
+            || lower.contains("do=m3u8") || lower.contains("%2em3u8") || lower.contains("index.m3u8");
+    }
+
+    private static boolean isDashResponse(String url, String contentType) {
+        String ct = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
+        if (ct.contains("dash+xml")) return true;
+        return ".mpd".equals(guessExtension(url));
+    }
+
+    private static final Pattern DASH_BASE_URL_PATTERN = Pattern.compile(
+        "(<BaseURL[^>]*>)([^<]+)(</BaseURL>)", Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern DASH_HEVC_ADAPTATION_PATTERN = Pattern.compile(
+        "<AdaptationSet\\b[^>]*>(?:(?!</AdaptationSet>).)*?codecs\\s*=\\s*['\"](?:hvc1|hev1)[^'\"]*['\"](?:(?!</AdaptationSet>).)*?</AdaptationSet>",
+        Pattern.CASE_INSENSITIVE | Pattern.DOTALL
+    );
+
+    /** Rewrite <BaseURL> media segment URLs inside DASH MPD manifests through this loopback proxy
+     *  so Referer/UA/Cookie headers (e.g. Bilibili) and Fake-IP-safe DoH are applied automatically.
+     *  When an avc1 (H.264) track is already present alongside an hvc1/hev1 track (e.g. Bilibili MPD),
+     *  drop the redundant HEVC AdaptationSet to avoid Media3 1.5.1 HevcConfig.parseImpl OOB crashes. */
+    static String rewriteDashManifest(String xml, URI baseUri, int proxyPort, String sid) {
+        if (xml == null || xml.isEmpty()) return xml;
+        String work = xml;
+        if (work.contains("codecs=\"avc1") || work.contains("codecs='avc1")) {
+            String stripped = DASH_HEVC_ADAPTATION_PATTERN.matcher(work).replaceAll("");
+            if (stripped.contains("<AdaptationSet")) work = stripped;
+        }
+        java.util.regex.Matcher m = DASH_BASE_URL_PATTERN.matcher(work);
+        StringBuffer sb = new StringBuffer(work.length() + 512);
+        while (m.find()) {
+            String open = m.group(1);
+            String rawInner = m.group(2) == null ? "" : m.group(2).trim();
+            String close = m.group(3);
+            String unescaped = rawInner.replace("&amp;", "&");
+            String abs = unescaped;
+            if (!unescaped.startsWith("http://") && !unescaped.startsWith("https://") && baseUri != null && !unescaped.isEmpty()) {
+                try { abs = baseUri.resolve(unescaped).toASCIIString(); } catch (Exception ignored) {}
+            }
+            if (abs.startsWith("http://") || abs.startsWith("https://")) {
+                String proxied = buildMediaUrl(proxyPort, sid, abs, false).replace("&", "&amp;");
+                m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(open + proxied + close));
+            } else {
+                m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(m.group(0)));
+            }
+        }
+        m.appendTail(sb);
+        return sb.toString();
     }
 
     private static String normalizeSegmentMime(String contentType, String url) {
@@ -518,7 +586,7 @@ final class TvBoxProxyServer {
         return lower.contains("/poster") || lower.contains("/cover");
     }
 
-    private static String guessExtension(String url) {
+    static String guessExtension(String url) {
         if (url == null) return "";
         String lower = url.toLowerCase(Locale.ROOT);
         int q = lower.indexOf('?');
@@ -527,7 +595,10 @@ final class TvBoxProxyServer {
         if (p.endsWith(".mkv")) return ".mkv";
         if (p.endsWith(".flv")) return ".flv";
         if (p.endsWith(".ts")) return ".ts";
-        if (p.endsWith(".mpd")) return ".mpd";
+        if (p.endsWith(".mpd") || lower.contains("type=mpd") || lower.contains(".mpd?")
+                || lower.contains(".mpd&") || lower.contains("%2empd")) {
+            return ".mpd";
+        }
         return "";
     }
 

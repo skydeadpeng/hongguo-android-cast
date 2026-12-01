@@ -30,7 +30,7 @@ final class TvBoxBridge {
         "selectSite", "selectParse", "setAllowJar", "setConfigUa",
         "syncLivesToIptv", "savePanCredentials", "openPanLogin", "clearCaches",
         "toggleFavorite", "recordHistory", "removeHistory", "clearHistory",
-        "startLanPush", "stopLanPush", "getLanPushStatus",
+        "startLanPush", "stopLanPush", "getLanPushStatus", "probeSites",
         "home", "category", "detail", "search", "searchAll", "play", "siteAction", "openPlayer"
     ));
 
@@ -243,6 +243,8 @@ final class TvBoxBridge {
                 return lanPush.statusJson();
             case "getLanPushStatus":
                 return lanPush.statusJson();
+            case "probeSites":
+                return engine.probeActiveSites();
             case "home":
                 return engine.home(params.optString("siteKey", ""));
             case "category":
@@ -344,6 +346,9 @@ final class TvBoxBridge {
         }
         if (lower.contains("timed out") || lower.contains("timeout")) {
             return "站点连接超时，请重试或切换其他站点";
+        }
+        if (lower.contains("null object reference") || lower.contains("outofbounds") || lower.contains("nullpointer")) {
+            return "该站点爬虫返回异常数据，请换用其他站点";
         }
         return clean.length() > 260 ? clean.substring(0, 260) : clean;
     }

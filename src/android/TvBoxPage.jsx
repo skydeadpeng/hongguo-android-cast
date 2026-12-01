@@ -89,6 +89,8 @@ export default function TvBoxPage({ isTv, notify }) {
   const [panManualKey, setPanManualKey] = useState('');
   const [showAdvancedSec, setShowAdvancedSec] = useState(() => !isTv);
   const [configBusy, setConfigBusy] = useState(false);
+  const [probeBusy, setProbeBusy] = useState(false);
+  const [onlyHealthySites, setOnlyHealthySites] = useState(false);
   const [importingPresetId, setImportingPresetId] = useState('');
   const [lanStatus, setLanStatus] = useState({ running: false, url: '', qrDataUrl: '' });
   const [panDraft, setPanDraft] = useState({});
@@ -193,6 +195,10 @@ export default function TvBoxPage({ isTv, notify }) {
       if (mounted.current && epoch === browseEpoch.current) setBrowseBusy(false);
     }
   }, []);
+
+  useEffect(() => {
+    setOnlyHealthySites(Boolean(state?.siteHealthSummary?.probed && (state?.siteHealthSummary?.ok || 0) > 0));
+  }, [state?.activeConfigId]);
 
   useEffect(() => {
     if (activeSite?.key && !searchMode) {
@@ -427,6 +433,28 @@ export default function TvBoxPage({ isTv, notify }) {
       await tvboxCall('openPanLogin', { provider: providerKey });
     } catch (err) {
       notify?.(err?.message || '无法打开网盘快捷登录页');
+    }
+  };
+
+  const runProbeSites = async (closeSitesAfter = false) => {
+    if (probeBusy) return;
+    setProbeBusy(true);
+    try {
+      const res = await tvboxCall('probeSites', {}, 90000);
+      if (!mounted.current) return;
+      if (res?.state) setState(res.state);
+      const ok = Number(res?.okCount) || 0;
+      const dead = Number(res?.deadCount) || 0;
+      const needJar = Number(res?.needJarCount) || 0;
+      if (ok > 0) setOnlyHealthySites(true);
+      if (closeSitesAfter && ok > 0) setPanel('');
+      notify?.(ok > 0
+        ? `测速完成：可用 ${ok} 个（已按速度排序），失效 ${dead} 个${needJar > 0 ? `，需开Jar ${needJar} 个` : ''}`
+        : `未检测到可用站源（失效 ${dead} 个${needJar > 0 ? `，需开Jar ${needJar} 个` : ''}），建议切换「精选直连仓」或开启远程 Jar`);
+    } catch (err) {
+      if (mounted.current) notify?.(err?.message || '站源测速失败');
+    } finally {
+      if (mounted.current) setProbeBusy(false);
     }
   };
 
@@ -940,37 +968,84 @@ export default function TvBoxPage({ isTv, notify }) {
       )}
 
       {/* Site switcher panel */}
-      {panel === 'sites' && (
-        <section className="tvbox-section-box">
-          <div className="tvbox-header">
-            <h2>选择站源（共 {sites.length} 个）</h2>
-            <button type="button" className="button" onClick={() => setPanel('')}>关闭</button>
-          </div>
-          {!state?.allowJar && sites.some(s => s.engineKind === 'jar') && (
-            <div className="tvbox-warn">
-              当前配置包含远程 Jar 站源（标注 Jar）。如需使用它们，请先在「配置与网盘 → 安全与解析」中开启「允许运行远程 Jar 爬虫」。
+      {panel === 'sites' && (() => {
+        const healthSummary = state?.siteHealthSummary || {};
+        const hasOk = (healthSummary.ok || 0) > 0;
+        const displayedSites = (onlyHealthySites && hasOk)
+          ? sites.filter(s => s.healthStatus === 'ok')
+          : sites;
+        return (
+          <section className="tvbox-section-box">
+            <div className="tvbox-header">
+              <h2>
+                选择站源（{healthSummary.probed ? `可用 ${healthSummary.ok || 0} / 共 ${sites.length}` : `共 ${sites.length} 个`}）
+              </h2>
+              <div className="tvbox-header-actions">
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={probeBusy || sites.length === 0}
+                  onClick={() => runProbeSites(false)}
+                >
+                  {probeBusy ? '测速筛选中…' : '一键测速去失效'}
+                </button>
+                <button type="button" className="button" onClick={() => setPanel('')}>关闭</button>
+              </div>
             </div>
-          )}
-          <div className="tvbox-site-grid">
-            {sites.map(s => (
-              <button
-                key={s.key}
-                type="button"
-                className={`tvbox-site-item${activeSite?.key === s.key ? ' active' : ''}`}
-                onClick={async () => {
-                  setPanel('');
-                  setSearchMode('');
-                  setDetail(null);
-                  try { setState(await tvboxCall('selectSite', { siteKey: s.key })); } catch {}
-                }}
-              >
-                <span>{s.name}</span>
-                <span className="tvbox-badge">{ENGINE_LABELS[s.engineKind] || s.engineKind}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+            {healthSummary.probed && (
+              <div className="tvbox-chips">
+                <button
+                  type="button"
+                  className={`tvbox-chip${onlyHealthySites && hasOk ? ' active' : ''}`}
+                  disabled={!hasOk}
+                  onClick={() => setOnlyHealthySites(true)}
+                >仅看可用 ({healthSummary.ok || 0})</button>
+                <button
+                  type="button"
+                  className={`tvbox-chip${!onlyHealthySites || !hasOk ? ' active' : ''}`}
+                  onClick={() => setOnlyHealthySites(false)}
+                >全部站源 ({sites.length})</button>
+              </div>
+            )}
+            {!state?.allowJar && sites.some(s => s.engineKind === 'jar') && (
+              <div className="tvbox-warn">
+                当前配置包含远程 Jar 站源（标注 Jar）。如需使用它们，请先在「配置与网盘 → 安全与解析」中开启「允许运行远程 Jar 爬虫」。
+              </div>
+            )}
+            <div className="tvbox-site-grid">
+              {displayedSites.map(s => {
+                const isOk = s.healthStatus === 'ok';
+                const isDead = s.healthStatus === 'dead';
+                const isNeedJar = s.healthStatus === 'need_jar';
+                const isSearchOnly = s.healthStatus === 'search_only';
+                const badgeText = isOk
+                  ? (s.latencyMs >= 1000 ? `${(s.latencyMs / 1000).toFixed(1)}s` : `${s.latencyMs}ms`)
+                  : isDead ? (s.healthReason || '失效')
+                  : isSearchOnly ? '仅搜索'
+                  : isNeedJar ? '需开Jar'
+                  : (ENGINE_LABELS[s.engineKind] || s.engineKind);
+                const badgeCls = isOk ? 'tvbox-badge ok' : isDead ? 'tvbox-badge dead' : 'tvbox-badge';
+                return (
+                  <button
+                    key={s.key}
+                    type="button"
+                    className={`tvbox-site-item${activeSite?.key === s.key ? ' active' : ''}${isDead ? ' dead' : ''}`}
+                    onClick={async () => {
+                      setPanel('');
+                      setSearchMode('');
+                      setDetail(null);
+                      try { setState(await tvboxCall('selectSite', { siteKey: s.key })); } catch {}
+                    }}
+                  >
+                    <span>{s.name}</span>
+                    <span className={badgeCls}>{badgeText}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Favorites panel */}
       {panel === 'favorites' && (
@@ -1221,6 +1296,11 @@ export default function TvBoxPage({ isTv, notify }) {
                       {!state?.allowJar && activeSite?.engineKind === 'jar' && (
                         <button type="button" className="button primary" onClick={() => setJarConfirmOpen(true)}>
                           确认开启远程 Jar
+                        </button>
+                      )}
+                      {sites.length > 1 && (
+                        <button type="button" className="button primary" disabled={probeBusy} onClick={() => runProbeSites(true)}>
+                          {probeBusy ? '测速换站中…' : '一键测速换可用站'}
                         </button>
                       )}
                       <button type="button" className="button" onClick={() => activeTid ? loadCategory(activeTid, page, activeFilters, false) : loadSiteHome(activeSite?.key)}>

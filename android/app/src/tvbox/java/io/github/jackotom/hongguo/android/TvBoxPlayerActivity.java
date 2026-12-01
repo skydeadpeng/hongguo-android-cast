@@ -678,6 +678,12 @@ public final class TvBoxPlayerActivity extends Activity {
     private void startExoMedia(TvBoxParserResolver.ResolvedStream resolved, long seekMs) {
         if (player == null || resolved == null) return;
         MediaItem.Builder mb = new MediaItem.Builder().setUri(Uri.parse(resolved.playbackUrl));
+        String lowerUrl = resolved.playbackUrl == null ? "" : resolved.playbackUrl.toLowerCase(Locale.ROOT);
+        if (lowerUrl.endsWith(".m3u8")) {
+            mb.setMimeType(MimeTypes.APPLICATION_M3U8);
+        } else if (lowerUrl.endsWith(".mpd")) {
+            mb.setMimeType(MimeTypes.APPLICATION_MPD);
+        }
         if (resolved.subtitles != null && !resolved.subtitles.isEmpty()) {
             List<MediaItem.SubtitleConfiguration> subs = new ArrayList<>();
             for (TvBoxParserResolver.SubtitleTrack t : resolved.subtitles) {

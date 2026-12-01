@@ -399,6 +399,7 @@ final class TvBoxConfigLoader {
                 row.put("timeout", s.optInt("timeout", 25));
                 if (normalizedExt != null) row.put("ext", normalizedExt);
                 if (s.optJSONArray("categories") != null) row.put("categories", s.optJSONArray("categories"));
+                if (s.optBoolean("cleanCategories", false)) row.put("cleanCategories", true);
                 if (s.optJSONObject("header") != null) row.put("header", s.optJSONObject("header"));
                 row.put("engineKind", classifySiteKind(type, api, jar, spiderResolved));
                 sites.put(row);

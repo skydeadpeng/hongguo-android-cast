@@ -9,7 +9,7 @@ const METHODS = new Set([
   'selectSite', 'selectParse', 'setAllowJar', 'setConfigUa',
   'syncLivesToIptv', 'savePanCredentials', 'openPanLogin', 'clearCaches',
   'toggleFavorite', 'recordHistory', 'removeHistory', 'clearHistory',
-  'startLanPush', 'stopLanPush', 'getLanPushStatus',
+  'startLanPush', 'stopLanPush', 'getLanPushStatus', 'probeSites',
   'home', 'category', 'detail', 'search', 'searchAll', 'play', 'siteAction', 'openPlayer',
 ]);
 
