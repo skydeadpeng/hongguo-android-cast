@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 127,
-  "versionName": "0.13.4",
+  "versionCode": 128,
+  "versionName": "0.13.5",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.4/Hongguo-0.13.4-phone-release-compatible.apk",
-  "size": 8459872,
-  "sha256": "0294ec2d3531f3df83605b2b9e1a2a8eaef08a6c0f040cc31d05555d4dbe82ac",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.5/Hongguo-0.13.5-phone-release-compatible.apk",
+  "size": 8469572,
+  "sha256": "365ddb46baf33862f2451454432ef99deda2e22ced1a6c6bceaced4572c6f3c6",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.4/Hongguo-0.13.4-phone-release-compatible-arm64-v8a.apk",
-      "size": 6547800,
-      "sha256": "2ffe73911ff4db9c44e0ca99fe7c0936985e77eece1e26fa77d8a260dbf2b97c"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.5/Hongguo-0.13.5-phone-release-compatible-arm64-v8a.apk",
+      "size": 6557500,
+      "sha256": "c206a3fcb80e9a17d19022470c4cd058fc8ebc2c5df97d225595664ea7db1c3c"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.4/Hongguo-0.13.4-phone-release-compatible-armeabi-v7a.apk",
-      "size": 6686821,
-      "sha256": "bab3fb09c1ce2acae86322fca6c7bc14fe10ff63eb72f9b4fc82a1e25c930fa5"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.5/Hongguo-0.13.5-phone-release-compatible-armeabi-v7a.apk",
+      "size": 6696521,
+      "sha256": "9b21fbc1e3d08ca9a3f83cb44724ec6d9df76698442f01df3cb689039a920276"
     }
   },
-  "notes": "红果 Android 0.13.4（手机版）\n\n- 新增 TVBox 完整订阅与播放子系统（默认隐藏，在「关于 → TVBox → 显示 TVBox」按需开启）：支持单仓 / 多仓 URL、注释 JSON、图片伪装与 AES-128-CBC 加密配置、本机文件导入，以及配置内直播源（lives）一键同步至内置「直播（IPTV）」页。\n- 多引擎站源支持：内置苹果CMS XML/JSON、远程云 API、XBPQ / XPath / AppYsV2 规则源、QuickJS（drpy2 / CatVod ESM）沙箱源及可选远程 Jar 爬虫（默认关闭，需安全确认开启），支持全站聚合搜索、同片换源搜与多维筛选。\n- 新增局域网手机扫码推源（二维码推送接口、网盘 Cookie/Token 或直链播放）与独立隔离存储（files/tvbox/，不混入红果追剧与云同步）。\n- 独立 Media3（ExoPlayer）全屏播放器：支持 HLS / DASH / RTSP / 外挂字幕、本地 9978 代理与去广告（保留 AES-128 密钥并校正隐式 IV）、手势操控、倍速/比例/音轨字幕/片头尾跳过、外部播放器拉起及 DLNA / 浏览器投屏。同包名同证书覆盖升级；原生电视版维持 0.1.42。\n",
-  "publishedAt": "2026-12-01T01:42:00.966Z"
+  "notes": "- **热门 TVBox 源一键导入（12 组实测可用仓）**：新增内置「精选采集仓（7 个稳定苹果 CMS 站，免 Jar 开箱直连）」，以及 25175 全量测速源、香雅情、高天流云 JS 仓、TVboxorg / 25175 / noimank 多仓聚合与饭太硬、摸鱼儿、王小二、潇洒、南风等热门仓一键导入；未开启远程 Jar 时自动优先选中免 Jar 可播站点，多仓导入自动探测前 6 条子仓回落，并在需要远程 Jar 的站点提供一键确认开启按钮。\n- **手机端网盘 4K 凭证快捷登录自动提取**：在「TVBox → 配置与网盘 → 网盘 4K 凭证」为夸克、UC、阿里云盘、115、百度网盘内置官方 HTTPS 快捷登录页；按各网盘特性自动匹配电脑版宽屏 / 手机版默认视口（支持顶栏一键切换），登录成功后自动提取并保存 Cookie 或 `refresh_token` 至隔离目录 `files/tvbox/pan/`，无需电脑抓包，全程不触碰红果账号 Cookie。\n- **兼容性与隔离**：本轮同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），保留兼容证书支持覆盖升级；`tvNative` 维持 `0.1.42` 零依赖隔离不变。\n",
+  "publishedAt": "2026-12-01T02:38:43.281Z"
 }

@@ -108,6 +108,12 @@
 - 独立 Media3（ExoPlayer）全屏播放器 `TvBoxPlayerActivity` 与安全加固：新增专用 `TvBoxHttp.playerHttpClient()`（仅放行本机 `TvBoxProxyServer` 活动端口回环、支持重定向并禁止外部跳转回回环、外网保持 Fake-IP DoH）并统一代理播放流与外挂字幕以维持全局 `usesCleartextTraffic="false"`；`TvBoxM3u8AdFilter` 保留跨被删分片的 `#EXT-X-KEY`/`#EXT-X-MAP` 并在隐式 IV `AES-128` 序号偏移时按 RFC 8216 注入显式 128 位 `IV=`；`TvBoxCastSource.RelayStream` 使用按会话不透明 `seg/s<N>` 映射消除局域网开放 SSRF；`/tvbox-img`、JS `req()` 与媒体代理回环访问均收紧至本机代理自身端口；`TvBoxStore.getState()` 为收藏/历史海报走代理并修复 XBPQ 链式 `a&&b&&c` 与 TV 遥控焦点样式。
 - 手机 / TV WebView **0.13.4 / code 127** 已于 2026-12-01 正式发布（冻结提交 `499d310`，标签 `v0.13.4`，6 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.4` 带 `abis` 字段，`TvBoxCoreTest` 48/48 全绿并在静音 `phone36` 模拟器实测 Media3 出画面连播至 `50.7s`；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-12-01-0.13.4.md`。
 
+## TVBox 热门源一键导入、手机网盘快捷登录自动提取与 0.13.5 发行（2026-12-01）
+
+- 新增 12 组实网探测可用的热门 TVBox 预设一键导入（`TvBoxPresets.java`、`TvBoxStore.addPreset()`、`TvBoxPage.jsx`）：含内置免 Jar「精选采集仓（7 个苹果CMS 稳定站）」、3 个免 Jar 社区单仓（25175 全量测速 / 香雅情 / 高天流云 JS）、3 个多仓聚合（TVboxorg 21 线 / 25175 87 线 / noimank 15 线）与 5 个热门网盘 4K 仓（饭太硬 / 摸鱼儿 / 王小二 / 潇洒 / 南风）；`pickDefaultSiteKey(sites, allowJar)` 在未开 Jar 时自动选中免 Jar 站，多仓 URL 与文本导入均自动探测前 6 条子仓回落，`TvBoxConfigLoader` 拦截失效 HTML 页并给出简明中文提示。
+- 新增内置手机网盘 4K 凭证快捷登录助手 `TvBoxPanLoginActivity.java`（强制 HTTPS、适配 Android 15/16 edge-to-edge 安全区、不调 `CookieManager.removeAllCookies()` 保护红果账号）：支持夸克、UC、阿里云盘、115、百度网盘一键登录并自动提取 Cookie / `localStorage.token.refresh_token` 写入隔离目录 `files/tvbox/pan/`；按实测行为为夸克/UC/115 默认启用电脑版宽屏自适应视口（直达扫码/短信登录框，避免手机 UA 跳下载落地页或裁切），阿里/百度默认手机版表单，顶栏支持一键切换。
+- 手机 / TV WebView **0.13.5 / code 128** 已于 2026-12-01 正式发布（冻结提交 `804b203`，标签 `v0.13.5`，6 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.5` 带 `abis` 字段，`TvBoxCoreTest` 58/58 全绿并完成静音 `phone36` 模拟器预设导入与网盘登录页实测；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-12-01-0.13.5.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

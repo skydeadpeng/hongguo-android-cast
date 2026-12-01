@@ -6,15 +6,20 @@
 
 | 版本 | 当前发行 | 应用 ID | 界面 |
 | --- | --- | --- | --- |
-| 手机 | 0.13.4 / code127 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含 IPTV 直播、TVBox、21 源与手机投屏控制 |
-| TV WebView | 0.13.4 / code127 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 原生/Media3 播放器，含 IPTV 直播、TVBox 与 21 源 |
+| 手机 | 0.13.5 / code128 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含 IPTV 直播、TVBox、21 源与手机投屏控制 |
+| TV WebView | 0.13.5 / code128 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 原生/Media3 播放器，含 IPTV 直播、TVBox 与 21 源 |
 | 原生 TV 独立版 | 0.1.42 / code43 | `io.github.jackotom.hongguo.android.tvnative` | 原生 Java 横屏界面、Java 取源、共享原生播放器 |
 
 手机 / TV WebView 版支持 Android 8.0（API26）及以上；原生 TV 0.1.22 起最低支持 Android 6.0（API23）。三包可以共存；原生 TV 不依赖系统 WebView。各包私有记录与下载独立，不进行跨包自动迁移。`release-compatible` 是非 debuggable 的 release 构建，沿用既有安装证书，在同包内覆盖更新保留本机记录。原生 TV 0.1.22 起内置软解（libVLC，仅 tvNative flavor），手机 / TV WebView 自 0.12.98 起同样按设备架构分发 `arm64-v8a` / `armeabi-v7a` 安装包，应用内更新按设备支持的 ABI 自动选择对应包。
 
 原生 TV 提供海报分类、搜索、收藏、观看历史与续播、分季选集、官方账号入口、下载 / 离线播放 / 删除、遥控焦点及完整滚动设置。自动检查默认开启：成功检查间隔24小时，失败15分钟后重试；下载与系统安装分别确认，播放期间不弹窗。原生版本使用自己的 `update-tvnative.json`，不混用手机 / TV WebView 渠道。
 
-下载：[手机 / TV WebView 0.13.4](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.4) · [原生 TV 0.1.42](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.42)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+下载：[手机 / TV WebView 0.13.5](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.5) · [原生 TV 0.1.42](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.42)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+
+## 0.13.5 TVBox 热门源一键导入与手机网盘 4K 凭证快捷登录（2026-12-01）
+
+- TVBox 新增 12 组实测可用热门源一键导入（含内置免 Jar「精选采集仓」7 站、3 个免 Jar 社区单仓、3 个多仓聚合与 5 个热门网盘 4K 仓），未开启远程 Jar 时自动优先选中免 Jar 站、多仓自动探测前 6 条子仓回落，Jar 站提示卡提供一键确认开启入口；新增内置官方 HTTPS 网盘快捷登录助手 `TvBoxPanLoginActivity`，支持夸克 / UC / 阿里云盘 / 115 / 百度网盘一键登录并自动提取 Cookie / `refresh_token` 写入隔离目录 `files/tvbox/pan/`；原生 TV 独立版零改动维持 `0.1.42`。
+- 详情见 [0.13.5 发行记录](docs/android-release-2026-12-01-0.13.5.md)。
 
 ## 0.13.4 手机 + TV WebView 接入 TVBox 订阅与 Media3 播放子系统（2026-12-01）
 
