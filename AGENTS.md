@@ -114,6 +114,13 @@
 - 新增内置手机网盘 4K 凭证快捷登录助手 `TvBoxPanLoginActivity.java`（强制 HTTPS、适配 Android 15/16 edge-to-edge 安全区、不调 `CookieManager.removeAllCookies()` 保护红果账号）：支持夸克、UC、阿里云盘、115、百度网盘一键登录并自动提取 Cookie / `localStorage.token.refresh_token` 写入隔离目录 `files/tvbox/pan/`；按实测行为为夸克/UC/115 默认启用电脑版宽屏自适应视口（直达扫码/短信登录框，避免手机 UA 跳下载落地页或裁切），阿里/百度默认手机版表单，顶栏支持一键切换。
 - 手机 / TV WebView **0.13.5 / code 128** 已于 2026-12-01 正式发布（冻结提交 `804b203`，标签 `v0.13.5`，6 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.5` 带 `abis` 字段，`TvBoxCoreTest` 58/58 全绿并完成静音 `phone36` 模拟器预设导入与网盘登录页实测；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-12-01-0.13.5.md`。
 
+## 界面去噪与 TV 遥控输入守护、TVBox 抓取与投屏修复、Chrome HLS 与 IPTV 测速修复与 0.13.6 发行（2026-12-01）
+
+- TVBox 投屏全修复与真机 Android Chrome HLS 选路修复：`TvBoxCastSource` 修复 `/ext/<token>seg/s0.ts` 缺失 `/` 导致的 100% 404，重写为上游直连（免回环双跳与 32 会话淘汰）、自动识别无后缀 HLS/渐进式 MP4、内存直答 `HEAD index.m3u8`、多级主清单高画质解包、广告剔除 + 显式 IV AES-128 解密 + 伪图头剥离，并新增 `SourceCastRemuxer`「转 MP4 兼容模式」；`TvBoxPlayerActivity` 与 `TvBoxLanPushServer` 跳过 VPN/蜂窝网卡绑定私网 IPv4、投屏前停本地播放与防双投屏冲突、修复横幅双监听器竞态并补齐控播/模式/诊断入口；`receiver.js` 仅对 Apple Safari 优先原生 HLS，Android Chrome/WebView/桌面浏览器优先加载离线 `/hls.js` 走 MSE（修复 Android Chrome `canPlayType('application/vnd.apple.mpegurl') === 'maybe'` 跳过 `hls.js` 报 `MEDIA_ERR_SRC_NOT_SUPPORTED` 的问题，TVBox/21 源/IPTV 全线受益）。
+- 界面精简、TV 遥控输入守护、TVBox 多引擎抓取与 IPTV 测速定位修复：新增 `src/android/tv-input-guard.mjs` 防止 TV 方向键卡死在输入框内（浏览态 `readOnly`，按确认进入编辑、返回退出），精简冗余提示条；修复 TVBox QuickJS/XBPQ/XYQHiker 引擎、相对路径中文/括号编码、GitHub 代理双斜杠解包与选站逻辑；修复 IPTV 自动归属与运营商检测及并发测速稳定性。
+- 双静音模拟器端到端验收（`tv34_dpad` API 34 + `phone36` API 36）：实测 TVBox 魔都资源 DLNA 代理直投（`720×1280` + 续播 + 暂停/继续遥控）、DLNA 转 MP4 兼容（29 MB ISO MP4 / `49,097,933 B` HTTP 206 `上游失败=0`）、真机 Android Chrome 浏览器投屏（`hls.light.min.js` + `c2.goldfish.h264.decoder` 硬解 `720×1280`、`正文写出=7,258,288 B`、`播放确认=true`、`有效推进=true` + Chrome 内「下一集」无缝切第 2 集）与 `phone36` `wlan0` 发端绑定及红果 `LibraryStore` 零污染。
+- 手机 / TV WebView **0.13.6 / code 129** 已于 2026-12-01 正式发布（冻结提交 `4c677c8`，标签 `v0.13.6`，6 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.6` 带 `abis` 字段，`TvBoxCoreTest` 74/74、`IptvTest` 181/181、`check-android-browser-receiver` 9 组/48 项、`npm run check:android` 62/62 全绿；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-12-01-0.13.6.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

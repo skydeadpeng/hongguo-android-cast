@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 128,
-  "versionName": "0.13.5",
+  "versionCode": 129,
+  "versionName": "0.13.6",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.5/Hongguo-0.13.5-tv-release-compatible.apk",
-  "size": 8463912,
-  "sha256": "2ae821a24d692d2a55d16386f60bccc15571b4a6ccd488fbef8c166a162be4c0",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.6/Hongguo-0.13.6-tv-release-compatible.apk",
+  "size": 8494056,
+  "sha256": "8fc5d457891a031b70a7768b8320cda1756b11ee52f3c9adeb91d71ef38edeb6",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.5/Hongguo-0.13.5-tv-release-compatible-arm64-v8a.apk",
-      "size": 6551844,
-      "sha256": "2733ec70528f33f17e4f7eee1f94cfa564ec3134685a385efe33c14f926c79ff"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.6/Hongguo-0.13.6-tv-release-compatible-arm64-v8a.apk",
+      "size": 6581984,
+      "sha256": "3ea38381c4355ebc5a65d1bf619a7adc4554d4e1d6c5acf7aada1d659ab22f57"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.5/Hongguo-0.13.5-tv-release-compatible-armeabi-v7a.apk",
-      "size": 6690861,
-      "sha256": "f4ee5fb12699aba3960c3c5d64cd895ea7b3ecdd29b32266faf764aefe762598"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.6/Hongguo-0.13.6-tv-release-compatible-armeabi-v7a.apk",
+      "size": 6721005,
+      "sha256": "351738c168162b5a2fd92d6f5ffd8cdfd5217e0cae936f26963061cf513017d8"
     }
   },
-  "notes": "- **热门 TVBox 源一键导入（12 组实测可用仓）**：新增内置「精选采集仓（7 个稳定苹果 CMS 站，免 Jar 开箱直连）」，以及 25175 全量测速源、香雅情、高天流云 JS 仓、TVboxorg / 25175 / noimank 多仓聚合与饭太硬、摸鱼儿、王小二、潇洒、南风等热门仓一键导入；未开启远程 Jar 时自动优先选中免 Jar 可播站点，多仓导入自动探测前 6 条子仓回落，并在需要远程 Jar 的站点提供一键确认开启按钮。\n- **手机端网盘 4K 凭证快捷登录自动提取**：在「TVBox → 配置与网盘 → 网盘 4K 凭证」为夸克、UC、阿里云盘、115、百度网盘内置官方 HTTPS 快捷登录页；按各网盘特性自动匹配电脑版宽屏 / 手机版默认视口（支持顶栏一键切换），登录成功后自动提取并保存 Cookie 或 `refresh_token` 至隔离目录 `files/tvbox/pan/`，无需电脑抓包，全程不触碰红果账号 Cookie。\n- **兼容性与隔离**：本轮同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），保留兼容证书支持覆盖升级；`tvNative` 维持 `0.1.42` 零依赖隔离不变。\n",
-  "publishedAt": "2026-12-01T02:38:43.901Z"
+  "notes": "- **TVBox 投屏（DLNA + 浏览器接收）全面修复与转 MP4 兼容模式**：修复 TVBox HLS 投屏分片路径缺少 `/` 导致的 404 问题；重写中继支持直连上游（免回环双跳与会话淘汰）、自动识别无后缀 HLS / 渐进式 MP4、多级主清单自动解包、广告分片剔除与显式 IV 透明 AES-128 解密、内存直答 `HEAD`、新增「转 MP4 兼容模式」供老旧电视使用，并在双模拟器实测中修复真机 Android Chrome 浏览器投屏误判原生 HLS 而跳过 `hls.js` 的问题（TVBox / 21 源 / IPTV 全线受益）；同步优化 VPN 网卡跳过、投屏前释放本地播放器、投屏横幅控播/诊断与电池保活入口。\n- **界面去噪与 TV 遥控器输入守护**：大幅精简手机与 TV WebView 界面提示横幅与冗余说明，收紧工具栏层级；新增 `tv-input-guard` 遥控器输入守护，TV 端浏览时输入框保持只读不卡死方向键，按确认键进入编辑并弹出软键盘、按返回键退出编辑继续遥控导航。\n- **TVBox 抓取与多引擎修复**：修复 QuickJS（drpy2 / CatVod）、XBPQ / XYQHiker 规则引擎、中文/括号相对路径编码、GitHub 代理域名解包、多仓自动探测与站源自动优选逻辑，并刷新失效热门预设。\n- **IPTV 智能测速与归属检测修复**：修复 IP 归属与运营商检测（毫秒级自动识别）、修正 Fake-IP 与多并发测速超时策略，提升可用台检出率与稳定性。\n- **兼容性与隔离**：同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），保留兼容证书支持覆盖升级；`tvNative` 维持 `0.1.42` 零依赖隔离不变。\n",
+  "publishedAt": "2026-12-01T06:29:59.115Z"
 }

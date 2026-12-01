@@ -6,15 +6,21 @@
 
 | 版本 | 当前发行 | 应用 ID | 界面 |
 | --- | --- | --- | --- |
-| 手机 | 0.13.5 / code128 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含 IPTV 直播、TVBox、21 源与手机投屏控制 |
-| TV WebView | 0.13.5 / code128 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 原生/Media3 播放器，含 IPTV 直播、TVBox 与 21 源 |
+| 手机 | 0.13.6 / code129 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含 IPTV 直播、TVBox、21 源与手机投屏控制 |
+| TV WebView | 0.13.6 / code129 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 原生/Media3 播放器，含 IPTV 直播、TVBox 与 21 源 |
 | 原生 TV 独立版 | 0.1.42 / code43 | `io.github.jackotom.hongguo.android.tvnative` | 原生 Java 横屏界面、Java 取源、共享原生播放器 |
 
 手机 / TV WebView 版支持 Android 8.0（API26）及以上；原生 TV 0.1.22 起最低支持 Android 6.0（API23）。三包可以共存；原生 TV 不依赖系统 WebView。各包私有记录与下载独立，不进行跨包自动迁移。`release-compatible` 是非 debuggable 的 release 构建，沿用既有安装证书，在同包内覆盖更新保留本机记录。原生 TV 0.1.22 起内置软解（libVLC，仅 tvNative flavor），手机 / TV WebView 自 0.12.98 起同样按设备架构分发 `arm64-v8a` / `armeabi-v7a` 安装包，应用内更新按设备支持的 ABI 自动选择对应包。
 
 原生 TV 提供海报分类、搜索、收藏、观看历史与续播、分季选集、官方账号入口、下载 / 离线播放 / 删除、遥控焦点及完整滚动设置。自动检查默认开启：成功检查间隔24小时，失败15分钟后重试；下载与系统安装分别确认，播放期间不弹窗。原生版本使用自己的 `update-tvnative.json`，不混用手机 / TV WebView 渠道。
 
-下载：[手机 / TV WebView 0.13.5](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.5) · [原生 TV 0.1.42](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.42)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+下载：[手机 / TV WebView 0.13.6](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.6) · [原生 TV 0.1.42](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.42)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+
+## 0.13.6 界面与 TV 遥控输入优化、TVBox 抓取/投屏修复、Chrome HLS 与 IPTV 测速修复（2026-12-01）
+
+- **TVBox 投屏（DLNA + 浏览器）全修复**：修复 HLS 投屏分片路径缺失 `/` 导致的 404，重写中继直连上游并支持无后缀 HLS/渐进式 MP4 嗅探、多级主清单解包、广告剔除与显式 IV 透明 AES-128 解密、内存直答 `HEAD` 及新增「转 MP4 兼容模式」；修复真机 Android Chrome 浏览器投屏跳过 `hls.js` 的问题（TVBox / 21 源 / IPTV 全线生效）；跳过 VPN 网卡并补齐投屏横幅控播/模式/诊断入口。
+- **界面去噪、TV 遥控输入守护与抓源/IPTV 修复**：精简冗余提示条，新增 `tv-input-guard` 解决 TV 遥控器上下经过输入框卡死的问题；修复 TVBox 多引擎抓源、中文相对路径编码、GitHub 代理双斜杠解包与选站逻辑；修复 IPTV 自动归属定位与并发测速稳定性；原生 TV 独立版零改动维持 `0.1.42`。
+- 详情见 [0.13.6 发行记录](docs/android-release-2026-12-01-0.13.6.md)。
 
 ## 0.13.5 TVBox 热门源一键导入与手机网盘 4K 凭证快捷登录（2026-12-01）
 

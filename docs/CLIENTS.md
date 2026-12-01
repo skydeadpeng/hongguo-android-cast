@@ -6,8 +6,8 @@
 
 | 平台 | 版本线 | 下载 | 一句话说明 |
 | --- | --- | --- | --- |
-| Android 手机 | 0.13.x（当前 0.13.5） | [Releases](https://github.com/skydeadpeng/hongguo-android-cast/releases/latest) `Hongguo-*-phone-*.apk` | 红果短剧、TVBox 热门源一键导入与网盘快捷登录/Media3 播放（扫码推源/多仓/多引擎/投屏）、IPTV 电视直播（默认源/智能测速/原画投屏）、21 个影视来源（多清晰度与线路切换）、DLNA/浏览器投屏、按剧下载、云同步 |
-| Android TV / 电视盒子 | 0.13.x（当前 0.13.5） | [Releases](https://github.com/skydeadpeng/hongguo-android-cast/releases/latest) `Hongguo-*-tv-*.apk` | 遥控器友好的大屏 WebView 界面（含红果短剧、TVBox 热门源一键导入与手机扫码推源/Media3 播放、IPTV 直播静默换台与智能测速、21 个影视来源与清晰度切换），原生解码播放 |
+| Android 手机 | 0.13.x（当前 0.13.6） | [Releases](https://github.com/skydeadpeng/hongguo-android-cast/releases/latest) `Hongguo-*-phone-*.apk` | 红果短剧、TVBox 热门源一键导入与网盘快捷登录/Media3 播放与双模式投屏、IPTV 电视直播（自动归属测速/原画投屏）、21 个影视来源（多清晰度与线路切换）、DLNA/浏览器投屏、按剧下载、云同步 |
+| Android TV / 电视盒子 | 0.13.x（当前 0.13.6） | [Releases](https://github.com/skydeadpeng/hongguo-android-cast/releases/latest) `Hongguo-*-tv-*.apk` | 遥控器友好的大屏 WebView 界面（含遥控输入守护、红果短剧、TVBox 热门源一键导入与手机扫码推源/Media3 播放、IPTV 直播静默换台与智能测速、21 个影视来源与清晰度切换），原生解码播放 |
 | Android 原生 TV | 0.1.x（当前 0.1.42） | [Releases](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.42) `HongguoNative-*.apk` | 不依赖系统 WebView 的全原生电视界面，Android 6.0+，含内置软解 |
 | Windows 电脑 | 以上游为准 | [上游 Releases](https://github.com/jackotom/hongguo-drama/releases/latest) `hongguo-downloader-*-win-x64-setup.exe` / `*-win-x64.zip` | 电脑看短剧，批量下载 + 一键合并导出 mp4；由上游项目发布 |
 | macOS 电脑（Apple Silicon / Intel） | 以上游为准 | [上游 Releases](https://github.com/jackotom/hongguo-drama/releases/latest) `Hongguo-*-mac-*.dmg` / `.zip` | 同 Windows 版功能，macOS 13+；由上游项目发布 |
