@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 43,
-  "versionName": "0.1.42",
+  "versionCode": 44,
+  "versionName": "0.1.43",
   "minSdk": 23,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 47102408,
-  "sha256": "a66164fd27c4770bd83682a9ba973ec23f86b291394c29392895588001bac0ec",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.43/HongguoNative-0.1.43-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 48431634,
+  "sha256": "4d5ac26a4bf71c0489cca533b47f2a995093a43565d8732ead742a4b1cf31db7",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 47102408,
-      "sha256": "a66164fd27c4770bd83682a9ba973ec23f86b291394c29392895588001bac0ec"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.43/HongguoNative-0.1.43-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 48431634,
+      "sha256": "4d5ac26a4bf71c0489cca533b47f2a995093a43565d8732ead742a4b1cf31db7"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 43341877,
-      "sha256": "dee8d0163c715c4dd6b474739a86fff2d275375f333f9cd13e4a8d7cd236bc6e"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.43/HongguoNative-0.1.43-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 44671087,
+      "sha256": "afa3a0e0f1e543cb0d7cf5f823e81cd9bdfba53a860a93158afae84681b9212e"
     }
   },
-  "notes": "红果原生电视版 0.1.42\n\n- 修复进入剧集后分集不全或无法选集：官网自 11 月 27 日起只在网页里公开前几集的分集编号，现在从官方接口读取完整分集，选集、连播、下载与观看记录照常使用。\n- 读取完整分集需要联网；官网公开的前几集仍优先使用网页片源。\n- 同包名同证书覆盖升级，数据不迁移不清理。修复已知问题。\n",
-  "publishedAt": "2026-11-27T02:47:58.638Z"
+  "notes": "红果原生电视版 0.1.43\n\n- 修复退出播放返回剧集详情页时，主按钮偶发/持续卡死在置灰「读取记录…」的问题（移除游客态返回前台的无效云端探测与代次竞态）。\n- 修复播完自动切下一集或手动切集期间按返回导致观看进度清回「上一集 · 0:00」、以及退出/切后台异步写盘丢失进度的问题（改为同步 `.commit()` 落盘并防止 Surface 销毁与初始 Seek 回零覆写）。\n- 修复内置软解（libVLC）启动前定位失效导致从头重播、暂停/拖动/停止未即时落盘及丢失总时长的问题。\n- 同包名同证书分架构覆盖升级，数据不迁移不清理。\n",
+  "publishedAt": "2026-12-01T18:05:59.811Z"
 }

@@ -146,6 +146,11 @@
 - Android 客户端云端动态接入（`IptvDefaults.java`、`IptvStore.java`、`IptvAutoEngine.java`、`src/android/IptvPage.jsx`）：归属省份扩展至全国 **31 省/直辖市**，运营商新增 **广电**（`broadcast`）；智能测速自动经镜像梯子拉取 `iptv/isp-registry.json`（本地 12h 缓存于 `filesDir/iptv/isp_registry_cache.json`，离线回落内置 6 省源）并按「精确省+运营商 → 同省其他运营商」优先在本地网络实时测速；自动抓源入口二次拦截组播/局域网 `udpxy`（保留手动导入自家路由器 `udpxy` 订阅）。
 - 手机 / TV WebView **0.13.10 / code 133** 已于 2026-12-01 正式发布（冻结提交 `f897639`，标签 `v0.13.10`，6 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.10` 带 `abis` 字段，`IptvTest` 205/205、`TvBoxCoreTest` 101/101、`npm run check:android` 62/62、`check-android-browser-receiver` 48/48 全绿且 GitHub Actions Run `46650650539` 实测 `success`；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-12-01-0.13.10.md`。
 
+## 全端播放进度保存与续播修复与 0.13.11 / tvNative 0.1.43 发行（2026-12-01）
+
+- 修复 7 处导致播放进度丢失/清零/读不出的根因：`AccountSync.foreground()` 与 `OfficialWebAccount.probeCloud()` 停止游客态前台云探测与无效 `cloudGeneration++` 竞态（解决 `tvNative` 详情页退出播放后永久卡死「读取记录…」）；`PlayerActivity` 在自动连播与手动换集前立即同步落盘下一集、终集保留 `dur` 供「已看完」判定并防止 `VideoView` Surface 销毁回零及初始 `seekTo` 竞态覆写 `0`；`LibraryStore` / `SourceHistoryStore` 新增同步 `.commit()` 刷盘供 `exitPlayer()`/`onPause()`/`onSaveInstanceState()` 调用；`App.jsx` 首页「继续观看」阈值由 `>30s` 调整为「第 2 集及以上或本集 `≥3s` 且未看完」；`VlcSoftLayer` 延后 `pendingSeekMs` 至 `Playing`/`LengthChanged` 并在暂停/拖动/停止主动刷盘；`TvBoxPlayerActivity` 保护 `STATE_IDLE` 待续播进度；桌面新版壳 `android-bridge.js` / `desktop-android-player/player.html` 修复 `resumeMs` 传参、毫秒/秒单位错配、封面保留及退出落盘。
+- 手机 / TV WebView **0.13.11 / code 134** 与原生电视 **tvNative 0.1.43 / code 44** 已于 2026-12-01 同步正式发布（冻结提交 `131ebd3`，标签 `v0.13.11` 与 `v0.1.43`，8 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json`、`android/update-tv.json` 与 `android/update-tvnative.json` 均已更新带 `abis` 字段，`PlaybackProgressHarness` 9 组/24 项、`OfficialAccountFlow` 107 项、`IptvTest` 205 项、`TvBoxCoreTest` 101 项、`npm run check:android` 62 项及三端静音模拟器实测全绿）；发行记录见 `docs/android-release-2026-12-01-0.13.11.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

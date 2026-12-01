@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 133,
-  "versionName": "0.13.10",
+  "versionCode": 134,
+  "versionName": "0.13.11",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.10/Hongguo-0.13.10-phone-release-compatible.apk",
-  "size": 8530828,
-  "sha256": "cfb9e522707a84c48cb630d72143cc995086c90bb801fb258e6807a5a0742785",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.11/Hongguo-0.13.11-phone-release-compatible.apk",
+  "size": 8532228,
+  "sha256": "a70c0a95839210e7d48908297d04cab6a8db2f7ce644c2bd24851e5452cc7b42",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.10/Hongguo-0.13.10-phone-release-compatible-arm64-v8a.apk",
-      "size": 6618760,
-      "sha256": "1c8711f8eded0c099c3fc35981c6b1b586f37c03fa130951cedb43af03acd426"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.11/Hongguo-0.13.11-phone-release-compatible-arm64-v8a.apk",
+      "size": 6620156,
+      "sha256": "f6d9826a09701f6eb2885ebabf8da745538fe6cf2ec8d225143371457cad64c5"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.10/Hongguo-0.13.10-phone-release-compatible-armeabi-v7a.apk",
-      "size": 6757777,
-      "sha256": "91882812702bd1333957fbfb134b3e8c86256b509fb1d31a45ec5cb8b0436173"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.11/Hongguo-0.13.11-phone-release-compatible-armeabi-v7a.apk",
+      "size": 6759177,
+      "sha256": "11700bbc55e87903cd992983d13bf25a7045868a6afcc5566b9e7160df865e28"
     }
   },
-  "notes": "- **全国 29 省运营商纯单播 IPTV 源库与每日自动更新**：\n  - 仓库新增 `iptv/` 省运营商纯单播源库（覆盖全国 **29 省 / 55 份清单 / 16,472 条直连 HTTP/HLS 线路**，涵盖电信、联通、移动、广电四大运营商），并接入 GitHub Actions 每日定时自动同步（北京时间 04:00），上游更新时自动清洗入库。\n  - **严格剔除组播与转发**：自动同步脚本与手机/TV 自动测速引擎双重拦截，无条件过滤所有 `rtp://`、`udp://`、`igmp://`、`rtsp://`、公网/局域网 `udpxy` 转发（`/rtp/`、`/udp/`、`224–239.x.x.x`）与内网 VLAN 不可播地址，确保入库与测速候选均为手机/电视可直接播放的纯单播/OTT 源（手动导入自家路由器 `udpxy` 订阅仍完全保留）。\n- **Android 端智能测速精选升级（31 省 + 广电 + 云端动态索引）**：\n  - `IptvDefaults` / `IptvStore` / `IptvAutoEngine` 扩展支持全国 **31 省/直辖市** 归属识别与「广电」运营商识别，智能测速自动经镜像梯子拉取云端 `iptv/isp-registry.json`（本地 12 小时缓存，离线回落内置省源），按「精确省+运营商 → 同省其他运营商」优先合并并在本机宽带下实时测速精选。\n  - 直播「归属与源清单」界面新增「广电」与全部 31 省手动锁定选项，并动态展示云端省源库同步状态。\n- **兼容性与隔离**：同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），兼容证书支持覆盖升级；`tvNative` 维持 `0.1.42` 零依赖隔离不变。\n",
-  "publishedAt": "2026-12-01T12:55:33.483Z"
+  "notes": "- **修复红果全端播放进度丢失、归零与首页「继续观看」不显示**：\n  - **自动连播与切集保护**：播完自动进入下一集或手动切换分集时立即同步落盘下一集，不再因在加载/缓冲期间按返回把观看历史清回「上一集 · 0:00」；播完最后一集保留完整时长以准确标记「已看完」，重播时仍自动从 `00:00` 起播。\n  - **Surface 销毁回零、初始续播竞态与退出同步刷盘**：防止 `VideoView` 退出销毁返回 `0/-1` 或初始 `seekTo` 未落地时以 `0` 覆写进度；退出播放、切后台与状态保存改用同步 `.commit()` 落盘（红果主剧库与 21 源独立历史均生效），彻底消除强杀/断电丢进度。\n  - **首页「继续观看」阈值适配短剧时长**：将显示阈值由 `> 30 秒` 调整为「已看到第 2 集及以上，或本集已看 `≥ 3 秒` 且未看完」，60–90 秒短剧随看随现。\n  - **消除游客态前台云探测竞态**：未登录时切回主页/详情页不再触发 `official_web_cloud_probe_rejected` 并递增账号代次，避免与本地剧库读取冲突。\n  - **TVBox 播放器同步加固**：未就绪（`STATE_IDLE`）期间暂停/退出不再以 `0` 覆盖待续播进度。\n- **兼容性与隔离**：同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），兼容证书支持覆盖升级；原生电视版同步发布 `0.1.43`。\n",
+  "publishedAt": "2026-12-01T18:05:58.471Z"
 }
