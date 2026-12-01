@@ -6,15 +6,21 @@
 
 | 版本 | 当前发行 | 应用 ID | 界面 |
 | --- | --- | --- | --- |
-| 手机 | 0.13.6 / code129 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含 IPTV 直播、TVBox、21 源与手机投屏控制 |
-| TV WebView | 0.13.6 / code129 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 原生/Media3 播放器，含 IPTV 直播、TVBox 与 21 源 |
+| 手机 | 0.13.7 / code130 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含 IPTV 直播、TVBox、21 源与手机投屏控制 |
+| TV WebView | 0.13.7 / code130 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 原生/Media3 播放器，含 IPTV 直播、TVBox 与 21 源 |
 | 原生 TV 独立版 | 0.1.42 / code43 | `io.github.jackotom.hongguo.android.tvnative` | 原生 Java 横屏界面、Java 取源、共享原生播放器 |
 
 手机 / TV WebView 版支持 Android 8.0（API26）及以上；原生 TV 0.1.22 起最低支持 Android 6.0（API23）。三包可以共存；原生 TV 不依赖系统 WebView。各包私有记录与下载独立，不进行跨包自动迁移。`release-compatible` 是非 debuggable 的 release 构建，沿用既有安装证书，在同包内覆盖更新保留本机记录。原生 TV 0.1.22 起内置软解（libVLC，仅 tvNative flavor），手机 / TV WebView 自 0.12.98 起同样按设备架构分发 `arm64-v8a` / `armeabi-v7a` 安装包，应用内更新按设备支持的 ABI 自动选择对应包。
 
 原生 TV 提供海报分类、搜索、收藏、观看历史与续播、分季选集、官方账号入口、下载 / 离线播放 / 删除、遥控焦点及完整滚动设置。自动检查默认开启：成功检查间隔24小时，失败15分钟后重试；下载与系统安装分别确认，播放期间不弹窗。原生版本使用自己的 `update-tvnative.json`，不混用手机 / TV WebView 渠道。
 
-下载：[手机 / TV WebView 0.13.6](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.6) · [原生 TV 0.1.42](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.42)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+下载：[手机 / TV WebView 0.13.7](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.7) · [原生 TV 0.1.42](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.42)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+
+## 0.13.7 五大网盘官方扫码与单手机存码认证、本地 /file 凭证直通（2026-12-01）
+
+- **手机网盘认证全重构**：新增五大网盘原生官方 HTTPS 扫码引擎（夸克 / UC / 阿里云盘 / 115 / 百度网盘），免网页验证码并彻底解决新版阿里云盘网页隐藏 `refresh_token` 及夸克/UC 缺 `__puus` 问题；手机端支持一键「保存二维码并打开网盘 App」（零权限存相册 + 后台保活轮询，确认切回即自动保存），同时升级网页登录回落（原生移动视口 + OAuth 弹窗 + 多域 Cookie 自动补全）。
+- **本地 `/file/...` 沙箱凭证接口**：`127.0.0.1:<port>/file/...` 白名单映射各网盘 txt 与合成 `tokenm.json`（拦截路径穿越），`TvBoxJarLoader` 自动重写 `clan://localhost/` 并补齐常见 JSON `ext` 字段；原生 TV 独立版零改动维持 `0.1.42`。
+- 详情见 [0.13.7 发行记录](docs/android-release-2026-12-01-0.13.7.md)。
 
 ## 0.13.6 界面与 TV 遥控输入优化、TVBox 抓取/投屏修复、Chrome HLS 与 IPTV 测速修复（2026-12-01）
 

@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 129,
-  "versionName": "0.13.6",
+  "versionCode": 130,
+  "versionName": "0.13.7",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.6/Hongguo-0.13.6-phone-release-compatible.apk",
-  "size": 8499708,
-  "sha256": "37dddd7177c03ba780362805175f98be3e2424b603d54818b0f630cffaedc305",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.7/Hongguo-0.13.7-phone-release-compatible.apk",
+  "size": 8513360,
+  "sha256": "ee56059d661432b6a66491f5c0180051d45a117064df2a666a4424fbd90c2776",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.6/Hongguo-0.13.6-phone-release-compatible-arm64-v8a.apk",
-      "size": 6587636,
-      "sha256": "8dae313289f47923395f64bef47a0f833741d080d0c120c0a0b5a98f78f5012b"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.7/Hongguo-0.13.7-phone-release-compatible-arm64-v8a.apk",
+      "size": 6601288,
+      "sha256": "bf210028a12ce9d3b35c72898c431a9a80605fc08d01875863d9e93b4a6abf09"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.6/Hongguo-0.13.6-phone-release-compatible-armeabi-v7a.apk",
-      "size": 6726657,
-      "sha256": "7484620df40b8dad9403e4480128edead35be6d94b985b5153577ae41f271727"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.7/Hongguo-0.13.7-phone-release-compatible-armeabi-v7a.apk",
+      "size": 6740309,
+      "sha256": "b91a480a0e0ef9ca8d58aa19f77ae40586d692981be522398e1bfb2ade908eca"
     }
   },
-  "notes": "- **TVBox 投屏（DLNA + 浏览器接收）全面修复与转 MP4 兼容模式**：修复 TVBox HLS 投屏分片路径缺少 `/` 导致的 404 问题；重写中继支持直连上游（免回环双跳与会话淘汰）、自动识别无后缀 HLS / 渐进式 MP4、多级主清单自动解包、广告分片剔除与显式 IV 透明 AES-128 解密、内存直答 `HEAD`、新增「转 MP4 兼容模式」供老旧电视使用，并在双模拟器实测中修复真机 Android Chrome 浏览器投屏误判原生 HLS 而跳过 `hls.js` 的问题（TVBox / 21 源 / IPTV 全线受益）；同步优化 VPN 网卡跳过、投屏前释放本地播放器、投屏横幅控播/诊断与电池保活入口。\n- **界面去噪与 TV 遥控器输入守护**：大幅精简手机与 TV WebView 界面提示横幅与冗余说明，收紧工具栏层级；新增 `tv-input-guard` 遥控器输入守护，TV 端浏览时输入框保持只读不卡死方向键，按确认键进入编辑并弹出软键盘、按返回键退出编辑继续遥控导航。\n- **TVBox 抓取与多引擎修复**：修复 QuickJS（drpy2 / CatVod）、XBPQ / XYQHiker 规则引擎、中文/括号相对路径编码、GitHub 代理域名解包、多仓自动探测与站源自动优选逻辑，并刷新失效热门预设。\n- **IPTV 智能测速与归属检测修复**：修复 IP 归属与运营商检测（毫秒级自动识别）、修正 Fake-IP 与多并发测速超时策略，提升可用台检出率与稳定性。\n- **兼容性与隔离**：同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），保留兼容证书支持覆盖升级；`tvNative` 维持 `0.1.42` 零依赖隔离不变。\n",
-  "publishedAt": "2026-12-01T06:29:58.395Z"
+  "notes": "- **手机网盘 4K 凭证一键官方扫码认证（解决单手机无法获取网盘认证）**：新增原生官方 HTTPS 扫码认证引擎 `TvBoxPanQrAuth`，直连夸克、UC、阿里云盘、115、百度网盘五大官方二维码登录接口，免网页验证码并解决新版阿里云盘网页隐藏 `refresh_token` 及夸克/UC 仅登录网页缺少 `__puus` 的问题。\n- **单手机一键「保存二维码并打开网盘 App」+ 后台保活轮询**：手机端点击「保存二维码并打开 [夸克/UC/阿里云盘/115/百度网盘] App」即可零权限保存高清白边二维码至相册并自动拉起对应官方 App，在 App 内扫相册最新二维码确认后切回红果即自动保存完整凭证（夸克/UC 自动补齐 `__pus`+`__puus`，百度自动补齐 `BDUSS`+`STOKEN`，115 自动换取 `UID/CID/SEID/KID`，阿里云盘直出官方 `refresh_token`）；右上角保留升级版「网页登录」回落（原生移动视口 + 支持 OAuth 弹窗 + 多域 Cookie 自动补全）。\n- **打通本地 `/file/...` 沙箱凭证接口与 Jar 站源注入**：`127.0.0.1:<port>/file/...` 严格白名单映射 `quark_cookie.txt` / `uc_cookie.txt` / `alitoken.txt` / `token.txt` / `115_cookie.txt` / `baidu_cookie.txt` / `pikpak.txt` 与合成 `tokenm.json`（拦截路径穿越），`TvBoxJarLoader` 自动重写 `clan://localhost/` 并补齐常见 JSON `ext` 网盘字段，主流网盘 4K 仓保存即生效。\n- **兼容性与隔离**：同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），保留兼容证书支持覆盖升级；`tvNative` 维持 `0.1.42` 零依赖隔离不变。\n",
+  "publishedAt": "2026-12-01T07:41:54.835Z"
 }

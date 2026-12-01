@@ -121,6 +121,13 @@
 - 双静音模拟器端到端验收（`tv34_dpad` API 34 + `phone36` API 36）：实测 TVBox 魔都资源 DLNA 代理直投（`720×1280` + 续播 + 暂停/继续遥控）、DLNA 转 MP4 兼容（29 MB ISO MP4 / `49,097,933 B` HTTP 206 `上游失败=0`）、真机 Android Chrome 浏览器投屏（`hls.light.min.js` + `c2.goldfish.h264.decoder` 硬解 `720×1280`、`正文写出=7,258,288 B`、`播放确认=true`、`有效推进=true` + Chrome 内「下一集」无缝切第 2 集）与 `phone36` `wlan0` 发端绑定及红果 `LibraryStore` 零污染。
 - 手机 / TV WebView **0.13.6 / code 129** 已于 2026-12-01 正式发布（冻结提交 `4c677c8`，标签 `v0.13.6`，6 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.6` 带 `abis` 字段，`TvBoxCoreTest` 74/74、`IptvTest` 181/181、`check-android-browser-receiver` 9 组/48 项、`npm run check:android` 62/62 全绿；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-12-01-0.13.6.md`。
 
+## 五大网盘官方扫码与单手机存码认证、本地 /file 凭证直通与 0.13.7 发行（2026-12-01）
+
+- 解决手机端无法获取网盘认证问题：新增原生五大网盘官方 HTTPS 扫码认证引擎 `TvBoxPanQrAuth.java`（夸克 `uop.quark.cn` + `drive-pc` 补齐 `__puus`、UC `api.open.uc.cn` + `pc-api` 补齐 `__puus`、阿里云盘 `passport.aliyundrive.com` 直接解码 `bizExt` 取得 `refreshToken`、115 `qrcodeapi.115.com` + `passportapi.115.com` 换取 `UID/CID/SEID/KID`、百度网盘 `passport.baidu.com` `unicast` + `qrbdusslogin` 补齐 `BDUSS/STOKEN`）。
+- 重写 `TvBoxPanLoginActivity.java` 为默认官方扫码模式（720×720 白边二维码），手机端提供一键「保存二维码并打开网盘 App」（零权限 `MediaStore` 存至 `Pictures/Hongguo/` + `phone/AndroidManifest.xml` `<queries>` 拉起本机 App，切后台期间持续轮询，确认后切回自动落盘并经 `TvBoxBridge.notifyExternalStateUpdate` 实时刷新 UI），右上角保留懒加载升级版网页登录（原生移动视口 + `onCreateWindow` OAuth 弹窗 + 多域 Cookie 自动补全）。
+- `TvBoxProxyServer.java` 新增白名单只读 `/file/...` 沙箱映射（`quark_cookie.txt` / `uc_cookie.txt` / `alitoken.txt` / `token.txt` / `115_cookie.txt` / `baidu_cookie.txt` / `pikpak.txt` 与合成 `tokenm.json`，拦截 `..` 路径穿越），`TvBoxJarLoader.resolveSpiderExtText()` 重写 `clan://localhost/` 至活跃代理端口并补齐空白 JSON 网盘字段。
+- 手机 / TV WebView **0.13.7 / code 130** 已于 2026-12-01 正式发布（冻结提交 `95c2da0`，标签 `v0.13.7`，6 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.7` 带 `abis` 字段，`TvBoxCoreTest` 90/90 全绿并完成静音 `phone36` 模拟器五大网盘实网二维码生成、零权限相册存码与网页切换实测；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-12-01-0.13.7.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

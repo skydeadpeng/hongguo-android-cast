@@ -16,9 +16,13 @@
   <a href="LICENSE"><img alt="GPL-3.0 许可证" src="https://img.shields.io/badge/license-GPL--3.0-555555?style=flat-square"></a>
 </p>
 
-[下载安装](#下载与安装) · [IPTV 电视直播](#iptv-电视直播手机--tv-webview) · [内置影视来源（21 源）](#内置影视来源手机--tv-webview-21-源) · [近期更新](#近期更新01291--0136) · [Android 详细说明](ANDROID.md) · [应用内更新](docs/ANDROID-UPDATES.md) · [客户端总览](docs/CLIENTS.md) · [上游项目](https://github.com/jackotom/hongguo-drama)
+[下载安装](#下载与安装) · [IPTV 电视直播](#iptv-电视直播手机--tv-webview) · [内置影视来源（21 源）](#内置影视来源手机--tv-webview-21-源) · [近期更新](#近期更新01291--0137) · [Android 详细说明](ANDROID.md) · [应用内更新](docs/ANDROID-UPDATES.md) · [客户端总览](docs/CLIENTS.md) · [上游项目](https://github.com/jackotom/hongguo-drama)
 
-## 近期更新（0.12.91 ～ 0.13.6）
+## 近期更新（0.12.91 ～ 0.13.7）
+
+- **0.13.7（2026-12-01，手机 + TV WebView）—— 五大网盘官方扫码与单手机存码认证、本地 `/file` 凭证直通**（[发行记录](docs/android-release-2026-12-01-0.13.7.md)）
+  - **五大网盘原生官方扫码认证**：直连夸克 / UC / 阿里云盘 / 115 / 百度网盘官方 HTTPS 二维码接口，免验证码自动换取完整凭证（解决阿里云盘网页隐藏 `refresh_token` 与夸克/UC 缺 `__puus` 问题）；手机端一键「保存二维码并打开网盘 App」（零权限存相册 + 后台保活轮询，App 扫相册确认切回即保存），右上角保留升级版网页登录。
+  - **本地 `/file/...` 沙箱凭证映射**：本地代理白名单响应 `quark_cookie.txt` / `uc_cookie.txt` / `alitoken.txt` / `115_cookie.txt` / `baidu_cookie.txt` 与合成 `tokenm.json`，`TvBoxJarLoader` 自动重写 `clan://localhost/` 与补齐 JSON 字段，主流网盘 4K 仓保存即生效。
 
 - **0.13.6（2026-12-01，手机 + TV WebView）—— 界面去噪与 TV 遥控输入守护、TVBox 抓取/投屏与 Chrome HLS 修复、IPTV 测速定位修复**（[发行记录](docs/android-release-2026-12-01-0.13.6.md)）
   - **TVBox 投屏与真机 Android Chrome HLS 全修复**：修复 TVBox HLS 投屏分片路径缺少 `/` 导致的 404，重写中继支持上游直连、无后缀 HLS / 渐进式 MP4 嗅探、多级主清单解包、广告剔除与显式 IV 透明 AES-128 解密、内存直答 `HEAD` 及新增「转 MP4 兼容模式」；修复 Android Chrome 浏览器投屏跳过 `hls.js` 导致的播放失败（TVBox / 21 源 / IPTV 全线受益），双模拟器端到端实测 DLNA 双模式与真机 Chrome 硬解/切集全通。
@@ -135,12 +139,12 @@
 
 ## 下载与安装
 
-当前发行（2026-12-01）：手机 **0.13.6**，TV WebView **0.13.6**，原生 TV **0.1.42**。按设备下载一个 APK 安装即可；手机／TV WebView 要求 Android 8.0+，原生 TV 支持 Android 6.0+。手机与 TV WebView 均含四大热播榜与题材筛选、**IPTV 电视直播**（开箱默认源 + 智能测速精选 + M3U/TXT 导入）、**TVBox 订阅与 Media3 播放**（按需开启，含 12 组热门源一键导入 / 多仓多引擎 / 手机网盘快捷登录自动提取 / 扫码推源）、**21 个可选影视来源**（全源并发搜索 + 播放器内清晰度/线路切换 + 独立续播）、TV 遥控器输入守护、32 位子进程 SDK 自愈、更新最速线路记忆与画面比例切换；手机版另含红果短剧 / 21 源 / IPTV 直播 / TVBox 的 **DLNA 电视与浏览器投屏**（含转 MP4 兼容模式与 Android Chrome HLS 修复）、手势操控、紧凑美化播放器与点击即隐、锁屏通知栏切集与切其他 App 后台自动下一集，分架构包体约 6.3～6.4 MB。
+当前发行（2026-12-01）：手机 **0.13.7**，TV WebView **0.13.7**，原生 TV **0.1.42**。按设备下载一个 APK 安装即可；手机／TV WebView 要求 Android 8.0+，原生 TV 支持 Android 6.0+。手机与 TV WebView 均含四大热播榜与题材筛选、**IPTV 电视直播**（开箱默认源 + 智能测速精选 + M3U/TXT 导入）、**TVBox 订阅与 Media3 播放**（按需开启，含 12 组热门源一键导入 / 多仓多引擎 / 五大网盘官方扫码与单手机存码打开 App 认证 / 扫码推源）、**21 个可选影视来源**（全源并发搜索 + 播放器内清晰度/线路切换 + 独立续播）、TV 遥控器输入守护、32 位子进程 SDK 自愈、更新最速线路记忆与画面比例切换；手机版另含红果短剧 / 21 源 / IPTV 直播 / TVBox 的 **DLNA 电视与浏览器投屏**（含转 MP4 兼容模式与 Android Chrome HLS 修复）、手势操控、紧凑美化播放器与点击即隐、锁屏通知栏切集与切其他 App 后台自动下一集，分架构包体约 6.3～6.4 MB。
 
 | 客户端 | 版本 | 下载 | 说明 |
 |---|---|---|---|
-| Android 手机 / 平板 | 0.13.6 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.6/Hongguo-0.13.6-phone-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.6/Hongguo-0.13.6-phone-release-compatible-armeabi-v7a.apk) | TVBox 热门源一键导入/网盘快捷登录/Media3 播放与双模式投屏、IPTV 电视直播（自动归属测速/原画投屏）、21 源清晰度切换与投屏、触屏手势、四大热播榜、后台切集连播与云同步 |
-| Android TV / 盒子（WebView） | 0.13.6 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.6/Hongguo-0.13.6-tv-release-compatible-arm64-v8a.apk) · [32 位电视](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.6/Hongguo-0.13.6-tv-release-compatible-armeabi-v7a.apk) | 遥控器友好的 WebView 大屏界面（含遥控输入守护、TVBox 热门源一键导入与手机扫码推源/Media3 播放、IPTV 电视直播静默换台与智能测速、四大热播榜、21 源清晰度/线路切换与聚合搜索），原生解码播放；32 位电视子进程 SDK 取源与低内存自愈 |
+| Android 手机 / 平板 | 0.13.7 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.7/Hongguo-0.13.7-phone-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.7/Hongguo-0.13.7-phone-release-compatible-armeabi-v7a.apk) | TVBox 热门源一键导入/五大网盘官方扫码与单手机存码认证/Media3 播放与双模式投屏、IPTV 电视直播（自动归属测速/原画投屏）、21 源清晰度切换与投屏、触屏手势、四大热播榜、后台切集连播与云同步 |
+| Android TV / 盒子（WebView） | 0.13.7 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.7/Hongguo-0.13.7-tv-release-compatible-arm64-v8a.apk) · [32 位电视](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.7/Hongguo-0.13.7-tv-release-compatible-armeabi-v7a.apk) | 遥控器友好的 WebView 大屏界面（含遥控输入守护、TVBox 热门源一键导入与五大网盘扫码认证/Media3 播放、IPTV 电视直播静默换台与智能测速、四大热播榜、21 源清晰度/线路切换与聚合搜索），原生解码播放；32 位电视子进程 SDK 取源与低内存自愈 |
 | Android 原生 TV | 0.1.42 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-armeabi-v7a.apk) | 不依赖系统 WebView 的全原生电视界面，支持 Android 6.0+，解码方式可设（含内置软解） |
 
 [查看全部版本](https://github.com/skydeadpeng/hongguo-android-cast/releases) · [版本记录与验证情况](ANDROID.md)
