@@ -1,0 +1,59 @@
+# 每日自动从公开 GitHub 仓库同步并清洗全国各省运营商 HTTP/HLS 单播 IPTV 源。
+# 注意：Runner 位于海外，仅负责拉取、过滤非 HTTP/局域网地址、去重与汇总，
+# 不在云端测速淘汰中国运营商内网流；真实测速与精选由手机/电视端在本地网络完成。
+name: Update IPTV ISP Sources
+
+on:
+  schedule:
+    # 每日北京时间 04:00 (UTC 20:00) 自动同步
+    - cron: '0 20 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '强制重写索引与同步报告（即使内容无变化）'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-iptv-isp
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Sync provincial ISP IPTV playlists
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ inputs.force }}" = "true" ]; then
+            node scripts/sync-iptv-isp.mjs --force
+          else
+            node scripts/sync-iptv-isp.mjs
+          fi
+
+      - name: Commit and push updated IPTV sources
+        run: |
+          if [ -z "$(git status --porcelain iptv/)" ]; then
+            echo "No changes in iptv/; skipping commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add iptv/isp iptv/isp-registry.json iptv/sync-report.md
+          SUMMARY=$(node -e "const r=require('./iptv/isp-registry.json'); console.log(r.stats.provinceCount + ' provinces / ' + r.stats.playlistCount + ' lists / ' + r.stats.totalStreams + ' streams');")
+          git commit -m "chore(iptv): sync ISP playlists (${SUMMARY}) [skip ci]"
+          git push

@@ -1,0 +1,975 @@
+#EXTM3U
+#EXTINF:-1 group-title="本地",山西卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000100/1000.m3u8?
+#EXTINF:-1 group-title="本地",黄河卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000128/1000.m3u8?
+#EXTINF:-1 group-title="本地",山西经济
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000129/1000.m3u8?
+#EXTINF:-1 group-title="本地",山西影视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000130/1000.m3u8?
+#EXTINF:-1 group-title="本地",山西社会法治
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000131/1000.m3u8?
+#EXTINF:-1 group-title="本地",山西文体生活
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000132/1000.m3u8?
+#EXTINF:-1 group-title="本地",太原-1
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000180/1000.m3u8?
+#EXTINF:-1 group-title="本地",太原-2
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000181/1000.m3u8?
+#EXTINF:-1 group-title="本地",太原-3
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000182/1000.m3u8?
+#EXTINF:-1 group-title="本地",太原-4
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000183/1000.m3u8?
+#EXTINF:-1 group-title="本地",太原-5
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000185/1000.m3u8?
+#EXTINF:-1 group-title="本地",太原教育
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000178/1000.m3u8?
+#EXTINF:-1 group-title="本地",运城稷山
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000200/1000.m3u8?
+#EXTINF:-1 group-title="本地",阳泉新闻综合
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000218/1000.m3u8?
+#EXTINF:-1 group-title="本地",阳泉科教
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000219/1000.m3u8?
+#EXTINF:-1 group-title="本地",阳泉平定综合
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000196/1000.m3u8?
+#EXTINF:-1 group-title="本地",朔州-1
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000210/1000.m3u8?
+#EXTINF:-1 group-title="本地",朔州-2
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000209/1000.m3u8?
+#EXTINF:-1 group-title="本地",临汾永和
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000187/1000.m3u8?
+#EXTINF:-1 group-title="本地",长治潞州
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000188/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-1
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/00000001000000060000000000000131/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-2
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000003/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-3
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000148/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-4
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000011/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-4 中文国际欧洲
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/00000001000000060000000000000525/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-4 中文国际美洲
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/00000001000000060000000000000526/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-5
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000149/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-5+
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000012/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-6
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000150/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-7
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000008/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-8
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000151/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-9
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000009/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-10
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000059/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-11
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000087/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-12
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000062/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-13
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/00000001000000060000000000000516/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-14
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000064/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-15
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000085/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-16
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000105/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-17
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000208/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-4K超高清
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000189/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-女性时尚
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000040/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-电视指南
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000032/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-央视文化精品
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000030/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-怀旧剧场
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000029/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-风云足球
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000027/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-兵器科技
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000026/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-风云音乐
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000024/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-风云剧场
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000023/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-第一剧场
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000022/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-央视台球
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000212/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-高尔夫网球
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000162/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV-世界地理
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000161/1000.m3u8?
+#EXTINF:-1 group-title="卫视",北京卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000017/1000.m3u8?
+#EXTINF:-1 group-title="卫视",北京卫视超高清
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/00000001000000060000000000000549/1000.m3u8?
+#EXTINF:-1 group-title="卫视",天津卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/00000001000000060000000000000249/1000.m3u8?
+#EXTINF:-1 group-title="卫视",山东卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000013/1000.m3u8?
+#EXTINF:-1 group-title="卫视",山东教育卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000173/1000.m3u8?
+#EXTINF:-1 group-title="卫视",湖北卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000014/1000.m3u8?
+#EXTINF:-1 group-title="卫视",辽宁卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/00000001000000060000000000000367/1000.m3u8?
+#EXTINF:-1 group-title="卫视",重庆卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000025/1000.m3u8?
+#EXTINF:-1 group-title="卫视",贵州卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000028/1000.m3u8?
+#EXTINF:-1 group-title="卫视",江西卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000031/1000.m3u8?
+#EXTINF:-1 group-title="卫视",河南卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000048/1000.m3u8?
+#EXTINF:-1 group-title="卫视",安徽卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000056/1000.m3u8?
+#EXTINF:-1 group-title="卫视",海南卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000067/1000.m3u8?
+#EXTINF:-1 group-title="卫视",西藏卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000068/1000.m3u8?
+#EXTINF:-1 group-title="卫视",兵团卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000069/1000.m3u8?
+#EXTINF:-1 group-title="卫视",三沙卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000070/1000.m3u8?
+#EXTINF:-1 group-title="卫视",新疆卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000071/1000.m3u8?
+#EXTINF:-1 group-title="卫视",湖南卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000073/1000.m3u8?
+#EXTINF:-1 group-title="卫视",东方卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000077/1000.m3u8?
+#EXTINF:-1 group-title="卫视",四川卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000082/1000.m3u8?
+#EXTINF:-1 group-title="卫视",黑龙江卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000084/1000.m3u8?
+#EXTINF:-1 group-title="卫视",广东卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000090/1000.m3u8?
+#EXTINF:-1 group-title="卫视",深圳卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000092/1000.m3u8?
+#EXTINF:-1 group-title="卫视",江苏卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000095/1000.m3u8?
+#EXTINF:-1 group-title="卫视",浙江卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000098/1000.m3u8?
+#EXTINF:-1 group-title="卫视",河北卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000097/1000.m3u8?
+#EXTINF:-1 group-title="卫视",吉林卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000096/1000.m3u8?
+#EXTINF:-1 group-title="卫视",厦门卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000093/1000.m3u8?
+#EXTINF:-1 group-title="卫视",广西卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000081/1000.m3u8?
+#EXTINF:-1 group-title="卫视",云南卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000080/1000.m3u8?
+#EXTINF:-1 group-title="卫视",青海卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000076/1000.m3u8?
+#EXTINF:-1 group-title="卫视",内蒙古卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000074/1000.m3u8?
+#EXTINF:-1 group-title="卫视",东南卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000063/1000.m3u8?
+#EXTINF:-1 group-title="卫视",宁夏卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000057/1000.m3u8?
+#EXTINF:-1 group-title="卫视",陕西卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000055/1000.m3u8?
+#EXTINF:-1 group-title="卫视",甘肃卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000054/1000.m3u8?
+#EXTINF:-1 group-title="卫视",农林卫视
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000127/1000.m3u8?
+#EXTINF:-1 group-title="人文",北京纪实科教
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000015/1000.m3u8?
+#EXTINF:-1 group-title="人文",金鹰纪实
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000075/1000.m3u8?
+#EXTINF:-1 group-title="人文",国学频道
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000058/1000.m3u8?
+#EXTINF:-1 group-title="人文",百姓健康
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000037/1000.m3u8?
+#EXTINF:-1 group-title="人文",书画频道
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000020/1000.m3u8?
+#EXTINF:-1 group-title="人文",法治天地
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000123/1000.m3u8?
+#EXTINF:-1 group-title="人文",中华特产
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000046/1000.m3u8?
+#EXTINF:-1 group-title="人文",中国天气
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000045/1000.m3u8?
+#EXTINF:-1 group-title="人文",生态环境
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000220/1000.m3u8?
+#EXTINF:-1 group-title="人文",快乐垂钓
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000044/1000.m3u8?
+#EXTINF:-1 group-title="人文",四海钓鱼
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000049/1000.m3u8?
+#EXTINF:-1 group-title="人文",金色学堂
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000124/1000.m3u8?
+#EXTINF:-1 group-title="人文",乐游
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000106/1000.m3u8?
+#EXTINF:-1 group-title="人文",生活时尚
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000109/1000.m3u8?
+#EXTINF:-1 group-title="人文",都市剧场
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000110/1000.m3u8?
+#EXTINF:-1 group-title="人文",环球奇观
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000160/1000.m3u8?
+#EXTINF:-1 group-title="人文",游戏风云
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000121/1000.m3u8?
+#EXTINF:-1 group-title="动漫",优漫卡通
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000078/1000.m3u8?
+#EXTINF:-1 group-title="动漫",卡酷少儿
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000053/1000.m3u8?
+#EXTINF:-1 group-title="动漫",金鹰卡通
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000089/1000.m3u8?
+#EXTINF:-1 group-title="动漫",嘉佳卡通
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000065/1000.m3u8?
+#EXTINF:-1 group-title="动漫",动漫秀场
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000120/1000.m3u8?
+#EXTINF:-1 group-title="动漫",优优宝贝
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000164/1000.m3u8?
+#EXTINF:-1 group-title="财经",东方财经
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000122/1000.m3u8?
+#EXTINF:-1 group-title="财经",财富天下
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000042/1000.m3u8?
+#EXTINF:-1 group-title="购物",太原-伯乐购
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000186/1000.m3u8?
+#EXTINF:-1 group-title="购物",茶频道
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000043/1000.m3u8?
+#EXTINF:-1 group-title="购物",优购物
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000176/1000.m3u8?
+#EXTINF:-1 group-title="其他",CGTN
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/00000001000000060000000000000527/1000.m3u8?a
+#EXTINF:-1 group-title="其他",CGTN-记录
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/00000001000000060000000000000528/1000.m3u8?a
+#EXTINF:-1 group-title="其他",CGTN-西班牙
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/00000001000000060000000000000529/1000.m3u8?a
+#EXTINF:-1 group-title="其他",CGTN-法语
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/00000001000000060000000000000530/1000.m3u8?a
+#EXTINF:-1 group-title="其他",CGTN-阿拉伯
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/00000001000000060000000000000531/1000.m3u8?a
+#EXTINF:-1 group-title="其他",CGTN-俄语
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/00000001000000060000000000000532/1000.m3u8?a
+#EXTINF:-1 group-title="其他",CETV-1
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000072/1000.m3u8?
+#EXTINF:-1 group-title="其他",CETV-2
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000091/1000.m3u8?
+#EXTINF:-1 group-title="其他",CETV-4
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000094/1000.m3u8?
+#EXTINF:-1 group-title="其他",CETV-早期教育
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000036/1000.m3u8?
+#EXTINF:-1 group-title="其他",中央新影-中学生
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000060/1000.m3u8?
+#EXTINF:-1 group-title="其他",中央新影-老故事
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000039/1000.m3u8?
+#EXTINF:-1 group-title="其他",中央新影-发现之旅
+http://sxydzteltc.sx.chinamobile.com:6060/040000001000/35100001000000060000000000000217/1000.m3u8?
+#EXTINF:-1 group-title="央视",CCTV‑1综合
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225655/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑1综合
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226032/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑1综合
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226167/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑1综合
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226249/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑1综合
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226297/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑2财经
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225652/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑2财经
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226217/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑2财经
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226246/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑3综艺
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225967/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑3综艺
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226234/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑3综艺
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226235/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑4中文国际
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225694/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑4中文国际
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225958/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑4中文国际
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226261/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑5体育
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225970/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑5体育
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226047/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑5体育
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226254/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑5+体育赛事
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226164/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑5+体育赛事
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226199/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑5+体育赛事
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226294/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑6电影
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225973/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑6电影
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225997/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑6电影
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226237/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑7国防军事
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225924/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑7国防军事
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226035/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑7国防军事
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226433/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑8电视剧
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225976/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑8电视剧
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225994/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑8电视剧
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226257/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑9纪录
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225930/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑9纪录
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225961/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑9纪录
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226180/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑9纪录
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226189/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑9纪录
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226198/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑9纪录
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226240/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑10科教
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226118/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑10科教
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226220/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑10科教
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226260/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑10科教
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226394/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑11戏曲
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225703/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑11戏曲
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226121/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑11戏曲
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226442/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑12社会与法
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225771/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑12社会与法
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225942/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑12社会与法
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226439/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑13新闻
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225865/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑13新闻
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226041/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑13新闻
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226445/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑14少儿
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225974/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑14少儿
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226130/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑14少儿
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226243/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑15音乐
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225868/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑15音乐
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225971/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑15音乐
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226448/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑16奥林匹克
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225871/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑16奥林匹克
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225949/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑16奥林匹克
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226255/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑17农业农村
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225706/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑17农业农村
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225877/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑17农业农村
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225909/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑17农业农村
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226252/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CCTV‑17农业农村
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226323/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",重温经典
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226427/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CGTN
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225774/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CGTN
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225957/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CGTN
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226258/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CGTN
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225777/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CGTN
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226338/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CGTN阿拉伯语
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226211/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CGTN
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226214/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CGTN
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226023/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="央视",CGTN
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226026/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视4K",北京卫视4K
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226499/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视4K",深圳卫视4K
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226321/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视4K",广东卫视4K
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226335/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",北京卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225856/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",北京卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225977/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",北京卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226436/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",北京纪实科教
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226430/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",东方卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225780/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",东方卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225886/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",东方卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226266/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",江苏卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225981/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",江苏卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226163/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",江苏卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226191/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",江苏卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226223/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",江苏卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226463/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",浙江卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226014/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",浙江卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226029/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",浙江卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226184/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",浙江卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226302/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",湖南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225910/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",湖南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226226/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",湖南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226460/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",湖北卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225978/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",湖北卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225989/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",湖北卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226275/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",广东卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225969/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",广东卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225983/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",广东卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226267/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",广东卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226282/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",广西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225786/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",广西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226124/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",广西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226269/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",黑龙江卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225718/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",黑龙江卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226157/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",黑龙江卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226273/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",海南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225816/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",海南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226151/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",海南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226270/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",重庆卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225804/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",重庆卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226145/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",重庆卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226308/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",深圳卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225739/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",深圳卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225996/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",深圳卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226290/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",四川卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225742/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",四川卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225999/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",四川卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226293/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",河南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225986/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",河南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226160/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",河南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226457/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",东南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225712/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",东南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225951/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",东南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226264/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",贵州卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225892/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",贵州卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225980/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",贵州卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226272/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",江西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225721/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",江西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225984/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",江西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226276/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",辽宁卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225998/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",辽宁卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226190/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",辽宁卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226281/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",安徽卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225709/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",安徽卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225936/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",安徽卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226263/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",河北卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225715/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",河北卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225901/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",河北卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226454/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",山东卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225931/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",山东卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225995/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",天津卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226001/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",天津卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226002/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",天津卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226299/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",陕西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225807/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",陕西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225934/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",陕西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226475/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",内蒙古卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225801/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",内蒙古卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226169/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",内蒙古卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226218/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",内蒙古卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226469/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",甘肃卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225783/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",甘肃卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225963/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",甘肃卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226451/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",吉林卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225916/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",吉林卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226019/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",吉林卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226278/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",青海卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225992/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",青海卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225993/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",青海卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226284/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",宁夏卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225798/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",宁夏卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225928/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",宁夏卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226287/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",云南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226007/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",云南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226181/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",云南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226285/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",新疆卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225810/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",新疆卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226008/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",新疆卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226288/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",西藏卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226011/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",西藏卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226016/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",西藏卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226478/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",兵团卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225751/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",兵团卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226314/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",兵团卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226349/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",厦门卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225754/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",厦门卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225937/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",厦门卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226472/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",大湾区卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225760/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",延边卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226013/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",延边卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226162/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",延边卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226481/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",农林卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226058/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",农林卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226170/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",农林卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226311/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",康巴卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226153/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",康巴卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226205/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",康巴卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226484/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",金鹰纪实
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225745/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",金鹰纪实
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226228/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",山东教育频道
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226231/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",CETV1
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226139/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",CETV1
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226490/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",CETV2
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225813/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",CETV2
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225960/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",CETV2
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226291/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",CETV4
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225748/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",CETV4
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226142/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",CETV4
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226305/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="卫视",CETN1
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225792/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="动漫",卡酷少儿
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225795/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="动漫",卡酷少儿
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225990/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="动漫",卡酷少儿
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226279/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="动漫",金鹰卡通
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225730/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="动漫",金鹰卡通
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226166/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="动漫",金鹰卡通
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226466/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="动漫",优漫卡通
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225736/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="动漫",优漫卡通
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226346/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="动漫",优漫卡通
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226487/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="动漫",嘉佳卡通
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225819/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="动漫",嘉佳卡通
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226159/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="动漫",嘉佳卡通
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226300/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225733/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225844/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225940/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226010/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226150/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226222/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226296/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西黄河
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226239/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西黄河
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226343/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西影视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226225/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西影视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226340/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西文体生活
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226161/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西文体生活
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226424/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西社会与法治
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226337/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西社会与法治
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226421/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西经济
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226147/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",山西经济
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226242/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",太原1
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226502/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",朔州1
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226508/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",忻州综合
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226315/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",阳泉新闻
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226347/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",吕梁1
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226350/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",晋中综合
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226341/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",长治1
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226505/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",临汾1
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226353/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",运城1
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225988/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",运城1
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226356/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",运城1
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226496/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",运城2
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225985/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",运城2
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226309/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",永和
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225832/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",永和
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226320/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",霍州
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225952/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",霍州
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226326/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",潞州
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225964/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",潞州
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226312/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",左权1
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225991/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",左权1
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226332/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",盐湖
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226044/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",盐湖
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226329/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",稷山
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226196/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",稷山
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226306/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",晋城新闻综合
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226344/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",霍州
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225979/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",绛县
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226493/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",MF88.0山西交通广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226185/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM88.0山西交通广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226415/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM88.6山西故事广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226236/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM88.6山西故事广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226370/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM90.4山西综合广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226364/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM90.4山西综合广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226418/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM94.0山西音乐广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226188/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM94.0山西音乐广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226233/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM95.8山西经济广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226182/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM95.8山西经济广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226216/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM100.9山西农村广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226367/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM100.9山西农村广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226412/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM101.5山西文艺广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226168/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM101.5山西文艺广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226230/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM105.9山西健康之声广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226171/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="山西",FM105.9山西健康之声广播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226219/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="购物",央广购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225757/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="购物",央广购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225828/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="购物",央广购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226022/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="购物",央广购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226025/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="购物",CCTV中视购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225763/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="购物",CCTV中视购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226028/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="购物",风尚购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225766/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="购物",风尚购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225822/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="购物",优购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225825/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="购物",优购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226061/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="购物",购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226204/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV金牌综艺
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225769/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV黑莓动画
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225772/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV黑莓电影
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225775/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV军事评论
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225778/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV哒啵赛事
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225781/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV魅力潇湘
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225790/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV惊悚悬疑
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225796/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV晴彩篮球
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225811/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV晴彩篮球
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225922/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV晴彩篮球
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226303/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV晴彩竞技
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225814/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV晴彩竞技
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225925/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV晴彩竞技
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226317/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV精品纪录
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225831/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV家庭剧场
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225834/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV电视剧
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225837/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV炫舞未来
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225840/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV古装剧场
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225843/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV军旅剧场
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225846/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV怡伴健康
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225849/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV爱情喜剧
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225852/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV精品体育
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225861/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV精品萌宠
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225912/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV晴彩青少
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225915/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV晴彩青少
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226245/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV动作电影
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226034/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV农业致富
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226037/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV中国功夫
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226043/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV潮妈辣婆
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226046/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV欢乐剧场
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226052/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV东北热剧
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226055/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV晴彩广场舞
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226248/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",NewTV晴彩广场舞
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226251/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",大头儿子小头爸爸
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226194/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",5788
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221225787/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6040
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226040/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",湖南卫视
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226174/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",CCTV‑5体育
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226177/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6183
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226183/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6186
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226186/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6192
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226192/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6195
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226195/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6197
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226197/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6200
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226200/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226201/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6203
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226203/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6206
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226206/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226207/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6209
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226209/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226210/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6212
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226212/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6213
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226213/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6215
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226215/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6221
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226221/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6224
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226224/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6227
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226227/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6238
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226238/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",CNTV
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226373/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6376
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226376/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6379
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226379/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6382
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226382/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6385
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226385/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6388
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226388/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",CCTV‑9纪录
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226391/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6397
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226397/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",6400
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226400/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226403/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226406/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",购物
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226409/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",AI数字人资讯24小时直播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226318/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3
+#EXTINF:-1 group-title="NewTV",AI数字人资讯24小时直播
+http://sxydajtvlive.sx.chinamobile.com/PLTV/88888888/224/3221226511/1.m3u8?icpid=88888888&from=1&hms_devid=&vqe=3

@@ -1,0 +1,63 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="fenghuangzhongwen" tvg-logo="https://logo.laobaitv.net/凤凰中文台" group-title="港澳台",凤凰中文台
+https://cdn.qd.je/163189/fhzw
+#EXTINF:-1 tvg-id="fenghuangzixun" tvg-logo="https://logo.laobaitv.net/凤凰资讯台" group-title="港澳台",凤凰资讯台
+https://cdn.qd.je/163189/fhzx
+#EXTINF:-1 tvg-id="fenghuangxianggang" tvg-logo="https://logo.laobaitv.net/凤凰香港台" group-title="港澳台",凤凰香港台
+https://cdn.qd.je/163189/fhhk
+#EXTINF:-1 tvg-id="tvbfeicuitai" tvg-logo="https://logo.laobaitv.net/TVB翡翠台" group-title="港澳台",TVB 翡翠台
+https://o11.163189.xyz/stream/tvb/fct4k/
+#EXTINF:-1 tvg-id="tvbhudongxinwentai" tvg-logo="https://logo.laobaitv.net/TVB无线新闻台" group-title="港澳台",TVB 无线新闻台
+https://cdn.qd.je/163189/wxxw
+#EXTINF:-1 tvg-id="TVB1" tvg-logo="https://logo.laobaitv.net/TVB1" group-title="港澳台",TVB 1
+https://cdn.qd.je/163189/tvb1
+#EXTINF:-1 tvg-id="TVBJ1" tvg-logo="https://logo.laobaitv.net/TVBJ1" group-title="港澳台",TVB J1
+https://cdn.qd.je/163189/j1
+#EXTINF:-1 tvg-id="viutv" tvg-logo="https://logo.laobaitv.net/ViuTV" group-title="港澳台",ViuTV
+https://cdn.qd.je/163189/viu
+#EXTINF:-1 tvg-id="aoshiaomen" tvg-logo="https://logo.laobaitv.net/澳视澳门" group-title="港澳台",澳视澳门
+https://cdn.qd.je/163189/asam
+#EXTINF:-1 tvg-id="aomentiyu" tvg-logo="https://logo.laobaitv.net/澳门体育" group-title="港澳台",澳门体育
+https://cdn.qd.je/163189/amty
+#EXTINF:-1 tvg-logo="https://logo.laobaitv.net/斗地主" group-title="棋牌",JJ斗地主 - 主频道
+https://live.laobaitv.net/huya/152698
+#EXTINF:-1 tvg-logo="https://logo.laobaitv.net/斗地主" group-title="棋牌",JJ斗地主 - 副频道
+https://live.laobaitv.net/huya/23695493
+#EXTINF:-1 tvg-logo="https://logo.laobaitv.net/斗地主" group-title="棋牌",JJ斗地主 - 赛事回放
+https://live.laobaitv.net/huya/30814432
+#EXTINF:-1 tvg-logo="https://logo.laobaitv.net/斗地主" group-title="棋牌",出奇智胜斗地主 - 每晚21:50直播
+https://live.laobaitv.net/huya/139168
+#EXTINF:-1 tvg-logo="https://logo.laobaitv.net/英雄联盟" group-title="电竞",英雄联盟 赛事
+https://live.laobaitv.net/huya/660000
+#EXTINF:-1 tvg-logo="https://logo.laobaitv.net/金铲铲之战" group-title="电竞",金铲铲之战 赛事
+https://live.laobaitv.net/huya/660579
+#EXTINF:-1 tvg-logo="https://logo.laobaitv.net/dota2" group-title="电竞",DOTA2 赛事 主
+https://live.laobaitv.net/huya/660118
+#EXTINF:-1 tvg-logo="https://logo.laobaitv.net/dota2" group-title="电竞",DOTA2 赛事 副
+https://live.laobaitv.net/huya/395478
+#EXTINF:-1 tvg-logo="https://logo.laobaitv.net/周星驰" group-title="影视",周星驰
+https://live.laobaitv.net/huya/11342412
+#EXTINF:-1 tvg-logo="https://logo.laobaitv.net/柯南" group-title="影视",柯南
+https://live.laobaitv.net/huya/30080148
+#EXTINF:-1 tvg-logo="https://logo.laobaitv.net/蜡笔小新" group-title="影视",蜡笔小新
+https://live.laobaitv.net/huya/30362138
+#EXTINF:-1 tvg-logo="https://logo.laobaitv.net/爱情公寓" group-title="影视",爱情公寓
+https://live.laobaitv.net/huya/11336726
+#EXTINF:-1 tvg-logo="https://logo.laobaitv.net/RunningMan" group-title="影视",RunningMan
+https://live.laobaitv.net/douyu/131977
+#EXTINF:-1 tvg-id="恶搞之家" tvg-logo="https://logo.laobaitv.net/恶搞之家" group-title="影视",恶搞之家
+#EXTVLCOPT:http-referrer=https://embedindia.st/
+https://live.laobaitv.net/ppv/247-family-guy
+#EXTINF:-1 tvg-id="guangdongtiyu" tvg-logo="https://logo.laobaitv.net/广东体育" group-title="体育",广东体育
+https://cdn.qd.je/163189/gdty
+#EXTINF:-1 tvg-id="wuxingtiyu" tvg-logo="https://logo.laobaitv.net/五星体育" group-title="体育",五星体育
+#EXTVLCOPT:http-user-agent=VLC
+https://cdn.qd.je/163189/wxty
+#EXTINF:-1 tvg-id="redbulltv" tvg-logo="https://logo.laobaitv.net/redbulltv" group-title="体育",World of Redbull
+https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8
+#EXTINF:-1 tvg-id="redbullwinter" tvg-logo="https://logo.laobaitv.net/redbulltv" group-title="体育",Redbull Winter
+https://play.redbull.com/main/v1/rbtv/en_US/cn/personal_computer/http/rrn:content:video-channels:f4aa4fe4-5ce6-4b1c-a60b-abc6f21f16d0.m3u8?device_group=group_5
+#EXTINF:-1 tvg-id="redbullactionreel" tvg-logo="https://logo.laobaitv.net/redbulltv" group-title="体育",Redbull Action Reel
+https://play.redbull.com/main/v1/rbtv/en_US/cn/personal_computer/http/rrn:content:video-channels:69a66f02-21fd-42a1-be5b-6965541cfe6a.m3u8?device_group=group_5
+#EXTINF:-1 tvg-id="CloudflareTV" tvg-logo="https://logo.laobaitv.net/CloudflareTV" group-title="老白TV赞助：免费！请勿相信各类广告",Cloudflare TV
+https://cloudflare.tv/hls/live.m3u8

@@ -1,0 +1,1069 @@
+#EXTM3U
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV4K.png" group-title="4K频道",CCTV4K
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226340/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV16五环.png" group-title="4K频道",CCTV16-4K
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226301/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/北京卫视4K.png" group-title="4K频道",北京卫视4K
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226322/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/东方卫视4K.png" group-title="4K频道",东方卫视4K
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226360/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/广东卫视4K.png" group-title="4K频道",广东卫视4K
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226357/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/深圳卫视4K.png" group-title="4K频道",深圳卫视4K
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226335/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/江苏卫视4K.png" group-title="4K频道",江苏卫视4K
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226356/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/山东卫视4K.png" group-title="4K频道",山东卫视4K
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226365/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/浙江卫视4K.png" group-title="4K频道",浙江卫视4K
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226338/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/湖南卫视4K.png" group-title="4K频道",湖南卫视4K
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226361/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/四川卫视4K.png" group-title="4K频道",四川卫视4K
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226364/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/多彩文体4K.png" group-title="4K频道",多彩文体4K
+http://111.56.121.176/000000001000/5000000007000010001/1.m3u8?fmt=ts2hls%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV1.png" group-title="央视频道",CCTV1
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225920/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV2.png" group-title="央视频道",CCTV2
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225918/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV3.png" group-title="央视频道",CCTV3
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225963/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV4.png" group-title="央视频道",CCTV4
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225898/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV4欧洲.png" group-title="央视频道",CCTV4欧洲
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225969/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV4美洲.png" group-title="央视频道",CCTV4美洲
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225970/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV5.png" group-title="央视频道",CCTV5
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225964/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV5+.png" group-title="央视频道",CCTV5+
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225663/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV6.png" group-title="央视频道",CCTV6
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225965/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV7.png" group-title="央视频道",CCTV7
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225897/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV8.png" group-title="央视频道",CCTV8
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225966/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV9.png" group-title="央视频道",CCTV9
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225919/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV10.png" group-title="央视频道",CCTV10
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225917/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV11.png" group-title="央视频道",CCTV11
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225867/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV12.png" group-title="央视频道",CCTV12
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225915/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV13.png" group-title="央视频道",CCTV13
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225957/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV14.png" group-title="央视频道",CCTV14
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225916/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV15.png" group-title="央视频道",CCTV15
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225866/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV16.png" group-title="央视频道",CCTV16
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226300/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV17.png" group-title="央视频道",CCTV17
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225977/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV第一剧场.png" group-title="央视频道",CCTV第一剧场
+http://111.56.121.176/050000001888/5000000188800000155/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV怀旧剧场.png" group-title="央视频道",CCTV怀旧剧场
+http://111.56.121.176/050000001888/5000000188800000192/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV风云剧场.png" group-title="央视频道",CCTV风云剧场
+http://111.56.121.176/050000001888/5000000188800000157/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV风云音乐.png" group-title="央视频道",CCTV风云音乐
+http://111.56.121.176/050000001888/5000000188800000158/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV风云足球.png" group-title="央视频道",CCTV风云足球
+http://111.56.121.176/050000001888/5000000188800000159/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV央视台球.png" group-title="央视频道",CCTV央视台球
+http://111.56.121.176/050000001888/5000000188800000162/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV女性时尚.png" group-title="央视频道",CCTV女性时尚
+http://111.56.121.176/050000001888/5000000188800000161/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV世界地理.png" group-title="央视频道",CCTV世界地理
+http://111.56.121.176/050000001888/5000000188800000156/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV兵器科技.png" group-title="央视频道",CCTV兵器科技
+http://111.56.121.176/050000001888/5000000188800000163/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV电视指南.png" group-title="央视频道",CCTV电视指南
+http://111.56.121.176/050000001888/5000000188800000164/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV高尔夫网球.png" group-title="央视频道",CCTV高尔夫网球
+http://111.56.121.176/050000001888/5000000188800000183/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CCTV央视文化精品.png" group-title="央视频道",CCTV央视文化精品
+http://111.56.121.176/050000001888/5000000188800000160/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/老故事.png" group-title="央视频道",老故事
+http://111.56.121.176/050000001888/5000000188800000166/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/中学生.png" group-title="央视频道",中学生
+http://111.56.121.176/050000001888/5000000188800000167/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/发现之旅.png" group-title="央视频道",发现之旅
+http://111.56.121.176/050000001888/5000000188800000171/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/早期教育.png" group-title="央视频道",早期教育
+http://111.56.121.176/050000001888/5000000188800000165/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/中国教育1.png" group-title="央视频道",中国教育1
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226328/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/中国教育1.png" group-title="央视频道",中国教育1
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226328/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/中国教育2.png" group-title="央视频道",中国教育2
+http://111.56.121.176/050000001888/5000000188800000078/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/中国教育3.png" group-title="央视频道",中国教育3
+http://111.56.121.176/050000001888/5000000188800000079/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/中国教育4.png" group-title="央视频道",中国教育4
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225892/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/中国教育4.png" group-title="央视频道",中国教育4
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225892/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/北京卫视.png" group-title="卫视频道",北京卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225913/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/东方卫视.png" group-title="卫视频道",东方卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225908/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/广东卫视.png" group-title="卫视频道",广东卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225905/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/深圳卫视.png" group-title="卫视频道",深圳卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225910/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/江苏卫视.png" group-title="卫视频道",江苏卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225909/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/山东卫视.png" group-title="卫视频道",山东卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225904/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/浙江卫视.png" group-title="卫视频道",浙江卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225906/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/湖南卫视.png" group-title="卫视频道",湖南卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225912/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/四川卫视.png" group-title="卫视频道",四川卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225733/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/安徽卫视.png" group-title="卫视频道",安徽卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225901/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/天津卫视.png" group-title="卫视频道",天津卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225907/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/河北卫视.png" group-title="卫视频道",河北卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225900/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/河南卫视.png" group-title="卫视频道",河南卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226336/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/湖北卫视.png" group-title="卫视频道",湖北卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225903/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/江西卫视.png" group-title="卫视频道",江西卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226324/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/东南卫视.png" group-title="卫视频道",东南卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225914/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/广西卫视.png" group-title="卫视频道",广西卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226344/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/海南卫视.png" group-title="卫视频道",海南卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225930/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/云南卫视.png" group-title="卫视频道",云南卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226339/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/贵州卫视.png" group-title="卫视频道",贵州卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225899/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/重庆卫视.png" group-title="卫视频道",重庆卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226310/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/山西卫视.png" group-title="卫视频道",山西卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226326/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/宁夏卫视.png" group-title="卫视频道",宁夏卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226352/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/甘肃卫视.png" group-title="卫视频道",甘肃卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226337/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/新疆卫视.png" group-title="卫视频道",新疆卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226348/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/兵团卫视.png" group-title="卫视频道",兵团卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226334/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/西藏卫视.png" group-title="卫视频道",西藏卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226330/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/黑龙江卫视.png" group-title="卫视频道",黑龙江卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225911/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/吉林卫视.png" group-title="卫视频道",吉林卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226332/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/辽宁卫视.png" group-title="卫视频道",辽宁卫视
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225902/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CGTN纪录.png" group-title="国际频道",CGTN纪录
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225972/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CGTN.png" group-title="国际频道",CGTN英语
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225971/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CGTN法语.png" group-title="国际频道",CGTN法语
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225974/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CGTN西语.png" group-title="国际频道",CGTN西语
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225973/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CGTN俄语.png" group-title="国际频道",CGTN俄语
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225976/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/CGTN阿语.png" group-title="国际频道",CGTN阿语
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225975/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/中国天气.png" group-title="数字频道",中国天气
+http://111.56.121.176/000000001000/5000000005000031974/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/都市剧场.png" group-title="数字频道",都市剧场
+http://111.56.121.176/000000001000/5000000011000031111/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/卡酷少儿.png" group-title="数字频道",卡酷少儿
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225687/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/卡酷少儿.png" group-title="数字频道",卡酷少儿
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225687/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/北京纪实科教.png" group-title="数字频道",纪实科教
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225744/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/北京纪实科教.png" group-title="数字频道",纪实科教
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225744/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/金鹰纪实.png" group-title="数字频道",金鹰纪实
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225726/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/金鹰纪实.png" group-title="数字频道",金鹰纪实
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225726/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/金鹰卡通.png" group-title="数字频道",金鹰卡通
+http://111.56.121.176/000000001000/5000000006000040024/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/快乐垂钓.png" group-title="数字频道",快乐垂钓
+http://111.56.121.176/000000001000/5000000011000031206/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/山东教育.png" group-title="数字频道",山东教育
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225773/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/山东教育.png" group-title="数字频道",山东教育
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225773/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/嘉佳卡通.png" group-title="数字频道",嘉佳卡通
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225968/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/动漫秀场.png" group-title="数字频道",动漫秀场
+http://111.56.121.176/000000001000/5000000011000031113/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/环球奇观.png" group-title="数字频道",环球奇观
+http://111.56.121.176/050000001888/5000000188800000173/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/睛彩竞技.png" group-title="数字频道",睛彩竞技
+http://111.56.121.176/050000001888/5000000188800000106/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/睛彩篮球.png" group-title="数字频道",睛彩篮球
+http://111.56.121.176/050000001888/5000000188800000107/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/睛彩青少.png" group-title="数字频道",睛彩青少
+http://111.56.121.176/050000001888/5000000188800000109/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/金色学堂.png" group-title="数字频道",金色学堂
+http://111.56.121.176/000000001000/5000000010000026105/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/书画.png" group-title="数字频道",书画频道
+http://111.56.121.176/050000001888/5000000188800000172/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/乐游.png" group-title="数字频道",乐游频道
+http://111.56.121.176/000000001000/5000000011000031112/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/汽摩.png" group-title="数字频道",汽摩频道
+http://111.56.121.176/050000001888/5000000188800000169/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/生活时尚.png" group-title="数字频道",生活时尚
+http://111.56.121.176/000000001000/5000000002000019634/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/游戏风云.png" group-title="数字频道",游戏风云
+http://111.56.121.176/000000001000/5000000011000031114/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/上海/上海都市.png" group-title="数字频道",上海都市
+http://111.56.121.176/000000001000/5000000010000018926/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/东方财经.png" group-title="数字频道",东方财经
+http://111.56.121.176/000000001000/5000000007000010003/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/上海/上海第一财经.png" group-title="数字频道",第一财经
+http://111.56.121.176/000000001000/5000000010000027146/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/财富天下.png" group-title="数字频道",财富天下
+http://111.56.121.176/000000001000/5000000011000031208/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/家庭理财.png" group-title="数字频道",家庭理财
+http://111.56.121.176/000000001000/5000000011000031210/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/国学.png" group-title="数字频道",国学频道
+http://111.56.121.176/050000001888/5000000188800000170/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古/内蒙古蒙语.png" group-title="内蒙古省级",内蒙古蒙语
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225705/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古/内蒙古蒙语.png" group-title="内蒙古省级",内蒙古蒙语2
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225876/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古/内蒙古文体娱乐.png" group-title="内蒙古省级",内蒙古文体娱乐
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225877/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古/内蒙古经济生活.png" group-title="内蒙古省级",内蒙古经济生活
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225879/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古/内蒙古少儿.png" group-title="内蒙古省级",内蒙古少儿频道
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225874/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古/内蒙古农牧.png" group-title="内蒙古省级",内蒙古农牧频道
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225878/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古/内蒙古新闻综合.png" group-title="内蒙古省级",内蒙古新闻综合
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225875/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古/鄂尔多斯.png" group-title="内蒙古地方",鄂尔多斯新闻综合
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225835/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古/鄂尔多斯.png" group-title="内蒙古地方",鄂尔多斯经济服务
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225836/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古/鄂尔多斯.png" group-title="内蒙古地方",鄂尔多斯蒙语
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225838/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古/呼伦贝尔.png" group-title="内蒙古地方",呼伦贝尔新闻综合
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225933/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古/呼伦贝尔.png" group-title="内蒙古地方",呼伦贝尔文化旅游
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225934/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古/呼伦贝尔.png" group-title="内蒙古地方",呼伦贝尔生活资讯
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225935/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",呼和浩特新闻综合
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225814/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",呼和浩特影视娱乐
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225815/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",包头经济
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225864/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",通辽新闻综合
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225825/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",通辽城市服务
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225823/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",通辽蒙语
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225824/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",巴彦淖尔新闻综合
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225830/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",巴彦淖尔经济生活
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225831/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",巴彦淖尔影视娱乐
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225832/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",乌海新闻综合
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225810/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",乌海都市生活
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225811/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",赤峰新闻综合
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225812/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",赤峰经济服务
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225813/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",赤峰影视娱乐
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225819/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",伊金霍洛旗综合频道
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225868/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",准格尔旗综合频道
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225808/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",达拉特旗广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226307/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",鄂托克旗综合
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226319/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",杭锦旗广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226297/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",苏尼特右旗广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225839/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",达茂旗电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225884/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",额济纳旗广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225787/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",杭锦后旗电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225793/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",察哈尔右翼后旗广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226295/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",苏尼特左旗广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225797/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",突泉县广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225798/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",凉城县广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225928/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",乌拉特中旗电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225804/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",西乌珠穆沁旗广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225840/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",科尔沁右翼中旗广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225881/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",乌拉特前旗广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225796/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",库伦旗广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225925/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",翁牛特旗广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225807/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",阿尔山市广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225926/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",察哈尔右翼中旗广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225869/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",阿荣旗广播电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226341/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/内蒙古卫视.png" group-title="内蒙古地方",丰镇电视台
+http://111.56.121.176/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225871/1.m3u8?fmt=ts2hls%24%E3%80%8E%E5%85%A8%E7%BD%91%E3%80%8F%3E
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/轮播.png" group-title="轮播频道",儿童秀场轮播台
+http://111.56.121.176/050000001888/5000000188800000185/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/轮播.png" group-title="轮播频道",综艺天地轮播台
+http://111.56.121.176/050000001888/5000000188800000188/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/轮播.png" group-title="轮播频道",精彩纪实轮播台
+http://111.56.121.176/050000001888/5000000188800000187/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/轮播.png" group-title="轮播频道",动作电影轮播台
+http://111.56.121.176/050000001888/5000000188800000190/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/轮播.png" group-title="轮播频道",古装神剧轮播台
+http://111.56.121.176/050000001888/5000000188800000186/1.m3u8?fmt=ts2hls
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/logo/轮播.png" group-title="轮播频道",情感大剧轮播台
+http://111.56.121.176/050000001888/5000000188800000189/1.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV1 576
+http://39.134.168.76/PLTV/1/224/3221225508/index.m3u8
+#EXTINF:-1 group-title="默认分组",CCTV1 720
+http://39.134.168.76/PLTV/1/224/3221225510/index.m3u8
+#EXTINF:-1 group-title="默认分组",CCTV2 540
+http://39.134.168.76/PLTV/1/224/3221225550/index.m3u8
+#EXTINF:-1 group-title="默认分组",CCTV3 540
+http://39.134.168.76/PLTV/1/224/3221225552/index.m3u8
+#EXTINF:-1 group-title="默认分组",CCTV4 540
+http://39.134.168.76/PLTV/1/224/3221225554/index.m3u8
+#EXTINF:-1 group-title="默认分组",CCTV5 720
+http://39.134.168.76/PLTV/1/224/3221225556/index.m3u8
+#EXTINF:-1 group-title="默认分组",CCTV6 720
+http://39.134.168.76/PLTV/1/224/3221225558/index.m3u8
+#EXTINF:-1 group-title="默认分组",CCTV7 540
+http://39.134.168.76/PLTV/1/224/3221225560/index.m3u8
+#EXTINF:-1 group-title="默认分组",CCTV8 720
+http://39.134.168.76/PLTV/1/224/3221225562/index.m3u8
+#EXTINF:-1 group-title="默认分组",CCTV10 720
+http://39.134.168.76/PLTV/1/224/3221225564/index.m3u8
+#EXTINF:-1 group-title="默认分组",CCTV11 540
+http://39.134.168.76/PLTV/1/224/3221225566/index.m3u8
+#EXTINF:-1 group-title="默认分组",CCTV12 540
+http://39.134.168.76/PLTV/1/224/3221225568/index.m3u8
+#EXTINF:-1 group-title="默认分组",CCTV13 540
+http://39.134.168.76/PLTV/1/224/3221225572/index.m3u8
+#EXTINF:-1 group-title="默认分组",CCTV14 720
+http://39.134.168.76/PLTV/1/224/3221225570/index.m3u8
+#EXTINF:-1 group-title="默认分组",CCTV15 540
+http://39.134.168.76/PLTV/1/224/3221225574/index.m3u8
+#EXTINF:-1 group-title="默认分组",东南卫视 720
+http://39.134.168.76/PLTV/1/224/3221225580/index.m3u8
+#EXTINF:-1 group-title="默认分组",东方卫视 540
+http://39.134.168.76/PLTV/1/224/3221225492/index.m3u8
+#EXTINF:-1 group-title="默认分组",东方卫视 576
+http://39.134.168.76/PLTV/1/224/3221225504/index.m3u8
+#EXTINF:-1 group-title="默认分组",东方卫视 720
+http://39.134.168.76/PLTV/1/224/3221225506/index.m3u8
+#EXTINF:-1 group-title="默认分组",云南卫视 540
+http://39.134.168.76/PLTV/1/224/3221225632/index.m3u8
+#EXTINF:-1 group-title="默认分组",兵团卫视 540
+http://39.134.168.76/PLTV/1/224/3221225634/index.m3u8
+#EXTINF:-1 group-title="默认分组",内蒙古卫视 540
+http://39.134.168.76/PLTV/1/224/3221225626/index.m3u8
+#EXTINF:-1 group-title="默认分组",北京卫视 576
+http://39.134.168.76/PLTV/1/224/3221225524/index.m3u8
+#EXTINF:-1 group-title="默认分组",北京卫视 720
+http://39.134.168.76/PLTV/1/224/3221225526/index.m3u8
+#EXTINF:-1 group-title="默认分组",厦门卫视 540
+http://39.134.168.76/PLTV/1/224/3221225640/index.m3u8
+#EXTINF:-1 group-title="默认分组",吉林卫视 540
+http://39.134.168.76/PLTV/1/224/3221225586/index.m3u8
+#EXTINF:-1 group-title="默认分组",四川卫视 540
+http://39.134.168.76/PLTV/1/224/3221225592/index.m3u8
+#EXTINF:-1 group-title="默认分组",天津卫视 720
+http://39.134.168.76/PLTV/1/224/3221225594/index.m3u8
+#EXTINF:-1 group-title="默认分组",宁夏卫视 540
+http://39.134.168.76/PLTV/1/224/3221225638/index.m3u8
+#EXTINF:-1 group-title="默认分组",安徽卫视 720
+http://39.134.168.76/PLTV/1/224/3221225548/index.m3u8
+#EXTINF:-1 group-title="默认分组",山东卫视 576
+http://39.134.168.76/PLTV/1/224/3221225540/index.m3u8
+#EXTINF:-1 group-title="默认分组",山东卫视 720
+http://39.134.168.76/PLTV/1/224/3221225542/index.m3u8
+#EXTINF:-1 group-title="默认分组",山西卫视 540
+http://39.134.168.76/PLTV/1/224/3221225646/index.m3u8
+#EXTINF:-1 group-title="默认分组",广东卫视 576
+http://39.134.168.76/PLTV/1/224/3221225528/index.m3u8
+#EXTINF:-1 group-title="默认分组",广东卫视 720
+http://39.134.168.76/PLTV/1/224/3221225530/index.m3u8
+#EXTINF:-1 group-title="默认分组",广西卫视 540
+http://39.134.168.76/PLTV/1/224/3221225598/index.m3u8
+#EXTINF:-1 group-title="默认分组",新疆卫视 540
+http://39.134.168.76/PLTV/1/224/3221225630/index.m3u8
+#EXTINF:-1 group-title="默认分组",江苏卫视 576
+http://39.134.168.76/PLTV/1/224/3221225512/index.m3u8
+#EXTINF:-1 group-title="默认分组",江苏卫视 720
+http://39.134.168.76/PLTV/1/224/3221225514/index.m3u8
+#EXTINF:-1 group-title="默认分组",江西卫视 720
+http://39.134.168.76/PLTV/1/224/3221225588/index.m3u8
+#EXTINF:-1 group-title="默认分组",河北卫视 540
+http://39.134.168.76/PLTV/1/224/3221225624/index.m3u8
+#EXTINF:-1 group-title="默认分组",河南卫视 540
+http://39.134.168.76/PLTV/1/224/3221225584/index.m3u8
+#EXTINF:-1 group-title="默认分组",浙江卫视 576
+http://39.134.168.76/PLTV/1/224/3221225520/index.m3u8
+#EXTINF:-1 group-title="默认分组",浙江卫视 720
+http://39.134.168.76/PLTV/1/224/3221225522/index.m3u8
+#EXTINF:-1 group-title="默认分组",海南卫视 540
+http://39.134.168.76/PLTV/1/224/3221225620/index.m3u8
+#EXTINF:-1 group-title="默认分组",深圳卫视 576
+http://39.134.168.76/PLTV/1/224/3221225532/index.m3u8
+#EXTINF:-1 group-title="默认分组",深圳卫视 720
+http://39.134.168.76/PLTV/1/224/3221225534/index.m3u8
+#EXTINF:-1 group-title="默认分组",湖北卫视 576
+http://39.134.168.76/PLTV/1/224/3221225544/index.m3u8
+#EXTINF:-1 group-title="默认分组",湖北卫视720
+http://39.134.168.76/PLTV/1/224/3221225546/index.m3u8
+#EXTINF:-1 group-title="默认分组",湖南卫视 576
+http://39.134.168.76/PLTV/1/224/3221225516/index.m3u8
+#EXTINF:-1 group-title="默认分组",湖南卫视 720
+http://39.134.168.76/PLTV/1/224/3221225518/index.m3u8
+#EXTINF:-1 group-title="默认分组",甘肃卫视 540
+http://39.134.168.76/PLTV/1/224/3221225636/index.m3u8
+#EXTINF:-1 group-title="默认分组",西藏卫视 540
+http://39.134.168.76/PLTV/1/224/3221225648/index.m3u8
+#EXTINF:-1 group-title="默认分组",贵州卫视 540
+http://39.134.168.76/PLTV/1/224/3221225582/index.m3u8
+#EXTINF:-1 group-title="默认分组",辽宁卫视 720
+http://39.134.168.76/PLTV/1/224/3221225590/index.m3u8
+#EXTINF:-1 group-title="默认分组",重庆卫视 540
+http://39.134.168.76/PLTV/1/224/3221225576/index.m3u8
+#EXTINF:-1 group-title="默认分组",陕西卫视 540
+http://39.134.168.76/PLTV/1/224/3221225628/index.m3u8
+#EXTINF:-1 group-title="默认分组",青海卫视 540
+http://39.134.168.76/PLTV/1/224/3221225622/index.m3u8
+#EXTINF:-1 group-title="默认分组",黑龙江卫视 576
+http://39.134.168.76/PLTV/1/224/3221225536/index.m3u8
+#EXTINF:-1 group-title="默认分组",黑龙江卫视 720
+http://39.134.168.76/PLTV/1/224/3221225538/index.m3u8
+#EXTINF:-1 group-title="默认分组",SiTV七彩戏剧 540
+http://39.134.168.76/PLTV/1/224/3221225604/index.m3u8
+#EXTINF:-1 group-title="默认分组",SiTV东方财经
+http://39.134.168.76/PLTV/1/224/3221225578/index.m3u8
+#EXTINF:-1 group-title="默认分组",SiTV动漫秀场 540
+http://39.134.168.76/PLTV/1/224/3221225596/index.m3u8
+#EXTINF:-1 group-title="默认分组",SiTV极速汽车 540
+http://39.134.168.76/PLTV/1/224/3221225600/index.m3u8
+#EXTINF:-1 group-title="默认分组",SiTV法治天地 540
+http://39.134.168.76/PLTV/1/224/3221225614/index.m3u8
+#EXTINF:-1 group-title="默认分组",SiTV游戏风云 540
+http://39.134.168.76/PLTV/1/224/3221225608/index.m3u8
+#EXTINF:-1 group-title="默认分组",SiTV生活时尚 720
+http://39.134.168.76/PLTV/1/224/3221225498/index.m3u8
+#EXTINF:-1 group-title="默认分组",SiTV都市剧场 540
+http://39.134.168.76/PLTV/1/224/3221225616/index.m3u8
+#EXTINF:-1 group-title="默认分组",上海ICS外语 720
+http://39.134.168.76/PLTV/1/224/3221225486/index.m3u8
+#EXTINF:-1 group-title="默认分组",上海东方影视 720
+http://39.134.168.76/PLTV/1/224/3221225612/index.m3u8
+#EXTINF:-1 group-title="默认分组",上海哈哈炫动 540
+http://39.134.168.76/PLTV/1/224/3221225606/index.m3u8
+#EXTINF:-1 group-title="默认分组",上海第一财经 720
+http://39.134.168.76/PLTV/1/224/3221225494/index.m3u8
+#EXTINF:-1 group-title="默认分组",上海纪实人文 720
+http://39.134.168.76/PLTV/1/224/3221225488/index.m3u8
+#EXTINF:-1 group-title="默认分组",上海都市 720
+http://39.134.168.76/PLTV/1/224/3221225610/index.m3u8
+#EXTINF:-1 group-title="默认分组",北京卡酷少儿 540
+http://39.134.168.76/PLTV/1/224/3221225642/index.m3u8
+#EXTINF:-1 group-title="默认分组",广东嘉佳卡通 540
+http://39.134.168.76/PLTV/1/224/3221225644/index.m3u8
+#EXTINF:-1 group-title="默认分组",湖南金鹰卡通 540
+http://39.134.168.76/PLTV/1/224/3221225602/index.m3u8
+#EXTINF:-1 group-title="默认分组",学而思网校 576
+http://39.134.168.76/PLTV/1/224/3221225684/index.m3u8
+#EXTINF:-1 group-title="默认分组",百事通体育 576
+http://39.134.168.76/PLTV/1/224/3221225680/index.m3u8
+#EXTINF:-1 group-title="默认分组",爱上4K 20M2160
+http://[2409:8087:1070:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225858/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV16 46M2160
+http://[2409:8087:1030:301:2025::28]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226301/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",全部频道收视排行榜TOP10 6M1080
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225936/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",卫视频道收视排行榜TOP10 6M1080
+http://[2409:8087:1050:301:2026::15]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225938/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古本地频道展示 6M1080
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225937/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",同屏跨年 6M1080
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225939/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV1 7M1080
+http://[2409:8087:1070:301:2028::23]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225920/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV1 7M1080
+http://[2409:8087:1070:301:2028::16]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226294/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV2 7M1080
+http://[2409:8087:1070:301:2028::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225918/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV3 6M1080
+http://[2409:8087:1070:301:2028::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225963/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV4 7M1080
+http://[2409:8087:1070:301:2028::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225898/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV4欧洲 7M1080
+http://[2409:8087:1020:301:2026::2b]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225969/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV4美洲 7M1080
+http://[2409:8087:1050:301:2026::17]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225970/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV5 7M1080
+http://[2409:8087:1070:301:2028::1c]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226290/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV5 8M1080
+http://[2409:8087:1070:301:2028::1a]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225964/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV5+ 8M1080
+http://[2409:8087:1070:301:2028::1a]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225663/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV6 8M1080
+http://[2409:8087:1070:301:2028::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225965/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV7 7M1080
+http://[2409:8087:1070:301:2028::1a]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225897/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV8 7M1080
+http://[2409:8087:1070:301:2028::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225966/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV9 7M1080
+http://[2409:8087:1070:301:2028::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225919/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV10 7M1080
+http://[2409:8087:1070:301:2028::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225917/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV11 7M1080
+http://[2409:8087:1070:301:2028::1a]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225867/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV12 7M1080
+http://[2409:8087:1070:301:2028::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225915/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV13 7M1080
+http://[2409:8087:1070:301:2028::2a]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225957/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV14 7M1080
+http://[2409:8087:1070:301:2028::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225916/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV15 7M1080
+http://[2409:8087:1070:301:2028::22]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225866/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV16 7M1080
+http://[2409:8087:1070:301:2028::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226300/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV17 7M1080
+http://[2409:8087:1070:301:2028::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225977/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CGTN 7M1080
+http://[2409:8087:1070:301:2028::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225971/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CGTN 8M1080
+http://[2409:8087:1020:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225727/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CGTN俄语 7M1080
+http://[2409:8087:1070:301:2028::22]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225976/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CGTN法语 7M1080
+http://[2409:8087:1070:301:2028::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225974/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CGTN纪录 7M1080
+http://[2409:8087:1070:301:2028::22]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225972/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CGTN纪录 8M1080
+http://[2409:8087:1020:301:2026::2d]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225728/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CGTN西语 7M1080
+http://[2409:8087:1070:301:2028::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225973/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CGTN阿语 7M1080
+http://[2409:8087:1070:301:2028::22]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225975/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",中国教育1 7M1080
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225860/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV5+ 7M1080
+http://[2409:8087:1020:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225762/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古卫视 8M1080
+http://[2409:8087:1070:301:2028::1c]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225676/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",东南卫视 7M1080
+http://[2409:8087:1070:301:2026::25]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225914/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",东方卫视 7M1080
+http://[2409:8087:1070:301:2026::25]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225908/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",北京卫视 7M1080
+http://[2409:8087:1070:301:2028::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225913/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",吉林卫视 6M1080
+http://[2409:8087:1070:301:2028::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225959/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",四川卫视 8M1080
+http://[2409:8087:1020:301:2026::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225733/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",天津卫视 7M1080
+http://[2409:8087:1070:301:2028::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225907/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",安徽卫视 7M1080
+http://[2409:8087:1070:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225901/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",山东卫视 7M1080
+http://[2409:8087:1070:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225904/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",广东卫视 7M1080
+http://[2409:8087:1070:301:2026::1d]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225905/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",江苏卫视 7M1080
+http://[2409:8087:1070:301:2028::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225909/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",江西卫视 8M1080
+http://[2409:8087:1020:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225756/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",河北卫视 7M1080
+http://[2409:8087:1070:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225900/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",浙江卫视 7M1080
+http://[2409:8087:1070:301:2028::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225906/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",海南卫视 7M1080
+http://[2409:8087:1070:301:2028::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225930/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",深圳卫视 7M1080
+http://[2409:8087:1070:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225910/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",湖北卫视 7M1080
+http://[2409:8087:1070:301:2026::20]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225903/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",湖南卫视 7M1080
+http://[2409:8087:1070:301:2028::1c]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225912/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",甘肃卫视 8M1080
+http://[2409:8087:1070:301:2028::22]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225958/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",贵州卫视 6M1080
+http://[2409:8087:1070:301:2026::26]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225899/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",辽宁卫视 7M1080
+http://[2409:8087:1070:301:2028::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225902/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",重庆卫视 8M1080
+http://[2409:8087:1070:301:2028::28]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225731/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",黑龙江卫视 7M1080
+http://[2409:8087:1070:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225911/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",上海纪实人文 8M1080
+http://[2409:8087:1020:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225734/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",北京冬奥纪实 8M1080
+http://[2409:8087:1020:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225744/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",湖南金鹰卡通 6M1080
+http://[2409:8087:1070:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225686/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",湖南金鹰纪实 8M1080
+http://[2409:8087:1020:301:2026::17]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225726/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",SiTV动漫秀场 7M1080
+http://[2409:8087:1070:301:2028::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225955/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",SiTV欢笑剧场 7M1080
+http://[2409:8087:1070:301:2028::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225954/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",SiTV生活时尚 7M1080
+http://[2409:8087:1070:301:2028::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225953/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",SiTV都市剧场 7M1080
+http://[2409:8087:1070:301:2028::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225956/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古农牧 7M1080
+http://[2409:8087:1070:301:2028::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225878/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古少儿 7M1080
+http://[2409:8087:1070:301:2028::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225874/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古文体娱乐 7M1080
+http://[2409:8087:1070:301:2026::25]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225877/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古新闻综合 7M1080
+http://[2409:8087:1070:301:2028::16]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225875/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古经济生活 7M1080
+http://[2409:8087:1070:301:2028::16]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225879/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古蒙语卫视 8M1080
+http://[2409:8087:1030:301:2025::22]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225705/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古蒙语文化 7M1080
+http://[2409:8087:1070:301:2028::16]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225876/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",乌拉特中旗 3M1080
+http://[2409:8087:1030:201:2022::2a]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225804/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",乌海新闻综合 8M1080
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225810/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",乌海都市生活 8M1080
+http://[2409:8087:1030:201:2022::24]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225811/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",伊金霍洛旗广播电视台综合频道 2M1080
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225868/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",准格尔综合 6M1080
+http://[2409:8087:1030:201:2022::27]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225808/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",准格尔综合 6M1080
+http://[2409:8087:1070:301:2028::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225962/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",包头新闻综合 3M1080
+http://[2409:8087:1020:301:2026::2d]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225737/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",包头生活服务 3M1080
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225738/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",包头经济 8M1080
+http://[2409:8087:1050:301:2026::17]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225864/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",呼伦贝尔文化旅游 7M1080
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225934/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",呼伦贝尔新闻综合 7M1080
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225933/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",呼伦贝尔生活咨询 7M1080
+http://[2409:8087:1050:301:2026::17]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225935/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",呼和浩特影视娱乐 8M1080
+http://[2409:8087:1030:201:2022::27]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225815/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",呼和浩特新闻综合 8M1080
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225814/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",呼和浩特都市生活 8M1080
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225802/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",喀喇沁 6M1080
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226299/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",巴彦淖尔影视娱乐 7M1080
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225832/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",巴彦淖尔新闻综合 7M1080
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225830/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",巴彦淖尔经济生活 7M1080
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225831/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",扎赉特无线 3M1080
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225803/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",杭后 2M1080
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225793/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",杭锦旗综合 4M1080
+http://[2409:8087:1050:301:2026::17]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226297/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",突泉 8M1080
+http://[2409:8087:1030:201:2022::27]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225798/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",苏右旗 8M1080
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225839/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",苏左 4M1080
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225797/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",赤峰影视娱乐 7M1080
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225819/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",赤峰新闻综合 7M1080
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225812/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",赤峰经济服务 7M1080
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225813/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",达茂 6M1080
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225884/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",通辽新闻综合 7M1080
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225825/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",通辽蒙语 7M1080
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225824/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",鄂尔多斯城市生活 7M1080
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225837/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",鄂尔多斯新闻综合 7M1080
+http://[2409:8087:1070:301:2026::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225835/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",鄂尔多斯经纪服务 7M1080
+http://[2409:8087:1030:201:2022::2b]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225836/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",鄂尔多斯蒙语 7M1080
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225838/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",锡盟1 7M1080
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225790/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",锡盟2 7M1080
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225789/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",阿尔山 8M1080
+http://[2409:8087:1070:301:2026::1b]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225926/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",百视通 7M1080
+http://[2409:8087:1070:301:2028::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226285/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",百视通 7M1080
+http://[2409:8087:1070:301:2028::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226286/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",百视通 7M1080
+http://[2409:8087:1050:301:2026::17]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226287/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",百视通 7M1080
+http://[2409:8087:1070:301:2028::22]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226288/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",百视通 7M1080
+http://[2409:8087:1070:301:2028::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226289/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",百视通 7M1080
+http://[2409:8087:1070:301:2028::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226291/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",百视通 7M1080
+http://[2409:8087:1070:301:2028::16]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226292/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",百视通 7M1080
+http://[2409:8087:1070:301:2028::1c]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226293/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",百视通 7M1080
+http://[2409:8087:1070:301:2028::22]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226296/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV1 576
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225799/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV1 576
+http://[2409:8087:1070:301:2026::25]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225923/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV1 576
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225925/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV1 576
+http://[2409:8087:1050:301:2026::17]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221226295/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV2 576
+http://[2409:8087:1070:301:2026::24]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225671/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV3 576
+http://[2409:8087:1070:301:2028::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225662/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV3 576
+http://[2409:8087:1030:301:2025::21]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225675/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV4 576
+http://[2409:8087:1030:201:2022::27]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225774/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV5 576
+http://[2409:8087:1030:301:2025::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225658/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV6 576
+http://[2409:8087:1030:301:2025::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225660/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV7 576
+http://[2409:8087:1020:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225775/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV8 576
+http://[2409:8087:1070:301:2028::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225661/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV9 576
+http://[2409:8087:1070:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225667/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV10 576
+http://[2409:8087:1020:301:2026::2a]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225668/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV11 576
+http://[2409:8087:1070:301:2026::22]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225670/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV12 576
+http://[2409:8087:1070:301:2026::22]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225776/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV13 576
+http://[2409:8087:1070:301:2028::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225666/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV14 576
+http://[2409:8087:1070:301:2026::25]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225672/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV15 576
+http://[2409:8087:1070:301:2026::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225673/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CCTV17 576
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225857/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",CGTN 576
+http://[2409:8087:1070:301:2026::1d]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225783/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV1+ 576
+http://[2409:8087:1020:301:2026::17]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225709/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV2+ 576
+http://[2409:8087:1020:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225753/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV3+ 576
+http://[2409:8087:1020:301:2026::2c]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225699/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV3+ 576
+http://[2409:8087:1020:301:2026::1a]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225681/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV5+ 576
+http://[2409:8087:1050:301:2026::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225764/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV5+ 576
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225782/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV6+ 576
+http://[2409:8087:1020:301:2026::2e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225682/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV10+ 576
+http://[2409:8087:1020:301:2026::28]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225701/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV10+ 576
+http://[2409:8087:1050:301:2026::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225722/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV10+ 576
+http://[2409:8087:1020:301:2026::29]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225723/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV10+ 576
+http://[2409:8087:1020:301:2026::2a]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225711/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV12+ 576
+http://[2409:8087:1020:301:2026::2a]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225700/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV14+ 576
+http://[2409:8087:1020:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225712/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV14+ 576
+http://[2409:8087:1020:301:2026::2e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225717/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV14+ 576
+http://[2409:8087:1020:301:2026::23]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225719/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",IPTV15+ 576
+http://[2409:8087:1020:301:2026::22]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225706/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",中国教育1 576
+http://[2409:8087:1020:301:2026::2d]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225698/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",中国教育2 576
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225850/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",中国教育4 576
+http://[2409:8087:1070:301:2026::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225892/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古卫视 576
+http://[2409:8087:1070:301:2026::15]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225765/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",东南卫视 576
+http://[2409:8087:1030:201:2022::29]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225643/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",东方卫视 576
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225641/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",云南卫视 576
+http://[2409:8087:1050:301:2026::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225642/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",北京卫视 576
+http://[2409:8087:1050:301:2026::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225654/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",吉林卫视 576
+http://[2409:8087:1020:301:2026::27]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225647/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",四川卫视 576
+http://[2409:8087:1020:301:2026::16]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225653/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",天津卫视 576
+http://[2409:8087:1070:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225634/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",宁夏卫视 576
+http://[2409:8087:1020:301:2026::27]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225638/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",安徽卫视 576
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225651/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",山东卫视 576
+http://[2409:8087:1070:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225631/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",山西卫视 576
+http://[2409:8087:1020:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225629/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",广东卫视 576
+http://[2409:8087:1050:301:2026::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225635/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",广西卫视 576
+http://[2409:8087:1070:301:2026::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225645/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",新疆卫视 576
+http://[2409:8087:1050:301:2026::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225630/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",江苏卫视 576
+http://[2409:8087:1070:301:2026::25]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225657/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",江西卫视 576
+http://[2409:8087:1070:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225652/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",河北卫视 576
+http://[2409:8087:1070:301:2026::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225648/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",河南卫视 576
+http://[2409:8087:1070:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225636/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",浙江卫视 576
+http://[2409:8087:1020:301:2026::16]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225656/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",海南卫视 576
+http://[2409:8087:1070:301:2026::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225644/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",深圳卫视 576
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225646/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",湖北卫视 576
+http://[2409:8087:1020:301:2026::2f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225633/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",湖南卫视 576
+http://[2409:8087:1070:301:2026::25]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225659/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",甘肃卫视 576
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225632/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",西藏卫视 576
+http://[2409:8087:1050:301:2026::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225627/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",贵州卫视 576
+http://[2409:8087:1070:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225640/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",辽宁卫视 576
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225639/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",重庆卫视 576
+http://[2409:8087:1020:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225649/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",陕西卫视 576
+http://[2409:8087:1050:301:2026::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225637/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",青海卫视 576
+http://[2409:8087:1070:301:2026::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225628/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",黑龙江卫视 576
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225650/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",山东教育卫视 576
+http://[2409:8087:1020:301:2026::2a]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225773/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",新疆兵团卫视 576
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225626/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",海南三沙卫视 576
+http://[2409:8087:1070:301:2028::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225940/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",SiTV七彩戏剧 576
+http://[2409:8087:1020:301:2026::23]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225696/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",SiTV东方财经 576
+http://[2409:8087:1020:301:2026::2f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225697/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",SiTV全纪实 576
+http://[2409:8087:1020:301:2026::21]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225692/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",SiTV动漫秀场 576
+http://[2409:8087:1020:301:2026::2e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225777/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",SiTV极速汽车 576
+http://[2409:8087:1020:301:2026::26]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225690/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",SiTV游戏风云 576
+http://[2409:8087:1020:301:2026::22]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225695/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",SiTV都市剧场 576
+http://[2409:8087:1020:301:2026::2a]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225689/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",SiTV金色学堂 576
+http://[2409:8087:1020:301:2026::20]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225694/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",北京卡酷少儿 576
+http://[2409:8087:1070:301:2026::24]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225687/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",广东嘉佳卡通 576
+http://[2409:8087:1070:301:2028::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225968/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",影视剧轮播 576
+http://[2409:8087:1020:301:2026::2d]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225677/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",影视剧轮播 576
+http://[2409:8087:1020:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225678/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",影视剧轮播 576
+http://[2409:8087:1020:301:2026::21]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225679/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",影视剧轮播 576
+http://[2409:8087:1020:301:2026::2c]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225685/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",影视剧轮播 576
+http://[2409:8087:1020:301:2026::1d]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225702/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",影视剧轮播 576
+http://[2409:8087:1020:301:2026::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225704/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",影视剧轮播 576
+http://[2409:8087:1020:301:2026::15]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225707/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",影视剧轮播 576
+http://[2409:8087:1020:301:2026::23]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225710/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",影视剧轮播 576
+http://[2409:8087:1020:301:2026::1a]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225713/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",影视剧轮播 576
+http://[2409:8087:1020:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225714/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",影视剧轮播 576
+http://[2409:8087:1020:301:2026::24]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225715/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",影视剧轮播 576
+http://[2409:8087:1020:301:2026::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225716/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",影视剧轮播 576
+http://[2409:8087:1020:301:2026::15]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225718/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",电影 576
+http://[2409:8087:1020:301:2026::2c]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225683/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",电影 576
+http://[2409:8087:1020:301:2026::2d]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225708/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",电视剧 576
+http://[2409:8087:1020:301:2026::2d]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225720/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古三佳购物 576
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225873/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古农牧 576
+http://[2409:8087:1070:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225772/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古少儿 576
+http://[2409:8087:1020:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225771/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古文体娱乐 576
+http://[2409:8087:1030:201:2022::2a]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225770/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古新闻综合 576
+http://[2409:8087:1070:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225768/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古经济生活 576
+http://[2409:8087:1070:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225769/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古蒙语卫视 576
+http://[2409:8087:1070:301:2026::1f]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225766/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",内蒙古蒙语文化 576
+http://[2409:8087:1070:301:2026::1b]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225767/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",东乌综合 576
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225792/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",丰镇 576
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225871/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",乌兰察布新闻综合 576
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225822/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",乌兰察布生活频道 576
+http://[2409:8087:1030:201:2022::2b]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225821/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",乌兰察布经济生活 576
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225820/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",乌前旗 576
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225796/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",乌后旗 576
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225882/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",二连浩特 576
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225865/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",五原 576
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225795/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",兴和 576
+http://[2409:8087:1030:201:2022::25]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225805/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",兴安盟影视娱乐 576
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225818/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",兴安盟文化旅游 576
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225817/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",兴安盟新闻综合 576
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225816/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",凉城 576
+http://[2409:8087:1070:301:2026::17]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225928/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",化德 576
+http://[2409:8087:1050:301:2026::17]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225870/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",卓资 576
+http://[2409:8087:1070:301:2026::12]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225929/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",固阳 576
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225806/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",土左旗 576
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225809/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",多伦 576
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225880/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",扎兰屯 576
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225927/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",托克托 576
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225791/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",正镶白旗 576
+http://[2409:8087:1030:201:2022::27]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225784/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",满洲里 576
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225826/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",磴口新闻综合 576
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225883/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",科右中旗 576
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225881/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",科右前旗 576
+http://[2409:8087:1030:201:2022::23]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225807/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",综艺轮播 576
+http://[2409:8087:1020:301:2026::2c]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225684/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",聚鲨环球精选 576
+http://[2409:8087:1050:301:2026::15]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225861/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",西乌 576
+http://[2409:8087:1020:301:2026::1e]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225840/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",通辽城市服务 576
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225823/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",锡盟1 576
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225785/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",阿右旗 576
+http://[2409:8087:1020:301:2026::23]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225841/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",阿巴嘎旗 576
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225801/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",阿拉善新闻综合 576
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225833/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",阿拉善经济生活 576
+http://[2409:8087:1050:301:2026::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225834/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",额尔古纳 576
+http://[2409:8087:1070:301:2028::11]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225967/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",额济纳 576
+http://[2409:8087:1050:301:2026::13]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225787/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",北京家有购物 576
+http://[2409:8087:1050:301:2026::17]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225853/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",央广购物 576
+http://[2409:8087:1070:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225922/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",山西优购物 576
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225855/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",江苏好享购物 576
+http://[2409:8087:1070:301:2026::22]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225851/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",重庆时尚购物 576
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225854/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",清水河(垫播) 6M1080
+http://[2409:8087:1050:301:2026::17]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225872/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",和林格尔(垫播) 576
+http://[2409:8087:1050:301:2026::14]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225800/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",太仆寺旗(垫播) 576
+http://[2409:8087:1030:201:2022::27]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225786/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",察右中旗(垫播) 576
+http://[2409:8087:1050:301:2026::18]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225869/index.m3u8?fmt=ts2hls
+#EXTINF:-1 group-title="默认分组",武川(垫播) 576
+http://[2409:8087:1030:201:2022::27]/gslbserv.iptv.nm.chinamobile.com/PLTV/88888890/224/3221225794/index.m3u8?fmt=ts2hls

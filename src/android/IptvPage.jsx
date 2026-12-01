@@ -10,6 +10,7 @@ const ISP_OPTIONS = [
   { value: 'telecom', label: '电信' },
   { value: 'unicom', label: '联通' },
   { value: 'mobile', label: '移动' },
+  { value: 'broadcast', label: '广电' },
 ];
 
 function monogramOf(name) {
@@ -460,6 +461,7 @@ export default function IptvPage({ isTv, notify }) {
 
   if (managerOpen) {
     const pct = progressPercent(autoJob);
+    const registryMeta = autoConfig.registryMeta || {};
     const lockedLabel = autoConfig.geoProvince && autoConfig.geoIsp
       ? `${autoConfig.geoProvince}/${ISP_OPTIONS.find(o => o.value === autoConfig.geoIsp)?.label || autoConfig.geoIsp}`
       : '自动识别';
@@ -534,7 +536,11 @@ export default function IptvPage({ isTv, notify }) {
                     {ISP_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.value ? `运营商：${o.label}` : '运营商：自动'}</option>)}
                   </select>
                 </div>
-                <p className="iptv-form-hint">已收录江苏、北京、山东、四川、新疆、贵州 HTTP 单播/OTT 源；不适用当前网络的线路会被测速自动淘汰。</p>
+                <p className="iptv-form-hint">
+                  {registryMeta.isRemote
+                    ? `已同步云端全国 ${registryMeta.provinceCount || 0} 省运营商纯单播源库（${registryMeta.playlistCount || 0} 份清单，仅直连 HTTP/HLS，已自动剔除组播；不适用当前网络的线路会被测速淘汰）。`
+                    : '已接入云端全国运营商纯单播源库（测速时自动拉取最新省源，离线回落内置省源；仅直连 HTTP/HLS，已自动剔除组播）。'}
+                </p>
               </div>
 
               <div className="iptv-pool-block">

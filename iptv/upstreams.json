@@ -1,0 +1,416 @@
+{
+  "schemaVersion": 1,
+  "repo": "skydeadpeng/hongguo-android-cast",
+  "branch": "main",
+  "note": "Curated Chinese provincial ISP direct HTTP/HLS unicast & OTT IPTV upstream lists. Pure rtp://, rtsp://, VLAN 10.x, and LAN udpxy templates are excluded.",
+  "provinces": [
+    {
+      "code": "beijing",
+      "name": "北京",
+      "aliases": ["beijing", "bj"],
+      "isps": {
+        "telecom": [
+          { "label": "laobaitv", "repo": "zqs1qiwan/laobaitv", "branch": "main", "path": "chinatelecom/beijing/main.m3u" }
+        ],
+        "unicom": [
+          { "label": "laobaitv", "repo": "zqs1qiwan/laobaitv", "branch": "main", "path": "chinaunicom/beijing/main.m3u" },
+          { "label": "laobaitv-bak", "repo": "zqs1qiwan/laobaitv", "branch": "main", "path": "chinaunicom/beijing/back-up-beijing-cu.m3u" }
+        ],
+        "mobile": [
+          { "label": "laobaitv-ott", "repo": "zqs1qiwan/laobaitv", "branch": "main", "path": "chinamobile/beijing/ott/main.m3u" },
+          { "label": "myiptv-cdn", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "北京PLTV移动CDN版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "shanghai",
+      "name": "上海",
+      "aliases": ["shanghai", "sh"],
+      "isps": {
+        "mobile": [
+          { "label": "fanjunjia", "repo": "fanjunjia/SH_CMCC_IPTV", "branch": "main", "path": "SH_CMCC_IPTV.m3u" },
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/上海移动单播.m3u" }
+        ],
+        "unicom": [
+          { "label": "myiptv-bestv", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "上海百视通联通ip版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "chongqing",
+      "name": "重庆",
+      "aliases": ["chongqing", "cq"],
+      "isps": {
+        "telecom": [
+          { "label": "myiptv-pltv", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "重庆PLTV电信ip版.txt" }
+        ],
+        "broadcast": [
+          { "label": "myiptv-cable", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "重庆有线CDN版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "hebei",
+      "name": "河北",
+      "aliases": ["hebei", "he"],
+      "isps": {
+        "mobile": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/河北移动单播.m3u" }
+        ]
+      }
+    },
+    {
+      "code": "shanxi",
+      "name": "山西",
+      "aliases": ["shanxi", "sx"],
+      "isps": {
+        "mobile": [
+          { "label": "web1n", "repo": "web1n/shanxi-china-mobile-iptv", "branch": "main", "path": "山西移动单播.m3u" },
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/山西移动单播.txt" }
+        ]
+      }
+    },
+    {
+      "code": "neimenggu",
+      "name": "内蒙古",
+      "aliases": ["neimenggu", "inner mongolia", "nmg"],
+      "isps": {
+        "mobile": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/内蒙古移动单播.m3u" },
+          { "label": "myiptv-hhht", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "内蒙古PLTV呼和浩特移动ip版.txt" },
+          { "label": "myiptv-v6", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "内蒙古PLTV移动CDN修改版IPv6.txt" }
+        ]
+      }
+    },
+    {
+      "code": "liaoning",
+      "name": "辽宁",
+      "aliases": ["liaoning", "ln"],
+      "isps": {
+        "mobile": [
+          { "label": "myiptv-cdn", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "辽宁PLTV移动CDN修改版.txt" }
+        ],
+        "broadcast": [
+          { "label": "myiptv-ln", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "北方广电辽宁有线CDN版.txt" },
+          { "label": "myiptv-dl", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "大连天途有线CDN版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "jilin",
+      "name": "吉林",
+      "aliases": ["jilin", "jl"],
+      "isps": {
+        "mobile": [
+          { "label": "myiptv-cc", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "吉林PLTV长春移动ip版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "heilongjiang",
+      "name": "黑龙江",
+      "aliases": ["heilongjiang", "hlj"],
+      "isps": {
+        "mobile": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/黑龙江移动单播.m3u" },
+          { "label": "myiptv-cdn", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "黑龙江PLTV移动CDN版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "jiangsu",
+      "name": "江苏",
+      "aliases": ["jiangsu", "js"],
+      "isps": {
+        "mobile": [
+          { "label": "cicivi", "repo": "cicivi/jsyd-iptv", "branch": "main", "path": "m3u/iptv.m3u8" },
+          { "label": "0x1301FDF", "repo": "0x1301FDF/iptv", "branch": "main", "path": "iptv.m3u8" },
+          { "label": "0x1301FDF-v6", "repo": "0x1301FDF/iptv", "branch": "main", "path": "iptv-v6.m3u8" },
+          { "label": "molu", "repo": "molu8072/IPTV", "branch": "main", "path": "江苏移动.m3u" },
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/江苏移动单播.m3u" },
+          { "label": "myiptv-cdn", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "江苏PLTV移动新CDN版.txt" }
+        ],
+        "unicom": [
+          { "label": "JSLT", "repo": "cainiaoxiaoyuan/JSLT_iptv", "branch": "main", "path": "JSLT.m3u8" },
+          { "label": "lesca", "repo": "lesca/jiangsu-iptv", "branch": "main", "path": "iptv_js_full-latest.m3u" },
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/江苏联通单播.m3u" }
+        ],
+        "telecom": [
+          { "label": "jsiptv", "repo": "beckjimmy1005-beep/jsiptv", "branch": "main", "path": "JSIPTV.m3u" },
+          { "label": "myiptv-nj", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "亦非云南京电信ip版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "zhejiang",
+      "name": "浙江",
+      "aliases": ["zhejiang", "zj"],
+      "isps": {
+        "mobile": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/浙江移动单播.m3u" },
+          { "label": "myiptv-cdn", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "浙江PLTV移动CDN修改版.txt" }
+        ],
+        "unicom": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/浙江联通单播.m3u" },
+          { "label": "myiptv-hz", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "浙江联通中兴平台杭州ip版.txt" }
+        ],
+        "broadcast": [
+          { "label": "myiptv-cztv", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "浙江CZTV中国蓝CDN版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "anhui",
+      "name": "安徽",
+      "aliases": ["anhui", "ah"],
+      "isps": {
+        "mobile": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/安徽移动单播.m3u" }
+        ],
+        "telecom": [
+          { "label": "myiptv-hf", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "爱尚合肥电信ip版.txt" }
+        ],
+        "broadcast": [
+          { "label": "myiptv-gd", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "安徽广电CDN版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "fujian",
+      "name": "福建",
+      "aliases": ["fujian", "fj"],
+      "isps": {
+        "telecom": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/福建电信单播.m3u" },
+          { "label": "zengzw81", "repo": "zengzw81/fujian_iptv", "branch": "main", "path": "fujian_iptv.m3u8" }
+        ],
+        "mobile": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/福建移动单播.m3u" },
+          { "label": "myiptv-cdn", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "福建PLTV移动CDN版.txt" }
+        ],
+        "broadcast": [
+          { "label": "myiptv-xm", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "厦门广电网CDN版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "jiangxi",
+      "name": "江西",
+      "aliases": ["jiangxi", "jx"],
+      "isps": {
+        "telecom": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/江西电信单播.m3u" }
+        ],
+        "mobile": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/江西移动单播.m3u" },
+          { "label": "myiptv-cdn", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "江西PLTV移动CDN版.txt" }
+        ],
+        "broadcast": [
+          { "label": "myiptv-gd", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "江西广电CDN版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "shandong",
+      "name": "山东",
+      "aliases": ["shandong", "sd"],
+      "isps": {
+        "telecom": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "Telecom-Shandong.m3u" }
+        ],
+        "mobile": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "Mobile-Shandong.m3u" },
+          { "label": "sumingyd-taian", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "Mobile-Shandong-taian.m3u" },
+          { "label": "laobaitv", "repo": "zqs1qiwan/laobaitv", "branch": "main", "path": "chinamobile/shandong/main.m3u" },
+          { "label": "myiptv-snm", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "山东SNM移动CDN版.txt" }
+        ],
+        "unicom": [
+          { "label": "laobaitv-jn", "repo": "zqs1qiwan/laobaitv", "branch": "main", "path": "chinaunicom/shandong/jinan/main.m3u" },
+          { "label": "laobaitv-zb", "repo": "zqs1qiwan/laobaitv", "branch": "main", "path": "chinaunicom/shandong/zibo/main.m3u" }
+        ]
+      }
+    },
+    {
+      "code": "henan",
+      "name": "河南",
+      "aliases": ["henan", "ha"],
+      "isps": {
+        "telecom": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/河南电信单播.m3u" }
+        ],
+        "mobile": [
+          { "label": "vnsu", "repo": "vnsu/HeNanCMCCIPTV", "branch": "main", "path": "SU.m3u" },
+          { "label": "elykia", "repo": "Elykia093/HA-CMCC-IPTV", "branch": "main", "path": "public/index.m3u" },
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/河南移动单播.m3u" },
+          { "label": "myiptv-v6", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "河南PLTV移动CDN修改版IPv6.txt" }
+        ]
+      }
+    },
+    {
+      "code": "hubei",
+      "name": "湖北",
+      "aliases": ["hubei", "hb"],
+      "isps": {
+        "mobile": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/湖北移动单播.m3u" },
+          { "label": "myiptv-cdn2", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "湖北PLTV移动CDN修改版2.txt" },
+          { "label": "myiptv-wh", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "湖北PLTV武汉移动多ip版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "hunan",
+      "name": "湖南",
+      "aliases": ["hunan", "hn"],
+      "isps": {
+        "mobile": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/湖南移动单播.m3u" },
+          { "label": "tianunusual-v6", "repo": "tianunusual/IPTV", "branch": "main", "path": "IPTv.m3u" }
+        ],
+        "broadcast": [
+          { "label": "myiptv-cable", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "湖南有线蜗牛CDN版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "guangdong",
+      "name": "广东",
+      "aliases": ["guangdong", "gd"],
+      "isps": {
+        "mobile": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/广东移动单播.m3u" }
+        ],
+        "unicom": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/广东联通单播.m3u" },
+          { "label": "myiptv-gz", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "珠江宽频广州联通ip版.txt" }
+        ],
+        "broadcast": [
+          { "label": "myiptv-gd", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "广东广电ip版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "guangxi",
+      "name": "广西",
+      "aliases": ["guangxi", "gx"],
+      "isps": {
+        "mobile": [
+          { "label": "myiptv-cdn", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "广西PLTV移动CDN修改版.txt" },
+          { "label": "myiptv-gl", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "广西PLTV桂林移动ip版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "sichuan",
+      "name": "四川",
+      "aliases": ["sichuan", "sc"],
+      "isps": {
+        "telecom": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/四川电信单播.m3u" },
+          { "label": "laobaitv-cd", "repo": "zqs1qiwan/laobaitv", "branch": "main", "path": "chinatelecom/sichuan/chengdu/main.m3u" },
+          { "label": "myiptv-cd", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "四川PLTV成都电信ip版.txt" }
+        ],
+        "unicom": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/四川联通单播.m3u" }
+        ],
+        "mobile": [
+          { "label": "laobaitv", "repo": "zqs1qiwan/laobaitv", "branch": "main", "path": "chinamobile/sichuan/main.m3u" },
+          { "label": "myiptv-cd", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "四川易视腾成都移动ip版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "guizhou",
+      "name": "贵州",
+      "aliases": ["guizhou", "gz"],
+      "isps": {
+        "telecom": [
+          { "label": "laobaitv", "repo": "zqs1qiwan/laobaitv", "branch": "main", "path": "chinatelecom/guizhou/main.m3u" },
+          { "label": "laobaitv-bak", "repo": "zqs1qiwan/laobaitv", "branch": "main", "path": "chinatelecom/guizhou/backup-guizhou-ct.m3u" }
+        ],
+        "mobile": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/贵州移动单播.m3u" },
+          { "label": "myiptv-cdn", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "贵州PLTV移动CDN版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "yunnan",
+      "name": "云南",
+      "aliases": ["yunnan", "yn"],
+      "isps": {
+        "mobile": [
+          { "label": "myiptv-cx", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "云南GITV楚雄移动ip版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "xizang",
+      "name": "西藏",
+      "aliases": ["xizang", "tibet", "xz"],
+      "isps": {
+        "mobile": [
+          { "label": "myiptv-ls", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "西藏PLTV拉萨移动ip版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "shaanxi",
+      "name": "陕西",
+      "aliases": ["shaanxi", "sn"],
+      "isps": {
+        "mobile": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/陕西移动单播.m3u" },
+          { "label": "myiptv-cdn", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "陕西PLTV移动CDN版.txt" }
+        ],
+        "broadcast": [
+          { "label": "myiptv-qly", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "陕西广电秦岭云CDN版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "gansu",
+      "name": "甘肃",
+      "aliases": ["gansu", "gs"],
+      "isps": {
+        "mobile": [
+          { "label": "sumingyd", "repo": "sumingyd/Telecom-Shandong-IPTV-List", "branch": "main", "path": "other/甘肃移动单播.m3u" },
+          { "label": "myiptv-lz", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "甘肃PLTVⅢ兰州移动ip版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "qinghai",
+      "name": "青海",
+      "aliases": ["qinghai", "qh"],
+      "isps": {
+        "mobile": [
+          { "label": "myiptv-xn", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "青海PLTV西宁移动ip版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "ningxia",
+      "name": "宁夏",
+      "aliases": ["ningxia", "nx"],
+      "isps": {
+        "broadcast": [
+          { "label": "myiptv-gd", "repo": "SPX372928/MyIPTV", "branch": "master", "path": "宁夏广电CDN版.txt" }
+        ]
+      }
+    },
+    {
+      "code": "xinjiang",
+      "name": "新疆",
+      "aliases": ["xinjiang", "xj"],
+      "isps": {
+        "telecom": [
+          { "label": "laobaitv", "repo": "zqs1qiwan/laobaitv", "branch": "main", "path": "chinatelecom/xinjiang/main.m3u" }
+        ],
+        "mobile": [
+          { "label": "laobaitv", "repo": "zqs1qiwan/laobaitv", "branch": "main", "path": "chinamobile/xinjiang/main.m3u" }
+        ]
+      }
+    }
+  ]
+}

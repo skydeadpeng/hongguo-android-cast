@@ -47,6 +47,7 @@ public final class IptvTest {
         testAutoEngineProbingRetryRankingAndCache();
         testAutoEngineQualityRanking();
         testAutoEngineDetectionHardening();
+        testRemoteIspRegistryAndMulticastFilter();
         System.out.println("PASS IptvTest checks=" + checks);
     }
 
@@ -444,7 +445,8 @@ public final class IptvTest {
 
     private static void testDefaultsAndGitHubMirrorRouting() throws Exception {
         check(IptvDefaults.PUBLIC_SOURCES.size() == 4, "4 built-in public IPTV sources");
-        check(IptvDefaults.provinces().size() == 6, "6 provinces in built-in ISP registry");
+        check(IptvDefaults.provinces().size() == 31, "31 mainland provinces supported in geo registry");
+        check(IptvDefaults.PROVINCE_SOURCES.size() == 6, "6 provinces in offline fallback ISP registry");
         for (IptvDefaults.SourceSpec spec : IptvDefaults.PUBLIC_SOURCES) {
             check(IptvParser.validateStreamUri(spec.url) != null, "public source valid URI: " + spec.name);
         }
@@ -458,10 +460,18 @@ public final class IptvTest {
         check("江苏".equals(IptvDefaults.normalizeProvince("江苏省")), "normalizeProvince strips 省");
         check("北京".equals(IptvDefaults.normalizeProvince("Beijing")), "normalizeProvince matches English alias");
         check("新疆".equals(IptvDefaults.normalizeProvince("新疆维吾尔自治区")), "normalizeProvince strips 自治区");
+        check("广东".equals(IptvDefaults.normalizeProvince("广东省")), "normalizeProvince supports Guangdong");
+        check("浙江".equals(IptvDefaults.normalizeProvince("Zhejiang Province")), "normalizeProvince strips English Province");
+        check("内蒙古".equals(IptvDefaults.normalizeProvince("Inner Mongolia")), "normalizeProvince matches Inner Mongolia");
+        check("西藏".equals(IptvDefaults.normalizeProvince("Tibet")), "normalizeProvince matches Tibet");
+        check("陕西".equals(IptvDefaults.normalizeProvince("Shaanxi")), "normalizeProvince matches Shaanxi");
         check("".equals(IptvDefaults.normalizeProvince("火星")), "unknown province returns empty");
         check("telecom".equals(IptvDefaults.normalizeIsp("Chinanet")), "normalizeIsp Chinanet->telecom");
         check("unicom".equals(IptvDefaults.normalizeIsp("China Unicom")), "normalizeIsp Unicom->unicom");
         check("mobile".equals(IptvDefaults.normalizeIsp("CMCC")), "normalizeIsp CMCC->mobile");
+        check("broadcast".equals(IptvDefaults.normalizeIsp("广东广电网络")), "normalizeIsp 广电->broadcast");
+        check("broadcast".equals(IptvDefaults.normalizeIsp("华数有线")), "normalizeIsp 华数->broadcast");
+        check("广电".equals(IptvDefaults.ispLabel("broadcast")), "ispLabel broadcast->广电");
         check(IptvDefaults.provinceSourcesFor("江苏", "unicom").size() == 2, "Jiangsu unicom returns 2 sources");
         check(IptvDefaults.provinceSourcesFor("江苏", "other").size() == 6, "Jiangsu other falls back to all 6");
 
@@ -529,7 +539,8 @@ public final class IptvTest {
             JSONObject initial = store.getState();
             check(!initial.getBoolean("bootstrapped"), "fresh store not bootstrapped");
             check(initial.getJSONObject("autoConfig").getJSONArray("sources").length() == 4, "default autoConfig exposes 4 public sources");
-            check(initial.getJSONObject("autoConfig").getJSONArray("provinces").length() == 6, "default autoConfig exposes 6 provinces");
+            check(initial.getJSONObject("autoConfig").getJSONArray("provinces").length() == 31, "default autoConfig exposes 31 provinces");
+            check(!initial.getJSONObject("autoConfig").getJSONObject("registryMeta").getBoolean("isRemote"), "fresh store reports non-remote registryMeta");
 
             JSONObject seeded = store.seedStarterDefault(false, fakeFetch);
             check(fetchCalls.get() == 1, "first seed fetches starter list");
@@ -786,6 +797,97 @@ public final class IptvTest {
         // 6. Dead timed-out ProbeResult is NOT marked usable
         check(!new IptvAutoEngine.ProbeResult(false, 4000, true, false, System.currentTimeMillis()).isUsable(),
             "unknown/unverified line is not treated as usable");
+    }
+
+    private static void testRemoteIspRegistryAndMulticastFilter() throws Exception {
+        // 1. Multicast & LAN udpxy filter for auto-scraped online sources
+        check(IptvAutoEngine.isUnsupportedAutoRelayOrMulticastUrl("http://110.252.211.133:4022/rtp/239.253.92.83:8012"),
+            "public udpxy /rtp/239.x blocked in auto-scrape");
+        check(IptvAutoEngine.isUnsupportedAutoRelayOrMulticastUrl("http://192.168.1.1:4022/udp/239.0.0.1:5000"),
+            "LAN udpxy /udp/239.x blocked in auto-scrape");
+        check(IptvAutoEngine.isUnsupportedAutoRelayOrMulticastUrl("http://10.255.128.136/PLTV/88888888/224/3221226293/index.m3u8"),
+            "VLAN 10.x private IP blocked in auto-scrape");
+        check(!IptvAutoEngine.isUnsupportedAutoRelayOrMulticastUrl("http://111.26.225.22/PLTV/2/224/3221225724/index.m3u8"),
+            "public PLTV /224/ unicast allowed");
+        check(!IptvAutoEngine.isUnsupportedAutoRelayOrMulticastUrl("http://[2409:8087:1e03:21::2]:6060/cms001/index.m3u8"),
+            "public IPv6 HLS unicast allowed");
+
+        // 2. Parse actual generated iptv/isp-registry.json if present on disk
+        File repoRegistry = new File("iptv/isp-registry.json");
+        if (repoRegistry.isFile()) {
+            String realJson = new String(Files.readAllBytes(repoRegistry.toPath()), StandardCharsets.UTF_8);
+            IptvDefaults.RemoteRegistry realReg = IptvDefaults.parseRemoteRegistry(realJson);
+            check(realReg != null && realReg.provinceCount >= 25, "repo iptv/isp-registry.json parses >=25 provinces");
+            List<IptvDefaults.SourceSpec> gdMob = IptvDefaults.provinceSourcesFor("广东省", "中国移动", realReg);
+            check(gdMob.size() == 1 && gdMob.get(0).url.endsWith("/iptv/isp/guangdong-mobile.m3u"),
+                "remote registry resolves Guangdong mobile exact playlist");
+            List<IptvDefaults.SourceSpec> gdTelFallback = IptvDefaults.provinceSourcesFor("广东", "电信", realReg);
+            check(gdTelFallback.size() >= 2, "remote registry falls back to same-province other ISPs when exact ISP absent");
+        }
+
+        // 3. End-to-end IptvAutoEngine with dynamic remote registry + 12h cache + multicast stripping
+        File dir = Files.createTempDirectory("iptv-remote-reg-test").toFile();
+        try {
+            IptvStore store = new IptvStore(dir);
+            store.saveGeoOverride("广东省", "广电");
+            String[] geoSaved = store.getGeoOverride();
+            check(geoSaved != null && "广东".equals(geoSaved[0]) && "broadcast".equals(geoSaved[1]),
+                "broadcast ISP override persists cleanly");
+
+            store.saveAutoSources(new JSONArray()
+                .put(new JSONObject().put("name", "Pub").put("url", "http://203.0.113.50/pub.m3u")));
+
+            String mockRegistryJson = "{"
+                + "\"schemaVersion\":1,"
+                + "\"updatedAt\":\"2026-12-01T12:00:00Z\","
+                + "\"stats\":{\"provinceCount\":1,\"playlistCount\":2,\"totalStreams\":200},"
+                + "\"provinces\":[{\"code\":\"guangdong\",\"name\":\"广东\",\"isps\":{"
+                + "\"broadcast\":[{\"name\":\"广东广电单播\",\"url\":\"https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/guangdong-broadcast.m3u\",\"streamCount\":100}],"
+                + "\"mobile\":[{\"name\":\"广东移动单播\",\"url\":\"http://127.0.0.1/evil.m3u\",\"streamCount\":100}]"
+                + "}}]}";
+
+            String gdBroadcastM3u = "#EXTM3U\n"
+                + "#EXTINF:-1 group-title=\"广东频道\",广东珠江\nhttp://203.0.113.60/gd_zj.m3u8\n"
+                + "#EXTINF:-1 group-title=\"组播过滤\",伪装单播组播台\nhttp://110.252.211.133:4022/rtp/239.253.92.83:8012\n";
+            String pubM3u = "#EXTM3U\n#EXTINF:-1 group-title=\"央视频道\",CCTV-1\nhttp://203.0.113.60/c1.m3u8\n";
+
+            AtomicInteger regFetches = new AtomicInteger(0);
+            IptvAutoEngine.Fetcher fetcher = (uri, c, r, alive) -> {
+                String u = uri.toASCIIString();
+                if (u.contains("isp-registry.json")) {
+                    regFetches.incrementAndGet();
+                    return mockRegistryJson;
+                }
+                if (u.contains("guangdong-broadcast.m3u")) return gdBroadcastM3u;
+                if (u.contains("/pub.m3u")) return pubM3u;
+                throw new IOException("unexpected url: " + u);
+            };
+            IptvAutoEngine.Prober prober = (line, t, alive) ->
+                new IptvAutoEngine.ProbeResult(true, 80, false, false, System.currentTimeMillis(), 1080);
+
+            IptvAutoEngine engine = new IptvAutoEngine(store, fetcher, prober);
+            IptvAutoEngine.RunResult r1 = engine.runSync(new AtomicBoolean(true), false);
+            check(r1.succeeded && r1.channelCount == 2, "remote registry run merges Guangdong broadcast + public, drops multicast line");
+            check(regFetches.get() == 1, "remote registry fetched once on first run");
+
+            JSONObject state = store.getState();
+            JSONObject meta = state.getJSONObject("autoConfig").getJSONObject("registryMeta");
+            check(meta.getBoolean("isRemote") && meta.getInt("provinceCount") == 1, "state exposes cached remote registryMeta");
+            IptvDefaults.RemoteRegistry cachedReg = store.loadCachedRemoteRegistry().registry;
+            check(IptvDefaults.provinceSourcesFor("广东", "mobile", cachedReg).size() == 1
+                && IptvDefaults.provinceSourcesFor("广东", "mobile", cachedReg).get(0).url.contains("guangdong-broadcast.m3u"),
+                "loopback URL in remote registry rejected safely");
+
+            // Second non-forced run reuses 12h isp_registry_cache.json without hitting network
+            IptvAutoEngine.RunResult r2 = engine.runSync(new AtomicBoolean(true), false);
+            check(r2.succeeded && regFetches.get() == 1, "12h remote registry cache skips re-fetching isp-registry.json");
+
+            // Forced run refreshes remote registry
+            IptvAutoEngine.RunResult r3 = engine.runSync(new AtomicBoolean(true), true);
+            check(r3.succeeded && regFetches.get() == 2, "forceReprobe refreshes remote isp-registry.json");
+        } finally {
+            deleteTree(dir);
+        }
     }
 
     private static byte[] hexToBytes(String hex) {

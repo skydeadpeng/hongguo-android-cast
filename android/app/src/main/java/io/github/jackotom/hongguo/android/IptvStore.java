@@ -77,6 +77,58 @@ final class IptvStore {
         return new File(rootDir, "probe_cache.json");
     }
 
+    File ispRegistryCacheFile() {
+        return new File(rootDir, "isp_registry_cache.json");
+    }
+
+    static final class CachedRemoteRegistry {
+        final IptvDefaults.RemoteRegistry registry;
+        final long fetchedAt;
+
+        CachedRemoteRegistry(IptvDefaults.RemoteRegistry registry, long fetchedAt) {
+            this.registry = registry;
+            this.fetchedAt = fetchedAt;
+        }
+    }
+
+    CachedRemoteRegistry loadCachedRemoteRegistry() {
+        File file = ispRegistryCacheFile();
+        if (!file.isFile()) return null;
+        try {
+            String raw = readFileText(file);
+            if (raw == null || raw.trim().isEmpty()) return null;
+            JSONObject obj = new JSONObject(raw.trim());
+            JSONObject data = obj.optJSONObject("data");
+            if (data != null) {
+                IptvDefaults.RemoteRegistry parsed = IptvDefaults.parseRemoteRegistry(data.toString());
+                if (parsed == null) return null;
+                long fetchedAt = obj.optLong("fetchedAt", file.lastModified());
+                return new CachedRemoteRegistry(parsed, fetchedAt);
+            }
+            // Fallback: accept raw isp-registry.json directly
+            IptvDefaults.RemoteRegistry parsed = IptvDefaults.parseRemoteRegistry(raw);
+            if (parsed == null) return null;
+            return new CachedRemoteRegistry(parsed, file.lastModified());
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    IptvDefaults.RemoteRegistry saveRemoteRegistry(String rawJson, long nowMs) {
+        IptvDefaults.RemoteRegistry parsed = IptvDefaults.parseRemoteRegistry(rawJson);
+        if (parsed == null) return null;
+        try {
+            synchronized (lock) {
+                ensureRootDir();
+                JSONObject wrapped = new JSONObject()
+                    .put("fetchedAt", nowMs)
+                    .put("data", new JSONObject(rawJson.trim()));
+                writeAtomic(ispRegistryCacheFile(), wrapped.toString());
+            }
+        } catch (Exception ignored) {}
+        return parsed;
+    }
+
     static final class ChannelRecord {
         final String id;
         final String name;
@@ -353,10 +405,24 @@ final class IptvStore {
         String geoProvince = autoCfg == null ? "" : IptvDefaults.normalizeProvince(autoCfg.optString("geoProvince", ""));
         String geoIsp = autoCfg == null ? "" : IptvDefaults.normalizeIsp(autoCfg.optString("geoIsp", ""));
         if (geoProvince.isEmpty() || "other".equals(geoIsp)) { geoProvince = ""; geoIsp = ""; }
+        CachedRemoteRegistry cachedReg = loadCachedRemoteRegistry();
+        JSONObject registryMeta;
+        if (cachedReg != null && cachedReg.registry != null) {
+            registryMeta = cachedReg.registry.metaToJson().put("fetchedAt", cachedReg.fetchedAt);
+        } else {
+            registryMeta = new JSONObject()
+                .put("isRemote", false)
+                .put("updatedAt", "")
+                .put("provinceCount", IptvDefaults.PROVINCE_SOURCES.size())
+                .put("playlistCount", 0)
+                .put("totalStreams", 0)
+                .put("fetchedAt", 0L);
+        }
         return new JSONObject()
             .put("sources", sourcesJson)
             .put("isCustomSources", isCustom)
             .put("provinces", IptvDefaults.provincesJson())
+            .put("registryMeta", registryMeta)
             .put("geoProvince", geoProvince)
             .put("geoIsp", geoIsp)
             .put("lastRunAt", autoCfg == null ? 0L : autoCfg.optLong("lastRunAt", 0L))

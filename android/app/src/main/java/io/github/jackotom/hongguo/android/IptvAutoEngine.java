@@ -63,6 +63,9 @@ final class IptvAutoEngine {
     private static final Pattern HINT_1080 = Pattern.compile("(?i)(?:^|[^a-z0-9])(?:[0-9]+m)?(1080p?|fhd)(?:[^a-z0-9]|$)|1080p|蓝光|原画|超清");
     private static final Pattern HINT_SD = Pattern.compile("(?i)(?:^|[^a-z0-9])(576p|540p|480p|360p)(?:[^a-z0-9]|$)|(?:[_/-](?:sd|md|ld)|(?:cctv[0-9+]*|ws)(?:sd|md|ld))(?:[._/?&-]|$)|标清|流畅");
     private static final Pattern HINT_720 = Pattern.compile("(?i)(?:^|[^a-z0-9])720p?(?:[^a-z0-9]|$)");
+    private static final Pattern MULTICAST_PATH = Pattern.compile("(?i)/(?:rtp|udp|igmp|udpxy|multicast)/");
+    private static final Pattern MULTICAST_IPV4_IN_PATH = Pattern.compile(
+        "(?:^|[^0-9.])2(?:2[4-9]|3\\d)\\.(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)(?:[:/?&#]|$)");
 
     interface Fetcher {
         String fetch(URI uri, int connectMs, int readMs, BooleanSupplier alive) throws IOException;
@@ -261,28 +264,36 @@ final class IptvAutoEngine {
     RunResult runSync(AtomicBoolean aliveFlag, boolean forceReprobe) {
         BooleanSupplier alive = () -> aliveFlag == null || aliveFlag.get();
         try {
-            // 1. Assemble public sources + geo province sources
+            // 1. Assemble geo-matched provincial ISP sources (preferring dynamic remote GitHub registry) + public sources
             List<IptvDefaults.SourceSpec> publicSources = store.getAutoSources();
             if (publicSources.isEmpty()) publicSources = IptvDefaults.PUBLIC_SOURCES;
 
             GeoInfo geo = resolveGeo(alive);
             String geoText = geo == null ? "" : geo.displayText();
-            List<IptvDefaults.SourceSpec> allSources = new ArrayList<>(publicSources);
+            IptvDefaults.RemoteRegistry remoteRegistry = resolveRemoteRegistry(forceReprobe, alive);
+            if (!alive.getAsBoolean()) return finishCancelled(geoText);
+
+            List<IptvDefaults.SourceSpec> allSources = new ArrayList<>();
             Set<String> seenSourceUrls = new LinkedHashSet<>();
-            for (IptvDefaults.SourceSpec s : publicSources) seenSourceUrls.add(s.url);
             int addedGeo = 0;
             if (geo != null) {
-                for (IptvDefaults.SourceSpec gs : IptvDefaults.provinceSourcesFor(geo.province, geo.isp)) {
+                for (IptvDefaults.SourceSpec gs : IptvDefaults.provinceSourcesFor(geo.province, geo.isp, remoteRegistry)) {
                     if (seenSourceUrls.add(gs.url)) {
                         allSources.add(gs);
                         addedGeo++;
                     }
                 }
             }
+            for (IptvDefaults.SourceSpec s : publicSources) {
+                if (seenSourceUrls.add(s.url)) {
+                    allSources.add(s);
+                }
+            }
             if (!alive.getAsBoolean()) return finishCancelled(geoText);
 
+            String regTag = remoteRegistry != null ? "云端省源" : "省源";
             String fetchHint = addedGeo > 0
-                ? "归属 " + geoText + "，拉取 " + allSources.size() + " 个直播源（含 " + addedGeo + " 个省源）…"
+                ? "归属 " + geoText + "，拉取 " + allSources.size() + " 个直播源（含 " + addedGeo + " 个" + regTag + "）…"
                 : "正在拉取 " + allSources.size() + " 个公开直播源…";
             updateProgress(true, "fetching", fetchHint, 0, allSources.size(), 0, geoText, "", true, false);
 
@@ -471,6 +482,63 @@ final class IptvAutoEngine {
         }
     }
 
+    private IptvDefaults.RemoteRegistry resolveRemoteRegistry(boolean forceRefresh, BooleanSupplier alive) {
+        long now = System.currentTimeMillis();
+        IptvStore.CachedRemoteRegistry cached = store.loadCachedRemoteRegistry();
+        if (!forceRefresh && cached != null && cached.registry != null
+                && (now - cached.fetchedAt) >= 0 && (now - cached.fetchedAt) < IptvDefaults.REMOTE_REGISTRY_TTL_MS) {
+            return cached.registry;
+        }
+        try {
+            if (alive != null && !alive.getAsBoolean()) {
+                return cached == null ? null : cached.registry;
+            }
+            URI uri = URI.create(IptvDefaults.REMOTE_ISP_REGISTRY_URL);
+            String body = fetcher.fetch(uri, FETCH_CONNECT_MS, FETCH_READ_MS, alive);
+            if (body != null && !body.trim().isEmpty()) {
+                IptvDefaults.RemoteRegistry fresh = store.saveRemoteRegistry(body, System.currentTimeMillis());
+                if (fresh != null) return fresh;
+            }
+        } catch (Exception ignored) {}
+        return cached == null ? null : cached.registry;
+    }
+
+    /** Auto-scraped online playlists must not feed LAN udpxy templates or multicast relay streams
+     *  into mobile/TV direct playback (manual user subscriptions still allow LAN udpxy in IptvParser). */
+    static boolean isUnsupportedAutoRelayOrMulticastUrl(String rawUrl) {
+        if (rawUrl == null || rawUrl.isEmpty()) return true;
+        URI uri = IptvParser.validateStreamUri(rawUrl);
+        if (uri == null) return true;
+        String host = uri.getHost();
+        if (host == null || host.isEmpty()) return true;
+        if (isPrivateLanIpv4Literal(host)) return true;
+        String path = uri.getRawPath() == null ? "" : uri.getRawPath();
+        if (MULTICAST_PATH.matcher(path).find()) return true;
+        String pathAndQuery = path + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery());
+        return MULTICAST_IPV4_IN_PATH.matcher(pathAndQuery).find();
+    }
+
+    private static boolean isPrivateLanIpv4Literal(String host) {
+        String[] parts = host.split("\\.");
+        if (parts.length != 4) return false;
+        int[] octets = new int[4];
+        for (int i = 0; i < 4; i++) {
+            try {
+                octets[i] = Integer.parseInt(parts[i]);
+                if (octets[i] < 0 || octets[i] > 255) return false;
+            } catch (NumberFormatException ignored) {
+                return false;
+            }
+        }
+        int a = octets[0], b = octets[1];
+        return a == 10
+            || (a == 192 && b == 168)
+            || (a == 172 && b >= 16 && b <= 31)
+            || (a == 169 && b == 254)
+            || (a == 100 && b >= 64 && b <= 127)
+            || a >= 224;
+    }
+
     private static final class FetchBatch {
         final List<RawCandidate> candidates;
         final int okSources;
@@ -502,7 +570,7 @@ final class IptvAutoEngine {
                                 Set<String> spamUrls = detectPlaceholderUrls(parsed);
                                 for (IptvParser.Channel ch : parsed.channels) {
                                     for (IptvParser.Line line : ch.lines) {
-                                        if (!spamUrls.contains(line.url)) {
+                                        if (!spamUrls.contains(line.url) && !isUnsupportedAutoRelayOrMulticastUrl(line.url)) {
                                             items.add(new RawCandidate(ch.name, ch.group, ch.logo, ch.tvgId, line));
                                         }
                                     }
