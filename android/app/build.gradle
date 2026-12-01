@@ -27,8 +27,8 @@ android {
         // it must stay a plain number here rather than moving fully to flavors.
         minSdk 23
         targetSdk 35
-        versionCode 126
-        versionName '0.13.3'
+        versionCode 127
+        versionName '0.13.4'
         testInstrumentationRunner 'io.github.jackotom.hongguo.android.ProductionPlaybackInstrumentation'
     }
     flavorDimensions 'device'
@@ -117,6 +117,28 @@ dependencies { implementation 'org.mozilla:rhino:1.8.1' }
 // SourceRuntimeSupport.htmlTree feeds parsed HTML to the parseHtml host function;
 // the reviewed modules consume it as JSON, never as a live DOM.
 dependencies { implementation 'org.jsoup:jsoup:1.23.2' }
+
+// Full TVBox subsystem dependencies: strictly scoped to the phone/tv WebView flavors
+// so the standalone tvNative line (minSdk 23, 0.1.42) keeps zero extra deps or APK growth.
+def tvboxDeps = [
+    'androidx.media3:media3-exoplayer:1.5.1',
+    'androidx.media3:media3-exoplayer-hls:1.5.1',
+    'androidx.media3:media3-exoplayer-dash:1.5.1',
+    'androidx.media3:media3-exoplayer-rtsp:1.5.1',
+    'androidx.media3:media3-datasource-okhttp:1.5.1',
+    'wang.harlon.quickjs:wrapper-android:3.2.3',
+    'com.google.code.gson:gson:2.11.0',
+    'com.google.zxing:core:3.5.3',
+]
+dependencies {
+    tvboxDeps.each { dep ->
+        phoneImplementation dep
+        tvImplementation dep
+    }
+}
+
+android.sourceSets.phone.java.srcDir('src/tvbox/java')
+android.sourceSets.tv.java.srcDir('src/tvbox/java')
 
 // 32-bit phone/TV systems on a 64-bit kernel (common on TVs: armv8l) cannot map the AArch64 SDK
 // image in-process. They run the same digest adapter as a static arm64 child process instead. It is

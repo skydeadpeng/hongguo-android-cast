@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Home, Search, Bookmark, Download, Settings, Play, Heart, Clock, ChevronRight, ExternalLink, RefreshCw, Film, Tv } from '../components/icons.jsx';
+import { Home, Search, Bookmark, Download, Settings, Play, Heart, Clock, ChevronRight, ExternalLink, RefreshCw, Film, Tv, Radio } from '../components/icons.jsx';
 import { getPlaybackPreferences, nativeCall, requestHtml, setPlaybackPreference } from './bridge.mjs';
 import { updateCall } from './update-bridge.mjs';
 import { CATEGORIES, createSource } from './source.mjs';
@@ -10,6 +10,8 @@ import gplLicense from '../../LICENSE?raw';
 import AccountPanel from './AccountPanel.jsx';
 import UpdatePanel from './UpdatePanel.jsx';
 import IptvPage from './IptvPage.jsx';
+import TvBoxPage from './TvBoxPage.jsx';
+import { hasAndroidTvBox } from './tvbox-bridge.mjs';
 import { JuguoPage, JuguoSettings, useJuguoSettings } from './JuguoDesktop.jsx';
 import { SourcesDesktop } from './SourcesDesktop.jsx';
 import { getAndroidSourcesApi } from './android-sources.mjs';
@@ -832,7 +834,7 @@ function Downloads({ notify }) {
   </>;
 }
 
-function About({ info, notify, accountFocus, announcementsRef, juguoSettings, sourcesSettings }) {
+function About({ info, notify, accountFocus, announcementsRef, juguoSettings, sourcesSettings, tvboxSettings }) {
   const [cache, setCache] = useState({ busy: true });
   const [clearing, setClearing] = useState(false);
   const mounted = useRef(true);
@@ -869,6 +871,14 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
         <button className="setting-switch" type="button" role="switch" aria-label="显示影视来源" aria-describedby="sources-entry-description" aria-checked={sourcesSettings.enabled} onClick={() => sourcesSettings.onToggle(!sourcesSettings.enabled)}>{sourcesSettings.enabled ? '开启' : '关闭'}</button>
       </div>
       {sourcesSettings.enabled && <div className="about-links"><button type="button" className="button" onClick={sourcesSettings.onOpen}><Film size={16} />打开影视来源</button></div>}
+    </section>}
+    {tvboxSettings && <section className="about-section" aria-label="TVBox 订阅设置">
+      <h2>TVBox 订阅</h2>
+      <div className="playback-setting">
+        <div><strong>显示 TVBox 订阅</strong><p id="tvbox-entry-description">独立 TVBox 订阅入口，默认关闭。开启后在导航栏显示「TVBox」，支持单仓/多仓、Media3 专用播放器、XBPQ/QuickJS/远程 Jar（需单独确认开启）、网盘 4K 凭证、局域网扫码推源及直播联动，数据与红果账号完全隔离。</p></div>
+        <button className="setting-switch" type="button" role="switch" aria-label="显示 TVBox 订阅" aria-describedby="tvbox-entry-description" aria-checked={tvboxSettings.enabled} onClick={() => tvboxSettings.onToggle(!tvboxSettings.enabled)}>{tvboxSettings.enabled ? '开启' : '关闭'}</button>
+      </div>
+      {tvboxSettings.enabled && <div className="about-links"><button type="button" className="button" onClick={tvboxSettings.onOpen}><Radio size={16} />打开 TVBox</button></div>}
     </section>}
     <AnnouncementSettings announcementsRef={announcementsRef} notify={notify} />
     {juguoSettings && <JuguoSettings config={juguoSettings} />}
@@ -1395,7 +1405,7 @@ function useTvNavigation(isTv) {
     if (!isTv) return;
     // Horizontal grids whose rows must not leak focus sideways. The sidebar
     // stays out: it is a vertical list, and right must leave into content.
-    const GRID_SELECTORS = '.poster-grid,.episode-grid,.category-tabs,.filter-chips,.sort-toggle,.section-tabs,.iptv-grid,.iptv-import-tabs';
+    const GRID_SELECTORS = '.poster-grid,.episode-grid,.category-tabs,.filter-chips,.sort-toggle,.section-tabs,.iptv-grid,.iptv-import-tabs,.tvbox-grid,.tvbox-chips,.tvbox-filters,.tvbox-episodes,.tvbox-site-grid';
     const keydown = (event) => {
       if (event.defaultPrevented) return;
       if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(event.key)) return;
@@ -1406,9 +1416,9 @@ function useTvNavigation(isTv) {
       }
       if (focused?.matches('input,textarea') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
       // Linear forms step vertically in DOM order instead of spatial scoring sideways.
-      const accountForm = focused?.closest('.account-form, .sources-login, .iptv-form');
+      const accountForm = focused?.closest('.account-form, .sources-login, .iptv-form, .tvbox-form');
       if (accountForm && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
-        const fields = [...accountForm.querySelectorAll('input:not(:disabled),select:not(:disabled),button:not(:disabled)')].filter(element => element.getClientRects().length);
+        const fields = [...accountForm.querySelectorAll('input:not(:disabled),textarea:not(:disabled),select:not(:disabled),button:not(:disabled)')].filter(element => element.getClientRects().length);
         const at = fields.indexOf(focused), next = at + (event.key === 'ArrowDown' ? 1 : -1);
         if (at >= 0 && next >= 0 && next < fields.length) {
           event.preventDefault(); fields[next].focus(); fields[next].scrollIntoView({ block: 'nearest', inline: 'nearest' }); return;
@@ -1422,7 +1432,7 @@ function useTvNavigation(isTv) {
           return;
         }
       }
-      const controls = [...document.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]')]
+      const controls = [...document.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]')]
         .filter((element) => element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden'
           && (!element.matches('.season-choice[role="tab"]') || element.tabIndex >= 0 || element === focused))
         .map((element) => ({ element, rect: element.getBoundingClientRect(), boundary: element.closest(GRID_SELECTORS),
@@ -1506,8 +1516,12 @@ function AnnouncementSettings({ announcementsRef, notify }) {
 
 const SESSION_KEY = 'hongguo.session.v1';
 const SOURCES_ENTRY_KEY = 'hongguo.sourcesEntry.v1';
+const TVBOX_ENTRY_KEY = 'hongguo.tvboxEntry.v1';
 const readSourcesEntryEnabled = () => {
   try { return localStorage.getItem(SOURCES_ENTRY_KEY) === 'true'; } catch { return false; }
+};
+const readTvboxEntryEnabled = () => {
+  try { return localStorage.getItem(TVBOX_ENTRY_KEY) === 'true'; } catch { return false; }
 };
 // MainActivity appends restore=1 when the system recreated the activity after a
 // background process death; only that path reopens the last browsing session.
@@ -1543,6 +1557,14 @@ export default function App() {
     try { localStorage.setItem(SOURCES_ENTRY_KEY, String(enabled)); } catch { }
     if (!enabled) setTab(current => current === 'sources' ? 'discover' : current);
   }, [sourcesEntryEnabled]);
+  const tvboxSupported = hasAndroidTvBox();
+  const [tvboxEntryEnabled, setTvboxEntryEnabled] = useState(readTvboxEntryEnabled);
+  const toggleTvboxEntry = useCallback((next) => {
+    const enabled = typeof next === 'boolean' ? next : !tvboxEntryEnabled;
+    setTvboxEntryEnabled(enabled);
+    try { localStorage.setItem(TVBOX_ENTRY_KEY, String(enabled)); } catch { }
+    if (!enabled) setTab(current => current === 'tvbox' ? 'discover' : current);
+  }, [tvboxEntryEnabled]);
   const sourceEntry = useRef(null);
   const restoreSourceEntry = useRef(false);
   const closeSources = useCallback(() => { restoreSourceEntry.current = true; setTab('discover'); }, []);
@@ -1622,6 +1644,7 @@ export default function App() {
   useEffect(() => { if (restored?.detail) openDetail(restored.detail); }, []);
   useEffect(() => { if (tab === 'juguo' && !juguoEnabled) setTab('discover'); }, [tab, juguoEnabled]);
   useEffect(() => { if (tab === 'sources' && !sourcesEntryEnabled) setTab('discover'); }, [tab, sourcesEntryEnabled]);
+  useEffect(() => { if (tab === 'tvbox' && (!tvboxSupported || !tvboxEntryEnabled)) setTab('discover'); }, [tab, tvboxSupported, tvboxEntryEnabled]);
   const closeAnnouncement = mode => {
     const current = announcement;
     setAnnouncement(null);
@@ -1641,7 +1664,7 @@ export default function App() {
   }, [tab]);
   useEffect(() => { if (content.current) content.current.scrollTop = detail ? 0 : previousScroll.current; if (detail) content.current?.querySelector('.back-button')?.focus(); }, [detail?.seed?.seriesId]);
   useEffect(() => {
-    const back = () => { if (!window.dispatchEvent(new CustomEvent('androiddownloadback', { cancelable: true }))) return true; if (tab === 'iptv' && !window.dispatchEvent(new CustomEvent('iptvback', { cancelable: true }))) return true; if (tab === 'juguo' && !window.dispatchEvent(new CustomEvent('juguoback', { cancelable: true }))) return true; if (tab === 'sources' && !window.dispatchEvent(new CustomEvent('desktopsourcesback', { cancelable: true }))) return true; if (detail) { closeDetail(); return true; } if (tab === 'sources' && androidSourcesApi && !info.isTv) { closeSources(); return true; } if (tab !== 'discover') { setTab('discover'); return true; } return false; };
+    const back = () => { if (!window.dispatchEvent(new CustomEvent('androiddownloadback', { cancelable: true }))) return true; if (tab === 'iptv' && !window.dispatchEvent(new CustomEvent('iptvback', { cancelable: true }))) return true; if (tab === 'tvbox' && !window.dispatchEvent(new CustomEvent('tvboxback', { cancelable: true }))) return true; if (tab === 'juguo' && !window.dispatchEvent(new CustomEvent('juguoback', { cancelable: true }))) return true; if (tab === 'sources' && !window.dispatchEvent(new CustomEvent('desktopsourcesback', { cancelable: true }))) return true; if (detail) { closeDetail(); return true; } if (tab === 'sources' && androidSourcesApi && !info.isTv) { closeSources(); return true; } if (tab !== 'discover') { setTab('discover'); return true; } return false; };
     window.__androidBack = back;
     // A share link resolves to a series id natively; only an exact numeric id may open a detail.
     window.__androidOpenSeries = (seriesId) => { const id = String(seriesId || ''); if (/^\d{1,30}$/.test(id)) openDetail({ seriesId: id, title: '' }); };
@@ -1653,7 +1676,8 @@ export default function App() {
       if (window.__androidOpenSeries) delete window.__androidOpenSeries;
     };
   }, [detail, tab, closeDetail, closeSources, androidSourcesApi, info.isTv, notify]);
-  const baseNav = tvSourcesNav ? [...NAV.slice(0, 3), { id: 'sources', label: '影视来源', Icon: Film }, ...NAV.slice(3)] : NAV;
+  const navWithTvbox = (tvboxSupported && tvboxEntryEnabled) ? [...NAV.slice(0, 2), { id: 'tvbox', label: 'TVBox', shortLabel: 'TVBox', Icon: Radio }, ...NAV.slice(2)] : NAV;
+  const baseNav = tvSourcesNav ? [...navWithTvbox.slice(0, 3), { id: 'sources', label: '影视来源', Icon: Film }, ...navWithTvbox.slice(3)] : navWithTvbox;
   const navItems = juguoEnabled ? [...baseNav.slice(0, 1), { id: 'juguo', label: '剧果', Icon: Film }, ...baseNav.slice(1)] : baseNav;
   return <div className={`android-app ${info.isTv ? 'tv-layout' : 'phone-layout'}${polishUi ? ' android-ui-polish' : ''}`}>
     <nav className="app-nav" aria-label="主要导航"><div className="nav-brand"><span><Play size={21} /></span><strong>红果短剧</strong></div><div className="nav-items">{navItems.map(({ id, label, shortLabel, Icon }) => <button key={id} aria-current={!detail && tab === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={info.isTv ? 22 : 20} /><span>{!info.isTv && shortLabel ? shortLabel : label === '我的追剧' ? <><span className="nav-word">我的</span><span className="nav-word">追剧</span></> : label}</span></button>)}</div>{info.isTv && <p className="nav-version">遥控器方向键选择<br />v{info.version || '—'}</p>}</nav>
@@ -1662,12 +1686,13 @@ export default function App() {
       <div className="page-slot" hidden={!!detail}>
         {tab === 'discover' && <Discover onOpen={openDetail} library={library} onSearch={() => navigate('search')} onUpdates={() => navigate('about')} onSources={mobileSourcesShortcut ? () => navigate('sources') : undefined} sourceEntry={sourceEntry} polishUi={polishUi} />}
         {tab === 'iptv' && <IptvPage isTv={!!info.isTv} notify={notify} />}
+        {tab === 'tvbox' && tvboxSupported && tvboxEntryEnabled && <TvBoxPage isTv={!!info.isTv} notify={notify} />}
         {tab === 'sources' && sourcesApi && sourcesEntryEnabled && <>{mobileSourcesShortcut && <button type="button" className="back-button source-discover-back" autoFocus onClick={closeSources}><ChevronRight />返回发现</button>}<SourcesDesktop api={sourcesApi} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={openDetail} onOpenNativeHongguo={() => navigate('discover')} sourceButtons={!!androidSourcesApi} /></>}
         {tab === 'juguo' && juguoEnabled && <JuguoPage api={juguoApi} PosterGrid={PosterGrid} Status={Status} />}
         {tab === 'search' && <SearchPage onOpen={openDetail} />}
         {tab === 'library' && <Library library={library} error={libraryError} busy={libraryBusy} onRetry={loadLibrary} onOpen={openDetail} onAccount={() => { navigate('about'); setAccountFocus(value => value + 1); }} onLibrary={replaceLibrary} notify={notify} />}
         {tab === 'downloads' && !detail && <Downloads notify={notify} />}
-        {tab === 'about' && <About info={info} notify={notify} accountFocus={accountFocus} announcementsRef={announcements} juguoSettings={juguoApi && juguoSettings} sourcesSettings={sourcesSupported ? { enabled: sourcesEntryEnabled, onToggle: toggleSourcesEntry, onOpen: () => navigate('sources') } : null} />}
+        {tab === 'about' && <About info={info} notify={notify} accountFocus={accountFocus} announcementsRef={announcements} juguoSettings={juguoApi && juguoSettings} sourcesSettings={sourcesSupported ? { enabled: sourcesEntryEnabled, onToggle: toggleSourcesEntry, onOpen: () => navigate('sources') } : null} tvboxSettings={tvboxSupported ? { enabled: tvboxEntryEnabled, onToggle: toggleTvboxEntry, onOpen: () => navigate('tvbox') } : null} />}
       </div>
     </main></div>{notice && <div className="toast" role="status">{notice}</div>}
     {announcement && <AnnouncementDialog announcement={announcement} onClose={closeAnnouncement} />}

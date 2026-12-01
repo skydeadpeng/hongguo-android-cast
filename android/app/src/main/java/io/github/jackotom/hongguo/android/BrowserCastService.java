@@ -89,12 +89,17 @@ public final class BrowserCastService extends Service {
                 });
                 String rawSid=request.series.optString("seriesId","");
                 boolean iptv=rawSid.startsWith("iptv:");
-                boolean external=!iptv&&rawSid.indexOf(':')>0;
+                boolean tvbox=rawSid.startsWith("tvbox:");
+                boolean external=!iptv&&!tvbox&&rawSid.indexOf(':')>0;
                 final java.util.function.Supplier<String> sourceDiag;
                 final IptvCastSource iptvRef;
                 if(iptv){
                     IptvCastSource iptvSource=new IptvCastSource(BrowserCastService.this,request.series,request.episodes);
                     mediaSource=iptvSource;sourceDiag=iptvSource::diagnostics;iptvRef=iptvSource;
+                }else if(tvbox){
+                    DlnaSession.Source tvboxSource=TvBoxHook.createCastSource(BrowserCastService.this,request.series,request.episodes);
+                    if(tvboxSource==null)throw new IOException("当前版本不支持 TVBox 投屏");
+                    mediaSource=tvboxSource;sourceDiag=()->TvBoxHook.castDiagnostics(tvboxSource);iptvRef=null;
                 }else if(external){
                     SourceCastSource extSource=new SourceCastSource(BrowserCastService.this,request.series,request.episodes,false,SourceCastSource.readMode(BrowserCastService.this));
                     mediaSource=extSource;sourceDiag=extSource::diagnostics;iptvRef=null;

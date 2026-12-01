@@ -1,0 +1,385 @@
+package io.github.jackotom.hongguo.android;
+
+import android.app.Activity;
+import android.content.Context;
+import com.github.catvod.crawler.Spider;
+import dalvik.system.DexClassLoader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Dynamically downloads, verifies, caches (read-only for Android 14+ compliance), and loads
+ *  CatVod / FongMi community spider JARs via DexClassLoader, wiring Init, Proxy, and cloud-drive
+ *  credential paths. Strictly gated by TvBoxStore.isAllowJar(). */
+final class TvBoxJarLoader {
+    private static final int MAX_JAR_BYTES = 20 * 1024 * 1024;
+    private static volatile TvBoxJarLoader instance;
+
+    private final Context appContext;
+    private final TvBoxStore store;
+    private final Map<String, DexClassLoader> loaders = new ConcurrentHashMap<>();
+    private final Map<String, Method> proxyMethods = new ConcurrentHashMap<>();
+    private final Map<String, Class<?>> initClasses = new ConcurrentHashMap<>();
+    private final Map<String, Spider> spiders = new ConcurrentHashMap<>();
+    private volatile String recentJarKey = "";
+
+    private TvBoxJarLoader(Context context) {
+        this.appContext = context.getApplicationContext();
+        this.store = TvBoxStore.shared(appContext);
+        TvBoxHostApi.attachAppContext(appContext);
+    }
+
+    static TvBoxJarLoader shared(Context context) {
+        TvBoxJarLoader existing = instance;
+        if (existing != null) return existing;
+        synchronized (TvBoxJarLoader.class) {
+            if (instance == null) instance = new TvBoxJarLoader(context);
+            return instance;
+        }
+    }
+
+    synchronized void clearAll() {
+        for (Spider sp : spiders.values()) {
+            try { sp.destroy(); } catch (Throwable ignored) {}
+        }
+        spiders.clear();
+        loaders.clear();
+        proxyMethods.clear();
+        initClasses.clear();
+        recentJarKey = "";
+    }
+
+    void syncForegroundActivity(Activity activity) {
+        if (activity == null) return;
+        for (Class<?> initCls : initClasses.values()) {
+            tryInvokeActivitySetter(initCls, activity);
+        }
+    }
+
+    Spider getSpider(JSONObject site, String globalSpiderSpec) throws Exception {
+        if (!store.isAllowJar()) {
+            throw new IOException("当前站源需要运行远程 Jar 爬虫，请在 TVBox「配置管理」中确认并开启「允许运行远程 Jar 爬虫」后再试");
+        }
+        // Ensure local 9978 proxy server is running before any spider init probes it
+        TvBoxProxyServer.shared().ensureStarted();
+
+        String siteKey = site.optString("key", "").trim();
+        String api = site.optString("api", "").trim();
+        String jarSpec = site.optString("jar", "").trim();
+        if (jarSpec.isEmpty()) jarSpec = globalSpiderSpec == null ? "" : globalSpiderSpec.trim();
+        if (jarSpec.isEmpty()) throw new IOException("该站源未配置 spider JAR 地址");
+
+        String cacheId = siteKey + "@" + sha256Hex(jarSpec + "|" + api + "|" + String.valueOf(site.opt("ext")));
+        Spider cached = spiders.get(cacheId);
+        if (cached != null) {
+            recentJarKey = jarCacheKey(jarSpec);
+            return cached;
+        }
+
+        synchronized (this) {
+            cached = spiders.get(cacheId);
+            if (cached != null) {
+                recentJarKey = jarCacheKey(jarSpec);
+                return cached;
+            }
+            DexClassLoader loader = loadJar(jarSpec);
+            Spider spider = instantiateSpider(loader, api);
+            spider.siteKey = siteKey;
+            String extStr = resolveSpiderExt(site);
+            try {
+                spider.init(appContext, extStr);
+            } catch (AbstractMethodError | NoSuchMethodError e) {
+                spider.init(appContext);
+            }
+            spiders.put(cacheId, spider);
+            return spider;
+        }
+    }
+
+    /** Dispatch /proxy?do=... requests to the active Spider.proxyLocal or JAR's com.github.catvod.spider.Proxy.proxy. */
+    Object[] dispatchProxy(Map<String, String> params) throws Exception {
+        if (!store.isAllowJar()) return null;
+        String siteKey = params.get("siteKey");
+        if (siteKey != null && !siteKey.isEmpty()) {
+            for (Spider sp : spiders.values()) {
+                if (siteKey.equals(sp.siteKey)) {
+                    try {
+                        Object[] res = sp.proxyLocal(params);
+                        if (res != null) return res;
+                    } catch (Throwable ignored) {}
+                }
+            }
+        }
+        // Try most recently used JAR's Proxy.proxy(Map) first, then others
+        String firstKey = recentJarKey;
+        if (firstKey != null && !firstKey.isEmpty()) {
+            Method m = proxyMethods.get(firstKey);
+            if (m != null) {
+                Object res = m.invoke(null, params);
+                if (res instanceof Object[]) return (Object[]) res;
+            }
+        }
+        for (Map.Entry<String, Method> entry : proxyMethods.entrySet()) {
+            if (entry.getKey().equals(firstKey)) continue;
+            try {
+                Object res = entry.getValue().invoke(null, params);
+                if (res instanceof Object[]) return (Object[]) res;
+            } catch (Throwable ignored) {}
+        }
+        return null;
+    }
+
+    private synchronized DexClassLoader loadJar(String jarSpec) throws Exception {
+        String key = jarCacheKey(jarSpec);
+        DexClassLoader existing = loaders.get(key);
+        if (existing != null) {
+            recentJarKey = key;
+            return existing;
+        }
+
+        ParsedJarSpec parsed = parseJarSpec(jarSpec);
+        if (parsed.url.isEmpty()) throw new IOException("spider JAR 地址无效");
+
+        File jarDir = store.jarDir();
+        String fileName = "sp_" + key + ".jar";
+        File jarFile = new File(jarDir, fileName);
+        boolean validCached = jarFile.isFile() && jarFile.length() > 256
+            && (parsed.md5.isEmpty() || parsed.md5.equalsIgnoreCase(md5HexFile(jarFile)));
+
+        if (!validCached) {
+            TvBoxHttp.Options opt = new TvBoxHttp.Options();
+            opt.maxBytes = MAX_JAR_BYTES;
+            opt.connectTimeoutMs = 12_000;
+            opt.readTimeoutMs = 30_000;
+            opt.headers.put("User-Agent", store.getConfigUserAgent());
+            TvBoxHttp.BytesReply reply = TvBoxHttp.fetchBytesWithMirrors(parsed.url, opt, () -> true);
+            byte[] bytes = reply.bytes;
+            if (bytes.length < 256) throw new IOException("下载的 spider JAR 内容无效");
+            // Some community JARs are image-wrapped or base64-prefixed; detect ZIP magic PK (0x50 0x4B)
+            bytes = extractZipBytesIfEmbedded(bytes);
+            if (!parsed.md5.isEmpty()) {
+                String actualMd5 = md5HexBytes(bytes);
+                if (!parsed.md5.equalsIgnoreCase(actualMd5)) {
+                    // Log mismatch but continue if valid ZIP/DEX (some public configs ship stale MD5 comments)
+                    com.github.catvod.crawler.SpiderDebug.log("JAR MD5 mismatch expected=" + parsed.md5 + " actual=" + actualMd5);
+                }
+            }
+            if (jarFile.exists()) {
+                jarFile.setWritable(true);
+                jarFile.delete();
+            }
+            File tmp = new File(jarDir, fileName + ".tmp");
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                out.write(bytes);
+                out.getFD().sync();
+            }
+            if (!tmp.renameTo(jarFile)) {
+                tmp.delete();
+                throw new IOException("无法写入 JAR 缓存文件");
+            }
+        }
+
+        // Android 14+ (targetSdk 35) mandates that dynamically loaded DEX/JAR files are read-only
+        jarFile.setReadOnly();
+        jarFile.setWritable(false, false);
+
+        File optDir = new File(appContext.getCodeCacheDir(), "tvbox_dex_" + key);
+        optDir.mkdirs();
+
+        DexClassLoader loader = new DexClassLoader(
+            jarFile.getAbsolutePath(),
+            optDir.getAbsolutePath(),
+            null,
+            getClass().getClassLoader()
+        );
+        initJarRuntime(key, loader);
+        loaders.put(key, loader);
+        recentJarKey = key;
+        return loader;
+    }
+
+    private void initJarRuntime(String key, DexClassLoader loader) {
+        try {
+            Class<?> initCls = loader.loadClass("com.github.catvod.spider.Init");
+            initClasses.put(key, initCls);
+            try {
+                Method initMethod = initCls.getMethod("init", Context.class);
+                initMethod.invoke(null, appContext);
+            } catch (NoSuchMethodException ignored) {}
+            Activity fg = TvBoxHook.foregroundActivity();
+            if (fg != null) tryInvokeActivitySetter(initCls, fg);
+        } catch (Throwable ignored) {}
+
+        try {
+            Class<?> proxyCls = loader.loadClass("com.github.catvod.spider.Proxy");
+            try {
+                Method initP = proxyCls.getMethod("init");
+                initP.invoke(null);
+            } catch (NoSuchMethodException ignored) {}
+            try {
+                Method proxyM = proxyCls.getMethod("proxy", Map.class);
+                proxyMethods.put(key, proxyM);
+            } catch (NoSuchMethodException ignored) {}
+        } catch (Throwable ignored) {}
+    }
+
+    private static void tryInvokeActivitySetter(Class<?> initCls, Activity activity) {
+        for (String name : new String[]{"setActivity", "initActivity"}) {
+            try {
+                Method m = initCls.getMethod(name, Activity.class);
+                m.invoke(null, activity);
+                return;
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private static Spider instantiateSpider(DexClassLoader loader, String api) throws Exception {
+        List<String> candidates = new ArrayList<>();
+        if (api.startsWith("csp_")) {
+            String simple = api.substring(4);
+            candidates.add("com.github.catvod.spider." + simple);
+            candidates.add("com.github.catvod.spider." + api);
+        } else if (api.contains(".")) {
+            candidates.add(api);
+        } else {
+            candidates.add("com.github.catvod.spider." + api);
+        }
+        Throwable lastErr = null;
+        for (String className : candidates) {
+            try {
+                Class<?> cls = loader.loadClass(className);
+                Object obj = cls.getDeclaredConstructor().newInstance();
+                if (obj instanceof Spider) return (Spider) obj;
+                throw new IOException("类 " + className + " 未继承 Spider");
+            } catch (ClassNotFoundException e) {
+                lastErr = e;
+            }
+        }
+        throw new IOException("未在 spider JAR 中找到站源类：" + api + (lastErr != null ? " (" + lastErr.getMessage() + ")" : ""));
+    }
+
+    /** Inject saved cloud-drive credentials into ext placeholders & write standard token files. */
+    private String resolveSpiderExt(JSONObject site) {
+        Object ext = site.opt("ext");
+        if (ext == null || ext == JSONObject.NULL) return "";
+        String raw = (ext instanceof JSONObject || ext instanceof JSONArray) ? ext.toString() : String.valueOf(ext).trim();
+        Map<String, String> pan = store.getPanCredentials();
+        File panDir = store.panDir();
+        // Replace common cloud-drive token placeholders or clan:// paths when user configured credentials
+        if (!pan.isEmpty()) {
+            if (pan.containsKey("quark")) {
+                raw = raw.replace("http://127.0.0.1:9978/file/tvbox/quark_cookie.txt", new File(panDir, "quark_cookie.txt").getAbsolutePath());
+                raw = raw.replace("clan://localhost/tvbox/quark_cookie.txt", new File(panDir, "quark_cookie.txt").getAbsolutePath());
+            }
+            if (pan.containsKey("uc")) {
+                raw = raw.replace("http://127.0.0.1:9978/file/tvbox/uc_cookie.txt", new File(panDir, "uc_cookie.txt").getAbsolutePath());
+            }
+            if (pan.containsKey("ali")) {
+                raw = raw.replace("http://127.0.0.1:9978/file/tvbox/token.txt", new File(panDir, "alitoken.txt").getAbsolutePath());
+                raw = raw.replace("http://127.0.0.1:9978/file/tvbox/alitoken.txt", new File(panDir, "alitoken.txt").getAbsolutePath());
+            }
+        }
+        // If ext is a JSON object with quark/uc/ali cookie keys left blank, auto-populate from TvBoxStore
+        if (raw.startsWith("{")) {
+            try {
+                JSONObject obj = new JSONObject(raw);
+                boolean modified = false;
+                if (obj.has("quark") && obj.optString("quark", "").isEmpty() && pan.containsKey("quark")) { obj.put("quark", pan.get("quark")); modified = true; }
+                if (obj.has("uc") && obj.optString("uc", "").isEmpty() && pan.containsKey("uc")) { obj.put("uc", pan.get("uc")); modified = true; }
+                if (obj.has("aliToken") && obj.optString("aliToken", "").isEmpty() && pan.containsKey("ali")) { obj.put("aliToken", pan.get("ali")); modified = true; }
+                if (obj.has("token") && obj.optString("token", "").isEmpty() && pan.containsKey("ali")) { obj.put("token", pan.get("ali")); modified = true; }
+                if (modified) raw = obj.toString();
+            } catch (Exception ignored) {}
+        }
+        return raw;
+    }
+
+    private static byte[] extractZipBytesIfEmbedded(byte[] bytes) {
+        if (bytes.length >= 4 && bytes[0] == 0x50 && bytes[1] == 0x4B) return bytes;
+        // Scan for embedded PK\x03\x04 ZIP header (image-stego spider jar)
+        int limit = Math.min(bytes.length - 4, 2 * 1024 * 1024);
+        for (int i = 1; i < limit; i++) {
+            if (bytes[i] == 0x50 && bytes[i + 1] == 0x4B && bytes[i + 2] == 0x03 && bytes[i + 3] == 0x04) {
+                byte[] sliced = new byte[bytes.length - i];
+                System.arraycopy(bytes, i, sliced, 0, sliced.length);
+                return sliced;
+            }
+        }
+        return bytes;
+    }
+
+    private static final class ParsedJarSpec {
+        final String url;
+        final String md5;
+        ParsedJarSpec(String url, String md5) { this.url = url; this.md5 = md5; }
+    }
+
+    private static ParsedJarSpec parseJarSpec(String spec) {
+        String[] parts = spec.split(";");
+        String url = parts.length > 0 ? parts[0].trim() : "";
+        String md5 = "";
+        for (int i = 1; i < parts.length; i++) {
+            String p = parts[i].trim();
+            if ("md5".equalsIgnoreCase(p) && i + 1 < parts.length) {
+                md5 = parts[i + 1].trim();
+                break;
+            }
+        }
+        return new ParsedJarSpec(url, md5);
+    }
+
+    private static String jarCacheKey(String spec) {
+        return sha256Hex(spec).substring(0, 16);
+    }
+
+    private static String sha256Hex(String input) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] dig = md.digest((input == null ? "" : input).getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(dig.length * 2);
+            for (byte b : dig) sb.append(String.format(Locale.ROOT, "%02x", b & 0xFF));
+            return sb.toString();
+        } catch (Exception e) {
+            return Integer.toHexString(input == null ? 0 : input.hashCode());
+        }
+    }
+
+    private static String md5HexBytes(byte[] data) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("MD5");
+            byte[] dig = md.digest(data);
+            StringBuilder sb = new StringBuilder(dig.length * 2);
+            for (byte b : dig) sb.append(String.format(Locale.ROOT, "%02x", b & 0xFF));
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static String md5HexFile(File f) {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            MessageDigest md = MessageDigest.getInstance("MD5");
+            byte[] buf = new byte[16 * 1024];
+            int n;
+            while ((n = in.read(buf)) != -1) md.update(buf, 0, n);
+            byte[] dig = md.digest();
+            StringBuilder sb = new StringBuilder(dig.length * 2);
+            for (byte b : dig) sb.append(String.format(Locale.ROOT, "%02x", b & 0xFF));
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+}

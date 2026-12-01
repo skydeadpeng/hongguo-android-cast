@@ -1,0 +1,518 @@
+/* TVBox subscription, multi-repo, pan credentials & Media3 player launcher UI */
+.tvbox-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 24px;
+}
+
+.tvbox-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tvbox-header-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tvbox-header-title h1 {
+  margin: 0;
+  font-size: 1.45rem;
+}
+
+.tvbox-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tvbox-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tvbox-search-form {
+  display: flex;
+  flex: 1 1 240px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tvbox-search-form input {
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.94rem;
+}
+
+.tvbox-chips,
+.tvbox-filters {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 8px;
+  padding: 2px 0 6px;
+  scrollbar-width: none;
+}
+
+.tvbox-chips::-webkit-scrollbar,
+.tvbox-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.tvbox-chip {
+  flex: 0 0 auto;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.86rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tvbox-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.tvbox-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: rgba(255, 255, 255, 0.14);
+  color: inherit;
+}
+
+.tvbox-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 2px 0;
+}
+
+.tvbox-filter-label {
+  flex: 0 0 auto;
+  font-size: 0.8rem;
+  color: var(--faint);
+  min-width: 34px;
+}
+
+.tvbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 12px;
+}
+
+.tv-layout .tvbox-grid {
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 16px;
+}
+
+.tvbox-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.tvbox-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tvbox-poster-wrap {
+  position: relative;
+  width: 100%;
+  height: 0;
+  padding-bottom: 150%;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+@supports (aspect-ratio: 2 / 3) {
+  .tvbox-poster-wrap {
+    height: auto;
+    padding-bottom: 0;
+  }
+}
+
+.tvbox-poster-wrap img,
+.tvbox-poster-fallback {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tvbox-poster-wrap img {
+  object-fit: cover;
+  display: block;
+}
+
+.tvbox-poster-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  text-align: center;
+  color: var(--faint);
+  font-size: 0.82rem;
+}
+
+.tvbox-remark {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  max-width: 90%;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tvbox-site-tag {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  max-width: 82%;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.68rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tvbox-card-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.tvbox-section-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tvbox-section-box h2,
+.tvbox-section-box h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.tvbox-history-strip {
+  display: flex;
+  overflow-x: auto;
+  gap: 10px;
+  padding-bottom: 4px;
+}
+
+.tvbox-history-card {
+  flex: 0 0 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tvbox-history-card strong {
+  font-size: 0.88rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tvbox-history-card span {
+  font-size: 0.76rem;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tvbox-site-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.tvbox-site-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tvbox-site-item.active {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tvbox-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tvbox-detail-hero {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.tv-layout .tvbox-detail-hero {
+  grid-template-columns: 150px minmax(0, 1fr);
+}
+
+.tvbox-detail-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tvbox-detail-meta h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.tvbox-detail-meta p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--faint);
+  line-height: 1.5;
+}
+
+.tvbox-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.tvbox-episodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.tvbox-ep-btn {
+  padding: 9px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.84rem;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.tvbox-ep-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.tvbox-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tvbox-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.84rem;
+  color: var(--faint);
+}
+
+.tvbox-form input,
+.tvbox-form textarea,
+.tvbox-form select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.tvbox-form textarea {
+  min-height: 86px;
+  resize: vertical;
+}
+
+.tvbox-qr-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+}
+
+.tvbox-qr-box img {
+  width: 180px;
+  height: 180px;
+  border-radius: 10px;
+  background: #fff;
+  padding: 6px;
+}
+
+.tvbox-config-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.tvbox-config-row.active {
+  border-color: var(--accent);
+}
+
+.tvbox-config-info {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.tvbox-config-info strong {
+  display: block;
+  font-size: 0.92rem;
+}
+
+.tvbox-config-info span {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--faint);
+  overflow-wrap: anywhere;
+}
+
+.tvbox-empty {
+  text-align: center;
+  padding: 28px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.tvbox-empty p {
+  margin: 0;
+  max-width: 460px;
+  color: var(--faint);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.tvbox-empty .tvbox-header-actions {
+  justify-content: center;
+}
+
+.tvbox-warn {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(235, 160, 48, 0.45);
+  background: rgba(235, 160, 48, 0.12);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+/* TV D-pad ergonomics & Chromium 67 WebView :focus compatibility */
+.tv-layout .tvbox-chip {
+  min-height: 46px;
+  padding: 10px 18px;
+  font-size: 16px;
+}
+
+.tv-layout .tvbox-ep-btn {
+  min-height: 50px;
+  font-size: 17px;
+}
+
+.tv-layout .tvbox-site-item {
+  min-height: 52px;
+  font-size: 17px;
+}
+
+.tv-layout .tvbox-card:focus,
+.tv-layout .tvbox-chip:focus,
+.tv-layout .tvbox-ep-btn:focus,
+.tv-layout .tvbox-site-item:focus,
+.tv-layout .tvbox-history-card:focus,
+.tv-layout .tvbox-form textarea:focus {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+}

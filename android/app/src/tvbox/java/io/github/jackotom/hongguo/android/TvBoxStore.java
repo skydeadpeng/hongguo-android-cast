@@ -1,0 +1,847 @@
+package io.github.jackotom.hongguo.android;
+
+import android.content.Context;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Process-scoped TVBox configuration, multi-repo, pan credentials, favorites, and watch-history store.
+ *  Strictly isolated under filesDir/tvbox/ — never reads or writes Hongguo LibraryStore, AccountTokenVault,
+ *  SourceHistoryStore, or cloud sync state. */
+final class TvBoxStore {
+    private static final int MAX_CONFIGS = 30;
+    private static final int MAX_HISTORY = 80;
+    private static final int MAX_FAVORITES = 300;
+
+    private static volatile TvBoxStore instance;
+    private final File rootDir;
+    private final File indexFile;
+    private final File panFile;
+    private final File panDir;
+    private final File jarDir;
+    private final File jsCacheDir;
+    private final Object lock = new Object();
+
+    static TvBoxStore shared(Context context) {
+        TvBoxStore existing = instance;
+        if (existing != null) return existing;
+        synchronized (TvBoxStore.class) {
+            if (instance == null) {
+                instance = new TvBoxStore(new File(context.getApplicationContext().getFilesDir(), "tvbox"));
+            }
+            return instance;
+        }
+    }
+
+    TvBoxStore(File rootDir) {
+        this.rootDir = rootDir;
+        this.indexFile = new File(rootDir, "index.json");
+        this.panFile = new File(rootDir, "pan.json");
+        this.panDir = new File(rootDir, "pan");
+        this.jarDir = new File(rootDir, "jars");
+        this.jsCacheDir = new File(rootDir, "js");
+    }
+
+    File rootDir() { return rootDir; }
+    File panDir() { panDir.mkdirs(); return panDir; }
+    File jarDir() { jarDir.mkdirs(); return jarDir; }
+    File jsCacheDir() { jsCacheDir.mkdirs(); return jsCacheDir; }
+
+    boolean isAllowJar() {
+        synchronized (lock) {
+            return readIndexLocked().optBoolean("allowJar", false);
+        }
+    }
+
+    JSONObject setAllowJar(boolean allow) throws JSONException {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            idx.put("allowJar", allow);
+            writeIndexLocked(idx);
+        }
+        return getState();
+    }
+
+    String getConfigUserAgent() {
+        synchronized (lock) {
+            String ua = readIndexLocked().optString("configUa", TvBoxHttp.CONFIG_UA).trim();
+            return ua.isEmpty() ? TvBoxHttp.CONFIG_UA : ua;
+        }
+    }
+
+    JSONObject setConfigUserAgent(String ua) throws JSONException {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            idx.put("configUa", (ua == null || ua.trim().isEmpty()) ? TvBoxHttp.CONFIG_UA : ua.trim());
+            writeIndexLocked(idx);
+        }
+        return getState();
+    }
+
+    JSONObject getState() throws JSONException {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            String activeId = idx.optString("activeConfigId", "");
+            JSONArray configs = idx.optJSONArray("configs");
+            if (configs == null) configs = new JSONArray();
+            JSONObject activeMeta = null;
+            for (int i = 0; i < configs.length(); i++) {
+                JSONObject c = configs.optJSONObject(i);
+                if (c != null && activeId.equals(c.optString("id"))) { activeMeta = c; break; }
+            }
+            if (activeMeta == null && configs.length() > 0) {
+                activeMeta = configs.optJSONObject(0);
+                activeId = activeMeta == null ? "" : activeMeta.optString("id", "");
+                idx.put("activeConfigId", activeId);
+                writeIndexLocked(idx);
+            }
+
+            JSONObject activePayload = activeId.isEmpty() ? new JSONObject() : readConfigPayloadLocked(activeId);
+            JSONArray sites = activePayload.optJSONArray("sites");
+            if (sites == null) sites = new JSONArray();
+            String activeSiteKey = idx.optString("activeSiteKey", "");
+            boolean siteFound = false;
+            for (int i = 0; i < sites.length(); i++) {
+                JSONObject s = sites.optJSONObject(i);
+                if (s != null && activeSiteKey.equals(s.optString("key"))) { siteFound = true; break; }
+            }
+            if (!siteFound && sites.length() > 0) {
+                // Pick first non-push site by default
+                activeSiteKey = pickDefaultSiteKey(sites);
+                idx.put("activeSiteKey", activeSiteKey);
+                writeIndexLocked(idx);
+            }
+
+            JSONArray siteSummaries = new JSONArray();
+            for (int i = 0; i < sites.length(); i++) {
+                JSONObject s = sites.optJSONObject(i);
+                if (s == null) continue;
+                siteSummaries.put(new JSONObject()
+                    .put("key", s.optString("key"))
+                    .put("name", s.optString("name"))
+                    .put("type", s.optInt("type", 3))
+                    .put("api", s.optString("api"))
+                    .put("engineKind", s.optString("engineKind", "other"))
+                    .put("searchable", s.optInt("searchable", 1))
+                    .put("quickSearch", s.optInt("quickSearch", 1))
+                    .put("filterable", s.optInt("filterable", 1))
+                    .put("changeable", s.optInt("changeable", 1)));
+            }
+
+            JSONArray lives = activePayload.optJSONArray("lives");
+            if (lives == null) lives = new JSONArray();
+            JSONArray parses = activePayload.optJSONArray("parses");
+            if (parses == null) parses = new JSONArray();
+
+            return new JSONObject()
+                .put("allowJar", idx.optBoolean("allowJar", false))
+                .put("configUa", getConfigUserAgent())
+                .put("configs", configs)
+                .put("activeConfigId", activeId)
+                .put("activeRepoUrl", activeMeta == null ? "" : activeMeta.optString("activeRepoUrl", ""))
+                .put("activeRepoName", activeMeta == null ? "" : activeMeta.optString("activeRepoName", ""))
+                .put("repos", activeMeta == null || activeMeta.optJSONArray("repos") == null ? new JSONArray() : activeMeta.optJSONArray("repos"))
+                .put("activeSiteKey", activeSiteKey)
+                .put("sites", siteSummaries)
+                .put("lives", lives)
+                .put("parses", parses)
+                .put("activeParseName", idx.optString("activeParseName", ""))
+                .put("spider", activePayload.optString("spider", ""))
+                .put("favorites", wrapPosterField(idx.optJSONArray("favorites")))
+                .put("history", wrapPosterField(idx.optJSONArray("history")))
+                .put("pan", getPanMaskedSummaryLocked());
+        }
+    }
+
+    private static JSONArray wrapPosterField(JSONArray src) throws JSONException {
+        JSONArray out = new JSONArray();
+        if (src == null) return out;
+        for (int i = 0; i < src.length(); i++) {
+            JSONObject orig = src.optJSONObject(i);
+            if (orig == null) continue;
+            JSONObject copy = new JSONObject(orig.toString());
+            String rawPic = copy.optString("vodPic", "").trim();
+            if (!rawPic.isEmpty()) {
+                copy.put("vodPicRaw", rawPic);
+                copy.put("vodPic", TvBoxEngine.wrapPosterUrl(rawPic));
+            }
+            out.put(copy);
+        }
+        return out;
+    }
+
+    private static String pickDefaultSiteKey(JSONArray sites) {
+        for (int i = 0; i < sites.length(); i++) {
+            JSONObject s = sites.optJSONObject(i);
+            if (s == null) continue;
+            String api = s.optString("api", "");
+            if ("push_agent".equalsIgnoreCase(api) || "csp_LocalFile".equalsIgnoreCase(api)) continue;
+            return s.optString("key", "");
+        }
+        JSONObject first = sites.optJSONObject(0);
+        return first == null ? "" : first.optString("key", "");
+    }
+
+    JSONObject getActiveConfigPayload() {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            String activeId = idx.optString("activeConfigId", "");
+            return activeId.isEmpty() ? new JSONObject() : readConfigPayloadLocked(activeId);
+        }
+    }
+
+    JSONObject findSite(String siteKey) {
+        JSONObject payload = getActiveConfigPayload();
+        JSONArray sites = payload.optJSONArray("sites");
+        if (sites == null) return null;
+        for (int i = 0; i < sites.length(); i++) {
+            JSONObject s = sites.optJSONObject(i);
+            if (s != null && siteKey != null && siteKey.equals(s.optString("key"))) return s;
+        }
+        return null;
+    }
+
+    JSONObject addConfigUrl(String rawName, String rawUrl) throws Exception {
+        String ua = getConfigUserAgent();
+        TvBoxConfigLoader.LoadedConfig loaded = TvBoxConfigLoader.loadFromUrl(rawUrl, ua);
+        JSONObject singlePayload;
+        JSONArray repos = new JSONArray();
+        String activeRepoUrl = "";
+        String activeRepoName = "";
+        boolean isMulti = loaded.isMulti;
+
+        if (isMulti) {
+            repos = loaded.repos;
+            JSONObject first = repos.optJSONObject(0);
+            if (first == null) throw new IOException("多仓配置内未找到有效子仓");
+            activeRepoUrl = first.optString("url", "");
+            activeRepoName = first.optString("name", "默认子仓");
+            TvBoxConfigLoader.LoadedConfig sub = TvBoxConfigLoader.loadFromUrl(activeRepoUrl, ua);
+            if (sub.isMulti && sub.repos.length() > 0) {
+                // Nested warehouse: expand one level automatically
+                repos = sub.repos;
+                JSONObject inner = repos.optJSONObject(0);
+                activeRepoUrl = inner.optString("url", "");
+                activeRepoName = inner.optString("name", "默认子仓");
+                sub = TvBoxConfigLoader.loadFromUrl(activeRepoUrl, ua);
+            }
+            singlePayload = sub.normalized;
+        } else {
+            singlePayload = loaded.normalized;
+        }
+
+        int siteCount = singlePayload.optJSONArray("sites") == null ? 0 : singlePayload.optJSONArray("sites").length();
+        int liveCount = singlePayload.optJSONArray("lives") == null ? 0 : singlePayload.optJSONArray("lives").length();
+        if (siteCount == 0 && liveCount == 0) {
+            throw new IOException("配置已解析，但未包含任何点播站点（sites）或直播源（lives）");
+        }
+
+        String name = normalizeName(rawName, defaultNameFromUrl(rawUrl));
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONArray configs = idx.optJSONArray("configs");
+            if (configs == null) configs = new JSONArray();
+            // Deduplicate by URL
+            String existingId = "";
+            for (int i = 0; i < configs.length(); i++) {
+                JSONObject c = configs.optJSONObject(i);
+                if (c != null && rawUrl.trim().equals(c.optString("url"))) {
+                    existingId = c.optString("id", "");
+                    break;
+                }
+            }
+            String id = existingId.isEmpty() ? ("cfg_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12)) : existingId;
+            if (existingId.isEmpty() && configs.length() >= MAX_CONFIGS) {
+                throw new IOException("最多保存 " + MAX_CONFIGS + " 个 TVBox 配置源，请先删除旧配置");
+            }
+
+            JSONObject meta = new JSONObject()
+                .put("id", id)
+                .put("name", name)
+                .put("kind", "url")
+                .put("url", rawUrl.trim())
+                .put("isMulti", isMulti)
+                .put("repos", repos)
+                .put("activeRepoUrl", activeRepoUrl)
+                .put("activeRepoName", activeRepoName)
+                .put("siteCount", siteCount)
+                .put("liveCount", liveCount)
+                .put("updatedAt", System.currentTimeMillis());
+
+            writeConfigPayloadLocked(id, singlePayload);
+            upsertConfigMetaLocked(idx, configs, meta);
+            idx.put("activeConfigId", id);
+            idx.put("activeSiteKey", pickDefaultSiteKey(singlePayload.optJSONArray("sites")));
+            writeIndexLocked(idx);
+        }
+        return getState();
+    }
+
+    JSONObject addConfigText(String rawName, String content, String kind) throws Exception {
+        TvBoxConfigLoader.LoadedConfig loaded = TvBoxConfigLoader.parseText(content, "");
+        if (loaded.isMulti) {
+            // Multi-repo pasted text: load first repo immediately
+            JSONArray repos = loaded.repos;
+            JSONObject first = repos.optJSONObject(0);
+            if (first == null) throw new IOException("多仓内容中未找到有效子仓");
+            String repoUrl = first.optString("url", "");
+            String repoName = first.optString("name", "默认子仓");
+            TvBoxConfigLoader.LoadedConfig sub = TvBoxConfigLoader.loadFromUrl(repoUrl, getConfigUserAgent());
+            return saveLocalConfig(rawName, kind, true, repos, repoUrl, repoName, sub.normalized);
+        }
+        return saveLocalConfig(rawName, kind, false, new JSONArray(), "", "", loaded.normalized);
+    }
+
+    private JSONObject saveLocalConfig(String rawName, String kind, boolean isMulti, JSONArray repos,
+                                       String activeRepoUrl, String activeRepoName, JSONObject payload) throws Exception {
+        int siteCount = payload.optJSONArray("sites") == null ? 0 : payload.optJSONArray("sites").length();
+        int liveCount = payload.optJSONArray("lives") == null ? 0 : payload.optJSONArray("lives").length();
+        if (siteCount == 0 && liveCount == 0) {
+            throw new IOException("配置中未包含任何点播站点（sites）或直播源（lives）");
+        }
+        String cleanKind = "file".equals(kind) ? "file" : "text";
+        String name = normalizeName(rawName, "file".equals(cleanKind) ? "本地 TVBox 配置" : "自定义 TVBox 配置");
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONArray configs = idx.optJSONArray("configs");
+            if (configs == null) configs = new JSONArray();
+            if (configs.length() >= MAX_CONFIGS) throw new IOException("最多保存 " + MAX_CONFIGS + " 个 TVBox 配置源");
+            String id = "cfg_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+            JSONObject meta = new JSONObject()
+                .put("id", id)
+                .put("name", name)
+                .put("kind", cleanKind)
+                .put("url", "")
+                .put("isMulti", isMulti)
+                .put("repos", repos)
+                .put("activeRepoUrl", activeRepoUrl)
+                .put("activeRepoName", activeRepoName)
+                .put("siteCount", siteCount)
+                .put("liveCount", liveCount)
+                .put("updatedAt", System.currentTimeMillis());
+            writeConfigPayloadLocked(id, payload);
+            upsertConfigMetaLocked(idx, configs, meta);
+            idx.put("activeConfigId", id);
+            idx.put("activeSiteKey", pickDefaultSiteKey(payload.optJSONArray("sites")));
+            writeIndexLocked(idx);
+        }
+        return getState();
+    }
+
+    JSONObject switchRepo(String configId, String repoUrl) throws Exception {
+        String ua = getConfigUserAgent();
+        String targetConfigId;
+        String targetRepoName = "";
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            targetConfigId = (configId == null || configId.isEmpty()) ? idx.optString("activeConfigId", "") : configId;
+            JSONObject meta = findConfigMetaLocked(idx, targetConfigId);
+            if (meta == null) throw new IOException("未找到该配置源");
+            JSONArray repos = meta.optJSONArray("repos");
+            if (repos != null) {
+                for (int i = 0; i < repos.length(); i++) {
+                    JSONObject r = repos.optJSONObject(i);
+                    if (r != null && repoUrl.equals(r.optString("url"))) {
+                        targetRepoName = r.optString("name", "");
+                        break;
+                    }
+                }
+            }
+        }
+        TvBoxConfigLoader.LoadedConfig loaded = TvBoxConfigLoader.loadFromUrl(repoUrl, ua);
+        JSONObject payload = loaded.normalized;
+        JSONArray expandedRepos = null;
+        if (loaded.isMulti && loaded.repos.length() > 0) {
+            expandedRepos = loaded.repos;
+            JSONObject inner = expandedRepos.optJSONObject(0);
+            repoUrl = inner.optString("url", "");
+            targetRepoName = inner.optString("name", targetRepoName);
+            payload = TvBoxConfigLoader.loadFromUrl(repoUrl, ua).normalized;
+        }
+        int siteCount = payload.optJSONArray("sites") == null ? 0 : payload.optJSONArray("sites").length();
+        int liveCount = payload.optJSONArray("lives") == null ? 0 : payload.optJSONArray("lives").length();
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONObject meta = findConfigMetaLocked(idx, targetConfigId);
+            if (meta == null) throw new IOException("配置源已被删除");
+            writeConfigPayloadLocked(targetConfigId, payload);
+            meta.put("activeRepoUrl", repoUrl);
+            meta.put("activeRepoName", targetRepoName);
+            if (expandedRepos != null) meta.put("repos", expandedRepos);
+            meta.put("siteCount", siteCount);
+            meta.put("liveCount", liveCount);
+            meta.put("updatedAt", System.currentTimeMillis());
+            idx.put("activeConfigId", targetConfigId);
+            idx.put("activeSiteKey", pickDefaultSiteKey(payload.optJSONArray("sites")));
+            writeIndexLocked(idx);
+        }
+        return getState();
+    }
+
+    JSONObject refreshConfig(String configId) throws Exception {
+        String url;
+        String activeRepoUrl;
+        boolean isMulti;
+        String name;
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            String id = (configId == null || configId.isEmpty()) ? idx.optString("activeConfigId", "") : configId;
+            JSONObject meta = findConfigMetaLocked(idx, id);
+            if (meta == null) throw new IOException("未找到该配置源");
+            url = meta.optString("url", "");
+            activeRepoUrl = meta.optString("activeRepoUrl", "");
+            isMulti = meta.optBoolean("isMulti", false);
+            name = meta.optString("name", "");
+            if (url.isEmpty() && activeRepoUrl.isEmpty()) throw new IOException("仅 URL 配置支持在线刷新");
+        }
+        if (isMulti && !activeRepoUrl.isEmpty()) {
+            return switchRepo(configId, activeRepoUrl);
+        }
+        return addConfigUrl(name, url);
+    }
+
+    JSONObject selectConfig(String configId) throws Exception {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONObject meta = findConfigMetaLocked(idx, configId);
+            if (meta == null) throw new IOException("未找到该配置源");
+            idx.put("activeConfigId", configId);
+            JSONObject payload = readConfigPayloadLocked(configId);
+            idx.put("activeSiteKey", pickDefaultSiteKey(payload.optJSONArray("sites")));
+            writeIndexLocked(idx);
+        }
+        return getState();
+    }
+
+    JSONObject removeConfig(String configId) throws Exception {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONArray configs = idx.optJSONArray("configs");
+            JSONArray next = new JSONArray();
+            boolean removed = false;
+            if (configs != null) {
+                for (int i = 0; i < configs.length(); i++) {
+                    JSONObject c = configs.optJSONObject(i);
+                    if (c == null) continue;
+                    if (configId != null && configId.equals(c.optString("id"))) {
+                        removed = true;
+                        continue;
+                    }
+                    next.put(c);
+                }
+            }
+            if (!removed) throw new IOException("未找到该配置源");
+            idx.put("configs", next);
+            File f = configPayloadFile(configId);
+            if (f.exists()) f.delete();
+            if (configId.equals(idx.optString("activeConfigId"))) {
+                String nextId = next.length() > 0 ? next.getJSONObject(0).optString("id", "") : "";
+                idx.put("activeConfigId", nextId);
+                idx.put("activeSiteKey", "");
+            }
+            writeIndexLocked(idx);
+        }
+        return getState();
+    }
+
+    JSONObject selectSite(String siteKey) throws JSONException {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            idx.put("activeSiteKey", siteKey == null ? "" : siteKey);
+            writeIndexLocked(idx);
+        }
+        return getState();
+    }
+
+    JSONObject selectParse(String parseName) throws JSONException {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            idx.put("activeParseName", parseName == null ? "" : parseName);
+            writeIndexLocked(idx);
+        }
+        return getState();
+    }
+
+    /** Sync active TVBox config's "lives" array into Hongguo's existing IptvStore. */
+    JSONObject syncLivesToIptv(Context context) throws Exception {
+        JSONObject payload = getActiveConfigPayload();
+        JSONArray lives = payload.optJSONArray("lives");
+        if (lives == null || lives.length() == 0) {
+            throw new IOException("当前 TVBox 配置不包含直播源（lives）");
+        }
+        IptvStore iptv = IptvStore.shared(context);
+        int imported = 0;
+        List<String> errors = new ArrayList<>();
+        for (int i = 0; i < lives.length(); i++) {
+            JSONObject lv = lives.optJSONObject(i);
+            if (lv == null) continue;
+            String name = "TVBox · " + lv.optString("name", "直播 " + (i + 1));
+            int type = lv.optInt("type", 0);
+            if (type == 99) continue;
+            String url = lv.optString("url", "").trim();
+            if (url.startsWith("http://") || url.startsWith("https://")) {
+                try {
+                    iptv.addUrl(name, url);
+                    imported++;
+                } catch (Exception e) {
+                    errors.add(lv.optString("name", "") + ": " + e.getMessage());
+                }
+            }
+        }
+        String legacyTxt = TvBoxConfigLoader.legacyLivesToTxt(lives);
+        if (!legacyTxt.trim().isEmpty()) {
+            try {
+                iptv.addText("TVBox · 内嵌直播", legacyTxt, "text");
+                imported++;
+            } catch (Exception e) {
+                errors.add("内嵌直播: " + e.getMessage());
+            }
+        }
+        if (imported == 0) {
+            throw new IOException(errors.isEmpty() ? "未发现可导入的标准 http/https 直播订阅" : String.join("；", errors));
+        }
+        return new JSONObject()
+            .put("imported", imported)
+            .put("failed", errors.size())
+            .put("message", "已同步 " + imported + " 个直播源到「直播」页" + (errors.isEmpty() ? "" : "（" + errors.size() + " 个不可用已跳过）"));
+    }
+
+    // ---- Watch history & Favorites (strictly isolated under filesDir/tvbox/) ----
+
+    JSONObject recordHistory(JSONObject entry) throws JSONException {
+        if (entry == null) return getState();
+        String siteKey = entry.optString("siteKey", "").trim();
+        String vodId = entry.optString("vodId", "").trim();
+        if (siteKey.isEmpty() || vodId.isEmpty()) return getState();
+        String id = siteKey + "::" + vodId;
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONArray list = idx.optJSONArray("history");
+            if (list == null) list = new JSONArray();
+            JSONArray next = new JSONArray();
+            JSONObject item = new JSONObject();
+            item.put("id", id);
+            item.put("siteKey", siteKey);
+            item.put("siteName", entry.optString("siteName", siteKey));
+            item.put("vodId", vodId);
+            item.put("vodName", entry.optString("vodName", ""));
+            item.put("vodPic", entry.optString("vodPic", ""));
+            item.put("flag", entry.optString("flag", ""));
+            item.put("epName", entry.optString("epName", ""));
+            item.put("epIndex", Math.max(0, entry.optInt("epIndex", 0)));
+            item.put("positionMs", Math.max(0L, entry.optLong("positionMs", 0L)));
+            item.put("durationMs", Math.max(0L, entry.optLong("durationMs", 0L)));
+            item.put("introSkipMs", Math.max(0L, entry.optLong("introSkipMs", 0L)));
+            item.put("outroSkipMs", Math.max(0L, entry.optLong("outroSkipMs", 0L)));
+            item.put("updatedAt", System.currentTimeMillis());
+            next.put(item);
+            for (int i = 0; i < list.length() && next.length() < MAX_HISTORY; i++) {
+                JSONObject prev = list.optJSONObject(i);
+                if (prev != null && !id.equals(prev.optString("id"))) next.put(prev);
+            }
+            idx.put("history", next);
+            writeIndexLocked(idx);
+        }
+        return getState();
+    }
+
+    JSONObject getHistoryItem(String siteKey, String vodId) {
+        if (siteKey == null || vodId == null) return null;
+        String id = siteKey + "::" + vodId;
+        synchronized (lock) {
+            JSONArray list = readIndexLocked().optJSONArray("history");
+            if (list == null) return null;
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject item = list.optJSONObject(i);
+                if (item != null && id.equals(item.optString("id"))) return item;
+            }
+            return null;
+        }
+    }
+
+    JSONObject removeHistory(String id) throws JSONException {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONArray list = idx.optJSONArray("history");
+            JSONArray next = new JSONArray();
+            if (list != null) {
+                for (int i = 0; i < list.length(); i++) {
+                    JSONObject item = list.optJSONObject(i);
+                    if (item != null && (id == null || !id.equals(item.optString("id")))) next.put(item);
+                }
+            }
+            idx.put("history", next);
+            writeIndexLocked(idx);
+        }
+        return getState();
+    }
+
+    JSONObject clearHistory() throws JSONException {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            idx.put("history", new JSONArray());
+            writeIndexLocked(idx);
+        }
+        return getState();
+    }
+
+    JSONObject toggleFavorite(JSONObject entry) throws JSONException {
+        if (entry == null) return getState();
+        String siteKey = entry.optString("siteKey", "").trim();
+        String vodId = entry.optString("vodId", "").trim();
+        if (siteKey.isEmpty() || vodId.isEmpty()) return getState();
+        String id = siteKey + "::" + vodId;
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONArray list = idx.optJSONArray("favorites");
+            if (list == null) list = new JSONArray();
+            JSONArray next = new JSONArray();
+            boolean existed = false;
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject prev = list.optJSONObject(i);
+                if (prev == null) continue;
+                if (id.equals(prev.optString("id"))) { existed = true; continue; }
+                next.put(prev);
+            }
+            if (!existed) {
+                JSONObject item = new JSONObject()
+                    .put("id", id)
+                    .put("siteKey", siteKey)
+                    .put("siteName", entry.optString("siteName", siteKey))
+                    .put("vodId", vodId)
+                    .put("vodName", entry.optString("vodName", ""))
+                    .put("vodPic", entry.optString("vodPic", ""))
+                    .put("vodRemarks", entry.optString("vodRemarks", ""))
+                    .put("addedAt", System.currentTimeMillis());
+                JSONArray prepended = new JSONArray().put(item);
+                for (int i = 0; i < next.length() && prepended.length() < MAX_FAVORITES; i++) {
+                    prepended.put(next.get(i));
+                }
+                next = prepended;
+            }
+            idx.put("favorites", next);
+            writeIndexLocked(idx);
+        }
+        return getState();
+    }
+
+    // ---- Cloud-drive (Pan) Credentials ----
+
+    Map<String, String> getPanCredentials() {
+        synchronized (lock) {
+            JSONObject pan = readPanLocked();
+            Map<String, String> out = new LinkedHashMap<>();
+            Iterator<String> keys = pan.keys();
+            while (keys.hasNext()) {
+                String k = keys.next();
+                String v = pan.optString(k, "").trim();
+                if (!v.isEmpty()) out.put(k, v);
+            }
+            return out;
+        }
+    }
+
+    String getPanCredential(String provider) {
+        synchronized (lock) {
+            return readPanLocked().optString(provider, "").trim();
+        }
+    }
+
+    JSONObject savePanCredentials(JSONObject updates) throws JSONException {
+        if (updates == null) return getState();
+        synchronized (lock) {
+            JSONObject pan = readPanLocked();
+            String[] allowed = {"quark", "uc", "ali", "baidu", "pan115", "pikpak", "tianyi", "yidong"};
+            for (String key : allowed) {
+                if (!updates.has(key)) continue;
+                String val = updates.optString(key, "").trim();
+                if (val.isEmpty()) pan.remove(key);
+                else pan.put(key, val);
+                syncPanFileLocked(key, val);
+            }
+            writeJsonFile(panFile, pan);
+        }
+        return getState();
+    }
+
+    private void syncPanFileLocked(String key, String value) {
+        panDir.mkdirs();
+        String fileName;
+        switch (key) {
+            case "quark": fileName = "quark_cookie.txt"; break;
+            case "uc": fileName = "uc_cookie.txt"; break;
+            case "ali": fileName = "alitoken.txt"; break;
+            case "baidu": fileName = "baidu_cookie.txt"; break;
+            case "pan115": fileName = "115_cookie.txt"; break;
+            case "pikpak": fileName = "pikpak_token.txt"; break;
+            default: fileName = key + "_token.txt"; break;
+        }
+        File f = new File(panDir, fileName);
+        if (value == null || value.isEmpty()) {
+            if (f.exists()) f.delete();
+        } else {
+            writeTextFile(f, value);
+        }
+    }
+
+    private JSONObject getPanMaskedSummaryLocked() throws JSONException {
+        JSONObject pan = readPanLocked();
+        JSONObject summary = new JSONObject();
+        String[] providers = {"quark", "uc", "ali", "baidu", "pan115", "pikpak", "tianyi", "yidong"};
+        for (String p : providers) {
+            String v = pan.optString(p, "").trim();
+            summary.put(p, new JSONObject()
+                .put("configured", !v.isEmpty())
+                .put("preview", maskSecret(v)));
+        }
+        return summary;
+    }
+
+    private static String maskSecret(String v) {
+        if (v == null || v.isEmpty()) return "";
+        if (v.length() <= 10) return "已配置 (" + v.length() + " 字符)";
+        return v.substring(0, 4) + "…" + v.substring(v.length() - 4) + " (" + v.length() + " 字符)";
+    }
+
+    JSONObject clearCaches() {
+        long bytes = deleteDirContents(jarDir) + deleteDirContents(jsCacheDir);
+        try {
+            return new JSONObject().put("clearedBytes", bytes);
+        } catch (JSONException ignored) {
+            return new JSONObject();
+        }
+    }
+
+    private static long deleteDirContents(File dir) {
+        if (dir == null || !dir.isDirectory()) return 0L;
+        long total = 0L;
+        File[] files = dir.listFiles();
+        if (files == null) return 0L;
+        for (File f : files) {
+            if (f.isDirectory()) total += deleteDirContents(f);
+            else total += f.length();
+            f.setWritable(true);
+            f.delete();
+        }
+        return total;
+    }
+
+    // ---- Low-level file I/O ----
+
+    private File configPayloadFile(String id) {
+        String safe = (id == null ? "" : id).replaceAll("[^a-zA-Z0-9_-]", "_");
+        return new File(rootDir, "config_" + safe + ".json");
+    }
+
+    private JSONObject readIndexLocked() {
+        JSONObject obj = readJsonFile(indexFile);
+        return obj == null ? new JSONObject() : obj;
+    }
+
+    private void writeIndexLocked(JSONObject idx) {
+        writeJsonFile(indexFile, idx);
+    }
+
+    private JSONObject readPanLocked() {
+        JSONObject obj = readJsonFile(panFile);
+        return obj == null ? new JSONObject() : obj;
+    }
+
+    private JSONObject readConfigPayloadLocked(String id) {
+        JSONObject obj = readJsonFile(configPayloadFile(id));
+        return obj == null ? new JSONObject() : obj;
+    }
+
+    private void writeConfigPayloadLocked(String id, JSONObject payload) {
+        writeJsonFile(configPayloadFile(id), payload);
+    }
+
+    private static JSONObject findConfigMetaLocked(JSONObject idx, String id) {
+        JSONArray configs = idx.optJSONArray("configs");
+        if (configs == null || id == null || id.isEmpty()) return null;
+        for (int i = 0; i < configs.length(); i++) {
+            JSONObject c = configs.optJSONObject(i);
+            if (c != null && id.equals(c.optString("id"))) return c;
+        }
+        return null;
+    }
+
+    private static void upsertConfigMetaLocked(JSONObject idx, JSONArray configs, JSONObject meta) throws JSONException {
+        String id = meta.getString("id");
+        JSONArray next = new JSONArray();
+        next.put(meta);
+        for (int i = 0; i < configs.length(); i++) {
+            JSONObject prev = configs.optJSONObject(i);
+            if (prev != null && !id.equals(prev.optString("id"))) next.put(prev);
+        }
+        idx.put("configs", next);
+    }
+
+    private static JSONObject readJsonFile(File f) {
+        if (f == null || !f.isFile()) return null;
+        try (FileInputStream in = new FileInputStream(f)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream((int) Math.min(f.length(), 65536));
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+            return new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private void writeJsonFile(File f, JSONObject obj) {
+        writeTextFile(f, obj == null ? "{}" : obj.toString());
+    }
+
+    private void writeTextFile(File f, String content) {
+        if (f == null) return;
+        File parent = f.getParentFile();
+        if (parent != null) parent.mkdirs();
+        File tmp = new File(parent, f.getName() + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write((content == null ? "" : content).getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();
+        } catch (IOException ignored) {
+            tmp.delete();
+            return;
+        }
+        if (!tmp.renameTo(f)) {
+            f.delete();
+            tmp.renameTo(f);
+        }
+    }
+
+    private static String normalizeName(String raw, String fallback) {
+        String s = raw == null ? "" : raw.trim().replaceAll("[\\r\\n\\t]+", " ");
+        if (s.length() > 40) s = s.substring(0, 40);
+        return s.isEmpty() ? fallback : s;
+    }
+
+    private static String defaultNameFromUrl(String rawUrl) {
+        try {
+            java.net.URI u = new java.net.URI(rawUrl.trim());
+            String host = u.getHost();
+            String path = u.getPath();
+            if (path != null && !path.isEmpty() && !"/".equals(path)) {
+                String tail = path.substring(path.lastIndexOf('/') + 1);
+                if (!tail.isEmpty() && tail.length() <= 24) return host + "/" + tail;
+            }
+            return host != null ? host : "TVBox 接口";
+        } catch (Exception ignored) {
+            return "TVBox 接口";
+        }
+    }
+}

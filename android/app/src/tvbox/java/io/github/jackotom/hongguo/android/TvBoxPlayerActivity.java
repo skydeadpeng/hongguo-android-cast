@@ -1,0 +1,1534 @@
+package io.github.jackotom.hongguo.android;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.media.AudioManager;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.Uri;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.SurfaceView;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.ProgressBar;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.media3.common.C;
+import androidx.media3.common.Format;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.PlaybackParameters;
+import androidx.media3.common.Player;
+import androidx.media3.common.TrackGroup;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.VideoSize;
+import androidx.media3.common.text.Cue;
+import androidx.media3.common.text.CueGroup;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.okhttp.OkHttpDataSource;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Dedicated full-screen Media3 (ExoPlayer) player for TVBox VOD & cloud-drive streams.
+ *  Supports HLS/DASH/RTSP/FLV/MKV/MP4, multi-audio/subtitle tracks, custom speed, 4 aspect ratios,
+ *  intro/outro skip memory, line & parser switching, phone gestures, TV D-pad remote, external
+ *  player fallback, and Phone DLNA / Browser casting. */
+@UnstableApi
+public final class TvBoxPlayerActivity extends Activity {
+    private static final Map<String, JSONObject> LAUNCH_PAYLOADS = new ConcurrentHashMap<>();
+    private static final float[] SPEEDS = {0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f};
+    private static final String[] RATIO_LABELS = {"适应", "铺满", "16:9", "4:3"};
+    private static final long HUD_HIDE_DELAY_MS = 4500L;
+
+    static String stashLaunchPayload(JSONObject payload) {
+        if (LAUNCH_PAYLOADS.size() > 8) LAUNCH_PAYLOADS.clear();
+        String id = UUID.randomUUID().toString();
+        LAUNCH_PAYLOADS.put(id, payload);
+        return id;
+    }
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService resolverPool = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "tvbox-player-resolve");
+        t.setDaemon(true);
+        return t;
+    });
+    private final ExecutorService castDiscoverPool = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "tvbox-cast-discover");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private TvBoxStore store;
+    private TvBoxEngine engine;
+    private ExoPlayer player;
+    private SurfaceView surfaceView;
+    private FrameLayout rootLayout;
+    private LinearLayout topBar;
+    private LinearLayout bottomBar;
+    private LinearLayout drawerPanel;
+    private ListView drawerList;
+    private TextView titleView;
+    private TextView metaChip;
+    private TextView subtitleView;
+    private TextView osdToastView;
+    private TextView timeView;
+    private TextView statusHintView;
+    private ProgressBar loadingSpinner;
+    private SeekBar seekBar;
+    private Button playPauseBtn;
+    private Button speedBtn;
+    private Button ratioBtn;
+    private Button lineBtn;
+    private Button parseBtn;
+    private Button trackBtn;
+    private Button skipBtn;
+    private Button castBtn;
+    private Button orientBtn;
+    private LinearLayout castStatusBar;
+    private TextView castStatusText;
+
+    private final PlayerGestures gestures = new PlayerGestures();
+    private Runnable longPressTask;
+    private Runnable hudHideTask;
+    private Runnable progressTickTask;
+
+    private String siteKey = "";
+    private String siteName = "";
+    private String vodId = "";
+    private String vodName = "TVBox 播放";
+    private String vodPic = "";
+    private JSONArray lines = new JSONArray();
+    private int currentLineIdx = 0;
+    private int currentEpIdx = 0;
+    private String activeParseName = "";
+    private int speedIndex = 2; // 1.0x
+    private boolean boostActive = false;
+    private int ratioMode = 0;
+    private int videoWidth = 0;
+    private int videoHeight = 0;
+    private long pendingSeekMs = 0L;
+    private long introSkipMs = 0L;
+    private long outroSkipMs = 0L;
+    private boolean outroTriggeredForCurrent = false;
+    private boolean hudVisible = true;
+    private boolean seekingByUser = false;
+    private boolean destroyed = false;
+    private int openGeneration = 0;
+    private Future<?> pendingResolve;
+    private TvBoxParserResolver.ResolvedStream currentStream;
+
+    // Gesture state
+    private long gestureSeekBaseMs = 0L;
+    private long gestureSeekTargetMs = 0L;
+    private float gestureStartBrightness = 0.5f;
+    private int gestureStartVolume = 0;
+    private int gestureMaxVolume = 15;
+
+    // Phone casting services
+    private DlnaCastService dlnaService;
+    private BrowserCastService browserService;
+    private boolean dlnaBound, browserBound;
+    private boolean showBrowserPairWhenReady;
+    private final DlnaCastService.Listener dlnaCastListener = snap -> main.post(() -> updateCastBanner(snap));
+    private final BrowserCastService.Listener browserCastListener = snap -> main.post(() -> updateCastBanner(snap));
+    private final ServiceConnection dlnaConn = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+            if (destroyed || !(binder instanceof DlnaCastService.LocalBinder)) return;
+            dlnaService = ((DlnaCastService.LocalBinder) binder).service();
+            dlnaService.addListener(dlnaCastListener);
+            updateCastBanner(dlnaService.snapshot());
+        }
+        @Override public void onServiceDisconnected(ComponentName name) { dlnaService = null; }
+    };
+    private final ServiceConnection browserConn = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+            if (destroyed || !(binder instanceof BrowserCastService.LocalBinder)) return;
+            browserService = ((BrowserCastService.LocalBinder) binder).service();
+            browserService.addListener(browserCastListener);
+            updateCastBanner(browserService.snapshot());
+        }
+        @Override public void onServiceDisconnected(ComponentName name) { browserService = null; }
+    };
+
+    @Override protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (BuildConfig.IS_TV) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        }
+        store = TvBoxStore.shared(this);
+        engine = TvBoxEngine.shared(this);
+
+        if (!loadLaunchPayload()) {
+            Toast.makeText(this, "播放参数已失效，请重新选择剧集", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+
+        buildUi();
+        enterFullscreen();
+        initPlayer();
+        if (!BuildConfig.IS_TV) bindCastServices();
+        startCurrentEpisode(pendingSeekMs);
+    }
+
+    private boolean loadLaunchPayload() {
+        String launchId = getIntent().getStringExtra("launchId");
+        JSONObject data = launchId == null ? null : LAUNCH_PAYLOADS.remove(launchId);
+        if (data == null) return false;
+        siteKey = data.optString("siteKey", "");
+        siteName = data.optString("siteName", siteKey);
+        vodId = data.optString("vodId", "");
+        vodName = data.optString("vodName", "TVBox 播放");
+        vodPic = data.optString("vodPic", "");
+        lines = data.optJSONArray("lines");
+        if (lines == null) lines = new JSONArray();
+        currentLineIdx = Math.max(0, Math.min(Math.max(0, lines.length() - 1), data.optInt("lineIndex", 0)));
+        currentEpIdx = Math.max(0, data.optInt("epIndex", 0));
+        activeParseName = data.optString("parseName", "");
+        pendingSeekMs = Math.max(0L, data.optLong("resumeMs", 0L));
+
+        // Restore intro/outro skip & resume position from isolated TvBoxStore history
+        JSONObject hist = store.getHistoryItem(siteKey, vodId);
+        if (hist != null) {
+            introSkipMs = Math.max(0L, hist.optLong("introSkipMs", 0L));
+            outroSkipMs = Math.max(0L, hist.optLong("outroSkipMs", 0L));
+            if (pendingSeekMs == 0L && hist.optInt("epIndex", -1) == currentEpIdx
+                && currentFlag().equals(hist.optString("flag", currentFlag()))) {
+                long saved = hist.optLong("positionMs", 0L);
+                long dur = hist.optLong("durationMs", 0L);
+                if (saved > 3000L && (dur <= 0L || saved < dur - 8000L)) {
+                    pendingSeekMs = saved;
+                }
+            }
+        }
+        return lines.length() > 0 && currentEpisodes().length() > 0;
+    }
+
+    private void buildUi() {
+        rootLayout = new FrameLayout(this);
+        rootLayout.setBackgroundColor(Color.BLACK);
+
+        surfaceView = new SurfaceView(this);
+        FrameLayout.LayoutParams surfLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        surfLp.gravity = Gravity.CENTER;
+        rootLayout.addView(surfaceView, surfLp);
+
+        // Touch layer for phone gestures (tap to toggle HUD, double-tap pause, long-press 2x, swipe seek/bright/vol)
+        View gestureOverlay = new View(this);
+        gestureOverlay.setClickable(true);
+        gestureOverlay.setFocusable(false);
+        gestureOverlay.setOnTouchListener(this::handleTouch);
+        rootLayout.addView(gestureOverlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // Subtitle overlay
+        subtitleView = new TextView(this);
+        subtitleView.setTextColor(Color.WHITE);
+        subtitleView.setTextSize(BuildConfig.IS_TV ? 22f : 16f);
+        subtitleView.setGravity(Gravity.CENTER);
+        subtitleView.setPadding(dp(12), dp(5), dp(12), dp(5));
+        subtitleView.setBackground(pillDrawable(0x99000000, dp(8)));
+        subtitleView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams subLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        subLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        subLp.bottomMargin = dp(92);
+        subLp.leftMargin = dp(24);
+        subLp.rightMargin = dp(24);
+        rootLayout.addView(subtitleView, subLp);
+
+        // Center loading & status box
+        LinearLayout centerBox = new LinearLayout(this);
+        centerBox.setOrientation(LinearLayout.VERTICAL);
+        centerBox.setGravity(Gravity.CENTER);
+        loadingSpinner = new ProgressBar(this);
+        loadingSpinner.setIndeterminate(true);
+        centerBox.addView(loadingSpinner);
+        statusHintView = new TextView(this);
+        statusHintView.setTextColor(0xFFEAECEF);
+        statusHintView.setTextSize(14f);
+        statusHintView.setPadding(dp(14), dp(8), dp(14), dp(8));
+        statusHintView.setBackground(pillDrawable(0xAA101318, dp(10)));
+        statusHintView.setGravity(Gravity.CENTER);
+        centerBox.addView(statusHintView);
+        FrameLayout.LayoutParams centerLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        centerLp.gravity = Gravity.CENTER;
+        rootLayout.addView(centerBox, centerLp);
+
+        // Center OSD toast (for brightness/volume/seek/2x boost feedback)
+        osdToastView = new TextView(this);
+        osdToastView.setTextColor(Color.WHITE);
+        osdToastView.setTextSize(15f);
+        osdToastView.setTypeface(null, Typeface.BOLD);
+        osdToastView.setPadding(dp(16), dp(8), dp(16), dp(8));
+        osdToastView.setBackground(pillDrawable(0xCC11141B, dp(18)));
+        osdToastView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams osdLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        osdLp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
+        osdLp.topMargin = dp(76);
+        rootLayout.addView(osdToastView, osdLp);
+
+        // Top HUD bar (soft gradient)
+        topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setPadding(dp(12), dp(12), dp(12), dp(16));
+        topBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xD8000000, 0x00000000}));
+
+        Button backBtn = chipButton("返回", false);
+        backBtn.setOnClickListener(v -> finish());
+        topBar.addView(backBtn);
+
+        LinearLayout titleCol = new LinearLayout(this);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
+        titleCol.setPadding(dp(10), 0, dp(8), 0);
+        titleView = new TextView(this);
+        titleView.setTextColor(Color.WHITE);
+        titleView.setTextSize(BuildConfig.IS_TV ? 18f : 15f);
+        titleView.setTypeface(null, Typeface.BOLD);
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(TextUtils.TruncateAt.END);
+        titleCol.addView(titleView);
+
+        metaChip = new TextView(this);
+        metaChip.setTextColor(0xFFBDC4D0);
+        metaChip.setTextSize(12f);
+        metaChip.setSingleLine(true);
+        metaChip.setEllipsize(TextUtils.TruncateAt.END);
+        titleCol.addView(metaChip);
+        topBar.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (!BuildConfig.IS_TV) {
+            castBtn = chipButton("投屏", false);
+            castBtn.setOnClickListener(v -> showCastMenu());
+            topBar.addView(castBtn, marginStart(dp(6)));
+
+            orientBtn = chipButton("横/竖", false);
+            orientBtn.setOnClickListener(v -> toggleOrientation());
+            topBar.addView(orientBtn, marginStart(dp(6)));
+        }
+        Button extBtn = chipButton("外播", false);
+        extBtn.setOnClickListener(v -> openInExternalPlayer());
+        topBar.addView(extBtn, marginStart(dp(6)));
+
+        FrameLayout.LayoutParams topLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        topLp.gravity = Gravity.TOP;
+        rootLayout.addView(topBar, topLp);
+
+        // Phone cast status bar
+        castStatusBar = new LinearLayout(this);
+        castStatusBar.setOrientation(LinearLayout.HORIZONTAL);
+        castStatusBar.setGravity(Gravity.CENTER_VERTICAL);
+        castStatusBar.setPadding(dp(12), dp(8), dp(12), dp(8));
+        castStatusBar.setBackground(pillDrawable(0xE61A202C, dp(12)));
+        castStatusBar.setVisibility(View.GONE);
+        castStatusText = new TextView(this);
+        castStatusText.setTextColor(Color.WHITE);
+        castStatusText.setTextSize(13f);
+        castStatusBar.addView(castStatusText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button stopCastBtn = chipButton("停止投屏", true);
+        stopCastBtn.setOnClickListener(v -> stopActiveCast());
+        castStatusBar.addView(stopCastBtn, marginStart(dp(8)));
+        FrameLayout.LayoutParams castLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        castLp.gravity = Gravity.TOP;
+        castLp.topMargin = dp(64);
+        castLp.leftMargin = dp(12);
+        castLp.rightMargin = dp(12);
+        rootLayout.addView(castStatusBar, castLp);
+
+        // Bottom HUD bar (compact dark glass capsules matching Hongguo 0.12.96 style)
+        bottomBar = new LinearLayout(this);
+        bottomBar.setOrientation(LinearLayout.VERTICAL);
+        bottomBar.setPadding(dp(12), dp(16), dp(12), dp(12));
+        bottomBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xE6000000, 0x00000000}));
+
+        // Single-row progress bar + time
+        LinearLayout seekRow = new LinearLayout(this);
+        seekRow.setOrientation(LinearLayout.HORIZONTAL);
+        seekRow.setGravity(Gravity.CENTER_VERTICAL);
+        seekBar = new SeekBar(this);
+        seekBar.setMax(1000);
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                if (fromUser && player != null) {
+                    long dur = Math.max(0L, player.getDuration());
+                    long target = (dur * progress) / 1000L;
+                    timeView.setText(formatTime(target) + " / " + formatTime(dur));
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar sb) { seekingByUser = true; cancelHudHide(); }
+            @Override public void onStopTrackingTouch(SeekBar sb) {
+                seekingByUser = false;
+                if (player != null) {
+                    long dur = Math.max(0L, player.getDuration());
+                    if (dur > 0) player.seekTo((dur * sb.getProgress()) / 1000L);
+                }
+                scheduleHudHide();
+            }
+        });
+        seekRow.addView(seekBar, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        timeView = new TextView(this);
+        timeView.setText("00:00 / 00:00");
+        timeView.setTextColor(0xFFE5E7EB);
+        timeView.setTextSize(12f);
+        timeView.setPadding(dp(8), 0, 0, 0);
+        seekRow.addView(timeView);
+        bottomBar.addView(seekRow);
+
+        // Primary controls row
+        LinearLayout primaryRow = new LinearLayout(this);
+        primaryRow.setOrientation(LinearLayout.HORIZONTAL);
+        primaryRow.setGravity(Gravity.CENTER_VERTICAL);
+        primaryRow.setPadding(0, dp(6), 0, dp(6));
+
+        Button prevBtn = chipButton("上一集", false);
+        prevBtn.setOnClickListener(v -> playPrevEpisode());
+        primaryRow.addView(prevBtn);
+
+        playPauseBtn = chipButton("暂停", true);
+        playPauseBtn.setOnClickListener(v -> togglePlayPause());
+        primaryRow.addView(playPauseBtn, marginStart(dp(6)));
+
+        Button nextBtn = chipButton("下一集", false);
+        nextBtn.setOnClickListener(v -> playNextEpisode());
+        primaryRow.addView(nextBtn, marginStart(dp(6)));
+
+        Button epBtn = chipButton("选集", false);
+        epBtn.setOnClickListener(v -> toggleDrawer(true));
+        primaryRow.addView(epBtn, marginStart(dp(6)));
+
+        lineBtn = chipButton("线路", false);
+        lineBtn.setOnClickListener(v -> showLinePicker());
+        primaryRow.addView(lineBtn, marginStart(dp(6)));
+
+        HorizontalScrollView primaryScroll = new HorizontalScrollView(this);
+        primaryScroll.setHorizontalScrollBarEnabled(false);
+        primaryScroll.addView(primaryRow);
+        bottomBar.addView(primaryScroll);
+
+        // Secondary feature chips row
+        LinearLayout chipRow = new LinearLayout(this);
+        chipRow.setOrientation(LinearLayout.HORIZONTAL);
+        chipRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        speedBtn = chipButton("1.0x", false);
+        speedBtn.setOnClickListener(v -> cycleSpeed());
+        chipRow.addView(speedBtn);
+
+        ratioBtn = chipButton(RATIO_LABELS[0], false);
+        ratioBtn.setOnClickListener(v -> cycleRatio());
+        chipRow.addView(ratioBtn, marginStart(dp(6)));
+
+        trackBtn = chipButton("音轨/字幕", false);
+        trackBtn.setOnClickListener(v -> showTrackPicker());
+        chipRow.addView(trackBtn, marginStart(dp(6)));
+
+        parseBtn = chipButton("解析", false);
+        parseBtn.setOnClickListener(v -> showParsePicker());
+        chipRow.addView(parseBtn, marginStart(dp(6)));
+
+        skipBtn = chipButton("片头/尾", false);
+        skipBtn.setOnClickListener(v -> showSkipDialog());
+        chipRow.addView(skipBtn, marginStart(dp(6)));
+
+        HorizontalScrollView chipScroll = new HorizontalScrollView(this);
+        chipScroll.setHorizontalScrollBarEnabled(false);
+        chipScroll.addView(chipRow);
+        bottomBar.addView(chipScroll);
+
+        FrameLayout.LayoutParams botLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        botLp.gravity = Gravity.BOTTOM;
+        rootLayout.addView(bottomBar, botLp);
+
+        // Right-side translucent episode drawer
+        drawerPanel = new LinearLayout(this);
+        drawerPanel.setOrientation(LinearLayout.VERTICAL);
+        drawerPanel.setBackgroundColor(0xEB14171F);
+        drawerPanel.setPadding(dp(12), dp(14), dp(12), dp(14));
+        drawerPanel.setVisibility(View.GONE);
+        LinearLayout drawerHeader = new LinearLayout(this);
+        drawerHeader.setOrientation(LinearLayout.HORIZONTAL);
+        drawerHeader.setGravity(Gravity.CENTER_VERTICAL);
+        TextView drawerTitle = new TextView(this);
+        drawerTitle.setText("选集列表");
+        drawerTitle.setTextColor(Color.WHITE);
+        drawerTitle.setTextSize(16f);
+        drawerTitle.setTypeface(null, Typeface.BOLD);
+        drawerHeader.addView(drawerTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button closeDrawerBtn = chipButton("关闭", false);
+        closeDrawerBtn.setOnClickListener(v -> toggleDrawer(false));
+        drawerHeader.addView(closeDrawerBtn);
+        drawerPanel.addView(drawerHeader);
+
+        drawerList = new ListView(this);
+        drawerList.setDividerHeight(dp(4));
+        drawerList.setOnItemClickListener((parent, view, pos, id) -> {
+            toggleDrawer(false);
+            if (pos != currentEpIdx) {
+                currentEpIdx = pos;
+                startCurrentEpisode(0L);
+            }
+        });
+        drawerPanel.addView(drawerList, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        FrameLayout.LayoutParams drLp = new FrameLayout.LayoutParams(dp(280), ViewGroup.LayoutParams.MATCH_PARENT);
+        drLp.gravity = Gravity.END;
+        rootLayout.addView(drawerPanel, drLp);
+
+        setContentView(rootLayout);
+        refreshHeaderLabels();
+    }
+
+    private void initPlayer() {
+        OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(TvBoxHttp.playerHttpClient())
+            .setUserAgent(TvBoxHttp.BROWSER_UA);
+        DefaultMediaSourceFactory msFactory = new DefaultMediaSourceFactory(this)
+            .setDataSourceFactory(httpFactory);
+        player = new ExoPlayer.Builder(this)
+            .setMediaSourceFactory(msFactory)
+            .build();
+        player.setVideoSurfaceView(surfaceView);
+        player.addListener(new Player.Listener() {
+            @Override public void onPlaybackStateChanged(int state) {
+                if (destroyed) return;
+                if (state == Player.STATE_BUFFERING) {
+                    showLoading("正在缓冲…");
+                } else if (state == Player.STATE_READY) {
+                    hideLoading();
+                    if (introSkipMs > 0 && player.getCurrentPosition() < introSkipMs - 1000L && player.getDuration() > introSkipMs + 10_000L) {
+                        player.seekTo(introSkipMs);
+                        showOsd("已跳过片头 " + formatTime(introSkipMs));
+                    }
+                    updatePlayPauseLabel();
+                    scheduleHudHide();
+                } else if (state == Player.STATE_ENDED) {
+                    saveCurrentProgress(true);
+                    if (currentEpIdx + 1 < currentEpisodes().length()) {
+                        showOsd("即将连播下一集");
+                        playNextEpisode();
+                    } else {
+                        setHudVisible(true);
+                        updatePlayPauseLabel();
+                    }
+                }
+            }
+
+            @Override public void onIsPlayingChanged(boolean isPlaying) {
+                updatePlayPauseLabel();
+                if (isPlaying) scheduleHudHide();
+                else cancelHudHide();
+            }
+
+            @Override public void onVideoSizeChanged(VideoSize videoSize) {
+                videoWidth = videoSize.width;
+                videoHeight = videoSize.height;
+                applyAspectRatio();
+                refreshHeaderLabels();
+            }
+
+            @Override public void onCues(CueGroup cueGroup) {
+                if (cueGroup == null || cueGroup.cues.isEmpty()) {
+                    subtitleView.setVisibility(View.GONE);
+                    return;
+                }
+                StringBuilder sb = new StringBuilder();
+                for (Cue c : cueGroup.cues) {
+                    if (c.text != null && c.text.length() > 0) {
+                        if (sb.length() > 0) sb.append('\n');
+                        sb.append(c.text);
+                    }
+                }
+                if (sb.length() == 0) {
+                    subtitleView.setVisibility(View.GONE);
+                } else {
+                    subtitleView.setText(sb.toString());
+                    subtitleView.setVisibility(View.VISIBLE);
+                }
+            }
+
+            @Override public void onPlayerError(PlaybackException error) {
+                if (destroyed) return;
+                hideLoading();
+                setHudVisible(true);
+                String msg = "Media3 播放出错：" + (error.getMessage() == null ? error.getErrorCodeName() : error.getMessage());
+                statusHintView.setText(msg + "\n可尝试切换线路/解析，或点右上角「外播」");
+                statusHintView.setVisibility(View.VISIBLE);
+            }
+        });
+
+        progressTickTask = new Runnable() {
+            @Override public void run() {
+                if (destroyed) return;
+                updateProgressUi();
+                main.postDelayed(this, 500L);
+            }
+        };
+        main.post(progressTickTask);
+    }
+
+    private void startCurrentEpisode(long seekMs) {
+        JSONArray eps = currentEpisodes();
+        if (eps.length() == 0) return;
+        currentEpIdx = Math.max(0, Math.min(eps.length() - 1, currentEpIdx));
+        JSONObject ep = eps.optJSONObject(currentEpIdx);
+        if (ep == null) return;
+        String flag = currentFlag();
+        String epUrl = ep.optString("url", "");
+        outroTriggeredForCurrent = false;
+        currentStream = null;
+        videoWidth = 0;
+        videoHeight = 0;
+        refreshHeaderLabels();
+        refreshDrawerList();
+        showLoading("正在解析播放地址…");
+
+        if (player != null) {
+            player.stop();
+            player.clearMediaItems();
+        }
+        if (pendingResolve != null) pendingResolve.cancel(true);
+        final int gen = ++openGeneration;
+        pendingResolve = resolverPool.submit(() -> {
+            try {
+                TvBoxParserResolver.ResolvedStream resolved = engine.resolvePlay(siteKey, flag, epUrl, activeParseName);
+                main.post(() -> {
+                    if (destroyed || gen != openGeneration) return;
+                    currentStream = resolved;
+                    refreshHeaderLabels();
+                    startExoMedia(resolved, seekMs);
+                });
+            } catch (Exception err) {
+                main.post(() -> {
+                    if (destroyed || gen != openGeneration) return;
+                    hideLoading();
+                    setHudVisible(true);
+                    statusHintView.setText("解析失败：" + (err.getMessage() == null ? "无法获取流地址" : err.getMessage())
+                        + "\n可点击「线路」或「解析」切换重试");
+                    statusHintView.setVisibility(View.VISIBLE);
+                });
+            }
+        });
+    }
+
+    private void startExoMedia(TvBoxParserResolver.ResolvedStream resolved, long seekMs) {
+        if (player == null || resolved == null) return;
+        MediaItem.Builder mb = new MediaItem.Builder().setUri(Uri.parse(resolved.playbackUrl));
+        if (resolved.subtitles != null && !resolved.subtitles.isEmpty()) {
+            List<MediaItem.SubtitleConfiguration> subs = new ArrayList<>();
+            for (TvBoxParserResolver.SubtitleTrack t : resolved.subtitles) {
+                String mime = guessSubtitleMime(t.url, t.format);
+                subs.add(new MediaItem.SubtitleConfiguration.Builder(Uri.parse(t.url))
+                    .setMimeType(mime)
+                    .setLanguage(t.lang)
+                    .setLabel(t.name)
+                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                    .build());
+            }
+            mb.setSubtitleConfigurations(subs);
+        }
+        player.setMediaItem(mb.build());
+        player.setPlaybackParameters(new PlaybackParameters(SPEEDS[speedIndex]));
+        player.prepare();
+        if (seekMs > 0L) player.seekTo(seekMs);
+        player.setPlayWhenReady(true);
+    }
+
+    private static String guessSubtitleMime(String url, String fmt) {
+        String s = ((fmt == null ? "" : fmt) + " " + (url == null ? "" : url)).toLowerCase(Locale.ROOT);
+        if (s.contains("vtt")) return MimeTypes.TEXT_VTT;
+        if (s.contains("ass") || s.contains("ssa")) return MimeTypes.TEXT_SSA;
+        return MimeTypes.APPLICATION_SUBRIP;
+    }
+
+    private void updateProgressUi() {
+        if (player == null) return;
+        long pos = Math.max(0L, player.getCurrentPosition());
+        long dur = Math.max(0L, player.getDuration());
+        if (!seekingByUser) {
+            if (dur > 0) seekBar.setProgress((int) Math.min(1000L, (pos * 1000L) / dur));
+            timeView.setText(formatTime(pos) + " / " + formatTime(dur));
+        }
+        // Auto skip outro into next episode
+        if (!outroTriggeredForCurrent && outroSkipMs > 0L && dur > outroSkipMs + 15_000L
+            && pos >= dur - outroSkipMs && player.isPlaying() && currentEpIdx + 1 < currentEpisodes().length()) {
+            outroTriggeredForCurrent = true;
+            showOsd("已跳过片尾，自动连播下一集");
+            playNextEpisode();
+        }
+    }
+
+    private void saveCurrentProgress(boolean finished) {
+        if (vodId.isEmpty() || siteKey.isEmpty() || player == null) return;
+        long pos = finished ? 0L : Math.max(0L, player.getCurrentPosition());
+        long dur = Math.max(0L, player.getDuration());
+        JSONObject ep = currentEpisodes().optJSONObject(currentEpIdx);
+        String epName = ep == null ? ("第" + (currentEpIdx + 1) + "集") : ep.optString("name", "第" + (currentEpIdx + 1) + "集");
+        try {
+            store.recordHistory(new JSONObject()
+                .put("siteKey", siteKey)
+                .put("siteName", siteName)
+                .put("vodId", vodId)
+                .put("vodName", vodName)
+                .put("vodPic", vodPic)
+                .put("flag", currentFlag())
+                .put("epName", epName)
+                .put("epIndex", currentEpIdx)
+                .put("positionMs", pos)
+                .put("durationMs", dur)
+                .put("introSkipMs", introSkipMs)
+                .put("outroSkipMs", outroSkipMs));
+        } catch (Exception ignored) {}
+    }
+
+    // ---- Gestures & Remote Keys ----
+
+    private boolean handleTouch(View view, MotionEvent ev) {
+        if (BuildConfig.IS_TV) return false;
+        if (drawerPanel.getVisibility() == View.VISIBLE) {
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) toggleDrawer(false);
+            return true;
+        }
+        int action = ev.getActionMasked();
+        float density = getResources().getDisplayMetrics().density;
+        float width = view.getWidth();
+        float height = Math.max(1f, view.getHeight());
+
+        if (action == MotionEvent.ACTION_DOWN) {
+            gestures.onDown(ev.getX(), ev.getY());
+            gestureSeekBaseMs = player == null ? 0L : Math.max(0L, player.getCurrentPosition());
+            gestureSeekTargetMs = gestureSeekBaseMs;
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            gestureStartBrightness = lp.screenBrightness >= 0f ? lp.screenBrightness : 0.5f;
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am != null) {
+                gestureMaxVolume = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                gestureStartVolume = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            }
+            cancelLongPress();
+            longPressTask = () -> {
+                if (gestures.tryStartBoost() && player != null && player.isPlaying()) {
+                    boostActive = true;
+                    player.setPlaybackParameters(new PlaybackParameters(2.0f));
+                    showOsd("2.0× 倍速播放中");
+                }
+            };
+            main.postDelayed(longPressTask, PlayerGestures.LONG_PRESS_MS);
+            return true;
+        }
+        if (action == MotionEvent.ACTION_MOVE) {
+            int mode = gestures.onMove(ev.getX(), ev.getY(), width, density);
+            if (mode != PlayerGestures.MODE_NONE && mode != PlayerGestures.MODE_BOOST) cancelLongPress();
+            if (mode == PlayerGestures.MODE_SEEK && player != null) {
+                long dur = Math.max(0L, player.getDuration());
+                long delta = (long) ((gestures.deltaX(ev.getX()) / Math.max(1f, width)) * Math.min(180_000L, Math.max(60_000L, dur / 3)));
+                gestureSeekTargetMs = Math.max(0L, Math.min(dur > 0 ? dur : Long.MAX_VALUE, gestureSeekBaseMs + delta));
+                showOsd("进度 " + formatTime(gestureSeekTargetMs) + (dur > 0 ? " / " + formatTime(dur) : ""));
+            } else if (mode == PlayerGestures.MODE_BRIGHTNESS) {
+                float delta = -gestures.deltaY(ev.getY()) / (height * 0.7f);
+                float next = Math.max(0.05f, Math.min(1.0f, gestureStartBrightness + delta));
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.screenBrightness = next;
+                getWindow().setAttributes(lp);
+                showOsd("亮度 " + Math.round(next * 100) + "%");
+            } else if (mode == PlayerGestures.MODE_VOLUME) {
+                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                if (am != null) {
+                    float delta = -gestures.deltaY(ev.getY()) / (height * 0.65f);
+                    int next = Math.max(0, Math.min(gestureMaxVolume, Math.round(gestureStartVolume + delta * gestureMaxVolume)));
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0);
+                    showOsd("音量 " + Math.round((next * 100f) / gestureMaxVolume) + "%");
+                }
+            }
+            return true;
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            cancelLongPress();
+            int up = action == MotionEvent.ACTION_UP
+                ? gestures.onUp(ev.getX(), ev.getY(), density, SystemClock.uptimeMillis())
+                : gestures.onCancel();
+            if (up == PlayerGestures.UP_BOOST_END && boostActive) {
+                boostActive = false;
+                if (player != null) player.setPlaybackParameters(new PlaybackParameters(SPEEDS[speedIndex]));
+                hideOsd();
+            } else if (up == PlayerGestures.UP_SEEK_COMMIT) {
+                if (player != null) player.seekTo(gestureSeekTargetMs);
+                hideOsdDelayed();
+            } else if (up == PlayerGestures.UP_LEVEL_END) {
+                hideOsdDelayed();
+            } else if (up == PlayerGestures.UP_SINGLE_TAP) {
+                setHudVisible(!hudVisible);
+            } else if (up == PlayerGestures.UP_DOUBLE_TAP) {
+                togglePlayPause();
+                showOsd(player != null && player.isPlaying() ? "继续播放" : "已暂停");
+            } else if (up == PlayerGestures.UP_EPISODE_NEXT) {
+                playNextEpisode();
+            } else if (up == PlayerGestures.UP_EPISODE_PREV) {
+                playPrevEpisode();
+            }
+            return true;
+        }
+        return false;
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            int code = event.getKeyCode();
+            if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
+                if (drawerPanel.getVisibility() == View.VISIBLE) { toggleDrawer(false); return true; }
+                if (hudVisible) { setHudVisible(false); return true; }
+                finish();
+                return true;
+            }
+            if (drawerPanel.getVisibility() == View.VISIBLE) {
+                return super.dispatchKeyEvent(event);
+            }
+            if (!hudVisible) {
+                if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+                    togglePlayPause();
+                    setHudVisible(true);
+                    return true;
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
+                    seekRelative(10_000L);
+                    return true;
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_MEDIA_REWIND) {
+                    seekRelative(-10_000L);
+                    return true;
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    setHudVisible(true);
+                    playPauseBtn.requestFocus();
+                    return true;
+                }
+                if (code == KeyEvent.KEYCODE_MENU) {
+                    toggleDrawer(true);
+                    return true;
+                }
+            } else {
+                scheduleHudHide();
+                if (code == KeyEvent.KEYCODE_MENU) {
+                    showTrackPicker();
+                    return true;
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    // ---- Controls & Pickers ----
+
+    private void togglePlayPause() {
+        if (player == null) return;
+        if (player.isPlaying()) player.pause();
+        else player.play();
+        updatePlayPauseLabel();
+    }
+
+    private void seekRelative(long deltaMs) {
+        if (player == null) return;
+        long dur = Math.max(0L, player.getDuration());
+        long target = Math.max(0L, Math.min(dur > 0 ? dur : Long.MAX_VALUE, player.getCurrentPosition() + deltaMs));
+        player.seekTo(target);
+        showOsd((deltaMs > 0 ? "快进 " : "快退 ") + formatTime(target));
+    }
+
+    private void playNextEpisode() {
+        if (currentEpIdx + 1 >= currentEpisodes().length()) {
+            showOsd("已是最后一集");
+            return;
+        }
+        saveCurrentProgress(false);
+        currentEpIdx++;
+        startCurrentEpisode(0L);
+    }
+
+    private void playPrevEpisode() {
+        if (currentEpIdx <= 0) {
+            showOsd("已是第一集");
+            return;
+        }
+        saveCurrentProgress(false);
+        currentEpIdx--;
+        startCurrentEpisode(0L);
+    }
+
+    private void cycleSpeed() {
+        speedIndex = (speedIndex + 1) % SPEEDS.length;
+        float spd = SPEEDS[speedIndex];
+        speedBtn.setText(spd + "x");
+        if (player != null) player.setPlaybackParameters(new PlaybackParameters(spd));
+        showOsd("倍速 " + spd + "x");
+        scheduleHudHide();
+    }
+
+    private void cycleRatio() {
+        ratioMode = (ratioMode + 1) % RATIO_LABELS.length;
+        ratioBtn.setText(RATIO_LABELS[ratioMode]);
+        applyAspectRatio();
+        showOsd("画面比例：" + RATIO_LABELS[ratioMode]);
+        scheduleHudHide();
+    }
+
+    private void applyAspectRatio() {
+        if (rootLayout == null || surfaceView == null) return;
+        int rw = rootLayout.getWidth();
+        int rh = rootLayout.getHeight();
+        if (rw <= 0 || rh <= 0) return;
+        int vw = videoWidth > 0 ? videoWidth : 16;
+        int vh = videoHeight > 0 ? videoHeight : 9;
+        float targetAspect;
+        if (ratioMode == 2) targetAspect = 16f / 9f;
+        else if (ratioMode == 3) targetAspect = 4f / 3f;
+        else targetAspect = (float) vw / (float) vh;
+
+        int w, h;
+        float screenAspect = (float) rw / (float) rh;
+        int fitW, fitH;
+        if (targetAspect > screenAspect) {
+            fitW = rw;
+            fitH = Math.round(rw / targetAspect);
+        } else {
+            fitH = rh;
+            fitW = Math.round(rh * targetAspect);
+        }
+        if (ratioMode == 1) {
+            // Fill (center-crop up to 2.2x)
+            float scaleX = fitW > 0 ? (float) rw / (float) fitW : 1f;
+            float scaleY = fitH > 0 ? (float) rh / (float) fitH : 1f;
+            float scale = Math.min(2.2f, Math.max(1f, Math.max(scaleX, scaleY)));
+            w = Math.round(fitW * scale);
+            h = Math.round(fitH * scale);
+        } else {
+            w = fitW;
+            h = fitH;
+        }
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) surfaceView.getLayoutParams();
+        lp.width = Math.max(1, w);
+        lp.height = Math.max(1, h);
+        lp.gravity = Gravity.CENTER;
+        surfaceView.setLayoutParams(lp);
+    }
+
+    private void showLinePicker() {
+        if (lines.length() <= 1) { showOsd("当前仅 1 条播放线路"); return; }
+        String[] labels = new String[lines.length()];
+        for (int i = 0; i < lines.length(); i++) {
+            JSONObject ln = lines.optJSONObject(i);
+            String f = ln == null ? ("线路" + (i + 1)) : ln.optString("flag", "线路" + (i + 1));
+            int c = ln == null || ln.optJSONArray("episodes") == null ? 0 : ln.optJSONArray("episodes").length();
+            labels[i] = (i == currentLineIdx ? "✓ " : "") + f + " (" + c + "集)";
+        }
+        cancelHudHide();
+        new AlertDialog.Builder(this)
+            .setTitle("切换播放线路")
+            .setItems(labels, (d, which) -> {
+                if (which != currentLineIdx) {
+                    long keepPos = player == null ? 0L : Math.max(0L, player.getCurrentPosition());
+                    currentLineIdx = which;
+                    startCurrentEpisode(keepPos);
+                }
+                scheduleHudHide();
+            })
+            .setOnDismissListener(d -> scheduleHudHide())
+            .show();
+    }
+
+    private void showParsePicker() {
+        JSONObject cfg = store.getActiveConfigPayload();
+        JSONArray parses = cfg.optJSONArray("parses");
+        List<String> names = new ArrayList<>();
+        names.add("自动选择解析");
+        if (parses != null) {
+            for (int i = 0; i < parses.length(); i++) {
+                JSONObject p = parses.optJSONObject(i);
+                if (p != null && !p.optString("name", "").isEmpty()) names.add(p.optString("name"));
+            }
+        }
+        String[] items = new String[names.size()];
+        for (int i = 0; i < names.size(); i++) {
+            String n = names.get(i);
+            boolean sel = (i == 0 && activeParseName.isEmpty()) || n.equals(activeParseName);
+            items[i] = (sel ? "✓ " : "") + n;
+        }
+        cancelHudHide();
+        new AlertDialog.Builder(this)
+            .setTitle("切换官源解析接口")
+            .setItems(items, (d, which) -> {
+                activeParseName = which == 0 ? "" : names.get(which);
+                try { store.selectParse(activeParseName); } catch (Exception ignored) {}
+                long keepPos = player == null ? 0L : Math.max(0L, player.getCurrentPosition());
+                startCurrentEpisode(keepPos);
+                scheduleHudHide();
+            })
+            .setOnDismissListener(d -> scheduleHudHide())
+            .show();
+    }
+
+    private void showTrackPicker() {
+        if (player == null) return;
+        Tracks tracks = player.getCurrentTracks();
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        for (Tracks.Group g : tracks.getGroups()) {
+            int type = g.getType();
+            if (type != C.TRACK_TYPE_AUDIO && type != C.TRACK_TYPE_TEXT) continue;
+            TrackGroup tg = g.getMediaTrackGroup();
+            for (int i = 0; i < g.length; i++) {
+                Format f = g.getTrackFormat(i);
+                boolean sel = g.isTrackSelected(i);
+                String prefix = (type == C.TRACK_TYPE_AUDIO ? "[音轨] " : "[字幕] ");
+                String desc = (f.label != null && !f.label.isEmpty()) ? f.label : (f.language != null ? f.language : ("轨道 " + (i + 1)));
+                if (type == C.TRACK_TYPE_AUDIO && f.channelCount > 0) desc += " · " + f.channelCount + "ch";
+                final String finalDesc = desc;
+                labels.add((sel ? "✓ " : "") + prefix + finalDesc);
+                final int trackIdx = i;
+                actions.add(() -> {
+                    player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                        .setTrackTypeDisabled(type, false)
+                        .setOverrideForType(new TrackSelectionOverride(tg, trackIdx))
+                        .build());
+                    showOsd("已切换 " + prefix + finalDesc);
+                });
+            }
+        }
+        labels.add("关闭字幕");
+        actions.add(() -> {
+            player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .build());
+            subtitleView.setVisibility(View.GONE);
+            showOsd("已关闭字幕");
+        });
+
+        cancelHudHide();
+        new AlertDialog.Builder(this)
+            .setTitle("音轨与字幕")
+            .setItems(labels.toArray(new String[0]), (d, which) -> {
+                actions.get(which).run();
+                scheduleHudHide();
+            })
+            .setOnDismissListener(d -> scheduleHudHide())
+            .show();
+    }
+
+    private void showSkipDialog() {
+        long cur = player == null ? 0L : Math.max(0L, player.getCurrentPosition());
+        long dur = player == null ? 0L : Math.max(0L, player.getDuration());
+        String[] opts = {
+            "设当前位置为片头（" + formatTime(cur) + "）",
+            "设剩余时长为片尾（" + (dur > cur ? formatTime(dur - cur) : "00:00") + "）",
+            "清除片头跳过（当前：" + formatTime(introSkipMs) + "）",
+            "清除片尾跳过（当前：" + formatTime(outroSkipMs) + "）"
+        };
+        cancelHudHide();
+        new AlertDialog.Builder(this)
+            .setTitle("跳过片头 / 片尾")
+            .setItems(opts, (d, which) -> {
+                if (which == 0) { introSkipMs = cur; showOsd("片头跳过已设为 " + formatTime(introSkipMs)); }
+                else if (which == 1 && dur > cur) { outroSkipMs = dur - cur; showOsd("片尾跳过已设为 " + formatTime(outroSkipMs)); }
+                else if (which == 2) { introSkipMs = 0L; showOsd("已清除片头跳过"); }
+                else if (which == 3) { outroSkipMs = 0L; showOsd("已清除片尾跳过"); }
+                saveCurrentProgress(false);
+                scheduleHudHide();
+            })
+            .setOnDismissListener(d -> scheduleHudHide())
+            .show();
+    }
+
+    private void openInExternalPlayer() {
+        if (currentStream == null || currentStream.playbackUrl.isEmpty()) {
+            Toast.makeText(this, "流地址尚未解析完成", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            if (player != null) player.pause();
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(Uri.parse(currentStream.playbackUrl), "video/*");
+            intent.putExtra("title", vodName);
+            startActivity(Intent.createChooser(intent, "选择外部播放器（VLC / MX Player / Kodi）"));
+        } catch (Exception e) {
+            Toast.makeText(this, "未找到可用的外部播放器", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void toggleOrientation() {
+        int cur = getResources().getConfiguration().orientation;
+        setRequestedOrientation(cur == Configuration.ORIENTATION_LANDSCAPE
+            ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+    }
+
+    // ---- Phone DLNA & Browser Casting ----
+
+    private void bindCastServices() {
+        try {
+            dlnaBound = bindService(new Intent(this, DlnaCastService.class), dlnaConn, Context.BIND_AUTO_CREATE);
+            browserBound = bindService(new Intent(this, BrowserCastService.class), browserConn, Context.BIND_AUTO_CREATE);
+        } catch (Exception ignored) {}
+    }
+
+    private void showCastMenu() {
+        if (BuildConfig.IS_TV) return;
+        cancelHudHide();
+        String[] items = {"DLNA 电视投屏（搜索局域网电视）", "浏览器接收投屏（手机/电脑/电视浏览器扫码）"};
+        new AlertDialog.Builder(this)
+            .setTitle("TVBox 手机投屏")
+            .setItems(items, (d, which) -> {
+                if (which == 0) showDlnaDevicePicker();
+                else startBrowserCast();
+            })
+            .setOnDismissListener(d -> scheduleHudHide())
+            .show();
+    }
+
+    private void showDlnaDevicePicker() {
+        if (dlnaService == null) { Toast.makeText(this, "投屏服务准备中，请稍候", Toast.LENGTH_SHORT).show(); return; }
+        List<DlnaDevice> found = new ArrayList<>();
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<>());
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(10), dp(16), dp(10));
+        TextView hint = new TextView(this);
+        hint.setText("正在搜索同一 Wi-Fi 下的 DLNA 电视…");
+        box.addView(hint);
+        ListView lv = new ListView(this);
+        lv.setAdapter(adapter);
+        box.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220)));
+
+        AtomicBoolean cancelled = new AtomicBoolean(false);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle("选择 DLNA 投屏设备")
+            .setView(box)
+            .setNegativeButton("取消", null)
+            .create();
+        lv.setOnItemClickListener((p, v, pos, id) -> {
+            if (pos >= 0 && pos < found.size()) {
+                cancelled.set(true);
+                dialog.dismiss();
+                connectDlna(found.get(pos));
+            }
+        });
+        dialog.setOnDismissListener(d -> cancelled.set(true));
+        dialog.show();
+
+        castDiscoverPool.submit(() -> {
+            WifiManager.MulticastLock lock = null;
+            try {
+                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                if (wm != null) {
+                    lock = wm.createMulticastLock("hongguo-tvbox-dlna");
+                    lock.setReferenceCounted(false);
+                    lock.acquire();
+                }
+                DlnaDiscovery.discover(wifiIpv4(), 6000, dev -> main.post(() -> {
+                    if (destroyed || cancelled.get() || !dialog.isShowing()) return;
+                    found.add(dev);
+                    adapter.add(dev.name + " · " + dev.host);
+                    adapter.notifyDataSetChanged();
+                }), cancelled::get);
+                main.post(() -> {
+                    if (!destroyed && !cancelled.get() && dialog.isShowing()) {
+                        hint.setText(found.isEmpty() ? "未发现 DLNA 设备，请检查 Wi-Fi 或改用浏览器投屏。" : "点击设备开始 TVBox 投屏：");
+                    }
+                });
+            } catch (Exception e) {
+                main.post(() -> { if (!destroyed && dialog.isShowing()) hint.setText("搜索未完成，请确认已连接 Wi-Fi"); });
+            } finally {
+                if (lock != null && lock.isHeld()) lock.release();
+            }
+        });
+    }
+
+    private void buildCastQueue(JSONObject outSeries, JSONArray outEpisodes) throws Exception {
+        String flag = currentFlag();
+        JSONArray eps = currentEpisodes();
+        String castSid = TvBoxCastSource.registerQueue(new TvBoxCastSource.QueueSpec(
+            siteKey, siteName, vodId, vodName, vodPic, flag, activeParseName, eps));
+        for (int i = 0; i < eps.length(); i++) {
+            outEpisodes.put(new JSONObject()
+                .put("vid", "ep_" + i)
+                .put("index", i + 1)
+                .put("webAvailable", true)
+                .put("availability", "available"));
+        }
+        outSeries.put("seriesId", castSid)
+            .put("title", vodName)
+            .put("coverUrl", vodPic)
+            .put("description", "")
+            .put("episodeCount", outEpisodes.length())
+            .put("episodeLabel", flag.isEmpty() ? "TVBox" : flag);
+    }
+
+    private void connectDlna(DlnaDevice device) {
+        if (dlnaService == null) return;
+        try {
+            JSONObject s = new JSONObject();
+            JSONArray e = new JSONArray();
+            buildCastQueue(s, e);
+            long resume = player == null ? 0L : Math.max(0L, player.getCurrentPosition());
+            if (player != null) player.pause();
+            dlnaService.connect(device, s, e, currentEpIdx, "auto", true, false, resume, 1);
+            showOsd("正在投屏到 " + device.name);
+        } catch (Exception err) {
+            Toast.makeText(this, "DLNA 投屏启动失败：" + err.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void startBrowserCast() {
+        if (browserService == null) { Toast.makeText(this, "浏览器投屏服务准备中", Toast.LENGTH_SHORT).show(); return; }
+        try {
+            JSONObject s = new JSONObject();
+            JSONArray e = new JSONArray();
+            buildCastQueue(s, e);
+            long resume = player == null ? 0L : Math.max(0L, player.getCurrentPosition());
+            if (player != null) player.pause();
+            showBrowserPairWhenReady = true;
+            browserService.connect(wifiIpv4(), s, e, currentEpIdx, "auto", true, false, resume);
+        } catch (Exception err) {
+            Toast.makeText(this, "浏览器投屏启动失败：" + err.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void stopActiveCast() {
+        if (dlnaService != null && dlnaService.snapshot().active) dlnaService.stopCast();
+        if (browserService != null && browserService.snapshot().active) browserService.stopCast();
+        castStatusBar.setVisibility(View.GONE);
+    }
+
+    private void updateCastBanner(DlnaSession.Snapshot snap) {
+        if (destroyed || snap == null) return;
+        if (!snap.active) {
+            castStatusBar.setVisibility(View.GONE);
+            return;
+        }
+        castStatusBar.setVisibility(View.VISIBLE);
+        castStatusText.setText("正在投屏：" + snap.deviceName + " · " + snap.state);
+        if (showBrowserPairWhenReady && browserService != null && browserService.snapshot().active) {
+            String url = browserService.landingUrl();
+            String code = browserService.pairCode();
+            if (url != null && !url.isEmpty()) {
+                showBrowserPairWhenReady = false;
+                new AlertDialog.Builder(this)
+                    .setTitle("浏览器接收投屏")
+                    .setMessage("在电视/电脑浏览器打开以下地址并输入配对码：\n\n" + url + "\n\n配对码：" + code)
+                    .setPositiveButton("复制地址", (d, w) -> {
+                        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("cast", url));
+                        Toast.makeText(this, "已复制接收地址", Toast.LENGTH_SHORT).show();
+                    })
+                    .setNegativeButton("关闭", null)
+                    .show();
+            }
+        }
+    }
+
+    private String wifiIpv4() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (cm != null) {
+                Network active = cm.getActiveNetwork();
+                NetworkCapabilities caps = active == null ? null : cm.getNetworkCapabilities(active);
+                if (caps != null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) {
+                    LinkProperties lp = cm.getLinkProperties(active);
+                    if (lp != null) {
+                        for (LinkAddress la : lp.getLinkAddresses()) {
+                            InetAddress a = la.getAddress();
+                            if (a instanceof Inet4Address && !a.isLoopbackAddress()) return a.getHostAddress();
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        String lan = TvBoxLanPushServer.detectLanIpv4();
+        return lan.isEmpty() ? "127.0.0.1" : lan;
+    }
+
+    // ---- UI Helpers ----
+
+    private void refreshHeaderLabels() {
+        JSONObject ep = currentEpisodes().optJSONObject(currentEpIdx);
+        String epName = ep == null ? ("第" + (currentEpIdx + 1) + "集") : ep.optString("name", "第" + (currentEpIdx + 1) + "集");
+        titleView.setText(vodName + " · " + epName);
+        StringBuilder meta = new StringBuilder();
+        if (!siteName.isEmpty()) meta.append(siteName);
+        String flag = currentFlag();
+        if (!flag.isEmpty()) {
+            if (meta.length() > 0) meta.append(" · ");
+            meta.append(flag);
+        }
+        if (currentStream != null && !currentStream.usedParseName.isEmpty()) {
+            meta.append(" · ").append(currentStream.usedParseName);
+        }
+        if (videoWidth > 0 && videoHeight > 0) {
+            meta.append(" · ").append(videoWidth).append('×').append(videoHeight);
+        }
+        metaChip.setText(meta.toString());
+        lineBtn.setText(flag.isEmpty() ? "线路" : ("线路:" + (flag.length() > 6 ? flag.substring(0, 6) : flag)));
+    }
+
+    private void refreshDrawerList() {
+        JSONArray eps = currentEpisodes();
+        List<String> labels = new ArrayList<>();
+        for (int i = 0; i < eps.length(); i++) {
+            JSONObject ep = eps.optJSONObject(i);
+            String n = ep == null ? ("第" + (i + 1) + "集") : ep.optString("name", "第" + (i + 1) + "集");
+            labels.add((i == currentEpIdx ? "▶ " : "") + n);
+        }
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, labels) {
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
+                TextView tv = (TextView) super.getView(position, convertView, parent);
+                tv.setTextColor(position == currentEpIdx ? 0xFFFF6B5B : Color.WHITE);
+                tv.setTextSize(14f);
+                return tv;
+            }
+        };
+        drawerList.setAdapter(adapter);
+        drawerList.setSelection(Math.max(0, currentEpIdx - 2));
+    }
+
+    private void toggleDrawer(boolean show) {
+        drawerPanel.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            cancelHudHide();
+            drawerList.requestFocus();
+        } else {
+            scheduleHudHide();
+        }
+    }
+
+    private void setHudVisible(boolean visible) {
+        hudVisible = visible;
+        int vis = visible ? View.VISIBLE : View.GONE;
+        topBar.setVisibility(vis);
+        bottomBar.setVisibility(vis);
+        if (visible) scheduleHudHide();
+        else cancelHudHide();
+    }
+
+    private void scheduleHudHide() {
+        cancelHudHide();
+        if (player != null && !player.isPlaying()) return;
+        if (drawerPanel.getVisibility() == View.VISIBLE) return;
+        hudHideTask = () -> {
+            if (!destroyed && player != null && player.isPlaying() && !seekingByUser && drawerPanel.getVisibility() != View.VISIBLE) {
+                setHudVisible(false);
+            }
+        };
+        main.postDelayed(hudHideTask, HUD_HIDE_DELAY_MS);
+    }
+
+    private void cancelHudHide() {
+        if (hudHideTask != null) main.removeCallbacks(hudHideTask);
+        hudHideTask = null;
+    }
+
+    private void cancelLongPress() {
+        if (longPressTask != null) main.removeCallbacks(longPressTask);
+        longPressTask = null;
+    }
+
+    private void updatePlayPauseLabel() {
+        boolean playing = player != null && player.isPlaying();
+        playPauseBtn.setText(playing ? "暂停" : "播放");
+    }
+
+    private void showLoading(String msg) {
+        loadingSpinner.setVisibility(View.VISIBLE);
+        statusHintView.setText(msg);
+        statusHintView.setVisibility(View.VISIBLE);
+    }
+
+    private void hideLoading() {
+        loadingSpinner.setVisibility(View.GONE);
+        statusHintView.setVisibility(View.GONE);
+    }
+
+    private void showOsd(String text) {
+        osdToastView.setText(text);
+        osdToastView.setVisibility(View.VISIBLE);
+        main.removeCallbacks(osdHideRunnable);
+        main.postDelayed(osdHideRunnable, 1600L);
+    }
+
+    private void hideOsd() {
+        main.removeCallbacks(osdHideRunnable);
+        osdToastView.setVisibility(View.GONE);
+    }
+
+    private void hideOsdDelayed() {
+        main.removeCallbacks(osdHideRunnable);
+        main.postDelayed(osdHideRunnable, 900L);
+    }
+
+    private final Runnable osdHideRunnable = () -> osdToastView.setVisibility(View.GONE);
+
+    private String currentFlag() {
+        JSONObject ln = lines.optJSONObject(currentLineIdx);
+        return ln == null ? "" : ln.optString("flag", "");
+    }
+
+    private JSONArray currentEpisodes() {
+        JSONObject ln = lines.optJSONObject(currentLineIdx);
+        JSONArray eps = ln == null ? null : ln.optJSONArray("episodes");
+        return eps == null ? new JSONArray() : eps;
+    }
+
+    private Button chipButton(String text, boolean accent) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextColor(Color.WHITE);
+        b.setTextSize(BuildConfig.IS_TV ? 14f : 12.5f);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setPadding(dp(12), dp(6), dp(12), dp(6));
+        b.setBackground(chipDrawable(accent, dp(16)));
+        b.setFocusable(true);
+        return b;
+    }
+
+    private StateListDrawable chipDrawable(boolean accent, int radiusPx) {
+        StateListDrawable states = new StateListDrawable();
+        GradientDrawable focused = pillDrawable(accent ? 0xFFF25546 : 0xE6343A4A, radiusPx, dp(2), 0xFFFFD166);
+        GradientDrawable pressed = pillDrawable(accent ? 0xFFC73B2D : 0xE62A303E, radiusPx, dp(1), 0x88FFFFFF);
+        GradientDrawable normal = pillDrawable(accent ? 0xFFE04637 : 0xB820242E, radiusPx, dp(1), 0x33FFFFFF);
+        states.addState(new int[]{android.R.attr.state_focused}, focused);
+        states.addState(new int[]{android.R.attr.state_pressed}, pressed);
+        states.addState(new int[]{}, normal);
+        return states;
+    }
+
+    private GradientDrawable pillDrawable(int color, int radiusPx) {
+        return pillDrawable(color, radiusPx, dp(1), 0x33FFFFFF);
+    }
+
+    private GradientDrawable pillDrawable(int color, int radiusPx, int strokePx, int strokeColor) {
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(color);
+        gd.setCornerRadius(radiusPx);
+        gd.setStroke(strokePx, strokeColor);
+        return gd;
+    }
+
+    private LinearLayout.LayoutParams marginStart(int px) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = px;
+        return lp;
+    }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private static String formatTime(long ms) {
+        long s = Math.max(0L, ms / 1000L);
+        long h = s / 3600L;
+        long m = (s % 3600L) / 60L;
+        long sec = s % 60L;
+        if (h > 0) return String.format(Locale.ROOT, "%d:%02d:%02d", h, m, sec);
+        return String.format(Locale.ROOT, "%02d:%02d", m, sec);
+    }
+
+    private void enterFullscreen() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+        }
+    }
+
+    @Override public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        rootLayout.post(this::applyAspectRatio);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        TvBoxHook.onActivityResumed(this);
+        enterFullscreen();
+    }
+
+    @Override protected void onPause() {
+        saveCurrentProgress(false);
+        if (player != null) player.pause();
+        TvBoxHook.onActivityPaused(this);
+        super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        destroyed = true;
+        cancelHudHide();
+        cancelLongPress();
+        if (progressTickTask != null) main.removeCallbacks(progressTickTask);
+        if (pendingResolve != null) pendingResolve.cancel(true);
+        if (player != null) {
+            try { player.release(); } catch (Throwable ignored) {}
+            player = null;
+        }
+        if (dlnaService != null) dlnaService.removeListener(dlnaCastListener);
+        if (browserService != null) browserService.removeListener(browserCastListener);
+        if (dlnaBound) { try { unbindService(dlnaConn); } catch (Exception ignored) {} dlnaBound = false; }
+        if (browserBound) { try { unbindService(browserConn); } catch (Exception ignored) {} browserBound = false; }
+        resolverPool.shutdownNow();
+        castDiscoverPool.shutdownNow();
+        super.onDestroy();
+    }
+}

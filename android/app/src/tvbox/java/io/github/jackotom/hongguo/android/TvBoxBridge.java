@@ -1,0 +1,319 @@
+package io.github.jackotom.hongguo.android;
+
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.webkit.JavascriptInterface;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Dedicated WebView bridge ("AndroidTvBox") for TVBox config/multi-repo management,
+ *  LAN QR push, site browsing/search/detail/play/action, pan credentials, and Media3 player launch. */
+final class TvBoxBridge {
+    private static final int MAX_MESSAGE_BYTES = 4 * 1024 * 1024 + 65536;
+    private static final int MAX_FILE_BYTES = 4 * 1024 * 1024;
+    private static final Set<String> METHODS = new HashSet<>(Arrays.asList(
+        "getState", "addConfigUrl", "addConfigText", "pickConfigFile",
+        "switchRepo", "refreshConfig", "selectConfig", "removeConfig",
+        "selectSite", "selectParse", "setAllowJar", "setConfigUa",
+        "syncLivesToIptv", "savePanCredentials", "clearCaches",
+        "toggleFavorite", "recordHistory", "removeHistory", "clearHistory",
+        "startLanPush", "stopLanPush", "getLanPushStatus",
+        "home", "category", "detail", "search", "searchAll", "play", "siteAction", "openPlayer"
+    ));
+
+    private final MainActivity activity;
+    private final TvBoxStore store;
+    private final TvBoxEngine engine;
+    private final TvBoxLanPushServer lanPush;
+    private final ThreadPoolExecutor worker = new ThreadPoolExecutor(2, 6, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(32));
+    private volatile boolean closed;
+
+    TvBoxBridge(MainActivity activity) {
+        this.activity = activity;
+        this.store = TvBoxStore.shared(activity);
+        this.engine = TvBoxEngine.shared(activity);
+        this.lanPush = new TvBoxLanPushServer(new TvBoxLanPushServer.Listener() {
+            @Override public void onPushConfigUrl(String name, String url) throws Exception {
+                JSONObject state = store.addConfigUrl(name, url);
+                engine.resetRuntimes();
+                emitEvent("state", state);
+                emitEvent("notice", new JSONObject().put("text", "已接收手机推送的 TVBox 配置"));
+            }
+            @Override public void onPushConfigText(String name, String json) throws Exception {
+                JSONObject state = store.addConfigText(name, json, "text");
+                engine.resetRuntimes();
+                emitEvent("state", state);
+                emitEvent("notice", new JSONObject().put("text", "已接收手机推送的自定义 JSON 配置"));
+            }
+            @Override public void onPushPan(String provider, String value) throws Exception {
+                JSONObject updates = new JSONObject().put(provider, value);
+                JSONObject state = store.savePanCredentials(updates);
+                engine.resetRuntimes();
+                emitEvent("state", state);
+                emitEvent("notice", new JSONObject().put("text", "已接收并保存手机推送的网盘凭证"));
+            }
+            @Override public void onPushPlayUrl(String title, String url) throws Exception {
+                if (TvBoxHttp.validateUri(url, false) == null) throw new IOException("视频链接无效，仅支持 http / https");
+                JSONObject payload = new JSONObject()
+                    .put("siteKey", "__push__")
+                    .put("siteName", "手机推送")
+                    .put("vodId", "push_" + System.currentTimeMillis())
+                    .put("vodName", (title == null || title.trim().isEmpty()) ? "手机推送播放" : title.trim())
+                    .put("lines", new org.json.JSONArray().put(new JSONObject()
+                        .put("flag", "直推")
+                        .put("episodes", new org.json.JSONArray().put(new JSONObject().put("name", "第1集").put("url", url)))))
+                    .put("lineIndex", 0)
+                    .put("epIndex", 0);
+                activity.runOnUiThread(() -> launchTvBoxPlayer(payload));
+            }
+        });
+    }
+
+    @JavascriptInterface public void postMessage(String message) {
+        if (message == null || message.length() > MAX_MESSAGE_BYTES) return;
+        final Object id;
+        final String method;
+        final JSONObject params;
+        try {
+            JSONObject request = new JSONObject(message);
+            id = request.get("id");
+            method = request.getString("method");
+            if (!(id instanceof String || id instanceof Number) || String.valueOf(id).length() > 128 || !METHODS.contains(method)) {
+                return;
+            }
+            params = request.optJSONObject("params") == null ? new JSONObject() : request.getJSONObject("params");
+        } catch (JSONException ignored) {
+            return;
+        }
+
+        activity.runOnUiThread(() -> {
+            if (closed || !activity.trusted()) return;
+            if ("pickConfigFile".equals(method)) {
+                final String preferredName = params.optString("name", "");
+                boolean launched = activity.pickIptvFile((uri, error) -> {
+                    if (closed) return;
+                    if (error != null) { respond(id, null, error); return; }
+                    if (uri == null) {
+                        try { respond(id, new JSONObject().put("cancelled", true), null); } catch (JSONException ignored) {}
+                        return;
+                    }
+                    runAsync(id, () -> importConfigUri(uri, preferredName));
+                });
+                if (!launched) respond(id, null, "当前设备未找到可用的系统文件选择器，请改用订阅链接、粘贴内容或局域网扫码推送");
+                return;
+            }
+            if ("openPlayer".equals(method)) {
+                try {
+                    launchTvBoxPlayer(params);
+                    respond(id, new JSONObject().put("started", true), null);
+                } catch (Exception error) {
+                    respond(id, null, safeMessage(error, "无法打开 TVBox 播放器"));
+                }
+                return;
+            }
+            runAsync(id, () -> handle(method, params));
+        });
+    }
+
+    private interface Task {
+        JSONObject run() throws Exception;
+    }
+
+    private void runAsync(Object id, Task task) {
+        try {
+            worker.execute(() -> {
+                if (closed) return;
+                try {
+                    respond(id, task.run(), null);
+                } catch (Exception error) {
+                    respond(id, null, safeMessage(error, "TVBox 操作未完成，请重试"));
+                }
+            });
+        } catch (RejectedExecutionException busy) {
+            respond(id, null, "请求较多，请稍后重试");
+        }
+    }
+
+    private JSONObject handle(String method, JSONObject params) throws Exception {
+        switch (method) {
+            case "getState":
+                return store.getState();
+            case "addConfigUrl": {
+                JSONObject res = store.addConfigUrl(params.optString("name", ""), params.optString("url", ""));
+                engine.resetRuntimes();
+                return res;
+            }
+            case "addConfigText": {
+                JSONObject res = store.addConfigText(params.optString("name", ""), params.optString("content", ""), "text");
+                engine.resetRuntimes();
+                return res;
+            }
+            case "switchRepo": {
+                JSONObject res = store.switchRepo(params.optString("configId", ""), params.optString("repoUrl", ""));
+                engine.resetRuntimes();
+                return res;
+            }
+            case "refreshConfig": {
+                JSONObject res = store.refreshConfig(params.optString("configId", ""));
+                engine.resetRuntimes();
+                return res;
+            }
+            case "selectConfig": {
+                JSONObject res = store.selectConfig(params.optString("configId", ""));
+                engine.resetRuntimes();
+                return res;
+            }
+            case "removeConfig": {
+                JSONObject res = store.removeConfig(params.optString("configId", ""));
+                engine.resetRuntimes();
+                return res;
+            }
+            case "selectSite":
+                return store.selectSite(params.optString("siteKey", ""));
+            case "selectParse":
+                return store.selectParse(params.optString("parseName", ""));
+            case "setAllowJar": {
+                boolean allow = params.optBoolean("allow", false);
+                JSONObject res = store.setAllowJar(allow);
+                if (!allow) engine.resetRuntimes();
+                return res;
+            }
+            case "setConfigUa":
+                return store.setConfigUserAgent(params.optString("ua", ""));
+            case "syncLivesToIptv":
+                return store.syncLivesToIptv(activity);
+            case "savePanCredentials": {
+                JSONObject res = store.savePanCredentials(params);
+                engine.resetRuntimes();
+                return res;
+            }
+            case "clearCaches": {
+                engine.resetRuntimes();
+                return store.clearCaches();
+            }
+            case "toggleFavorite":
+                return store.toggleFavorite(params);
+            case "recordHistory":
+                return store.recordHistory(params);
+            case "removeHistory":
+                return store.removeHistory(params.optString("id", ""));
+            case "clearHistory":
+                return store.clearHistory();
+            case "startLanPush":
+                return lanPush.start();
+            case "stopLanPush":
+                lanPush.stop();
+                return lanPush.statusJson();
+            case "getLanPushStatus":
+                return lanPush.statusJson();
+            case "home":
+                return engine.home(params.optString("siteKey", ""));
+            case "category":
+                return engine.category(params.optString("siteKey", ""), params.optString("tid", ""),
+                    params.optString("page", "1"), params.optJSONObject("filters"));
+            case "detail":
+                return engine.detail(params.optString("siteKey", ""), params.optString("vodId", ""));
+            case "search":
+                return engine.search(params.optString("siteKey", ""), params.optString("keyword", ""), params.optString("page", "1"));
+            case "searchAll":
+                return engine.searchAll(params.optString("keyword", ""), params.optJSONArray("siteKeys"));
+            case "play": {
+                TvBoxParserResolver.ResolvedStream s = engine.resolvePlay(
+                    params.optString("siteKey", ""), params.optString("flag", ""),
+                    params.optString("url", ""), params.optString("parseName", ""));
+                return new JSONObject()
+                    .put("playbackUrl", s.playbackUrl)
+                    .put("originalUrl", s.originalUrl)
+                    .put("usedParseName", s.usedParseName);
+            }
+            case "siteAction":
+                return engine.siteAction(params.optString("siteKey", ""), params.optString("action", ""));
+            default:
+                throw new IOException("未知的 TVBox 操作：" + method);
+        }
+    }
+
+    @androidx.media3.common.util.UnstableApi
+    private void launchTvBoxPlayer(JSONObject payload) {
+        String launchId = TvBoxPlayerActivity.stashLaunchPayload(payload);
+        Intent intent = new Intent(activity, TvBoxPlayerActivity.class);
+        intent.putExtra("launchId", launchId);
+        activity.startActivity(intent);
+    }
+
+    private JSONObject importConfigUri(Uri uri, String preferredName) throws Exception {
+        String displayName = preferredName == null ? "" : preferredName.trim();
+        if (displayName.isEmpty()) {
+            try (Cursor cursor = activity.getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    String n = cursor.getString(0);
+                    if (n != null && !n.trim().isEmpty()) {
+                        displayName = n.trim().replaceFirst("\\.[^.]+$", "");
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream(16384);
+        try (InputStream in = activity.getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IOException("无法读取所选配置文件");
+            byte[] buf = new byte[8192];
+            int total = 0;
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                total += n;
+                if (total > MAX_FILE_BYTES) throw new IOException("配置文件过大（上限 4 MB）");
+                out.write(buf, 0, n);
+            }
+        }
+        String text = new String(out.toByteArray(), StandardCharsets.UTF_8);
+        return store.addConfigText(displayName, text, "file");
+    }
+
+    void emitEvent(String type, JSONObject payload) {
+        if (closed) return;
+        try {
+            JSONObject envelope = new JSONObject()
+                .put("type", type)
+                .put("payload", payload == null ? new JSONObject() : payload);
+            String js = "window.__androidTvBoxEvent && window.__androidTvBoxEvent(" + JSONObject.quote(envelope.toString()) + ")";
+            activity.script(js);
+        } catch (Exception ignored) {}
+    }
+
+    private void respond(Object id, JSONObject result, String error) {
+        if (closed) return;
+        try {
+            JSONObject envelope = new JSONObject().put("id", id);
+            if (error != null) envelope.put("error", error);
+            else envelope.put("result", result == null ? new JSONObject() : result);
+            String js = "window.__androidTvBoxReply && window.__androidTvBoxReply(" + JSONObject.quote(envelope.toString()) + ")";
+            activity.script(js);
+        } catch (Exception ignored) {}
+    }
+
+    private static String safeMessage(Throwable error, String fallback) {
+        String msg = error == null ? null : error.getMessage();
+        if (msg == null || msg.trim().isEmpty()) return fallback;
+        String clean = msg.replaceAll("[\\r\\n]+", " ").trim();
+        return clean.length() > 260 ? clean.substring(0, 260) : clean;
+    }
+
+    void close() {
+        closed = true;
+        lanPush.stop();
+        worker.shutdownNow();
+    }
+}
