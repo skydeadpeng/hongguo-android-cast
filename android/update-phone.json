@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 130,
-  "versionName": "0.13.7",
+  "versionCode": 131,
+  "versionName": "0.13.8",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.7/Hongguo-0.13.7-phone-release-compatible.apk",
-  "size": 8513360,
-  "sha256": "ee56059d661432b6a66491f5c0180051d45a117064df2a666a4424fbd90c2776",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.8/Hongguo-0.13.8-phone-release-compatible.apk",
+  "size": 8520712,
+  "sha256": "0aaee02466b5025294487f96b9694e84b773db26109504f2640275a9824f11ef",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.7/Hongguo-0.13.7-phone-release-compatible-arm64-v8a.apk",
-      "size": 6601288,
-      "sha256": "bf210028a12ce9d3b35c72898c431a9a80605fc08d01875863d9e93b4a6abf09"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.8/Hongguo-0.13.8-phone-release-compatible-arm64-v8a.apk",
+      "size": 6608644,
+      "sha256": "5286b117031b112389fddb556c3bc05821f148407f4989c3fb6d7ee6b67289ae"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.7/Hongguo-0.13.7-phone-release-compatible-armeabi-v7a.apk",
-      "size": 6740309,
-      "sha256": "b91a480a0e0ef9ca8d58aa19f77ae40586d692981be522398e1bfb2ade908eca"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.8/Hongguo-0.13.8-phone-release-compatible-armeabi-v7a.apk",
+      "size": 6747661,
+      "sha256": "e42075855730c0940a49aeeae27790b23c6e127715d0fc31a4ed12ac670fbe58"
     }
   },
-  "notes": "- **手机网盘 4K 凭证一键官方扫码认证（解决单手机无法获取网盘认证）**：新增原生官方 HTTPS 扫码认证引擎 `TvBoxPanQrAuth`，直连夸克、UC、阿里云盘、115、百度网盘五大官方二维码登录接口，免网页验证码并解决新版阿里云盘网页隐藏 `refresh_token` 及夸克/UC 仅登录网页缺少 `__puus` 的问题。\n- **单手机一键「保存二维码并打开网盘 App」+ 后台保活轮询**：手机端点击「保存二维码并打开 [夸克/UC/阿里云盘/115/百度网盘] App」即可零权限保存高清白边二维码至相册并自动拉起对应官方 App，在 App 内扫相册最新二维码确认后切回红果即自动保存完整凭证（夸克/UC 自动补齐 `__pus`+`__puus`，百度自动补齐 `BDUSS`+`STOKEN`，115 自动换取 `UID/CID/SEID/KID`，阿里云盘直出官方 `refresh_token`）；右上角保留升级版「网页登录」回落（原生移动视口 + 支持 OAuth 弹窗 + 多域 Cookie 自动补全）。\n- **打通本地 `/file/...` 沙箱凭证接口与 Jar 站源注入**：`127.0.0.1:<port>/file/...` 严格白名单映射 `quark_cookie.txt` / `uc_cookie.txt` / `alitoken.txt` / `token.txt` / `115_cookie.txt` / `baidu_cookie.txt` / `pikpak.txt` 与合成 `tokenm.json`（拦截路径穿越），`TvBoxJarLoader` 自动重写 `clan://localhost/` 并补齐常见 JSON `ext` 网盘字段，主流网盘 4K 仓保存即生效。\n- **兼容性与隔离**：同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），保留兼容证书支持覆盖升级；`tvNative` 维持 `0.1.42` 零依赖隔离不变。\n",
-  "publishedAt": "2026-12-01T07:41:54.835Z"
+  "notes": "- **TVBox 热门预设源实测清洗与 20 站免 Jar 精选直连仓**：剔除超时、403/失效与臃肿大杂烩旧仓，保留 7 个实测存活预设；内置免 Jar「精选直连仓」由 7 站扩充至 **20 个实测存活 HTTPS 苹果CMS 站**（红牛、魔都、360、如意、金鹰、樱花、爱坤、非凡、量子、暴风、极速、新浪、无尽、最大、光速、闪电、豪华、速播、茅台、电影天堂），自动过滤杂乱/成人分类；保留饭太硬、潇洒、摸鱼儿、南风、TVboxorg 多仓、noimank 多仓 6 个活跃社区仓，并增强横幅/公告占位站（如 `点我切源`）自动跳过。\n- **苹果CMS 直连线路优先**：解析苹果CMS 影片线路时自动将直连 `.m3u8` 线路（如 `hnm3u8`、`ffm3u8`、`lzm3u8`）置于 HTML 分享包装页之前，大幅减少首播失败与慢嗅探卡顿，同时不影响 Jar 站网盘 4K 线路排序。\n- **TVBox 新增「一键测速去失效 / 仅看可用」站源筛选引擎**：6 路并发真实探活（严格校验存在可播影片，自动区分 `可用` / `仅搜索` / `需开Jar` / `失效`，不再把无片空壳站误标为可用置顶），24 小时隔离缓存于 `files/tvbox/site_health.json`；测速后按延迟升序排序、自动切离失效当前站，聚合搜索同步跳过已测失效站；浏览报错框新增「一键测速换可用站」。\n- **修复社区 Jar 代理流（B站 DASH 与 `proxy?do=m3u8`）Media3 播放报错**：补齐本地代理查询串的 `.mpd`/`.m3u8` 格式识别与显式 MIME 提示，新增 DASH `<MPD>` `<BaseURL>` 代理重写（自动注入 Referer/UA 与 DoH）并规避 B站 `hvc1` 轨在 Media3 1.5.1 下的 `HevcConfig` 越界异常；清理爬虫空指针英文报错提示。\n- **兼容性与隔离**：同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），兼容证书支持覆盖升级；维持全局 `usesCleartextTraffic=\"false\"`，`tvNative` 维持 `0.1.42` 零依赖隔离不变。\n",
+  "publishedAt": "2026-12-01T09:52:42.730Z"
 }

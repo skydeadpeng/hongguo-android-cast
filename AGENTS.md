@@ -128,6 +128,12 @@
 - `TvBoxProxyServer.java` 新增白名单只读 `/file/...` 沙箱映射（`quark_cookie.txt` / `uc_cookie.txt` / `alitoken.txt` / `token.txt` / `115_cookie.txt` / `baidu_cookie.txt` / `pikpak.txt` 与合成 `tokenm.json`，拦截 `..` 路径穿越），`TvBoxJarLoader.resolveSpiderExtText()` 重写 `clan://localhost/` 至活跃代理端口并补齐空白 JSON 网盘字段。
 - 手机 / TV WebView **0.13.7 / code 130** 已于 2026-12-01 正式发布（冻结提交 `95c2da0`，标签 `v0.13.7`，6 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.7` 带 `abis` 字段，`TvBoxCoreTest` 90/90 全绿并完成静音 `phone36` 模拟器五大网盘实网二维码生成、零权限相册存码与网页切换实测；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-12-01-0.13.7.md`。
 
+## TVBox 预设清洗、20 站直连仓、站源测速与 DASH/代理流播放修复与 0.13.8 发行（2026-12-01）
+
+- 预设仓实测清洗与苹果CMS 体验升级：`TvBoxPresets` 剔除失效/臃肿旧仓并收敛为 7 个实测存活预设（内置免 Jar「精选直连仓」由 7 站扩充至 20 个实测 HTTPS 苹果CMS 站并启用 `cleanCategories` 过滤成人分类，保留饭太硬/潇洒/摸鱼儿/南风/TVboxorg/noimank 6 个活跃社区仓）；`TvBoxEngine.parsePlayLines` 对苹果CMS 站稳定将直连 `.m3u8` 线路置于 HTML 分享包装页之前（不影响 Jar 4K 网盘线路顺序）；`TvBoxStore.looksUtilityOrBannerSite` 扩展跳过社区仓横幅占位站（如 `点我切源`）。
+- TVBox 站源测速引擎与 Media3 DASH/代理流修复：新增 `probeActiveSites()` 6 路并发真实探活（校验实际影片列表、区分 `ok`/`search_only`/`need_jar`/`dead`，24h 隔离缓存于 `files/tvbox/site_health.json`，自动按延迟排序并切离失效站，聚合搜索跳过已测失效站，前端支持「一键测速去失效」与「仅看可用」筛选）；`TvBoxProxyServer` 补齐查询串 `.m3u8`/`type=mpd` 识别、`rewriteDashManifest()` 代理重写 DASH `<BaseURL>` 并在并存 `avc1` 时剔除触发 Media3 1.5.1 `HevcConfig.parseImpl` 越界的冗余 `hvc1` 轨，`TvBoxPlayerActivity` 显式传入 HLS/DASH MIME，`TvBoxBridge` 净化空指针英文报错；维持全局 `usesCleartextTraffic="false"` 安全红线。
+- 手机 / TV WebView **0.13.8 / code 131** 已于 2026-12-01 正式发布（冻结提交 `2ee4eff`，标签 `v0.13.8`，6 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.8` 带 `abis` 字段，`TvBoxCoreTest` 99/99、`npm run check:android` 62/62、`check-android-browser-receiver` 48/48 全绿并在静音 `phone36` 模拟器实测红牛/魔都/360 1080P、饭太硬比特与 B站 DASH 硬解播放；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-12-01-0.13.8.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。
