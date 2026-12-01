@@ -44,6 +44,7 @@ public final class TvBoxCoreTest {
         testPresetsAndHtmlGuardAndPanLoginHelpers();
         testLocalProxyCkAnd206Range();
         testPlayerHttpClientAndCastRelaySsrf();
+        testChineseUrlsGithubUnwrapAndXyqRuleAndDefaultPicker();
         System.out.println("TVBOX_CORE_TESTS_OK passed=" + passed);
     }
 
@@ -370,30 +371,205 @@ public final class TvBoxCoreTest {
             return null;
         });
         String entryUrl = "http://127.0.0.1:" + port + "/proxy?do=casttest";
-        TvBoxCastSource.RelayStream relay = new TvBoxCastSource.RelayStream(entryUrl, true);
+        TvBoxCastSource.RelayStream relay = TvBoxCastSource.RelayStream.prepare(
+            entryUrl, null, null, TvBoxCastSource.TVBOX_UPSTREAM, () -> true);
+        check("RelayStream auto-detects HLS even when URL has no .m3u8 suffix",
+            relay.hls && "index.m3u8".equals(relay.entryName()));
 
-        // Attempt SSRF with arbitrary base64 URL before/after playlist fetch
+        // Attempt SSRF with arbitrary base64 URL
+        String token64 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
         String forgedB64 = Base64.getUrlEncoder().withoutPadding().encodeToString(
             ("http://127.0.0.1:" + port + "/proxy?do=ck").getBytes(StandardCharsets.UTF_8));
         java.io.ByteArrayOutputStream forgedOut = new java.io.ByteArrayOutputStream();
         int[] forgedStatus = new int[1];
-        relay.serve("seg/" + forgedB64 + ".ts", "GET", "", "http://192.168.1.2:8888", "/cast/", "", forgedOut, () -> true, null, s -> forgedStatus[0] = s);
+        relay.serve("seg/" + forgedB64 + ".ts", "GET", "", "http://192.168.1.2:8888", "/ext/" + token64, "", forgedOut, () -> true, null, s -> forgedStatus[0] = s);
         check("RelayStream blocks forged Base64 LAN SSRF segment with 404", forgedStatus[0] == 404);
 
-        // Fetch entry playlist and extract opaque segment path
+        // Fetch entry playlist using real DlnaMediaServer/BrowserCastServer prefix (NO trailing slash!)
         java.io.ByteArrayOutputStream plOut = new java.io.ByteArrayOutputStream();
         int[] plStatus = new int[1];
-        relay.serve("index.m3u8", "GET", "", "http://192.168.1.2:8888", "/cast/", "", plOut, () -> true, null, s -> plStatus[0] = s);
+        relay.serve("index.m3u8", "GET", "", "http://192.168.1.2:8888", "/ext/" + token64, "", plOut, () -> true, null, s -> plStatus[0] = s);
         String plResp = plOut.toString(StandardCharsets.UTF_8);
-        check("RelayStream rewrites HLS entry to opaque seg/s0.ts without leaking local URL",
-            plStatus[0] == 200 && plResp.contains("http://192.168.1.2:8888/cast/seg/s0.ts") && !plResp.contains("127.0.0.1"));
+        String expectedSegUrl = "http://192.168.1.2:8888/ext/" + token64 + "/seg/s0.ts";
+        check("RelayStream rewrites HLS entry with leading slash (/ext/<token>/seg/s0.ts) matching LAN servers",
+            plStatus[0] == 200 && plResp.contains(expectedSegUrl) && !plResp.contains("127.0.0.1"));
+
+        // Verify HEAD on index.m3u8 succeeds with 200 and exact Content-Length without hitting upstream
+        java.io.ByteArrayOutputStream headOut = new java.io.ByteArrayOutputStream();
+        int[] headStatus = new int[1];
+        relay.serve("index.m3u8", "HEAD", "", "http://192.168.1.2:8888", "/ext/" + token64, "", headOut, () -> true, null, s -> headStatus[0] = s);
+        String headResp = headOut.toString(StandardCharsets.US_ASCII);
+        check("RelayStream serves HEAD index.m3u8 from memory with 200 and mpegurl MIME",
+            headStatus[0] == 200 && headResp.contains("application/vnd.apple.mpegurl") && headResp.contains("Content-Length:"));
 
         // Fetch opaque registered segment s0.ts
         java.io.ByteArrayOutputStream segOut = new java.io.ByteArrayOutputStream();
         int[] segStatus = new int[1];
-        relay.serve("seg/s0.ts", "GET", "", "http://192.168.1.2:8888", "/cast/", "", segOut, () -> true, null, s -> segStatus[0] = s);
+        relay.serve("seg/s0.ts", "GET", "", "http://192.168.1.2:8888", "/ext/" + token64, "", segOut, () -> true, null, s -> segStatus[0] = s);
         check("RelayStream serves registered opaque segment s0.ts",
             segStatus[0] == 200 && segOut.toString(StandardCharsets.UTF_8).endsWith("TS_BYTES_OK"));
+
+        // 4. Verify master playlist unwrapping + AES-128 transparent decryption + fake PNG header stripping
+        byte[] aesKey = "0123456789abcdef".getBytes(StandardCharsets.US_ASCII);
+        byte[] fakePngPlusTs = new byte[12 + 188 * 3];
+        fakePngPlusTs[0] = (byte) 0x89; fakePngPlusTs[1] = 'P'; fakePngPlusTs[2] = 'N'; fakePngPlusTs[3] = 'G';
+        fakePngPlusTs[12] = 0x47; fakePngPlusTs[12 + 188] = 0x47; fakePngPlusTs[12 + 376] = 0x47;
+        fakePngPlusTs[13] = 0x55;
+        javax.crypto.Cipher enc = javax.crypto.Cipher.getInstance("AES/CBC/PKCS5Padding");
+        enc.init(javax.crypto.Cipher.ENCRYPT_MODE, new javax.crypto.spec.SecretKeySpec(aesKey, "AES"),
+            new javax.crypto.spec.IvParameterSpec(SourceCastProxy.sequenceIv(1L)));
+        byte[] encryptedSeg1 = enc.doFinal(fakePngPlusTs);
+
+        String masterM3u8 = "#EXTM3U\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360\nlow/media.m3u8\n"
+            + "#EXT-X-STREAM-INF:BANDWIDTH=4500000,RESOLUTION=1920x1080\nhd/media.m3u8\n";
+        String hdMediaM3u8 = "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-MEDIA-SEQUENCE:0\n"
+            + "#EXT-X-KEY:METHOD=AES-128,URI=\"enc.key\"\n"
+            + "#EXTINF:5.0,\nad_drop.ts\n"
+            + "#EXTINF:5.0,\nreal_seg1.ts\n"
+            + "#EXT-X-ENDLIST\n";
+        int[] upstreamHeadCalls = new int[1];
+        TvBoxCastSource.Upstream mockHlsUpstream = (target, method, hdrs, range, deadline, alive) -> {
+            if ("HEAD".equalsIgnoreCase(method)) upstreamHeadCalls[0]++;
+            String u = target.toASCIIString();
+            if (u.endsWith("/master.m3u8")) {
+                byte[] b = masterM3u8.getBytes(StandardCharsets.UTF_8);
+                return new TvBoxCastSource.UpstreamReply(200, target, "application/vnd.apple.mpegurl", b.length, null, new ByteArrayInputStream(b), null);
+            }
+            if (u.endsWith("/hd/media.m3u8")) {
+                byte[] b = hdMediaM3u8.getBytes(StandardCharsets.UTF_8);
+                return new TvBoxCastSource.UpstreamReply(200, target, "application/vnd.apple.mpegurl", b.length, null, new ByteArrayInputStream(b), null);
+            }
+            if (u.endsWith("/hd/enc.key")) {
+                return new TvBoxCastSource.UpstreamReply(200, target, "application/octet-stream", aesKey.length, null, new ByteArrayInputStream(aesKey), null);
+            }
+            if (u.endsWith("/hd/real_seg1.ts")) {
+                return new TvBoxCastSource.UpstreamReply(200, target, "image/png", encryptedSeg1.length, null, new ByteArrayInputStream(encryptedSeg1), null);
+            }
+            return new TvBoxCastSource.UpstreamReply(404, target, "text/plain", 0, null, new ByteArrayInputStream(new byte[0]), null);
+        };
+        List<Pattern> adPats = Collections.singletonList(Pattern.compile("ad_drop\\.ts"));
+        TvBoxCastSource.RelayStream aesRelay = TvBoxCastSource.RelayStream.prepare(
+            "https://cdn.example.com/vod/master.m3u8", null, adPats, mockHlsUpstream, () -> true);
+        check("RelayStream unwraps master playlist to 1080P variant",
+            aesRelay.hls && aesRelay.selectedVariant != null && aesRelay.selectedVariant.height == 1080);
+
+        java.io.ByteArrayOutputStream aesPlOut = new java.io.ByteArrayOutputStream();
+        aesRelay.serve("index.m3u8", "GET", "", "http://192.168.1.9:7777", "/ext/" + token64, "", aesPlOut, () -> true, null, null);
+        String aesPlText = aesPlOut.toString(StandardCharsets.UTF_8);
+        check("RelayStream strips #EXT-X-KEY & ad segments and emits flat VOD playlist",
+            !aesPlText.contains("#EXT-X-KEY") && aesPlText.contains("#EXT-X-PLAYLIST-TYPE:VOD")
+                && aesPlText.contains("http://192.168.1.9:7777/ext/" + token64 + "/seg/s0.ts")
+                && !aesPlText.contains("/seg/s1.ts"));
+
+        java.io.ByteArrayOutputStream decOut = new java.io.ByteArrayOutputStream();
+        int[] decStatus = new int[1];
+        aesRelay.serve("seg/s0.ts", "GET", "", "http://192.168.1.9:7777", "/ext/" + token64, "", decOut, () -> true, null, s -> decStatus[0] = s);
+        byte[] decRaw = decOut.toByteArray();
+        int bodyStart = indexOfHeaderEnd(decRaw);
+        check("RelayStream transparently decrypts shifted-IV AES-128 & strips fake PNG prefix to 0x47 TS",
+            decStatus[0] == 200 && bodyStart > 0 && (decRaw.length - bodyStart) == 188 * 3
+                && decRaw[bodyStart] == 0x47 && decRaw[bodyStart + 1] == 0x55 && decRaw[bodyStart + 188] == 0x47);
+        check("RelayStream never invokes upstream HEAD during HLS playlist prepare/serve", upstreamHeadCalls[0] == 0);
+
+        // 5. Verify progressive MP4 stream probe, HEAD synthesis on 405, and 206 Range forwarding
+        byte[] mp4Data = new byte[1024];
+        mp4Data[4] = 'f'; mp4Data[5] = 't'; mp4Data[6] = 'y'; mp4Data[7] = 'p';
+        for (int i = 8; i < mp4Data.length; i++) mp4Data[i] = (byte) (i & 0xFF);
+        TvBoxCastSource.Upstream mockMp4Upstream = (target, method, hdrs, range, deadline, alive) -> {
+            if ("HEAD".equalsIgnoreCase(method)) {
+                return new TvBoxCastSource.UpstreamReply(405, target, "text/plain", 0, null, new ByteArrayInputStream(new byte[0]), null);
+            }
+            if (range != null && range.startsWith("bytes=0-")) {
+                int end = Math.min(mp4Data.length - 1, Integer.parseInt(range.substring(8)));
+                byte[] slice = java.util.Arrays.copyOfRange(mp4Data, 0, end + 1);
+                return new TvBoxCastSource.UpstreamReply(206, target, "video/mp4", slice.length,
+                    "bytes 0-" + end + "/" + mp4Data.length, new ByteArrayInputStream(slice), null);
+            }
+            return new TvBoxCastSource.UpstreamReply(200, target, "video/mp4", mp4Data.length, null, new ByteArrayInputStream(mp4Data), null);
+        };
+        TvBoxCastSource.RelayStream mp4Relay = TvBoxCastSource.RelayStream.prepare(
+            "https://pan.example.com/file?id=4k", null, null, mockMp4Upstream, () -> true);
+        check("RelayStream detects progressive MP4 and learns total length from 206 Content-Range",
+            !mp4Relay.hls && "video.mp4".equals(mp4Relay.entryName()) && mp4Relay.knownProgressiveLength == 1024L);
+        java.io.ByteArrayOutputStream mp4HeadOut = new java.io.ByteArrayOutputStream();
+        int[] mp4HeadSt = new int[1];
+        mp4Relay.serve("video.mp4", "HEAD", "", "http://192.168.1.9:7777", "/ext/" + token64, "transferMode.dlna.org: Streaming\r\n", mp4HeadOut, () -> true, null, s -> mp4HeadSt[0] = s);
+        String mp4HeadText = mp4HeadOut.toString(StandardCharsets.US_ASCII);
+        check("RelayStream synthesizes 200 HEAD with DLNA features and known Content-Length when CDN rejects HEAD",
+            mp4HeadSt[0] == 200 && mp4HeadText.contains("Content-Length: 1024") && mp4HeadText.contains("DLNA.ORG_OP=01"));
+    }
+
+    private static int indexOfHeaderEnd(byte[] raw) {
+        for (int i = 0; i <= raw.length - 4; i++) {
+            if (raw[i] == '\r' && raw[i + 1] == '\n' && raw[i + 2] == '\r' && raw[i + 3] == '\n') return i + 4;
+        }
+        return -1;
+    }
+
+    private static void testChineseUrlsGithubUnwrapAndXyqRuleAndDefaultPicker() throws Exception {
+        // 1. Relative URL resolution with Chinese characters and [V2] brackets
+        String base = "https://raw.githubusercontent.com/gaotianliuyun/gao/master/js.json";
+        String resolvedBracket = TvBoxConfigLoader.resolveRelative(base, "./js/影视之家[V2].js");
+        check("resolveRelative encodes Chinese and brackets cleanly",
+            resolvedBracket.startsWith("https://raw.githubusercontent.com/gaotianliuyun/gao/master/js/")
+                && resolvedBracket.contains("%5BV2%5D.js"));
+        String resolvedJs = TvBoxJsEngine.joinRelativeUrl("https://raw.githubusercontent.com/a/b/main/libs/drpy2.min.js", "./模板.js");
+        check("TvBoxJsEngine.joinRelativeUrl encodes Chinese module import",
+            resolvedJs.equals("https://raw.githubusercontent.com/a/b/main/libs/%E6%A8%A1%E6%9D%BF.js"));
+
+        // 2. Unwrap stale third-party GitHub proxies back to canonical raw.githubusercontent.com
+        URI unwrapped1 = TvBoxHttp.unwrapKnownGithubProxy(URI.create("https://ghproxy.net/https://raw.githubusercontent.com/hjdhnx/dr_py/main/libs/drpy2.min.js"));
+        check("unwrapKnownGithubProxy unwraps ghproxy.net",
+            "https://raw.githubusercontent.com/hjdhnx/dr_py/main/libs/drpy2.min.js".equals(unwrapped1.toASCIIString()));
+        URI unwrapped2 = TvBoxHttp.unwrapKnownGithubProxy(URI.create("https://gh-proxy.com/raw.githubusercontent.com//gaotianliuyun/gao/master/0827.json"));
+        check("unwrapKnownGithubProxy unwraps double-slash gh-proxy.com",
+            "https://raw.githubusercontent.com/gaotianliuyun/gao/master/0827.json".equals(unwrapped2.toASCIIString()));
+
+        // 3. TvBoxStandardSite.appendParams deduplicates existing query parameters (e.g. ?ac=list + ac=detail)
+        Map<String, String> p = new LinkedHashMap<>();
+        p.put("ac", "detail");
+        p.put("pg", "1");
+        String deduped = TvBoxStandardSite.appendParams("https://suoniapi.com/api.php/provide/vod/?ac=list&foo=bar", p);
+        check("appendParams replaces existing ac=list instead of duplicating ac=",
+            deduped.contains("foo=bar") && deduped.contains("ac=detail") && !deduped.contains("ac=list"));
+
+        // 4. Default site picker skips announcement/config/local utility sites
+        File tmpDir = Files.createTempDirectory("tvbox-default-site-test").toFile();
+        try {
+            TvBoxStore store = new TvBoxStore(tmpDir);
+            store.setAllowJar(true);
+            String cfgJson = "{\"spider\":\"https://a.test/s.jar\",\"sites\":["
+                + "{\"key\":\"notice\",\"name\":\"🐮【免费分享】🐮\",\"type\":3,\"api\":\"csp_NewDouBanGuard\"},"
+                + "{\"key\":\"cfg\",\"name\":\"配置中心\",\"type\":3,\"api\":\"csp_Config\"},"
+                + "{\"key\":\"vod1\",\"name\":\"真实影视\",\"type\":3,\"api\":\"csp_RealVod\"}"
+                + "]}";
+            JSONObject st = store.addConfigText("测试仓", cfgJson, "text");
+            check("pickDefaultSiteKey skips banner and config sites to pick real VOD site",
+                "vod1".equals(st.getString("activeSiteKey")));
+        } finally {
+            deleteRec(tmpDir);
+        }
+
+        // 5. XYQHiker home extracts categories from 分类名称 + 分类名称替换词 (previously returned empty!)
+        JSONObject xyqRule = new JSONObject()
+            .put("规则名", "测试XYQ")
+            .put("是否开启获取首页数据", "0")
+            .put("分类名称", "电影&电视剧&动漫")
+            .put("分类名称替换词", "1&2&4")
+            .put("链接是否直接播放", "1");
+        JSONObject xyqSite = new JSONObject()
+            .put("key", "xyq1").put("name", "测试XYQ").put("type", 3)
+            .put("api", "csp_XYQHiker").put("ext", xyqRule);
+        JSONObject xyqHome = TvBoxRuleEngine.home(xyqSite);
+        JSONArray xyqCls = xyqHome.getJSONArray("class");
+        check("XYQHiker home extracts all 3 categories",
+            xyqCls.length() == 3
+                && "电影".equals(xyqCls.getJSONObject(0).getString("type_name"))
+                && "4".equals(xyqCls.getJSONObject(2).getString("type_id")));
+        JSONObject xyqDetail = TvBoxRuleEngine.detail(xyqSite, "https://cdn.test/video.m3u8");
+        check("XYQHiker direct-play detail returns playable episode",
+            xyqDetail.getJSONArray("list").getJSONObject(0).getString("vod_play_url").contains("https://cdn.test/video.m3u8"));
     }
 
     private static byte[] pad16(byte[] src) {

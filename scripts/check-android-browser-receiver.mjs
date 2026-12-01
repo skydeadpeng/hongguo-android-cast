@@ -60,6 +60,10 @@ function harness(options={}) {
     }
     throw Error('UNEXPECTED '+url);
   };
+  if(options.userAgent)window.navigator.userAgent=options.userAgent;
+  if(options.mediaUrl)state.media.url=options.mediaUrl;
+  if(options.canPlayHls!==undefined)ui.video.canPlayType=type=>type==='application/vnd.apple.mpegurl'?options.canPlayHls:'';
+  if(options.Hls)window.Hls=options.Hls;
   if(options.airplay)ui.video.webkitShowPlaybackTargetPicker=()=>{ui.video.airplayCalls=(ui.video.airplayCalls||0)+1;};
   const receiver=createReceiver({document,window,fetch:fetcher,setTimeout:(fn,ms)=>{const id=++timer;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id)}).start();
   return {ui,video:ui.video,receiver,state,sent,requests,storage,timers,window,document,setEventFailures:n=>eventFailures=n,gateCommands:p=>commandGate=p,
@@ -128,5 +132,53 @@ await group('failed EOF delivery retries same sequence; real Safari capability b
   ok(h.receiver.inspect().queuedEvents>0,'failed event retained');await h.retry();await h.retry();await flush();ok(h.sent.some(e=>e.type==='ended'),'EOF retries instead of silently disappearing');
   ok(!h.ui['airplay-section'].hidden,'AirPlay shown only on supported API');h.ui.airplay.emit('click');eq(h.video.airplayCalls,1,'system picker called');
   h.ui.stop.emit('click');await flush();eq(h.receiver.inspect().connected,false,'stop clears connection');eq(h.storage.size,0,'stop clears stored token');ok(h.ui['player-section'].hidden,'stopped video hidden');h.receiver.destroy();
+});
+await group('HLS selection: Android Chrome prefers hls.js despite canPlayType maybe; Safari prefers native with error-4 fallback; CriOS falls back to native',async()=>{
+  const makeMockHls=(supported)=>{
+    const calls=[];
+    class MockHls {
+      static isSupported(){ return supported; }
+      static Events={ MEDIA_ATTACHED:'mediaAttached', ERROR:'error' };
+      static ErrorTypes={ NETWORK_ERROR:'networkError', MEDIA_ERROR:'mediaError' };
+      constructor(){ this.handlers={}; calls.push({type:'ctor',inst:this}); }
+      on(ev,fn){ (this.handlers[ev] ||= []).push(fn); }
+      attachMedia(v){ calls.push({type:'attach',v}); (this.handlers.mediaAttached||[]).forEach(fn=>fn()); }
+      loadSource(u){ calls.push({type:'loadSource',u}); }
+      destroy(){ calls.push({type:'destroy'}); }
+    }
+    return { MockHls, calls };
+  };
+  const hlsUrl='http://192.168.1.2:34567/ext/'+'a'.repeat(64)+'/index.m3u8';
+  // 1. Android Chrome returns 'maybe' for canPlayType(mpegurl) yet must use hls.js (MSE)
+  const androidMock=makeMockHls(true);
+  const hAndroid=harness({
+    userAgent:'Mozilla/5.0 (Linux; Android 16; sdk_gphone64_arm64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Mobile Safari/537.36',
+    mediaUrl:hlsUrl, canPlayHls:'maybe', Hls:androidMock.MockHls
+  });
+  await hAndroid.pair();
+  eq(hAndroid.video.src,'','Android Chrome must not feed raw .m3u8 into native video.src');
+  ok(androidMock.calls.some(c=>c.type==='loadSource'&&c.u===hlsUrl),'Android Chrome loads HLS via hls.js');
+  hAndroid.receiver.destroy();
+  // 2. Apple Safari prefers native HLS (AirPlay) and falls back to hls.js if native throws MEDIA_ERR_SRC_NOT_SUPPORTED
+  const safariMock=makeMockHls(true);
+  const hSafari=harness({
+    userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    mediaUrl:hlsUrl, canPlayHls:'maybe', Hls:safariMock.MockHls
+  });
+  await hSafari.pair();
+  eq(hSafari.video.src,hlsUrl,'Apple Safari prefers native HLS video.src');
+  eq(safariMock.calls.length,0,'Apple Safari does not instantiate hls.js initially');
+  hSafari.video.error={code:4}; hSafari.video.emit('error'); await flush();
+  ok(safariMock.calls.some(c=>c.type==='loadSource'&&c.u===hlsUrl),'Safari native code-4 falls back to hls.js');
+  hSafari.receiver.destroy();
+  // 3. iOS Chrome (CriOS) where MSE/Hls.isSupported() is false falls back to native AVFoundation HLS
+  const iosChromeMock=makeMockHls(false);
+  const hIosChrome=harness({
+    userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/133.0.0.0 Mobile/15E148 Safari/604.1',
+    mediaUrl:hlsUrl, canPlayHls:'maybe', Hls:iosChromeMock.MockHls
+  });
+  await hIosChrome.pair();
+  eq(hIosChrome.video.src,hlsUrl,'iOS CriOS falls back to native HLS when MSE is unavailable');
+  hIosChrome.receiver.destroy();
 });
 console.log(`ANDROID_BROWSER_RECEIVER_OK groups=${groups} checks=${checks} syntheticDOM=true appleHardware=not_run`);

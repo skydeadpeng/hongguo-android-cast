@@ -6,6 +6,7 @@ import android.os.*;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.view.*;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.*;
 import android.util.Log;
 import android.widget.*;
@@ -75,12 +76,6 @@ public final class MainActivity extends Activity {
         AccountSync.get().setListener(accountChanged);
         softwareRendering = BuildConfig.IS_TV && state != null && state.getBoolean("startupSoftwareRendering", false);
         FrameLayout container = new FrameLayout(this); webContainer = container;
-        container.setBackgroundColor(0xff131516);
-        // Immersive brand chrome: the status bar melts into the gradient header,
-        // the gesture strip into the dark surface. Light icons on both (set after
-        // setContentView — the insets controller needs the decor view in place).
-        getWindow().setStatusBarColor(0xffc23a2a);
-        getWindow().setNavigationBarColor(0xff0e0f12);
         if (!BuildConfig.IS_TV) getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         if (Build.VERSION.SDK_INT >= 30) {
             // Inset the native parent, not WebView padding: CSS fixed elements use its viewport.
@@ -93,17 +88,50 @@ public final class MainActivity extends Activity {
             });
         }
         setContentView(container);
+        applySystemBarTheme();
         container.requestApplyInsets();
-        // Light system-bar icons now that the decor view exists (null before setContentView).
-        if (Build.VERSION.SDK_INT >= 30) {
-            getWindow().getInsetsController().setSystemBarsAppearance(0,
-                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
-        } else {
-            View decor = getWindow().getDecorView();
-            decor.setSystemUiVisibility(decor.getSystemUiVisibility() & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
-        }
         PlaybackSources.attach(this);
         startWebView(softwareRendering);
+    }
+    private boolean isDarkThemeActive() {
+        if (BuildConfig.IS_TV) return true;
+        int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return night == Configuration.UI_MODE_NIGHT_YES;
+    }
+    private void applySystemBarTheme() {
+        boolean dark = isDarkThemeActive();
+        int bar = dark ? 0xff14171c : 0xffffffff;
+        if (webContainer != null) webContainer.setBackgroundColor(bar);
+        getWindow().setStatusBarColor(bar);
+        getWindow().setNavigationBarColor(bar);
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController ctrl = getWindow().getInsetsController();
+            if (ctrl != null) {
+                int lightFlags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                ctrl.setSystemBarsAppearance(dark ? 0 : lightFlags, lightFlags);
+            }
+        } else {
+            View decor = getWindow().getDecorView();
+            int vis = decor.getSystemUiVisibility();
+            if (dark) vis &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            else vis |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            decor.setSystemUiVisibility(vis);
+        }
+    }
+    void showSoftKeyboard() {
+        runOnUiThread(() -> {
+            if (isFinishing() || web == null) return;
+            web.requestFocus();
+            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT);
+        });
+    }
+    void hideSoftKeyboard() {
+        runOnUiThread(() -> {
+            if (isFinishing() || web == null) return;
+            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+        });
     }
     private void startWebView(boolean useSoftware) {
         cancelStartupTimeout();
@@ -346,6 +374,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
+        applySystemBarTheme();
         if (!BuildConfig.IS_TV && webContainer != null) webContainer.requestApplyInsets();
     }
     @Override protected void onSaveInstanceState(Bundle state) { state.putBoolean("startupSoftwareRendering", softwareRendering); super.onSaveInstanceState(state); }

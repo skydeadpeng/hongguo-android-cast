@@ -138,6 +138,8 @@ public final class TvBoxPlayerActivity extends Activity {
     private Button orientBtn;
     private LinearLayout castStatusBar;
     private TextView castStatusText;
+    private Button castToggleBtn;
+    private Button castPairBtn;
 
     private final PlayerGestures gestures = new PlayerGestures();
     private Runnable longPressTask;
@@ -181,14 +183,15 @@ public final class TvBoxPlayerActivity extends Activity {
     private BrowserCastService browserService;
     private boolean dlnaBound, browserBound;
     private boolean showBrowserPairWhenReady;
-    private final DlnaCastService.Listener dlnaCastListener = snap -> main.post(() -> updateCastBanner(snap));
-    private final BrowserCastService.Listener browserCastListener = snap -> main.post(() -> updateCastBanner(snap));
+    private String lastCastErrorShown = "";
+    private final DlnaCastService.Listener dlnaCastListener = snap -> main.post(() -> handleCastSnapshot(snap));
+    private final BrowserCastService.Listener browserCastListener = snap -> main.post(() -> handleCastSnapshot(snap));
     private final ServiceConnection dlnaConn = new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName name, IBinder binder) {
             if (destroyed || !(binder instanceof DlnaCastService.LocalBinder)) return;
             dlnaService = ((DlnaCastService.LocalBinder) binder).service();
             dlnaService.addListener(dlnaCastListener);
-            updateCastBanner(dlnaService.snapshot());
+            refreshCastBanner();
         }
         @Override public void onServiceDisconnected(ComponentName name) { dlnaService = null; }
     };
@@ -197,7 +200,7 @@ public final class TvBoxPlayerActivity extends Activity {
             if (destroyed || !(binder instanceof BrowserCastService.LocalBinder)) return;
             browserService = ((BrowserCastService.LocalBinder) binder).service();
             browserService.addListener(browserCastListener);
-            updateCastBanner(browserService.snapshot());
+            refreshCastBanner();
         }
         @Override public void onServiceDisconnected(ComponentName name) { browserService = null; }
     };
@@ -370,16 +373,28 @@ public final class TvBoxPlayerActivity extends Activity {
         castStatusBar = new LinearLayout(this);
         castStatusBar.setOrientation(LinearLayout.HORIZONTAL);
         castStatusBar.setGravity(Gravity.CENTER_VERTICAL);
-        castStatusBar.setPadding(dp(12), dp(8), dp(12), dp(8));
-        castStatusBar.setBackground(pillDrawable(0xE61A202C, dp(12)));
+        castStatusBar.setPadding(dp(10), dp(7), dp(10), dp(7));
+        castStatusBar.setBackground(pillDrawable(0xEC161B26, dp(12)));
         castStatusBar.setVisibility(View.GONE);
         castStatusText = new TextView(this);
         castStatusText.setTextColor(Color.WHITE);
-        castStatusText.setTextSize(13f);
+        castStatusText.setTextSize(12.5f);
+        castStatusText.setMaxLines(2);
+        castStatusText.setEllipsize(TextUtils.TruncateAt.END);
         castStatusBar.addView(castStatusText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Button stopCastBtn = chipButton("停止投屏", true);
+        castToggleBtn = chipButton("暂停", false);
+        castToggleBtn.setOnClickListener(v -> toggleActiveCastPlayPause());
+        castStatusBar.addView(castToggleBtn, marginStart(dp(6)));
+        castPairBtn = chipButton("配对码", false);
+        castPairBtn.setVisibility(View.GONE);
+        castPairBtn.setOnClickListener(v -> showBrowserPairDialog());
+        castStatusBar.addView(castPairBtn, marginStart(dp(6)));
+        Button diagCastBtn = chipButton("诊断", false);
+        diagCastBtn.setOnClickListener(v -> showCastDiagnostics());
+        castStatusBar.addView(diagCastBtn, marginStart(dp(6)));
+        Button stopCastBtn = chipButton("停止", true);
         stopCastBtn.setOnClickListener(v -> stopActiveCast());
-        castStatusBar.addView(stopCastBtn, marginStart(dp(8)));
+        castStatusBar.addView(stopCastBtn, marginStart(dp(6)));
         FrameLayout.LayoutParams castLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         castLp.gravity = Gravity.TOP;
         castLp.topMargin = dp(64);
@@ -869,6 +884,10 @@ public final class TvBoxPlayerActivity extends Activity {
     // ---- Controls & Pickers ----
 
     private void togglePlayPause() {
+        if (isCastingActive()) {
+            toggleActiveCastPlayPause();
+            return;
+        }
         if (player == null) return;
         if (player.isPlaying()) player.pause();
         else player.play();
@@ -884,6 +903,14 @@ public final class TvBoxPlayerActivity extends Activity {
     }
 
     private void playNextEpisode() {
+        if (dlnaService != null && dlnaService.snapshot().active) {
+            dlnaService.select(dlnaService.snapshot().current + 1);
+            return;
+        }
+        if (browserService != null && browserService.snapshot().active) {
+            browserService.select(browserService.snapshot().current + 1);
+            return;
+        }
         if (currentEpIdx + 1 >= currentEpisodes().length()) {
             showOsd("已是最后一集");
             return;
@@ -894,6 +921,14 @@ public final class TvBoxPlayerActivity extends Activity {
     }
 
     private void playPrevEpisode() {
+        if (dlnaService != null && dlnaService.snapshot().active) {
+            dlnaService.select(dlnaService.snapshot().current - 1);
+            return;
+        }
+        if (browserService != null && browserService.snapshot().active) {
+            browserService.select(browserService.snapshot().current - 1);
+            return;
+        }
         if (currentEpIdx <= 0) {
             showOsd("已是第一集");
             return;
@@ -1122,26 +1157,59 @@ public final class TvBoxPlayerActivity extends Activity {
     private void showCastMenu() {
         if (BuildConfig.IS_TV) return;
         cancelHudHide();
-        String[] items = {"DLNA 电视投屏（搜索局域网电视）", "浏览器接收投屏（手机/电脑/电视浏览器扫码）"};
+        String modeLabel = SourceCastSource.MODE_MP4.equals(SourceCastSource.readMode(this)) ? "转 MP4 兼容" : "代理直投（推荐）";
+        List<String> items = new ArrayList<>();
+        items.add("DLNA 电视投屏（搜索局域网电视）");
+        items.add("浏览器接收投屏（电视/电脑/手机浏览器）");
+        items.add("投屏模式：" + modeLabel);
+        items.add("投屏诊断与后台保活");
         new AlertDialog.Builder(this)
             .setTitle("TVBox 手机投屏")
-            .setItems(items, (d, which) -> {
+            .setItems(items.toArray(new String[0]), (d, which) -> {
                 if (which == 0) showDlnaDevicePicker();
-                else startBrowserCast();
+                else if (which == 1) startBrowserCast();
+                else if (which == 2) showCastModeDialog();
+                else showCastDiagnostics();
             })
             .setOnDismissListener(d -> scheduleHudHide())
             .show();
     }
 
+    private void showCastModeDialog() {
+        String current = SourceCastSource.readMode(this);
+        String[] values = {SourceCastSource.MODE_PROXY, SourceCastSource.MODE_MP4};
+        String[] labels = {
+            "代理直投（推荐）\n局域网实时解密转发，秒开、不占缓存",
+            "转 MP4 兼容模式\n整集转封装 MP4，适配不支持 HLS 的老电视（256/96MB）"
+        };
+        int selected = SourceCastSource.MODE_MP4.equals(current) ? 1 : 0;
+        new AlertDialog.Builder(this)
+            .setTitle("TVBox 投屏模式")
+            .setSingleChoiceItems(labels, selected, (d, which) -> {
+                SourceCastSource.saveMode(this, values[which]);
+                Toast.makeText(this, "已设为：" + (which == 1 ? "转 MP4 兼容" : "代理直投") + "，下次投屏生效", Toast.LENGTH_LONG).show();
+                d.dismiss();
+            })
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
     private void showDlnaDevicePicker() {
         if (dlnaService == null) { Toast.makeText(this, "投屏服务准备中，请稍候", Toast.LENGTH_SHORT).show(); return; }
+        String localIp;
+        try {
+            localIp = wifiIpv4();
+        } catch (Exception err) {
+            Toast.makeText(this, err.getMessage() == null ? "请连接同一局域网 Wi-Fi 后重试" : err.getMessage(), Toast.LENGTH_LONG).show();
+            return;
+        }
         List<DlnaDevice> found = new ArrayList<>();
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<>());
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(16), dp(10), dp(16), dp(10));
         TextView hint = new TextView(this);
-        hint.setText("正在搜索同一 Wi-Fi 下的 DLNA 电视…");
+        hint.setText("正在搜索同一 Wi-Fi（" + localIp + "）下的 DLNA 电视…");
         box.addView(hint);
         ListView lv = new ListView(this);
         lv.setAdapter(adapter);
@@ -1172,7 +1240,7 @@ public final class TvBoxPlayerActivity extends Activity {
                     lock.setReferenceCounted(false);
                     lock.acquire();
                 }
-                DlnaDiscovery.discover(wifiIpv4(), 6000, dev -> main.post(() -> {
+                DlnaDiscovery.discover(localIp, 6000, dev -> main.post(() -> {
                     if (destroyed || cancelled.get() || !dialog.isShowing()) return;
                     found.add(dev);
                     adapter.add(dev.name + " · " + dev.host);
@@ -1180,7 +1248,7 @@ public final class TvBoxPlayerActivity extends Activity {
                 }), cancelled::get);
                 main.post(() -> {
                     if (!destroyed && !cancelled.get() && dialog.isShowing()) {
-                        hint.setText(found.isEmpty() ? "未发现 DLNA 设备，请检查 Wi-Fi 或改用浏览器投屏。" : "点击设备开始 TVBox 投屏：");
+                        hint.setText(found.isEmpty() ? "未发现 DLNA 设备，请检查同一 Wi-Fi 或改用浏览器投屏。" : "点击设备开始 TVBox 投屏：");
                     }
                 });
             } catch (Exception e) {
@@ -1191,108 +1259,254 @@ public final class TvBoxPlayerActivity extends Activity {
         });
     }
 
-    private void buildCastQueue(JSONObject outSeries, JSONArray outEpisodes) throws Exception {
+    private int buildCastQueue(boolean dlna, JSONObject outSeries, JSONArray outEpisodes) throws Exception {
         String flag = currentFlag();
-        JSONArray eps = currentEpisodes();
-        String castSid = TvBoxCastSource.registerQueue(new TvBoxCastSource.QueueSpec(
-            siteKey, siteName, vodId, vodName, vodPic, flag, activeParseName, eps));
-        for (int i = 0; i < eps.length(); i++) {
+        JSONArray allEps = currentEpisodes();
+        int total = allEps.length();
+        if (total == 0) throw new IllegalStateException("当前剧集列表为空");
+        int clampedCur = Math.max(0, Math.min(total - 1, currentEpIdx));
+        // LibraryStore.episodes() enforces a 1000-episode cap; slice a bounded window for mega-series.
+        int start = 0;
+        int end = total;
+        if (total > 1000) {
+            start = Math.max(0, Math.min(total - 1000, clampedCur - 200));
+            end = start + 1000;
+        }
+        JSONArray windowedEps = new JSONArray();
+        for (int i = start; i < end; i++) {
+            windowedEps.put(allEps.getJSONObject(i));
+            int localPos = i - start;
             outEpisodes.put(new JSONObject()
                 .put("vid", "ep_" + i)
-                .put("index", i + 1)
+                .put("index", localPos + 1)
                 .put("webAvailable", true)
                 .put("availability", "available"));
         }
+        int selectedInWindow = clampedCur - start;
+        String safeTitle = vodName == null || vodName.trim().isEmpty() ? "TVBox 播放" : vodName.trim();
+        if (safeTitle.length() > 200) safeTitle = safeTitle.substring(0, 200);
+        String safePic = vodPic == null ? "" : (vodPic.length() > 4096 ? vodPic.substring(0, 4096) : vodPic);
+        String safeFlag = flag.isEmpty() ? "TVBox" : (flag.length() > 100 ? flag.substring(0, 100) : flag);
+
+        String castSid = TvBoxCastSource.registerQueue(new TvBoxCastSource.QueueSpec(
+            siteKey, siteName, vodId, safeTitle, safePic, flag, activeParseName, windowedEps,
+            start, dlna, SourceCastSource.readMode(this), selectedInWindow, currentStream));
         outSeries.put("seriesId", castSid)
-            .put("title", vodName)
-            .put("coverUrl", vodPic)
+            .put("title", safeTitle)
+            .put("coverUrl", safePic)
             .put("description", "")
             .put("episodeCount", outEpisodes.length())
-            .put("episodeLabel", flag.isEmpty() ? "TVBox" : flag);
+            .put("episodeLabel", safeFlag);
+        return selectedInWindow;
+    }
+
+    private long stopLocalPlaybackForCast() {
+        long resume = 0L;
+        if (player != null) {
+            try {
+                resume = Math.max(0L, player.getCurrentPosition());
+                player.stop();
+                player.clearMediaItems();
+            } catch (Exception ignored) {}
+            updatePlayPauseLabel();
+        }
+        hideLoading();
+        return resume;
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 921);
+        }
     }
 
     private void connectDlna(DlnaDevice device) {
         if (dlnaService == null) return;
+        if (browserService != null && browserService.snapshot().active) {
+            browserService.stopCast();
+        }
         try {
+            requestNotificationPermissionIfNeeded();
             JSONObject s = new JSONObject();
             JSONArray e = new JSONArray();
-            buildCastQueue(s, e);
-            long resume = player == null ? 0L : Math.max(0L, player.getCurrentPosition());
-            if (player != null) player.pause();
-            dlnaService.connect(device, s, e, currentEpIdx, "auto", true, false, resume, 1);
+            int pos = buildCastQueue(true, s, e);
+            long resume = stopLocalPlaybackForCast();
+            lastCastErrorShown = "";
+            dlnaService.connect(device, s, e, pos, "auto", true, false, resume, 1);
             showOsd("正在投屏到 " + device.name);
         } catch (Exception err) {
-            Toast.makeText(this, "DLNA 投屏启动失败：" + err.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "DLNA 投屏启动失败：" + (err.getMessage() == null ? "请重试" : err.getMessage()), Toast.LENGTH_LONG).show();
+            if (!isCastingActive()) startCurrentEpisode(0L);
         }
     }
 
     private void startBrowserCast() {
         if (browserService == null) { Toast.makeText(this, "浏览器投屏服务准备中", Toast.LENGTH_SHORT).show(); return; }
+        if (dlnaService != null && dlnaService.snapshot().active) {
+            dlnaService.stopCast();
+        }
         try {
+            String bindIp = wifiIpv4();
+            requestNotificationPermissionIfNeeded();
             JSONObject s = new JSONObject();
             JSONArray e = new JSONArray();
-            buildCastQueue(s, e);
-            long resume = player == null ? 0L : Math.max(0L, player.getCurrentPosition());
-            if (player != null) player.pause();
+            int pos = buildCastQueue(false, s, e);
+            long resume = stopLocalPlaybackForCast();
+            lastCastErrorShown = "";
             showBrowserPairWhenReady = true;
-            browserService.connect(wifiIpv4(), s, e, currentEpIdx, "auto", true, false, resume);
+            browserService.connect(bindIp, s, e, pos, "auto", true, false, resume);
+            showOsd("正在启动浏览器接收投屏…");
         } catch (Exception err) {
-            Toast.makeText(this, "浏览器投屏启动失败：" + err.getMessage(), Toast.LENGTH_LONG).show();
+            showBrowserPairWhenReady = false;
+            Toast.makeText(this, "浏览器投屏启动失败：" + (err.getMessage() == null ? "请确认 Wi-Fi 连接" : err.getMessage()), Toast.LENGTH_LONG).show();
+            if (!isCastingActive()) startCurrentEpisode(0L);
+        }
+    }
+
+    private boolean isCastingActive() {
+        return (dlnaService != null && dlnaService.snapshot().active)
+            || (browserService != null && browserService.snapshot().active);
+    }
+
+    private void toggleActiveCastPlayPause() {
+        if (dlnaService != null && dlnaService.snapshot().active) {
+            if (dlnaService.snapshot().playing) dlnaService.pause();
+            else dlnaService.play();
+        } else if (browserService != null && browserService.snapshot().active) {
+            if (browserService.snapshot().playing) browserService.pause();
+            else browserService.play();
         }
     }
 
     private void stopActiveCast() {
-        if (dlnaService != null && dlnaService.snapshot().active) dlnaService.stopCast();
-        if (browserService != null && browserService.snapshot().active) browserService.stopCast();
+        showBrowserPairWhenReady = false;
+        long resumeMs = 0L;
+        if (dlnaService != null && dlnaService.snapshot().active) {
+            resumeMs = Math.max(0L, dlnaService.snapshot().positionMs);
+            dlnaService.stopCast();
+        }
+        if (browserService != null && browserService.snapshot().active) {
+            resumeMs = Math.max(resumeMs, Math.max(0L, browserService.snapshot().positionMs));
+            browserService.stopCast();
+        }
         castStatusBar.setVisibility(View.GONE);
+        if (!destroyed) startCurrentEpisode(resumeMs);
     }
 
-    private void updateCastBanner(DlnaSession.Snapshot snap) {
-        if (destroyed || snap == null) return;
-        if (!snap.active) {
+    private void showBrowserPairDialog() {
+        if (browserService == null || !browserService.snapshot().active) {
+            Toast.makeText(this, "当前未开启浏览器投屏", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String url = browserService.landingUrl();
+        String code = browserService.pairCode();
+        if (url == null || url.isEmpty()) {
+            Toast.makeText(this, "接收地址准备中，请稍候", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("浏览器接收投屏")
+            .setMessage("在电视／电脑／另一台手机浏览器打开以下地址并输入配对码：\n\n" + url + "\n\n配对码：" + code)
+            .setPositiveButton("复制地址", (d, w) -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("cast", url));
+                Toast.makeText(this, "已复制接收地址", Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("关闭", null)
+            .show();
+    }
+
+    private void showCastDiagnostics() {
+        StringBuilder sb = new StringBuilder();
+        if (dlnaService != null && dlnaService.snapshot().active) {
+            sb.append("【DLNA 投屏】\n").append(dlnaService.diagnostics());
+        } else if (browserService != null && browserService.snapshot().active) {
+            sb.append("【浏览器投屏】\n").append(browserService.diagnostics());
+        } else {
+            if (dlnaService != null) sb.append("【DLNA 最近状态】\n").append(dlnaService.diagnostics()).append("\n\n");
+            if (browserService != null) sb.append("【浏览器投屏最近状态】\n").append(browserService.diagnostics());
+        }
+        if (sb.length() == 0) sb.append("当前未建立投屏会话。");
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+            .setTitle("TVBox 投屏诊断")
+            .setMessage(sb.toString())
+            .setPositiveButton("关闭", null);
+        if (!CastBackgroundGuard.isIgnoringBatteryOptimizations(this)) {
+            builder.setNeutralButton("关闭电池优化", (d, w) -> CastBackgroundGuard.openBatterySettings(this));
+        }
+        builder.show();
+    }
+
+    private void handleCastSnapshot(DlnaSession.Snapshot snap) {
+        if (destroyed) return;
+        if (snap != null && !snap.active && snap.error != null && !snap.error.isEmpty()
+                && !snap.error.equals(lastCastErrorShown)) {
+            lastCastErrorShown = snap.error;
+            showBrowserPairWhenReady = false;
+            Toast.makeText(this, snap.error, Toast.LENGTH_LONG).show();
+            showOsd(snap.error);
+        }
+        refreshCastBanner();
+    }
+
+    private void refreshCastBanner() {
+        if (destroyed) return;
+        DlnaSession.Snapshot activeSnap = null;
+        boolean isBrowser = false;
+        if (dlnaService != null && dlnaService.snapshot().active) {
+            activeSnap = dlnaService.snapshot();
+        } else if (browserService != null && browserService.snapshot().active) {
+            activeSnap = browserService.snapshot();
+            isBrowser = true;
+        }
+        if (activeSnap == null) {
             castStatusBar.setVisibility(View.GONE);
             return;
         }
         castStatusBar.setVisibility(View.VISIBLE);
-        castStatusText.setText("正在投屏：" + snap.deviceName + " · " + snap.state);
-        if (showBrowserPairWhenReady && browserService != null && browserService.snapshot().active) {
+        String stateText = activeSnap.error != null && !activeSnap.error.isEmpty()
+            ? activeSnap.error
+            : activeSnap.state;
+        castStatusText.setText("投屏中：" + activeSnap.deviceName + " · " + stateText);
+        if (castToggleBtn != null) castToggleBtn.setText(activeSnap.playing ? "暂停" : "播放");
+        if (castPairBtn != null) castPairBtn.setVisibility(isBrowser ? View.VISIBLE : View.GONE);
+        if (showBrowserPairWhenReady && isBrowser && browserService != null) {
             String url = browserService.landingUrl();
-            String code = browserService.pairCode();
             if (url != null && !url.isEmpty()) {
                 showBrowserPairWhenReady = false;
-                new AlertDialog.Builder(this)
-                    .setTitle("浏览器接收投屏")
-                    .setMessage("在电视/电脑浏览器打开以下地址并输入配对码：\n\n" + url + "\n\n配对码：" + code)
-                    .setPositiveButton("复制地址", (d, w) -> {
-                        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("cast", url));
-                        Toast.makeText(this, "已复制接收地址", Toast.LENGTH_SHORT).show();
-                    })
-                    .setNegativeButton("关闭", null)
-                    .show();
+                showBrowserPairDialog();
             }
         }
     }
 
-    private String wifiIpv4() {
+    private String wifiIpv4() throws java.io.IOException {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
             if (cm != null) {
-                Network active = cm.getActiveNetwork();
-                NetworkCapabilities caps = active == null ? null : cm.getNetworkCapabilities(active);
-                if (caps != null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) {
-                    LinkProperties lp = cm.getLinkProperties(active);
-                    if (lp != null) {
-                        for (LinkAddress la : lp.getLinkAddresses()) {
-                            InetAddress a = la.getAddress();
-                            if (a instanceof Inet4Address && !a.isLoopbackAddress()) return a.getHostAddress();
+                String ethFallback = "";
+                for (Network net : cm.getAllNetworks()) {
+                    NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+                    if (caps == null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue;
+                    boolean isWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+                    boolean isEth = caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
+                    if (!isWifi && !isEth) continue;
+                    LinkProperties lp = cm.getLinkProperties(net);
+                    if (lp == null) continue;
+                    for (LinkAddress la : lp.getLinkAddresses()) {
+                        InetAddress a = la.getAddress();
+                        if (a instanceof Inet4Address && DlnaNetwork.isPrivateIpv4(a.getHostAddress())) {
+                            if (isWifi) return a.getHostAddress();
+                            if (ethFallback.isEmpty()) ethFallback = a.getHostAddress();
                         }
                     }
                 }
+                if (!ethFallback.isEmpty()) return ethFallback;
             }
         } catch (Exception ignored) {}
         String lan = TvBoxLanPushServer.detectLanIpv4();
-        return lan.isEmpty() ? "127.0.0.1" : lan;
+        if (!lan.isEmpty() && DlnaNetwork.isPrivateIpv4(lan)) return lan;
+        throw new java.io.IOException("请连接同一局域网 Wi-Fi 后重试投屏");
     }
 
     // ---- UI Helpers ----

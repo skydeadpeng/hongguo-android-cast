@@ -35,21 +35,27 @@ import org.json.JSONObject;
 
 /** Process-scoped IPTV smart auto-source engine:
  *  - Combines public sources + geo-matched/locked province ISP unicast sources.
- *  - Probes candidate streams concurrently (16 workers, 5s timeout, #EXTM3U validation for HLS).
- *  - Low-concurrency retry pass (2 workers, 8s timeout, cap 80) for timed-out hosts (e.g. JSBC).
- *  - Caches probe results for 24 hours under filesDir/iptv/probe_cache.json.
- *  - Ranks surviving lines per channel by latency and keeps up to 5 fastest lines for seamless failover. */
+ *  - Filters repeated placeholder spam URLs, skips IPv6 literals on IPv4-only networks,
+ *    interleaves hosts round-robin, and trips a per-host circuit breaker on dead hosts.
+ *  - Probes candidate streams concurrently with strict total wall-clock deadlines,
+ *    validating real HLS playlists + first segment/variant liveness or real binary media bytes.
+ *  - Low-concurrency retry pass for timed-out hosts (never keeping dead timeouts as usable).
+ *  - Caches verified probe results (schema v2) for 24 hours under filesDir/iptv/probe_cache.json.
+ *  - Ranks surviving lines per channel by quality tier + latency (up to 5 lines per channel). */
 final class IptvAutoEngine {
-    static final int PROBE_CONCURRENCY = 16;
-    static final int PROBE_TIMEOUT_MS = 5_000;
-    static final int RETRY_CONCURRENCY = 2;
-    static final int RETRY_TIMEOUT_MS = 8_000;
-    static final int RETRY_CAP = 80;
+    static final int PROBE_CONCURRENCY = 32;
+    static final int PROBE_TIMEOUT_MS = 3_500;
+    static final int RETRY_CONCURRENCY = 8;
+    static final int RETRY_TIMEOUT_MS = 4_500;
+    static final int RETRY_CAP = 16;
     static final int FETCH_CONCURRENCY = 4;
-    static final int FETCH_CONNECT_MS = 6_000;
-    static final int FETCH_READ_MS = 18_000;
+    static final int FETCH_CONNECT_MS = 5_000;
+    static final int FETCH_READ_MS = 14_000;
     static final int MAX_LINES_PER_CHANNEL = 5;
     static final int HEALTHY_QUALITY_LATENCY_MS = 2_500;
+    static final int CACHE_VERSION = 2;
+    static final int HOST_FAIL_THRESHOLD = 3;
+    static final int PLACEHOLDER_REPEAT_LIMIT = 5;
     static final long PROBE_CACHE_TTL_MS = 24L * 60 * 60 * 1000;
     private static final int MAX_CACHE_ENTRIES = 6000;
     private static final long PROGRESS_THROTTLE_MS = 250L;
@@ -92,7 +98,7 @@ final class IptvAutoEngine {
         }
 
         boolean isUsable() {
-            return ok || unknown;
+            return ok;
         }
     }
 
@@ -187,20 +193,26 @@ final class IptvAutoEngine {
     private final IptvStore store;
     private final Fetcher fetcher;
     private final Prober prober;
+    private final boolean realProber;
     private final ProgressState state = new ProgressState();
     private final AtomicReference<AtomicBoolean> activeFlag = new AtomicReference<>(null);
     private final CopyOnWriteArrayList<ProgressListener> listeners = new CopyOnWriteArrayList<>();
     private volatile long lastEmitMs;
 
     IptvAutoEngine(IptvStore store) {
-        this(store, IptvStore::fetchTextWithMirrors, IptvAutoEngine::probeStreamHttp);
+        this(store, IptvStore::fetchTextWithMirrors, IptvAutoEngine::probeStreamHttp, true);
     }
 
     /** Package-private constructor for deterministic offline tests. */
     IptvAutoEngine(IptvStore store, Fetcher fetcher, Prober prober) {
+        this(store, fetcher, prober, false);
+    }
+
+    private IptvAutoEngine(IptvStore store, Fetcher fetcher, Prober prober, boolean realProber) {
         this.store = store;
         this.fetcher = fetcher;
         this.prober = prober;
+        this.realProber = realProber;
     }
 
     void addListener(ProgressListener listener) {
@@ -283,7 +295,7 @@ final class IptvAutoEngine {
                 return new RunResult(false, false, 0, 0, 0, fetched.okSources, allSources.size(), geoText, "", msg);
             }
 
-            // 3. Dedupe candidate lines by (url, ua, referer)
+            // 3. Dedupe candidate lines by (url, ua, referer) and pre-skip IPv6 literals on IPv4-only networks
             List<RawCandidate> deduped = dedupeCandidates(fetched.candidates);
             if (!alive.getAsBoolean()) return finishCancelled(geoText);
 
@@ -295,34 +307,40 @@ final class IptvAutoEngine {
                 probeMap.putAll(cached);
             }
 
+            boolean ipv6Available = !realProber || hasGlobalIpv6();
             List<RawCandidate> needProbe = new ArrayList<>();
             int initialOk = 0;
             for (RawCandidate c : deduped) {
                 ProbeResult hit = probeMap.get(c.line.url);
                 if (hit == null) {
-                    needProbe.add(c);
+                    if (!ipv6Available && isIpv6LiteralUrl(c.line.url)) {
+                        probeMap.put(c.line.url, new ProbeResult(false, 0, false, false, now));
+                    } else {
+                        needProbe.add(c);
+                    }
                 } else if (hit.ok) {
                     initialOk++;
                 }
             }
 
-            // 5. Pass 1: 16-concurrency 5s speed probe
+            // 5. Pass 1: high-concurrency speed probe with host interleaving & dead-host circuit breaker
             if (!needProbe.isEmpty()) {
-                updateProgress(true, "probing", "测速筛选 0/" + needProbe.size() + "…",
-                    0, needProbe.size(), initialOk, geoText, "", true, false);
-                probeBatch(needProbe, PROBE_CONCURRENCY, PROBE_TIMEOUT_MS, probeMap, initialOk,
-                    "probing", "测速筛选", geoText, alive);
+                List<RawCandidate> ordered = realProber ? interleaveByHost(needProbe) : needProbe;
+                HostBreaker breaker = realProber ? new HostBreaker(HOST_FAIL_THRESHOLD) : null;
+                updateProgress(true, "probing", "测速筛选 0/" + ordered.size() + "…",
+                    0, ordered.size(), initialOk, geoText, "", true, false);
+                probeBatch(ordered, PROBE_CONCURRENCY, PROBE_TIMEOUT_MS, probeMap, initialOk,
+                    "probing", "测速筛选", geoText, breaker, alive);
                 if (!alive.getAsBoolean()) {
-                    // Save partial cache so progress isn't wasted if user runs again
                     saveProbeCache(store.probeCacheFile(), probeMap, System.currentTimeMillis());
                     return finishCancelled(geoText);
                 }
 
-                // 6. Pass 2: low-concurrency retry for timed-out streams (cap 80)
+                // 6. Pass 2: low-concurrency retry for timed-out streams whose host isn't circuit-broken (cap 32)
                 List<RawCandidate> retryList = new ArrayList<>();
-                for (RawCandidate c : needProbe) {
+                for (RawCandidate c : ordered) {
                     ProbeResult r = probeMap.get(c.line.url);
-                    if (r != null && r.timedOut) {
+                    if (r != null && r.timedOut && (breaker == null || !breaker.isTripped(hostPortKey(c.line.url)))) {
                         retryList.add(c);
                         if (retryList.size() >= RETRY_CAP) break;
                     }
@@ -333,7 +351,7 @@ final class IptvAutoEngine {
                         0, retryList.size(), currentOk, geoText, "", true, false);
                     Map<String, ProbeResult> retryResults = new ConcurrentHashMap<>();
                     probeBatch(retryList, RETRY_CONCURRENCY, RETRY_TIMEOUT_MS, retryResults, currentOk,
-                        "retrying", "低并发复测", geoText, alive);
+                        "retrying", "低并发复测", geoText, null, alive);
                     if (!alive.getAsBoolean()) {
                         saveProbeCache(store.probeCacheFile(), probeMap, System.currentTimeMillis());
                         return finishCancelled(geoText);
@@ -341,12 +359,8 @@ final class IptvAutoEngine {
                     long doneTs = System.currentTimeMillis();
                     for (Map.Entry<String, ProbeResult> e : retryResults.entrySet()) {
                         ProbeResult r = e.getValue();
-                        if (r.timedOut) {
-                            // Still timed out at low concurrency -> conservatively mark unknown (ranked last)
-                            probeMap.put(e.getKey(), new ProbeResult(false, r.latencyMs, true, false, doneTs, r.heightHint));
-                        } else {
-                            probeMap.put(e.getKey(), new ProbeResult(r.ok, r.latencyMs, false, false, doneTs, r.heightHint));
-                        }
+                        // Never keep still-timed-out dead lines as usable "unknown" channels
+                        probeMap.put(e.getKey(), new ProbeResult(r.ok, r.latencyMs, false, false, doneTs, r.heightHint));
                     }
                 }
                 saveProbeCache(store.probeCacheFile(), probeMap, System.currentTimeMillis());
@@ -397,16 +411,60 @@ final class IptvAutoEngine {
     }
 
     static GeoInfo detectGeo(Fetcher fetcher, BooleanSupplier alive) {
+        // 1. Prefer direct Chinese domestic IP-geo APIs (pconline is direct CN in ~400ms even behind split-routing proxies)
+        GeoInfo cn1 = tryDetectGeoPconline(fetcher, alive);
+        if (cn1 != null) return cn1;
+        GeoInfo cn2 = tryDetectGeoIpip(fetcher, alive);
+        if (cn2 != null) return cn2;
+        // 2. Fallback to ip-api.com
         try {
             if (alive != null && !alive.getAsBoolean()) return null;
             URI uri = URI.create(IptvDefaults.GEO_API_URL);
-            String body = fetcher.fetch(uri, 3500, 4000, alive);
+            String body = fetcher.fetch(uri, 3000, 3500, alive);
             if (body == null || body.isEmpty()) return null;
             JSONObject obj = new JSONObject(body);
             if (!"success".equalsIgnoreCase(obj.optString("status", ""))) return null;
             String province = IptvDefaults.normalizeProvince(obj.optString("regionName", ""));
             if (province.isEmpty()) return null;
             String isp = IptvDefaults.normalizeIsp(obj.optString("isp", ""));
+            return new GeoInfo(province, isp, false);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static GeoInfo tryDetectGeoIpip(Fetcher fetcher, BooleanSupplier alive) {
+        try {
+            if (alive != null && !alive.getAsBoolean()) return null;
+            String body = fetcher.fetch(URI.create(IptvDefaults.GEO_API_CN_PRIMARY), 2500, 3000, alive);
+            if (body == null || body.isEmpty()) return null;
+            JSONObject obj = new JSONObject(body.trim());
+            if (!"ok".equalsIgnoreCase(obj.optString("ret", ""))) return null;
+            JSONObject data = obj.optJSONObject("data");
+            if (data == null) return null;
+            org.json.JSONArray loc = data.optJSONArray("location");
+            if (loc == null || loc.length() < 2) return null;
+            String province = IptvDefaults.normalizeProvince(loc.optString(1, ""));
+            if (province.isEmpty()) return null;
+            String ispRaw = loc.length() >= 5 ? loc.optString(4, "") : "";
+            return new GeoInfo(province, IptvDefaults.normalizeIsp(ispRaw), false);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static GeoInfo tryDetectGeoPconline(Fetcher fetcher, BooleanSupplier alive) {
+        try {
+            if (alive != null && !alive.getAsBoolean()) return null;
+            String body = fetcher.fetch(URI.create(IptvDefaults.GEO_API_CN_FALLBACK), 2500, 3000, alive);
+            if (body == null || body.isEmpty()) return null;
+            int s = body.indexOf('{');
+            int e = body.lastIndexOf('}');
+            if (s < 0 || e <= s) return null;
+            JSONObject obj = new JSONObject(body.substring(s, e + 1));
+            String province = IptvDefaults.normalizeProvince(obj.optString("pro", ""));
+            if (province.isEmpty()) return null;
+            String isp = IptvDefaults.normalizeIsp(obj.optString("addr", ""));
             return new GeoInfo(province, isp, false);
         } catch (Exception ignored) {
             return null;
@@ -441,9 +499,12 @@ final class IptvAutoEngine {
                             IptvParser.Playlist parsed = IptvParser.parse(body);
                             if (!parsed.channels.isEmpty()) {
                                 okSources.incrementAndGet();
+                                Set<String> spamUrls = detectPlaceholderUrls(parsed);
                                 for (IptvParser.Channel ch : parsed.channels) {
                                     for (IptvParser.Line line : ch.lines) {
-                                        items.add(new RawCandidate(ch.name, ch.group, ch.logo, ch.tvgId, line));
+                                        if (!spamUrls.contains(line.url)) {
+                                            items.add(new RawCandidate(ch.name, ch.group, ch.logo, ch.tvgId, line));
+                                        }
                                     }
                                 }
                             }
@@ -495,9 +556,123 @@ final class IptvAutoEngine {
         return new ArrayList<>(seen.values());
     }
 
+    /** Detect placeholder/error-video URLs repeated across >= PLACEHOLDER_REPEAT_LIMIT distinct
+     *  channels in a single source (e.g. Meroser.mp4 mapped to 154 dead channels). */
+    static Set<String> detectPlaceholderUrls(IptvParser.Playlist playlist) {
+        Set<String> spam = new LinkedHashSet<>();
+        if (playlist == null || playlist.channels.isEmpty()) return spam;
+        Map<String, Set<String>> urlToChannels = new LinkedHashMap<>();
+        for (IptvParser.Channel ch : playlist.channels) {
+            String cname = normalizeChannelNameKey(ch.name);
+            for (IptvParser.Line l : ch.lines) {
+                if (l == null || l.url == null || l.url.isEmpty()) continue;
+                urlToChannels.computeIfAbsent(l.url, k -> new LinkedHashSet<>()).add(cname);
+            }
+        }
+        for (Map.Entry<String, Set<String>> e : urlToChannels.entrySet()) {
+            if (e.getValue().size() >= PLACEHOLDER_REPEAT_LIMIT) spam.add(e.getKey());
+        }
+        return spam;
+    }
+
+    /** Fast local network-interface check (<2ms, zero I/O) for global IPv6 connectivity. */
+    static boolean hasGlobalIpv6() {
+        try {
+            java.util.Enumeration<java.net.NetworkInterface> ifaces = java.net.NetworkInterface.getNetworkInterfaces();
+            while (ifaces != null && ifaces.hasMoreElements()) {
+                java.net.NetworkInterface ni = ifaces.nextElement();
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                java.util.Enumeration<java.net.InetAddress> addrs = ni.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    java.net.InetAddress addr = addrs.nextElement();
+                    if (addr instanceof java.net.Inet6Address
+                            && !addr.isLoopbackAddress()
+                            && !addr.isLinkLocalAddress()
+                            && !addr.isSiteLocalAddress()
+                            && !addr.isAnyLocalAddress()
+                            && !addr.isMulticastAddress()) {
+                        byte[] b = addr.getAddress();
+                        if (b.length == 16 && (b[0] & 0xE0) == 0x20) return true; // Global unicast 2000::/3
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    static boolean isIpv6LiteralUrl(String url) {
+        return url != null && url.contains("://[");
+    }
+
+    static String hostPortKey(String url) {
+        if (url == null) return "";
+        try {
+            URI u = URI.create(url);
+            String host = u.getHost();
+            if (host == null) return "";
+            int port = u.getPort();
+            return port > 0 ? (host.toLowerCase(Locale.ROOT) + ":" + port) : host.toLowerCase(Locale.ROOT);
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    /** Round-robin interleave candidates across distinct host:port buckets so a dead host
+     *  never monopolizes all worker threads and triggers the circuit breaker quickly. */
+    static List<RawCandidate> interleaveByHost(List<RawCandidate> input) {
+        if (input == null || input.size() <= 2) return input == null ? Collections.emptyList() : input;
+        Map<String, List<RawCandidate>> buckets = new LinkedHashMap<>();
+        for (RawCandidate c : input) {
+            String hk = hostPortKey(c.line.url);
+            buckets.computeIfAbsent(hk, k -> new ArrayList<>()).add(c);
+        }
+        List<RawCandidate> out = new ArrayList<>(input.size());
+        int round = 0;
+        while (out.size() < input.size()) {
+            boolean progressed = false;
+            for (List<RawCandidate> b : buckets.values()) {
+                if (round < b.size()) {
+                    out.add(b.get(round));
+                    progressed = true;
+                }
+            }
+            if (!progressed) break;
+            round++;
+        }
+        return out;
+    }
+
+    /** Per-run dead-host circuit breaker: once a host:port fails/times out N times with 0 successes,
+     *  remaining URLs on that host fail-fast in 0ms instead of burning minutes on dead servers. */
+    static final class HostBreaker {
+        private final int threshold;
+        private final ConcurrentHashMap<String, int[]> stats = new ConcurrentHashMap<>();
+
+        HostBreaker(int threshold) {
+            this.threshold = Math.max(2, threshold);
+        }
+
+        boolean isTripped(String hostKey) {
+            if (hostKey == null || hostKey.isEmpty()) return false;
+            int[] pair = stats.get(hostKey);
+            return pair != null && pair[0] == 0 && pair[1] >= threshold;
+        }
+
+        void record(String hostKey, boolean ok) {
+            if (hostKey == null || hostKey.isEmpty()) return;
+            stats.compute(hostKey, (k, v) -> {
+                if (v == null) v = new int[2];
+                if (ok) v[0]++;
+                else v[1]++;
+                return v;
+            });
+        }
+    }
+
     private void probeBatch(List<RawCandidate> list, int concurrency, int timeoutMs,
                             Map<String, ProbeResult> target, int baseOkCount,
-                            String phase, String label, String geoText, BooleanSupplier alive) {
+                            String phase, String label, String geoText,
+                            HostBreaker breaker, BooleanSupplier alive) {
         if (list.isEmpty()) return;
         int workers = Math.max(1, Math.min(concurrency, list.size()));
         ExecutorService pool = Executors.newFixedThreadPool(workers);
@@ -511,13 +686,22 @@ final class IptvAutoEngine {
                     int idx = cursor.getAndIncrement();
                     if (idx >= list.size()) break;
                     RawCandidate item = list.get(idx);
-                    ProbeResult res = prober.probe(item.line, timeoutMs, alive);
+                    String hk = breaker != null ? hostPortKey(item.line.url) : "";
+                    ProbeResult res;
+                    if (breaker != null && breaker.isTripped(hk)) {
+                        res = new ProbeResult(false, 0, false, false, System.currentTimeMillis());
+                    } else {
+                        res = prober.probe(item.line, timeoutMs, alive);
+                        if (breaker != null && res != null) {
+                            breaker.record(hk, res.ok);
+                        }
+                    }
                     if (res != null) {
                         target.put(item.line.url, res);
                         if (res.ok) foundOk.incrementAndGet();
                     }
                     int d = done.incrementAndGet();
-                    boolean milestone = (d == list.size()) || (d % 12 == 0);
+                    boolean milestone = (d == list.size()) || (d % 16 == 0);
                     updateProgress(true, phase,
                         label + " " + d + "/" + list.size() + " · 可用 " + foundOk.get(),
                         d, list.size(), foundOk.get(), geoText, "", milestone, false);
@@ -546,8 +730,12 @@ final class IptvAutoEngine {
         return count;
     }
 
-    /** Probe a single IPTV stream URL: GET TTFB with tight timeout, check HTTP 2xx,
-     *  verify '#EXTM3U' for HLS playlists, and extract declared/URL resolution hints. */
+    /** Probe a single IPTV stream URL with a strict wall-clock deadline:
+     *  - Checks HTTP 2xx AND reads actual body prefix for EVERY stream (not only .m3u8 URLs).
+     *  - For HLS (#EXTM3U): requires at least one media/variant URI AND verifies the first
+     *    segment/variant is reachable (eliminating dead-segment 404 playlists).
+     *  - For non-HLS streams: rejects HTML/JSON/XML/text error pages & 0-byte bodies,
+     *    requiring real binary media bytes (MPEG-TS/FLV/MP4/MKV/media stream). */
     static ProbeResult probeStreamHttp(IptvParser.Line line, int timeoutMs, BooleanSupplier alive) {
         long t0 = System.nanoTime();
         long now = System.currentTimeMillis();
@@ -556,49 +744,177 @@ final class IptvAutoEngine {
         if (uri == null) return new ProbeResult(false, 0, false, false, now);
         String ua = line.userAgent.isEmpty() ? IptvStore.SUB_UA : line.userAgent;
         String path = uri.getPath();
-        boolean isM3u8 = path != null && path.toLowerCase(Locale.ROOT).endsWith(".m3u8");
-        try (IptvHttp.Reply reply = IptvHttp.open(uri, ua, line.referer, null, false, timeoutMs, timeoutMs, alive)) {
-            int elapsed = (int) Math.min(Integer.MAX_VALUE, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0));
-            if (reply.code < 200 || reply.code >= 300) {
-                return new ProbeResult(false, elapsed, false, false, System.currentTimeMillis());
+        boolean expectsM3u8 = path != null && path.toLowerCase(Locale.ROOT).endsWith(".m3u8");
+        long deadlineNanos = t0 + TimeUnit.MILLISECONDS.toNanos(Math.max(1500, timeoutMs));
+        int connectMs = Math.min(2_000, Math.max(1000, timeoutMs));
+        try (IptvHttp.Reply reply = IptvHttp.open(uri, ua, line.referer, null, false, connectMs, timeoutMs, deadlineNanos, alive)) {
+            int ttfbMs = (int) Math.min(Integer.MAX_VALUE, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0));
+            if (reply.code < 200 || reply.code >= 300 || reply.stream == null) {
+                return new ProbeResult(false, ttfbMs, false, false, System.currentTimeMillis());
             }
-            String head = "";
-            if (isM3u8) {
-                if (reply.stream == null) {
-                    return new ProbeResult(false, elapsed, false, false, System.currentTimeMillis());
-                }
-                head = readPrefix(reply.stream, 2048);
-                if (!head.contains("#EXTM3U")) {
-                    return new ProbeResult(false, elapsed, false, false, System.currentTimeMillis());
-                }
+            String finalPath = reply.finalUri != null && reply.finalUri.getPath() != null
+                ? reply.finalUri.getPath().toLowerCase(Locale.ROOT) : "";
+            boolean isHlsHint = expectsM3u8 || finalPath.endsWith(".m3u8")
+                || IptvMediaProxy.isPlaylistContentType(reply.contentType);
+            byte[] buf = new byte[isHlsHint ? 4096 : 2048];
+            int n = readProbeBytes(reply.stream, buf, isHlsHint);
+            if (n <= 0) {
+                return new ProbeResult(false, ttfbMs, false, false, System.currentTimeMillis());
             }
+            String head = new String(buf, 0, Math.min(n, 4096), StandardCharsets.UTF_8);
             String finalUrl = reply.finalUri == null ? line.url : reply.finalUri.toASCIIString();
-            int heightHint = inferHeightHint(finalUrl, line.url, line.label, head);
-            return new ProbeResult(true, Math.max(1, elapsed), false, false, System.currentTimeMillis(), heightHint);
+
+            if (head.contains("#EXTM3U")) {
+                URI baseUri = reply.finalUri != null ? reply.finalUri : uri;
+                String targetRef = pickFirstHlsTarget(head, baseUri);
+                if (targetRef == null || targetRef.isEmpty()) {
+                    return new ProbeResult(false, ttfbMs, false, false, System.currentTimeMillis());
+                }
+                URI targetUri = IptvMediaProxy.resolveSafe(baseUri, targetRef);
+                if (targetUri == null) {
+                    return new ProbeResult(false, ttfbMs, false, false, System.currentTimeMillis());
+                }
+                // Verify the first variant/media segment is actually alive (catches 404/HTML segments)
+                long remMs = TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime());
+                long segBudgetMs = Math.min(2_000L, Math.max(1_200L, remMs));
+                long segDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(segBudgetMs);
+                boolean targetAlive = probeTargetAlive(targetUri, ua, line.referer,
+                    head.contains("#EXT-X-STREAM-INF"), (int) segBudgetMs, segDeadline, alive);
+                if (!targetAlive) {
+                    return new ProbeResult(false, ttfbMs, false, false, System.currentTimeMillis());
+                }
+                int heightHint = inferHeightHint(finalUrl, line.url, line.label, head);
+                return new ProbeResult(true, Math.max(1, ttfbMs), false, false, System.currentTimeMillis(), heightHint);
+            }
+
+            // Not an HLS playlist
+            if (expectsM3u8 || finalPath.endsWith(".m3u8")) {
+                return new ProbeResult(false, ttfbMs, false, false, System.currentTimeMillis());
+            }
+            if (!isValidNonHlsMediaPayload(buf, n, reply.contentType)) {
+                return new ProbeResult(false, ttfbMs, false, false, System.currentTimeMillis());
+            }
+            int heightHint = inferHeightHint(finalUrl, line.url, line.label, "");
+            return new ProbeResult(true, Math.max(1, ttfbMs), false, false, System.currentTimeMillis(), heightHint);
         } catch (SocketTimeoutException timeout) {
             int elapsed = (int) Math.min(Integer.MAX_VALUE, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0));
             return new ProbeResult(false, elapsed, false, true, System.currentTimeMillis());
         } catch (IOException error) {
             int elapsed = (int) Math.min(Integer.MAX_VALUE, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0));
             String msg = error.getMessage();
-            boolean looksTimeout = msg != null && msg.toLowerCase(Locale.ROOT).contains("timed out");
+            boolean looksTimeout = msg != null && (msg.toLowerCase(Locale.ROOT).contains("timed out")
+                || msg.toLowerCase(Locale.ROOT).contains("timeout")
+                || msg.toLowerCase(Locale.ROOT).contains("canceled"));
             return new ProbeResult(false, elapsed, false, looksTimeout, System.currentTimeMillis());
         }
     }
 
-    private static String readPrefix(InputStream in, int maxBytes) throws IOException {
-        byte[] buf = new byte[maxBytes];
+    private static int readProbeBytes(InputStream in, byte[] buf, boolean readFullPlaylist) throws IOException {
         int total = 0;
-        while (total < maxBytes) {
-            int n = in.read(buf, total, maxBytes - total);
+        int minBytes = readFullPlaylist ? buf.length : 512;
+        while (total < buf.length) {
+            int n = in.read(buf, total, buf.length - total);
             if (n <= 0) break;
             total += n;
-            if (total >= 512) {
+            if (!readFullPlaylist && total >= minBytes) break;
+            if (readFullPlaylist && total >= 512) {
                 String soFar = new String(buf, 0, total, StandardCharsets.UTF_8);
-                if (soFar.contains("#EXTM3U") && !soFar.contains("#EXT-X-STREAM-INF")) return soFar;
+                if (soFar.contains("#EXTM3U") && !soFar.contains("#EXT-X-STREAM-INF") && hasPlaylistUriLine(soFar)) {
+                    break;
+                }
             }
         }
-        return total > 0 ? new String(buf, 0, total, StandardCharsets.UTF_8) : "";
+        return total;
+    }
+
+    private static boolean hasPlaylistUriLine(String text) {
+        for (String line : text.split("\n")) {
+            String t = line.trim();
+            if (!t.isEmpty() && !t.startsWith("#")) return true;
+        }
+        return false;
+    }
+
+    private static String pickFirstHlsTarget(String playlistText, URI baseUri) {
+        if (playlistText == null) return null;
+        if (playlistText.contains("#EXT-X-STREAM-INF") && baseUri != null) {
+            IptvCastProxy.VariantInfo best = IptvCastProxy.pickBestVariantInfo(playlistText, baseUri);
+            if (best != null && best.uri != null) return best.uri.toASCIIString();
+        }
+        for (String line : playlistText.split("\n")) {
+            String t = line.trim();
+            if (!t.isEmpty() && !t.startsWith("#")) return t;
+        }
+        return null;
+    }
+
+    private static boolean probeTargetAlive(URI targetUri, String ua, String referer, boolean expectPlaylist,
+                                            int timeoutMs, long deadlineNanos, BooleanSupplier alive) {
+        try (IptvHttp.Reply r = IptvHttp.open(targetUri, ua, referer, null, false,
+                Math.min(2000, timeoutMs), timeoutMs, deadlineNanos, alive)) {
+            if (r.code < 200 || r.code >= 300 || r.stream == null) return false;
+            byte[] buf = new byte[expectPlaylist ? 2048 : 512];
+            int n = readProbeBytes(r.stream, buf, expectPlaylist);
+            if (n <= 0) return false;
+            if (expectPlaylist) {
+                String head = new String(buf, 0, n, StandardCharsets.UTF_8);
+                return head.contains("#EXTM3U") && hasPlaylistUriLine(head);
+            }
+            return !looksLikeTextErrorPage(buf, n, r.contentType);
+        } catch (IOException ignored) {
+            return false;
+        }
+    }
+
+    /** Validate a non-HLS HTTP 2xx body prefix: reject HTML/JSON/XML/text error pages and require
+     *  genuine binary media signatures or binary stream content. */
+    static boolean isValidNonHlsMediaPayload(byte[] buf, int len, String contentType) {
+        if (buf == null || len <= 0) return false;
+        if (looksLikeTextErrorPage(buf, len, contentType)) return false;
+        // 1. Explicit binary container signatures
+        // MPEG-TS sync byte 0x47 (with 188-byte stride check when >= 189 bytes)
+        if ((buf[0] & 0xFF) == 0x47 && (len < 189 || (buf[188] & 0xFF) == 0x47)) return true;
+        // FLV header "FLV"
+        if (len >= 3 && buf[0] == 'F' && buf[1] == 'L' && buf[2] == 'V') return true;
+        // MP4 / ISO BMFF box ("ftyp" or "moov" or "styp" at offset 4)
+        if (len >= 8 && ((buf[4] == 'f' && buf[5] == 't' && buf[6] == 'y' && buf[7] == 'p')
+                || (buf[4] == 's' && buf[5] == 't' && buf[6] == 'y' && buf[7] == 'p')
+                || (buf[4] == 'm' && buf[5] == 'o' && buf[6] == 'o' && buf[7] == 'v'))) return true;
+        // Matroska / WebM EBML header 0x1A 0x45 0xDF 0xA3
+        if (len >= 4 && (buf[0] & 0xFF) == 0x1A && (buf[1] & 0xFF) == 0x45
+                && (buf[2] & 0xFF) == 0xDF && (buf[3] & 0xFF) == 0xA3) return true;
+        // Ogg "OggS"
+        if (len >= 4 && buf[0] == 'O' && buf[1] == 'g' && buf[2] == 'g' && buf[3] == 'S') return true;
+        // 2. Binary stream data with media MIME or clear non-text binary bytes
+        String ct = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
+        boolean mediaMime = ct.contains("video/") || ct.contains("audio/") || ct.contains("mp2t")
+            || ct.contains("octet-stream") || ct.contains("x-flv");
+        int binaryCount = 0;
+        int checkLen = Math.min(len, 512);
+        for (int i = 0; i < checkLen; i++) {
+            int b = buf[i] & 0xFF;
+            if (b == 0 || (b < 0x09) || (b > 0x0D && b < 0x20)) binaryCount++;
+        }
+        if (binaryCount >= 4 && len >= 64) return true;
+        return mediaMime && len >= 188;
+    }
+
+    private static boolean looksLikeTextErrorPage(byte[] buf, int len, String contentType) {
+        String ct = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
+        String head = new String(buf, 0, Math.min(len, 512), StandardCharsets.UTF_8).trim();
+        String low = head.toLowerCase(Locale.ROOT);
+        if (low.startsWith("<!doctype") || low.startsWith("<html") || low.contains("<html")
+                || low.contains("<head>") || low.contains("<body") || low.contains("<title>")
+                || low.startsWith("<?xml") || low.startsWith("<error")) {
+            return true;
+        }
+        if (ct.contains("text/html") || ct.contains("application/json") || ct.contains("application/xhtml")) {
+            return true;
+        }
+        if ((head.startsWith("{") && head.contains("\":")) || (head.startsWith("[{") && head.contains("\":"))) {
+            return true;
+        }
+        return false;
     }
 
     static int inferHeightHint(String finalUrl, String originalUrl, String label, String playlistHead) {
@@ -763,6 +1079,7 @@ final class IptvAutoEngine {
             int n;
             while ((n = in.read(chunk)) != -1) buf.write(chunk, 0, n);
             JSONObject root = new JSONObject(buf.toString(StandardCharsets.UTF_8.name()));
+            if (root.optInt("v", 1) < CACHE_VERSION) return out;
             JSONObject entries = root.optJSONObject("entries");
             if (entries == null) return out;
             Iterator<String> keys = entries.keys();
@@ -807,7 +1124,7 @@ final class IptvAutoEngine {
                 entries.put(e.getKey(), row);
                 count++;
             }
-            JSONObject root = new JSONObject().put("updatedAt", now).put("entries", entries);
+            JSONObject root = new JSONObject().put("v", CACHE_VERSION).put("updatedAt", now).put("entries", entries);
             File tmp = new File(parent, file.getName() + ".tmp");
             try (FileOutputStream out = new FileOutputStream(tmp)) {
                 out.write(root.toString().getBytes(StandardCharsets.UTF_8));

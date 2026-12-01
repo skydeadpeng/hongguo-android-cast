@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pickSpatialCandidate, pickInitialControl } from '../src/android/tv-navigation.mjs';
+import {
+  TV_GRID_SELECTORS,
+  isTextInputControl,
+  guardTextInput,
+  enterTvEditMode,
+  exitTvEditMode,
+  isTvEditing,
+  decideTvInputKeyAction,
+} from '../src/android/tv-input-guard.mjs';
 
 // Geometry mirrors the tv-layout: 208px sidebar, five poster columns, 44px-wide
 // category chips above the grid. element/boundary are opaque references; the
@@ -146,4 +155,91 @@ test('TV 4-column sources directory navigates rows, columns, toolbar and left si
   assert.equal(pickSpatialCandidate(sourcesPage, at('s02'), 'ArrowUp')?.element, 'manage');
   assert.equal(pickSpatialCandidate(sourcesPage, at('manage'), 'ArrowDown')?.element, 's03');
   assert.equal(pickSpatialCandidate(sourcesPage, at('影视来源'), 'ArrowRight')?.element, 's00');
+});
+
+function fakeInput(tagName = 'INPUT', type = 'text', value = '') {
+  const attrs = new Map();
+  return {
+    tagName,
+    type,
+    value,
+    readOnly: false,
+    disabled: false,
+    focused: false,
+    selectionRange: null,
+    getAttribute: (k) => attrs.get(k) ?? null,
+    setAttribute: (k, v) => attrs.set(k, String(v)),
+    removeAttribute: (k) => attrs.delete(k),
+    focus() { this.focused = true; },
+    setSelectionRange(a, b) { this.selectionRange = [a, b]; },
+  };
+}
+
+test('TV input guard keeps text inputs readOnly while browsing and unlocks only in explicit edit mode', () => {
+  const inp = fakeInput('INPUT', 'search', '庆余年');
+  const cb = fakeInput('INPUT', 'checkbox');
+  assert.equal(isTextInputControl(inp), true);
+  assert.equal(isTextInputControl(cb), false);
+  assert.equal(guardTextInput(inp), true);
+  assert.equal(inp.readOnly, true);
+  assert.equal(isTvEditing(inp), false);
+
+  const kb = [];
+  assert.equal(enterTvEditMode(inp, (d) => kb.push(d)), true);
+  assert.equal(inp.readOnly, false);
+  assert.equal(isTvEditing(inp), true);
+  assert.deepEqual(inp.selectionRange, [3, 3]);
+  assert.deepEqual(kb, ['show']);
+
+  assert.equal(exitTvEditMode(inp, (d) => kb.push(d)), true);
+  assert.equal(inp.readOnly, true);
+  assert.equal(isTvEditing(inp), false);
+  assert.deepEqual(kb, ['show', 'hide']);
+});
+
+test('TV input key decision never traps D-pad Up/Down/Left/Right when not editing', () => {
+  for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
+    assert.equal(decideTvInputKeyAction({ tagName: 'INPUT', type: 'search', key, isEditing: false }), 'navigate');
+    assert.equal(decideTvInputKeyAction({ tagName: 'TEXTAREA', key, isEditing: false }), 'navigate');
+  }
+  assert.equal(decideTvInputKeyAction({ tagName: 'INPUT', type: 'text', key: 'Enter', isEditing: false }), 'enter_edit');
+  assert.equal(decideTvInputKeyAction({ tagName: 'TEXTAREA', key: 'Enter', isEditing: false }), 'enter_edit');
+});
+
+test('TV input editing mode allows Left/Right cursor editing, Escape exits edit, single-line Up/Down navigates', () => {
+  assert.equal(decideTvInputKeyAction({ tagName: 'INPUT', type: 'search', key: 'ArrowLeft', isEditing: true }), 'passthrough');
+  assert.equal(decideTvInputKeyAction({ tagName: 'INPUT', type: 'search', key: 'ArrowRight', isEditing: true }), 'passthrough');
+  assert.equal(decideTvInputKeyAction({ tagName: 'INPUT', type: 'search', key: 'ArrowUp', isEditing: true }), 'navigate');
+  assert.equal(decideTvInputKeyAction({ tagName: 'INPUT', type: 'search', key: 'ArrowDown', isEditing: true }), 'navigate');
+  assert.equal(decideTvInputKeyAction({ tagName: 'INPUT', type: 'search', key: 'Enter', isEditing: true }), 'submit_and_exit');
+  assert.equal(decideTvInputKeyAction({ tagName: 'INPUT', type: 'search', key: 'Escape', isEditing: true }), 'exit_edit');
+});
+
+test('TV textarea editing allows mid-text vertical travel and escapes cleanly at start/end boundaries', () => {
+  assert.equal(decideTvInputKeyAction({ tagName: 'TEXTAREA', key: 'ArrowUp', isEditing: true, selectionStart: 10, selectionEnd: 10, valueLength: 30 }), 'passthrough');
+  assert.equal(decideTvInputKeyAction({ tagName: 'TEXTAREA', key: 'ArrowUp', isEditing: true, selectionStart: 0, selectionEnd: 0, valueLength: 30 }), 'navigate');
+  assert.equal(decideTvInputKeyAction({ tagName: 'TEXTAREA', key: 'ArrowDown', isEditing: true, selectionStart: 10, selectionEnd: 10, valueLength: 30 }), 'passthrough');
+  assert.equal(decideTvInputKeyAction({ tagName: 'TEXTAREA', key: 'ArrowDown', isEditing: true, selectionStart: 30, selectionEnd: 30, valueLength: 30 }), 'navigate');
+  assert.equal(decideTvInputKeyAction({ tagName: 'TEXTAREA', key: 'Escape', isEditing: true }), 'exit_edit');
+});
+
+test('TV search row navigates horizontally between input, buttons and left sidebar cleanly', () => {
+  assert.match(TV_GRID_SELECTORS, /\.tvbox-search-form/);
+  assert.match(TV_GRID_SELECTORS, /\.search-controls/);
+  const SEARCH_ROW = {};
+  const rowPage = [
+    nav('发现', 40), nav('直播', 116), nav('TVBox', 192),
+    { element: 'searchInput', kind: 'input', boundary: SEARCH_ROW, rect: rect(250, 120, 420, 54) },
+    { element: 'searchSite', kind: 'button', boundary: SEARCH_ROW, rect: rect(680, 120, 110, 54) },
+    { element: 'searchAll', kind: 'button', boundary: SEARCH_ROW, rect: rect(800, 120, 110, 54) },
+    poster(0, 0), poster(0, 1),
+  ];
+  const at = name => rowPage.find(c => c.element === name);
+  assert.equal(pickSpatialCandidate(rowPage, at('searchInput'), 'ArrowRight')?.element, 'searchSite');
+  assert.equal(pickSpatialCandidate(rowPage, at('searchSite'), 'ArrowRight')?.element, 'searchAll');
+  assert.equal(pickSpatialCandidate(rowPage, at('searchAll'), 'ArrowRight'), null);
+  assert.equal(pickSpatialCandidate(rowPage, at('searchInput'), 'ArrowLeft')?.element, '直播');
+  // Wide search bar's center (x=460) lands on the directly aligned poster column p01 (x=530) and retraces back up.
+  assert.equal(pickSpatialCandidate(rowPage, at('searchInput'), 'ArrowDown')?.element, 'p01');
+  assert.equal(pickSpatialCandidate(rowPage, at('p01'), 'ArrowUp')?.element, 'searchInput');
 });

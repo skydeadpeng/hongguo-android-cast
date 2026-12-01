@@ -46,6 +46,7 @@ public final class IptvTest {
         testStarterSeedAndAutoConfigPersistence();
         testAutoEngineProbingRetryRankingAndCache();
         testAutoEngineQualityRanking();
+        testAutoEngineDetectionHardening();
         System.out.println("PASS IptvTest checks=" + checks);
     }
 
@@ -689,6 +690,102 @@ public final class IptvTest {
         check(lines.get(2).url.contains("plain") && "150ms".equals(lines.get(2).label), "unmarked standard stream ranks #3 ahead of SD");
         check(lines.get(3).url.contains("cctv1md") && "标清 · 60ms".equals(lines.get(3).label), "fast SD demoted below HD/unmarked with 标清 label");
         check(lines.get(4).url.contains("4k_laggy"), "laggy >2.5s 4K stream ranks last");
+    }
+
+    private static void testAutoEngineDetectionHardening() throws Exception {
+        // 1. Non-HLS media payload validation rejects HTML/JSON/XML/0-byte and accepts real TS/FLV/MP4
+        byte[] html = "<!doctype html><html><body>Channel Offline</body></html>".getBytes(StandardCharsets.UTF_8);
+        check(!IptvAutoEngine.isValidNonHlsMediaPayload(html, html.length, "text/html"), "rejects HTML 200 error page");
+        byte[] jsonErr = "{\"code\":403,\"msg\":\"expired\"}".getBytes(StandardCharsets.UTF_8);
+        check(!IptvAutoEngine.isValidNonHlsMediaPayload(jsonErr, jsonErr.length, "application/json"), "rejects JSON 200 error");
+        check(!IptvAutoEngine.isValidNonHlsMediaPayload(new byte[0], 0, "video/mp2t"), "rejects 0-byte body");
+
+        byte[] ts = new byte[376];
+        ts[0] = 0x47; ts[188] = 0x47;
+        check(IptvAutoEngine.isValidNonHlsMediaPayload(ts, ts.length, "application/octet-stream"), "accepts MPEG-TS 0x47 sync");
+        byte[] flv = new byte[]{'F', 'L', 'V', 0x01, 0x05, 0x00, 0x00, 0x00, 0x09};
+        check(IptvAutoEngine.isValidNonHlsMediaPayload(flv, flv.length, "video/x-flv"), "accepts FLV stream header");
+        byte[] mp4 = new byte[]{0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'};
+        check(IptvAutoEngine.isValidNonHlsMediaPayload(mp4, mp4.length, "video/mp4"), "accepts MP4 ftyp header");
+
+        // 2. Placeholder spam URL detection (>= 5 distinct channels mapped to same placeholder URL)
+        String spamM3u = "#EXTM3U\n"
+            + "#EXTINF:-1,Ch1\nhttps://cdn.example.com/placeholder.mp4\n"
+            + "#EXTINF:-1,Ch2\nhttps://cdn.example.com/placeholder.mp4\n"
+            + "#EXTINF:-1,Ch3\nhttps://cdn.example.com/placeholder.mp4\n"
+            + "#EXTINF:-1,Ch4\nhttps://cdn.example.com/placeholder.mp4\n"
+            + "#EXTINF:-1,Ch5\nhttps://cdn.example.com/placeholder.mp4\n"
+            + "#EXTINF:-1,CCTV-1\nhttp://203.0.113.1/cctv1.m3u8\n";
+        java.util.Set<String> spam = IptvAutoEngine.detectPlaceholderUrls(IptvParser.parse(spamM3u));
+        check(spam.contains("https://cdn.example.com/placeholder.mp4") && !spam.contains("http://203.0.113.1/cctv1.m3u8"),
+            "detectPlaceholderUrls flags repeated placeholder URL without touching real streams");
+
+        // 3. Round-robin host interleaving & dead-host circuit breaker
+        List<IptvAutoEngine.RawCandidate> clustered = Arrays.asList(
+            new IptvAutoEngine.RawCandidate("A1", "G", "", "", new IptvParser.Line("http://dead.test/1", "", "", "")),
+            new IptvAutoEngine.RawCandidate("A2", "G", "", "", new IptvParser.Line("http://dead.test/2", "", "", "")),
+            new IptvAutoEngine.RawCandidate("B1", "G", "", "", new IptvParser.Line("http://good.test/1", "", "", ""))
+        );
+        List<IptvAutoEngine.RawCandidate> interleaved = IptvAutoEngine.interleaveByHost(clustered);
+        check("dead.test".equals(IptvAutoEngine.hostPortKey(interleaved.get(0).line.url))
+            && "good.test".equals(IptvAutoEngine.hostPortKey(interleaved.get(1).line.url)),
+            "interleaveByHost spreads hosts round-robin");
+
+        IptvAutoEngine.HostBreaker breaker = new IptvAutoEngine.HostBreaker(3);
+        breaker.record("dead.test", false);
+        breaker.record("dead.test", false);
+        check(!breaker.isTripped("dead.test"), "breaker does not trip before threshold");
+        breaker.record("dead.test", false);
+        check(breaker.isTripped("dead.test"), "breaker trips after 3 consecutive failures with 0 successes");
+        breaker.record("mixed.test", true);
+        breaker.record("mixed.test", false);
+        breaker.record("mixed.test", false);
+        breaker.record("mixed.test", false);
+        check(!breaker.isTripped("mixed.test"), "breaker never trips on host with at least 1 success");
+
+        // 4. Domestic geo detection succeeds even when ip-api.com returns overseas location,
+        //    and GBK response decoding preserves Chinese province/ISP text from pconline.
+        byte[] gbkBytes = "{\"pro\":\"江苏省\",\"addr\":\"江苏省苏州市 电信ADSL\"}".getBytes(java.nio.charset.Charset.forName("GB18030"));
+        String decodedGbk = IptvStore.decodeTextBytes(gbkBytes, "text/html; charset=GBK");
+        check(decodedGbk.contains("江苏省") && decodedGbk.contains("电信"),
+            "decodeTextBytes decodes GBK response bodies cleanly");
+        IptvAutoEngine.Fetcher geoFetcherPconline = (uri, c, r, alive) -> {
+            String u = uri.toASCIIString();
+            if (u.contains("pconline")) return decodedGbk;
+            return "{\"status\":\"success\",\"regionName\":\"California\",\"isp\":\"US\"}";
+        };
+        IptvAutoEngine.GeoInfo geoPc = IptvAutoEngine.detectGeo(geoFetcherPconline, () -> true);
+        check(geoPc != null && "江苏".equals(geoPc.province) && "telecom".equals(geoPc.isp),
+            "pconline domestic geo API detects real Chinese province/ISP first");
+        IptvAutoEngine.Fetcher geoFetcherIpip = (uri, c, r, alive) -> {
+            String u = uri.toASCIIString();
+            if (u.contains("pconline")) throw new IOException("down");
+            if (u.contains("myip.ipip.net")) return "{\"ret\":\"ok\",\"data\":{\"location\":[\"中国\",\"江苏\",\"苏州\",\"\",\"电信\"]}}";
+            return "{\"status\":\"success\",\"regionName\":\"California\",\"isp\":\"US\"}";
+        };
+        IptvAutoEngine.GeoInfo geo = IptvAutoEngine.detectGeo(geoFetcherIpip, () -> true);
+        check(geo != null && "江苏".equals(geo.province) && "telecom".equals(geo.isp),
+            "fallback ipip domestic geo API detects real Chinese province/ISP behind proxy");
+
+        // 5. Probe cache v2 ignores stale v1 cache files
+        File tmpCache = Files.createTempFile("iptv-cache-v1", ".json").toFile();
+        try {
+            long now = System.currentTimeMillis();
+            String v1Json = "{\"updatedAt\":" + now + ",\"entries\":{\"http://203.0.113.1/old.m3u8\":{\"ok\":true,\"ms\":50,\"u\":false,\"at\":" + now + "}}}";
+            Files.write(tmpCache.toPath(), v1Json.getBytes(StandardCharsets.UTF_8));
+            check(IptvAutoEngine.loadProbeCache(tmpCache, now).isEmpty(), "old v1 probe cache invalidated on v2 upgrade");
+            Map<String, IptvAutoEngine.ProbeResult> fresh = new LinkedHashMap<>();
+            fresh.put("http://203.0.113.1/new.m3u8", new IptvAutoEngine.ProbeResult(true, 80, false, false, now, 1080));
+            IptvAutoEngine.saveProbeCache(tmpCache, fresh, now);
+            Map<String, IptvAutoEngine.ProbeResult> reloaded = IptvAutoEngine.loadProbeCache(tmpCache, now);
+            check(reloaded.size() == 1 && reloaded.get("http://203.0.113.1/new.m3u8").ok, "v2 probe cache persists and reloads");
+        } finally {
+            tmpCache.delete();
+        }
+
+        // 6. Dead timed-out ProbeResult is NOT marked usable
+        check(!new IptvAutoEngine.ProbeResult(false, 4000, true, false, System.currentTimeMillis()).isUsable(),
+            "unknown/unverified line is not treated as usable");
     }
 
     private static byte[] hexToBytes(String hex) {

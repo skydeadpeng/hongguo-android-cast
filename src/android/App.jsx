@@ -20,6 +20,16 @@ import { createOfficialSeasonLookup, requestOfficialSeries } from './official-se
 import { announcementLink, createAnnouncements } from './announcements.mjs';
 import { completedEpisode, filterHistory, withHistoryHints } from './history-view.mjs';
 import { pickSpatialCandidate, pickInitialControl } from './tv-navigation.mjs';
+import {
+  TV_GRID_SELECTORS,
+  isTextInputControl,
+  isTvEditing,
+  guardTextInput,
+  guardAllTextInputs,
+  enterTvEditMode,
+  exitTvEditMode,
+  decideTvInputKeyAction,
+} from './tv-input-guard.mjs';
 
 const source = createSource(requestHtml, { fallback: fetchAppPlayUrl,
   searchPage: params => nativeCall('searchQuery', params, 60000),
@@ -352,7 +362,7 @@ function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry
       {!!feed.items.length && <div className="home-more">
         {feed.busy ? <span className="home-more-note">正在加载…</span>
           : feed.hasMore ? <button type="button" className="button" onClick={() => loadFeed(feed, { append: true })}>{isRankTab ? '加载更多榜单' : '加载更多'}</button>
-            : <span className="home-more-note">已经刷到底了 · 试试切换其他榜单或分类</span>}
+            : <span className="home-more-note">到底了</span>}
       </div>}
     </> : <>
       <div className="home-section-head">
@@ -367,7 +377,7 @@ function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry
   </>;
 }
 
-function SearchPage({ onOpen }) {
+function SearchPage({ onOpen, isTv = false }) {
   const [keyword, setKeyword] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -492,26 +502,24 @@ function SearchPage({ onOpen }) {
   const submit = (event) => { event.preventDefault(); runSearch(keyword); };
   const cancelClear = () => { setConfirmClear(false); clearButton.current?.focus(); };
   return <>
-    <header className="page-heading"><h1>搜索短剧</h1><p>输入剧名，查找想看的短剧。</p></header>
-    <form className="search-form" onSubmit={submit}><label htmlFor="search-keyword">短剧名称</label><div className="search-controls"><input ref={input} id="search-keyword" type="search" value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="搜索短剧名称" maxLength={100} enterKeyHint="search" /><button className="button primary" type="submit" disabled={!keyword.trim()}><Search />搜索</button></div></form>
-    <section className="search-history" aria-labelledby="search-history-title" aria-busy={history.busy}>
+    <header className="page-heading"><h1>搜索短剧</h1></header>
+    <form className="search-form" onSubmit={submit}><div className="search-controls"><input ref={input} id="search-keyword" type="search" value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder={isTv ? '按确认键输入剧名' : '搜索短剧名称'} aria-label="搜索短剧名称" maxLength={100} enterKeyHint="search" /><button className="button primary" type="submit" disabled={!keyword.trim()}><Search />搜索</button></div></form>
+    {(history.busy || history.error || !!history.keywords.length) && <section className="search-history" aria-labelledby="search-history-title" aria-busy={history.busy}>
       <header><h2 id="search-history-title">最近搜索</h2><button ref={clearButton} className="history-clear" type="button" disabled={history.busy || !history.keywords.length} onClick={() => setConfirmClear(true)} aria-expanded={confirmClear} aria-controls="search-history-confirm">清空</button></header>
-      {confirmClear && <div id="search-history-confirm" className="search-history-confirm" role="group" aria-label="确认清空搜索历史"><p>清空这台设备上的全部搜索历史？</p><div><button ref={confirmButton} className="button" type="button" disabled={history.busy} onClick={() => updateHistory('clearSearchHistory')}>{history.busy ? '正在更新…' : '确认清空'}</button><button className="button" type="button" disabled={history.busy} onClick={cancelClear}>取消</button></div></div>}
-      {history.busy && <p className="history-note" role="status">正在更新搜索历史…</p>}
-      {history.error && <div className="search-history-error" role="alert"><p>{history.error}</p><button type="button" className="history-clear" disabled={history.busy} onClick={() => updateHistory('getSearchHistory')}>重新读取</button></div>}
+      {confirmClear && <div id="search-history-confirm" className="search-history-confirm" role="group" aria-label="确认清空搜索历史"><p>确认清空全部搜索历史？</p><div><button ref={confirmButton} className="button" type="button" disabled={history.busy} onClick={() => updateHistory('clearSearchHistory')}>{history.busy ? '清空中…' : '确认清空'}</button><button className="button" type="button" disabled={history.busy} onClick={cancelClear}>取消</button></div></div>}
+      {history.error && <div className="search-history-error" role="alert"><p>{history.error}</p><button type="button" className="history-clear" disabled={history.busy} onClick={() => updateHistory('getSearchHistory')}>重试</button></div>}
       {!!history.keywords.length && <ul ref={historyList} className="search-history-list">{history.keywords.map((value) => <li key={value}><button type="button" className="history-keyword" onClick={() => runSearch(value)} aria-label={`搜索：${value}`}>{value}</button><button type="button" className="history-remove" disabled={history.busy} onClick={() => updateHistory('removeSearchHistory', value)} aria-label={`删除搜索历史：${value}`} title={`删除“${value}”`}><span aria-hidden="true">×</span></button></li>)}</ul>}
-      {!history.busy && !history.error && !history.keywords.length && <p className="history-note">提交搜索后会保留最近 20 条记录。</p>}
-    </section>
-    {query ? <section ref={results} aria-label="搜索结果" aria-busy={state.busy}>
+    </section>}
+    {query && <section ref={results} aria-label="搜索结果" aria-busy={state.busy}>
       <p className="result-caption">“{query}”{!state.busy && !state.error ? state.totalKnown !== false && Number.isSafeInteger(state.total) ? ` · 共 ${state.total} 个结果` : ` · 本页 ${state.items.length} 个结果` : ''}</p>
       {!state.busy && !state.error && state.notice && <p className="result-caption" role="status">{state.notice}</p>}
-      <Status busy={state.busy} error={state.error} preserve={!!state.items.length} errorTitle={state.errorCode === 'SEARCH_EXPIRED' ? '搜索已过期' : undefined} retryLabel={state.errorCode === 'SEARCH_EXPIRED' ? '重新搜索' : undefined} onRetry={() => state.errorCode === 'SEARCH_EXPIRED' ? runSearch(query) : loadPage(state.requestedPage || page, (state.requestedPage || page) === 1)} empty={!state.items.length && { title: visiblePage > 1 ? '这一页没有更多结果' : '没有找到相关短剧', text: visiblePage > 1 ? '可以返回上一页，或搜索其他关键词。' : '可以缩短名称，或换一个关键词。' }}><PosterGrid items={state.items} onOpen={onOpen} /></Status>
+      <Status busy={state.busy} error={state.error} preserve={!!state.items.length} errorTitle={state.errorCode === 'SEARCH_EXPIRED' ? '搜索已过期' : undefined} retryLabel={state.errorCode === 'SEARCH_EXPIRED' ? '重新搜索' : undefined} onRetry={() => state.errorCode === 'SEARCH_EXPIRED' ? runSearch(query) : loadPage(state.requestedPage || page, (state.requestedPage || page) === 1)} empty={!state.items.length && { title: visiblePage > 1 ? '这一页没有更多结果' : '未找到相关短剧', text: '试试换个关键词。' }}><PosterGrid items={state.items} onOpen={onOpen} /></Status>
       <div className="pagination search-pagination" aria-label="搜索结果分页">
         <button type="button" className="button" disabled={state.busy || visiblePage <= 1} onClick={() => loadPage(visiblePage - 1)}>上一页</button>
         <span className="search-page-status" aria-live="polite">第 {visiblePage} 页{state.totalPages ? ` / ${state.totalPages}` : ''}{state.busy ? ' · 读取中' : state.error && state.requestedPage !== visiblePage ? ` · 第 ${state.requestedPage} 页未加载` : ''}</span>
         <button type="button" className="button" disabled={state.busy || !!state.error || !state.hasMore} onClick={() => loadPage(visiblePage + 1)}>下一页</button>
       </div>
-    </section> : <Status empty={{ title: '找一部想看的短剧', text: '搜索结果会显示在这里。' }} />}
+    </section>}
   </>;
 }
 
@@ -547,7 +555,7 @@ function Library({ library, error, busy, onRetry, onOpen, onAccount, onLibrary, 
   const shown = view === 'history' ? filterHistory(rows, historyView) : items;
   const completedCount = useMemo(() => (library.history || []).filter(row => completedEpisode(row)).length, [library.history]);
   return <>
-    <header className="page-heading heading-actions"><div><h1>我的追剧</h1><p>本机保留记录；登录红果官方账号后同步收藏、历史和进度。</p></div><div className="heading-buttons">{view === 'history' && !!(library.history || []).length && <button type="button" className="button" onClick={() => setConfirmClear(true)}>清空记录</button>}<button type="button" className="button" onClick={onAccount}>账号</button></div></header>
+    <header className="page-heading heading-actions"><div><h1>我的追剧</h1></div><div className="heading-buttons">{view === 'history' && !!(library.history || []).length && <button type="button" className="button" onClick={() => setConfirmClear(true)}>清空记录</button>}<button type="button" className="button" onClick={onAccount}>账号</button></div></header>
     <div className="section-tabs" role="group" aria-label="我的内容"><button aria-pressed={view === 'favorites'} onClick={() => setView('favorites')}><Heart />追剧 ({library.favorites.length})</button><button aria-pressed={view === 'history'} onClick={() => { setView('history'); setConfirmClear(false); }}><Clock />观看历史 ({library.history.length})</button></div>
     {view === 'history' && <div className="section-tabs" role="group" aria-label="观看状态">
       <button aria-pressed={historyView === 'all'} onClick={() => setHistoryView('all')}>全部 ({(library.history || []).length})</button>
@@ -861,13 +869,13 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
   };
   const external = async (url) => { try { await nativeCall('openExternal', { url }); } catch (error) { notify(errorText(error)); } };
   return <>
-    <header className="page-heading"><h1>关于红果短剧</h1><p>适配手机触控与电视遥控器。</p></header>
+    <header className="page-heading"><h1>关于</h1></header>
     <AccountPanel isTv={!!info.isTv} focusRequest={accountFocus} />
     <UpdatePanel />
     {sourcesSettings && <section className="about-section" aria-label="影视来源设置">
       <h2>影视来源</h2>
       <div className="playback-setting">
-        <div><strong>显示影视来源</strong><p id="sources-entry-description">第三方影视来源入口，默认关闭。开启后可浏览 21 个外部影视来源（TV 端显示在左侧导航，手机端显示在发现页）；手机端支持在线播放与投屏，TV 端仅支持在线播放。</p></div>
+        <div><strong>显示影视来源</strong><p id="sources-entry-description">开启后可浏览 21 个外部影视来源。</p></div>
         <button className="setting-switch" type="button" role="switch" aria-label="显示影视来源" aria-describedby="sources-entry-description" aria-checked={sourcesSettings.enabled} onClick={() => sourcesSettings.onToggle(!sourcesSettings.enabled)}>{sourcesSettings.enabled ? '开启' : '关闭'}</button>
       </div>
       {sourcesSettings.enabled && <div className="about-links"><button type="button" className="button" onClick={sourcesSettings.onOpen}><Film size={16} />打开影视来源</button></div>}
@@ -875,7 +883,7 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
     {tvboxSettings && <section className="about-section" aria-label="TVBox 订阅设置">
       <h2>TVBox 订阅</h2>
       <div className="playback-setting">
-        <div><strong>显示 TVBox 订阅</strong><p id="tvbox-entry-description">独立 TVBox 订阅入口，默认关闭。开启后在导航栏显示「TVBox」，支持单仓/多仓、Media3 专用播放器、XBPQ/QuickJS/远程 Jar（需单独确认开启）、网盘 4K 凭证、局域网扫码推源及直播联动，数据与红果账号完全隔离。</p></div>
+        <div><strong>显示 TVBox 订阅</strong><p id="tvbox-entry-description">独立订阅源与 Media3 播放，数据隔离。</p></div>
         <button className="setting-switch" type="button" role="switch" aria-label="显示 TVBox 订阅" aria-describedby="tvbox-entry-description" aria-checked={tvboxSettings.enabled} onClick={() => tvboxSettings.onToggle(!tvboxSettings.enabled)}>{tvboxSettings.enabled ? '开启' : '关闭'}</button>
       </div>
       {tvboxSettings.enabled && <div className="about-links"><button type="button" className="button" onClick={tvboxSettings.onOpen}><Radio size={16} />打开 TVBox</button></div>}
@@ -883,8 +891,8 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
     <AnnouncementSettings announcementsRef={announcementsRef} notify={notify} />
     {juguoSettings && <JuguoSettings config={juguoSettings} />}
     <section className="about-section"><h2>应用信息</h2><dl><div><dt>版本</dt><dd>{info.version || '读取中'}</dd></div><div><dt>设备</dt><dd>{info.isTv ? 'Android TV' : 'Android 手机 / 平板'}</dd></div></dl></section>
-    <section className="about-section"><h2>播放缓存</h2><p className="cache-status" role="status">{cache.busy ? '正在读取缓存…' : typeof cache.files === 'number' ? `${cache.files} 个文件 · ${byteText(cache.bytes)}` : '缓存状态暂未读取'}</p><div className="about-links"><button className="button" disabled={cache.busy || clearing} onClick={clearCache}>{clearing ? '清理中…' : '清理播放缓存'}</button>{cache.error && <p className="text-error" role="alert">{cache.error}</p>}</div></section>
-    <section className="about-section"><h2>播放身份</h2><p className="cache-note">播放持续失败时重置取源身份，观看记录与下载不受影响。</p><div className="about-links"><button className="button" disabled={resettingIdentity} onClick={resetIdentity}>{resettingIdentity ? '重置中…' : '重置播放身份'}</button></div></section>
+    <section className="about-section"><h2>播放缓存</h2><p className="cache-status" role="status">{cache.busy ? '读取中…' : typeof cache.files === 'number' ? `${cache.files} 个文件 · ${byteText(cache.bytes)}` : '暂未读取'}</p><div className="about-links"><button className="button" disabled={cache.busy || clearing} onClick={clearCache}>{clearing ? '清理中…' : '清理播放缓存'}</button>{cache.error && <p className="text-error" role="alert">{cache.error}</p>}</div></section>
+    <section className="about-section"><h2>播放身份</h2><p className="cache-note">取源异常时可重置匿名身份。</p><div className="about-links"><button className="button" disabled={resettingIdentity} onClick={resetIdentity}>{resettingIdentity ? '重置中…' : '重置播放身份'}</button></div></section>
     <section className="about-section"><h2>开源与许可</h2><div className="about-links"><button className="button" onClick={() => external('https://github.com/jackotom/hongguo-drama')}><ExternalLink />上游项目</button><button className="button" onClick={() => external('https://www.gnu.org/licenses/gpl-3.0.html')}><ExternalLink />GPL-3.0 许可</button></div><details className="license-details"><summary tabIndex={0}>许可全文</summary><pre className="license-text" tabIndex={0} aria-label="GPL-3.0 许可全文，可滚动阅读">{gplLicense}</pre></details></section>
   </>;
 }
@@ -1395,28 +1403,102 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
   </div>;
 }
 
-/** Spatial D-pad navigation: only visible enabled controls participate.
- * Geometry and edge rules live in tv-navigation.mjs: left/right stays inside
- * the focused grid (poster/episode/chips) so grid edges stop there instead of
- * jumping to the sidebar, and the first press after focus loss lands on main
- * content instead of the first sidebar item. */
+/** Spatial D-pad navigation with focus-vs-edit separation for TV text inputs.
+ * Geometry and edge rules live in tv-navigation.mjs and tv-input-guard.mjs.
+ * Guarded text inputs stay readOnly while navigating so Up/Down/Left/Right
+ * glide across search bars and forms without popping up the IME or trapping
+ * focus; pressing OK/Enter opens edit mode and Back/Escape exits it cleanly. */
 function useTvNavigation(isTv) {
   useEffect(() => {
     if (!isTv) return;
-    // Horizontal grids whose rows must not leak focus sideways. The sidebar
-    // stays out: it is a vertical list, and right must leave into content.
-    const GRID_SELECTORS = '.poster-grid,.episode-grid,.category-tabs,.filter-chips,.sort-toggle,.section-tabs,.iptv-grid,.iptv-import-tabs,.tvbox-grid,.tvbox-chips,.tvbox-filters,.tvbox-episodes,.tvbox-site-grid,.tvbox-preset-grid';
+    const toggleKeyboard = (dir) => {
+      nativeCall(dir === 'show' ? 'showKeyboard' : 'hideKeyboard').catch(() => {});
+    };
+    guardAllTextInputs(document);
+    const observer = typeof MutationObserver === 'function' ? new MutationObserver((records) => {
+      for (const rec of records) {
+        for (const node of rec.addedNodes) {
+          if (node.nodeType !== 1) continue;
+          if (isTextInputControl(node)) guardTextInput(node);
+          else if (node.querySelectorAll) guardAllTextInputs(node);
+        }
+      }
+    }) : null;
+    if (observer && document.body) observer.observe(document.body, { childList: true, subtree: true });
+
+    const onFocusIn = (event) => {
+      const target = event.target;
+      if (isTextInputControl(target) && !isTvEditing(target)) {
+        guardTextInput(target);
+      }
+    };
+    const onBlur = (event) => {
+      const target = event.target;
+      if (isTextInputControl(target) && isTvEditing(target)) {
+        exitTvEditMode(target, toggleKeyboard);
+      }
+    };
+    const onClick = (event) => {
+      const target = event.target;
+      if (isTextInputControl(target) && !isTvEditing(target)) {
+        enterTvEditMode(target, toggleKeyboard);
+      }
+    };
+
     const keydown = (event) => {
       if (event.defaultPrevented) return;
-      if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(event.key)) return;
+      if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape'].includes(event.key)) return;
       const focused = document.activeElement;
+      if (isTextInputControl(focused)) {
+        const editing = isTvEditing(focused);
+        const valueLength = typeof focused.value === 'string' ? focused.value.length : 0;
+        let selectionStart = 0;
+        let selectionEnd = 0;
+        try {
+          selectionStart = typeof focused.selectionStart === 'number' ? focused.selectionStart : 0;
+          selectionEnd = typeof focused.selectionEnd === 'number' ? focused.selectionEnd : selectionStart;
+        } catch { /* unsupported input type */ }
+        const action = decideTvInputKeyAction({
+          tagName: focused.tagName,
+          type: focused.type,
+          key: event.key,
+          isEditing: editing,
+          selectionStart,
+          selectionEnd,
+          valueLength,
+        });
+        if (action === 'enter_edit') {
+          event.preventDefault();
+          enterTvEditMode(focused, toggleKeyboard);
+          return;
+        }
+        if (action === 'exit_edit') {
+          event.preventDefault();
+          exitTvEditMode(focused, toggleKeyboard);
+          return;
+        }
+        if (action === 'submit_and_exit') {
+          event.preventDefault();
+          exitTvEditMode(focused, toggleKeyboard);
+          const form = focused.form;
+          if (form) {
+            const submitBtn = form.querySelector('button[type="submit"]:not(:disabled), input[type="submit"]:not(:disabled)');
+            if (submitBtn) submitBtn.click();
+            else form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+          }
+          return;
+        }
+        if (action === 'passthrough') return;
+        // action === 'navigate': leave edit mode if needed and continue to spatial navigation
+        if (editing) exitTvEditMode(focused, toggleKeyboard);
+      }
+      if (event.key === 'Escape') return;
       if (event.key === 'Enter') {
         if (focused?.matches('button, [role="button"], summary, input[type="checkbox"]')) { event.preventDefault(); focused.click(); }
         return;
       }
-      if (focused?.matches('input,textarea') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-      // Linear forms step vertically in DOM order instead of spatial scoring sideways.
-      const accountForm = focused?.closest('.account-form, .sources-login, .iptv-form, .tvbox-form');
+      // Strictly single-column login forms step vertically in DOM order.
+      const accountForm = focused?.closest('.account-form, .sources-login');
       if (accountForm && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
         const fields = [...accountForm.querySelectorAll('input:not(:disabled),textarea:not(:disabled),select:not(:disabled),button:not(:disabled)')].filter(element => element.getClientRects().length);
         const at = fields.indexOf(focused), next = at + (event.key === 'ArrowDown' ? 1 : -1);
@@ -1435,7 +1517,7 @@ function useTvNavigation(isTv) {
       const controls = [...document.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]')]
         .filter((element) => element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden'
           && (!element.matches('.season-choice[role="tab"]') || element.tabIndex >= 0 || element === focused))
-        .map((element) => ({ element, rect: element.getBoundingClientRect(), boundary: element.closest(GRID_SELECTORS),
+        .map((element) => ({ element, rect: element.getBoundingClientRect(), boundary: element.closest(TV_GRID_SELECTORS),
           poster: element.classList.contains('poster'), nav: !!element.closest('.app-nav') }));
       if (!controls.length) { event.preventDefault(); return; }
       event.preventDefault();
@@ -1443,8 +1525,17 @@ function useTvNavigation(isTv) {
       const target = current ? pickSpatialCandidate(controls, current, event.key) : pickInitialControl(controls);
       if (target) { target.element.focus(); target.element.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     };
+    document.addEventListener('focusin', onFocusIn, true);
+    document.addEventListener('blur', onBlur, true);
+    document.addEventListener('click', onClick, true);
     document.addEventListener('keydown', keydown);
-    return () => document.removeEventListener('keydown', keydown);
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener('focusin', onFocusIn, true);
+      document.removeEventListener('blur', onBlur, true);
+      document.removeEventListener('click', onClick, true);
+      document.removeEventListener('keydown', keydown);
+    };
   }, [isTv]);
 }
 
@@ -1586,7 +1677,12 @@ export default function App() {
   const loadInfo = useCallback(async () => { try { const result = await nativeCall('getInfo'); setInfo(result); setInfoError(''); } catch (error) { setInfoError(errorText(error)); } }, []);
   const loadLibrary = useCallback(async () => { if (accountTransition.current) return; const epoch = ++libraryReadEpoch.current; setLibraryBusy(true); setLibraryError(''); try { const result = await nativeCall('getLibrary'); if (epoch !== libraryReadEpoch.current) return; if (typeof result.owner === "string") libraryOwner.current = result.owner; setLibrary({ favorites: result.favorites || [], history: result.history || [], projection: result.projection || null, owner: result.owner }); setLibraryError(''); } catch (error) { if (epoch === libraryReadEpoch.current) setLibraryError(errorText(error)); } finally { if (epoch === libraryReadEpoch.current) setLibraryBusy(false); } }, []);
   const replaceLibrary = useCallback(value => { libraryReadEpoch.current++; setLibrary(value); setLibraryBusy(false); }, []);
-  const notify = useCallback((text) => { setNotice(text); clearTimeout(noticeTimer.current); noticeTimer.current = setTimeout(() => setNotice(''), 4500); }, []);
+  const notify = useCallback((text) => {
+    if (!text) return;
+    setNotice(text);
+    clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(''), 2200);
+  }, []);
   const [announcement, setAnnouncement] = useState(null);
   const announcements = useRef(null);
   // Remote announcements: startup check plus a five-minute emergency watch, once the
@@ -1664,11 +1760,29 @@ export default function App() {
   }, [tab]);
   useEffect(() => { if (content.current) content.current.scrollTop = detail ? 0 : previousScroll.current; if (detail) content.current?.querySelector('.back-button')?.focus(); }, [detail?.seed?.seriesId]);
   useEffect(() => {
-    const back = () => { if (!window.dispatchEvent(new CustomEvent('androiddownloadback', { cancelable: true }))) return true; if (tab === 'iptv' && !window.dispatchEvent(new CustomEvent('iptvback', { cancelable: true }))) return true; if (tab === 'tvbox' && !window.dispatchEvent(new CustomEvent('tvboxback', { cancelable: true }))) return true; if (tab === 'juguo' && !window.dispatchEvent(new CustomEvent('juguoback', { cancelable: true }))) return true; if (tab === 'sources' && !window.dispatchEvent(new CustomEvent('desktopsourcesback', { cancelable: true }))) return true; if (detail) { closeDetail(); return true; } if (tab === 'sources' && androidSourcesApi && !info.isTv) { closeSources(); return true; } if (tab !== 'discover') { setTab('discover'); return true; } return false; };
+    const back = () => {
+      if (info.isTv && isTvEditing(document.activeElement)) {
+        exitTvEditMode(document.activeElement, dir => nativeCall(dir === 'show' ? 'showKeyboard' : 'hideKeyboard').catch(() => {}));
+        return true;
+      }
+      if (!window.dispatchEvent(new CustomEvent('androiddownloadback', { cancelable: true }))) return true;
+      if (tab === 'iptv' && !window.dispatchEvent(new CustomEvent('iptvback', { cancelable: true }))) return true;
+      if (tab === 'tvbox' && !window.dispatchEvent(new CustomEvent('tvboxback', { cancelable: true }))) return true;
+      if (tab === 'juguo' && !window.dispatchEvent(new CustomEvent('juguoback', { cancelable: true }))) return true;
+      if (tab === 'sources' && !window.dispatchEvent(new CustomEvent('desktopsourcesback', { cancelable: true }))) return true;
+      if (detail) { closeDetail(); return true; }
+      if (tab === 'sources' && androidSourcesApi && !info.isTv) { closeSources(); return true; }
+      if (tab !== 'discover') { setTab('discover'); return true; }
+      return false;
+    };
     window.__androidBack = back;
     // A share link resolves to a series id natively; only an exact numeric id may open a detail.
     window.__androidOpenSeries = (seriesId) => { const id = String(seriesId || ''); if (/^\d{1,30}$/.test(id)) openDetail({ seriesId: id, title: '' }); };
-    const keydown = (event) => { if (event.key !== 'Escape' && event.key !== 'Backspace') return; if (event.target?.matches('input,textarea')) return; if (back()) event.preventDefault(); };
+    const keydown = (event) => {
+      if (event.key !== 'Escape' && event.key !== 'Backspace') return;
+      if (event.target?.matches('input,textarea') && (!info.isTv || isTvEditing(event.target))) return;
+      if (back()) event.preventDefault();
+    };
     document.addEventListener('keydown', keydown);
     return () => {
       document.removeEventListener('keydown', keydown);
@@ -1680,7 +1794,7 @@ export default function App() {
   const baseNav = tvSourcesNav ? [...navWithTvbox.slice(0, 3), { id: 'sources', label: '影视来源', Icon: Film }, ...navWithTvbox.slice(3)] : navWithTvbox;
   const navItems = juguoEnabled ? [...baseNav.slice(0, 1), { id: 'juguo', label: '剧果', Icon: Film }, ...baseNav.slice(1)] : baseNav;
   return <div className={`android-app ${info.isTv ? 'tv-layout' : 'phone-layout'}${polishUi ? ' android-ui-polish' : ''}`}>
-    <nav className="app-nav" aria-label="主要导航"><div className="nav-brand"><span><Play size={21} /></span><strong>红果短剧</strong></div><div className="nav-items">{navItems.map(({ id, label, shortLabel, Icon }) => <button key={id} aria-current={!detail && tab === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={info.isTv ? 22 : 20} /><span>{!info.isTv && shortLabel ? shortLabel : label === '我的追剧' ? <><span className="nav-word">我的</span><span className="nav-word">追剧</span></> : label}</span></button>)}</div>{info.isTv && <p className="nav-version">遥控器方向键选择<br />v{info.version || '—'}</p>}</nav>
+    <nav className="app-nav" aria-label="主要导航"><div className="nav-brand"><span><Play size={21} /></span><strong>红果短剧</strong></div><div className="nav-items">{navItems.map(({ id, label, shortLabel, Icon }) => <button key={id} aria-current={!detail && tab === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={info.isTv ? 22 : 20} /><span>{!info.isTv && shortLabel ? shortLabel : label === '我的追剧' ? <><span className="nav-word">我的</span><span className="nav-word">追剧</span></> : label}</span></button>)}</div>{info.isTv && <p className="nav-version">v{info.version || '—'}</p>}</nav>
     <div className="content-shell"><div className="phone-brand"><span><Play size={18} /></span><strong>红果短剧</strong>{(!polishUi || !detail && tab !== 'discover' && tab !== 'search') && <button className="brand-search" type="button" aria-label="搜索短剧" onClick={() => navigate('search')}><Search size={20} /></button>}</div>{infoError && <div className="environment-error" role="alert"><span>{infoError}</span><button onClick={loadInfo}>重试连接</button></div>}<main ref={content} className={`main-content${detail ? ' detail-open' : ''}`} id="main-content" data-page={detail ? 'detail' : tab}>
       {detail && <SeasonDetails key={detail.seed.seriesId} {...detail} library={library} onBack={closeDetail} onLibrary={replaceLibrary} notify={notify} isTv={!!info.isTv} polishUi={polishUi} />}
       <div className="page-slot" hidden={!!detail}>
@@ -1689,7 +1803,7 @@ export default function App() {
         {tab === 'tvbox' && tvboxSupported && tvboxEntryEnabled && <TvBoxPage isTv={!!info.isTv} notify={notify} />}
         {tab === 'sources' && sourcesApi && sourcesEntryEnabled && <>{mobileSourcesShortcut && <button type="button" className="back-button source-discover-back" autoFocus onClick={closeSources}><ChevronRight />返回发现</button>}<SourcesDesktop api={sourcesApi} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={openDetail} onOpenNativeHongguo={() => navigate('discover')} sourceButtons={!!androidSourcesApi} /></>}
         {tab === 'juguo' && juguoEnabled && <JuguoPage api={juguoApi} PosterGrid={PosterGrid} Status={Status} />}
-        {tab === 'search' && <SearchPage onOpen={openDetail} />}
+        {tab === 'search' && <SearchPage onOpen={openDetail} isTv={!!info.isTv} />}
         {tab === 'library' && <Library library={library} error={libraryError} busy={libraryBusy} onRetry={loadLibrary} onOpen={openDetail} onAccount={() => { navigate('about'); setAccountFocus(value => value + 1); }} onLibrary={replaceLibrary} notify={notify} />}
         {tab === 'downloads' && !detail && <Downloads notify={notify} />}
         {tab === 'about' && <About info={info} notify={notify} accountFocus={accountFocus} announcementsRef={announcements} juguoSettings={juguoApi && juguoSettings} sourcesSettings={sourcesSupported ? { enabled: sourcesEntryEnabled, onToggle: toggleSourcesEntry, onOpen: () => navigate('sources') } : null} tvboxSettings={tvboxSupported ? { enabled: tvboxEntryEnabled, onToggle: toggleTvboxEntry, onOpen: () => navigate('tvbox') } : null} />}

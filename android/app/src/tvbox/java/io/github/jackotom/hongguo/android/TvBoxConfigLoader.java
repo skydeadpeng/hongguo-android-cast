@@ -519,8 +519,8 @@ final class TvBoxConfigLoader {
         if (baseUrl == null || baseUrl.isEmpty()) return t;
         if (t.startsWith("./") || t.startsWith("../") || t.startsWith("/")) {
             try {
-                URI base = URI.create(baseUrl);
-                URI resolved = base.resolve(t);
+                URI base = URI.create(TvBoxHttp.escapeLooseUri(baseUrl.trim()));
+                URI resolved = base.resolve(TvBoxHttp.escapeLooseUri(t));
                 return resolved.toASCIIString();
             } catch (Exception ignored) {
                 return t;

@@ -275,7 +275,14 @@ final class TvBoxHttp {
         }
     }
 
-    private static String escapeLooseUri(String s) {
+    static String escapeLooseUri(String s) {
+        if (s == null || s.isEmpty()) return "";
+        int pathStart = 0;
+        int sep = s.indexOf("://");
+        if (sep > 0) {
+            int slash = s.indexOf('/', sep + 3);
+            pathStart = slash >= 0 ? slash : s.length();
+        }
         StringBuilder out = new StringBuilder(s.length() + 16);
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
@@ -283,6 +290,8 @@ final class TvBoxHttp {
             else if (c == '|') out.append("%7C");
             else if (c == '{') out.append("%7B");
             else if (c == '}') out.append("%7D");
+            else if (c == '[' && i >= pathStart) out.append("%5B");
+            else if (c == ']' && i >= pathStart) out.append("%5D");
             else if (c == '"') out.append("%22");
             else if (c == '<') out.append("%3C");
             else if (c == '>') out.append("%3E");
@@ -348,15 +357,31 @@ final class TvBoxHttp {
         Options opt = options == null ? new Options() : options;
         URI uri = validateUri(rawUrl, opt.allowLoopback);
         if (uri == null) throw new IOException("订阅或资源链接格式无效，仅支持 http / https");
-        List<URI> candidates = buildMirrorCandidates(uri);
+        URI canonical = unwrapKnownGithubProxy(uri);
+        List<URI> candidates = buildMirrorCandidates(canonical);
+        boolean multi = candidates.size() > 1;
+        Options tryOpt = opt;
+        if (multi) {
+            tryOpt = new Options();
+            tryOpt.method = opt.method;
+            tryOpt.headers.putAll(opt.headers);
+            tryOpt.body = opt.body;
+            tryOpt.contentType = opt.contentType;
+            tryOpt.connectTimeoutMs = Math.min(opt.connectTimeoutMs, 4_500);
+            tryOpt.readTimeoutMs = Math.min(opt.readTimeoutMs, 12_000);
+            tryOpt.followRedirects = opt.followRedirects;
+            tryOpt.allowLoopback = opt.allowLoopback;
+            tryOpt.decodeGzip = opt.decodeGzip;
+            tryOpt.maxBytes = opt.maxBytes;
+        }
         IOException lastError = null;
         for (URI candidate : candidates) {
             if (alive != null && !alive.getAsBoolean()) throw new IOException("请求已取消");
             try {
-                BytesReply reply = fetchBytes(candidate.toASCIIString(), opt, alive);
+                BytesReply reply = fetchBytes(candidate.toASCIIString(), tryOpt, alive);
                 if (reply.code >= 200 && reply.code < 300 && reply.bytes.length > 0) {
-                    if (candidates.size() > 1) preferredGithubRoute = routeKeyFor(candidate);
-                    return new BytesReply(reply.code, uri, reply.contentType, reply.headers, reply.bytes);
+                    if (multi) preferredGithubRoute = routeKeyFor(candidate);
+                    return new BytesReply(reply.code, canonical, reply.contentType, reply.headers, reply.bytes);
                 }
                 lastError = new IOException("HTTP " + reply.code);
             } catch (IOException e) {
@@ -366,6 +391,41 @@ final class TvBoxHttp {
         throw lastError == null ? new IOException("网络请求失败") : lastError;
     }
 
+    /** Unwrap stale third-party GitHub mirror prefixes (e.g. ghproxy.net, github.moeyy.xyz)
+     *  back to canonical raw.githubusercontent.com / github.com so our healthy mirror ladder handles them. */
+    static URI unwrapKnownGithubProxy(URI uri) {
+        if (uri == null || uri.getHost() == null) return uri;
+        String host = uri.getHost().toLowerCase(Locale.ROOT);
+        boolean isWrapper = host.contains("ghproxy") || host.contains("gh-proxy") || host.equals("ghfast.top")
+            || host.equals("github.moeyy.xyz") || host.equals("ghp.ci") || host.equals("gh.ddlc.top")
+            || host.equals("raw.gitmirror.com") || host.equals("gh.con.sh");
+        if (!isWrapper) return uri;
+        String rawPath = uri.getRawPath();
+        if (rawPath == null || rawPath.length() < 10) return uri;
+        String trimmed = rawPath.startsWith("/") ? rawPath.substring(1) : rawPath;
+        String target = null;
+        if (trimmed.startsWith("https://raw.githubusercontent.com/") || trimmed.startsWith("https://github.com/")
+                || trimmed.startsWith("https://gist.githubusercontent.com/")) {
+            target = trimmed;
+        } else if (trimmed.startsWith("http://raw.githubusercontent.com/") || trimmed.startsWith("http://github.com/")) {
+            target = "https://" + trimmed.substring(7);
+        } else if (trimmed.startsWith("raw.githubusercontent.com/") || trimmed.startsWith("github.com/")) {
+            target = "https://" + trimmed;
+        }
+        if (target == null) return uri;
+        // Collapse accidental double slashes in path after host
+        int sep = target.indexOf("://");
+        int slash = target.indexOf('/', sep + 3);
+        if (slash > 0) {
+            target = target.substring(0, slash) + target.substring(slash).replaceAll("/{2,}", "/");
+        }
+        if (uri.getRawQuery() != null && !uri.getRawQuery().isEmpty()) {
+            target = target + "?" + uri.getRawQuery();
+        }
+        URI parsed = validateUri(target, false);
+        return parsed != null ? parsed : uri;
+    }
+
     static List<URI> buildMirrorCandidates(URI uri) {
         String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
         if (!"raw.githubusercontent.com".equals(host) && !"github.com".equals(host) && !"gist.githubusercontent.com".equals(host)) {
@@ -373,16 +433,19 @@ final class TvBoxHttp {
         }
         List<URI> list = new ArrayList<>();
         String raw = uri.toASCIIString();
-        if ("raw.githubusercontent.com".equals(host)) {
-            String jsd = toJsDelivr(uri);
-            if (jsd != null) {
-                URI j = validateUri(jsd, false);
-                if (j != null) list.add(j);
-            }
-        }
+        // Put live-verified fast proxy hosts first, then jsDelivr (cdn + fastly), then direct
         for (String proxy : UpdatePolicy.PROXY_HOSTS) {
             URI proxied = validateUri("https://" + proxy + "/" + raw, false);
             if (proxied != null) list.add(proxied);
+        }
+        if ("raw.githubusercontent.com".equals(host)) {
+            for (String jsdHost : new String[]{"cdn.jsdelivr.net", "fastly.jsdelivr.net"}) {
+                String jsd = toJsDelivr(uri, jsdHost);
+                if (jsd != null) {
+                    URI j = validateUri(jsd, false);
+                    if (j != null) list.add(j);
+                }
+            }
         }
         list.add(uri);
         String pref = preferredGithubRoute;
@@ -400,7 +463,7 @@ final class TvBoxHttp {
         return uri == null || uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
     }
 
-    private static String toJsDelivr(URI rawGh) {
+    private static String toJsDelivr(URI rawGh, String jsdHost) {
         String path = rawGh.getRawPath();
         if (path == null) return null;
         String[] parts = path.split("/");
@@ -412,11 +475,11 @@ final class TvBoxHttp {
             branch = parts[5];
             StringBuilder rest = new StringBuilder();
             for (int i = 6; i < parts.length; i++) rest.append('/').append(parts[i]);
-            return "https://fastly.jsdelivr.net/gh/" + owner + "/" + repo + "@" + branch + rest;
+            return "https://" + jsdHost + "/gh/" + owner + "/" + repo + "@" + branch + rest;
         }
         StringBuilder rest = new StringBuilder();
         for (int i = 4; i < parts.length; i++) rest.append('/').append(parts[i]);
-        return "https://fastly.jsdelivr.net/gh/" + owner + "/" + repo + "@" + branch + rest;
+        return "https://" + jsdHost + "/gh/" + owner + "/" + repo + "@" + branch + rest;
     }
 
     static StreamReply openStream(URI initialUri, Options options, BooleanSupplier alive) throws IOException {
@@ -497,16 +560,37 @@ final class TvBoxHttp {
             rb.get();
         }
 
-        Call call = client.newCall(rb.build());
-        Response resp = call.execute();
-        ResponseBody rbBody = resp.body();
-        InputStream in = rbBody == null ? new ByteArrayInputStream(new byte[0]) : rbBody.byteStream();
-        String ct = resp.header("Content-Type", "");
-        long len = rbBody == null ? -1L : rbBody.contentLength();
-        String range = resp.header("Content-Range", "");
-        String loc = resp.header("Location", "");
-        Map<String, List<String>> hdrs = resp.headers().toMultimap();
-        return new StreamReply(resp.code(), uri, ct, len, range, loc, hdrs, in, resp);
+        Request request = rb.build();
+        IOException lastTlsErr = null;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            Call call = client.newCall(request);
+            try {
+                Response resp = call.execute();
+                ResponseBody rbBody = resp.body();
+                InputStream in = rbBody == null ? new ByteArrayInputStream(new byte[0]) : rbBody.byteStream();
+                String ct = resp.header("Content-Type", "");
+                long len = rbBody == null ? -1L : rbBody.contentLength();
+                String range = resp.header("Content-Range", "");
+                String loc = resp.header("Location", "");
+                Map<String, List<String>> hdrs = resp.headers().toMultimap();
+                return new StreamReply(resp.code(), uri, ct, len, range, loc, hdrs, in, resp);
+            } catch (IOException err) {
+                lastTlsErr = err;
+                boolean retryable = attempt < 2 && ("GET".equals(method) || "HEAD".equals(method))
+                    && isTransientTlsReset(err);
+                if (!retryable) throw err;
+            }
+        }
+        throw lastTlsErr;
+    }
+
+    private static boolean isTransientTlsReset(IOException err) {
+        if (err instanceof javax.net.ssl.SSLHandshakeException || err instanceof EOFException) return true;
+        String msg = err.getMessage();
+        if (msg == null) return false;
+        String lower = msg.toLowerCase(Locale.ROOT);
+        return lower.contains("connection reset") || lower.contains("unexpected end of stream")
+            || lower.contains("software caused connection abort") || lower.contains("broken pipe");
     }
 
     private static StreamReply openPlainHttp(URI uri, String method, Options opt, byte[] body, int connectMs, int readMs) throws IOException {

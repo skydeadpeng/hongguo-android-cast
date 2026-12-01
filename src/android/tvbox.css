@@ -2,8 +2,8 @@
 .tvbox-page {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding-bottom: 24px;
+  gap: 11px;
+  padding-bottom: 20px;
 }
 
 .tvbox-header {
@@ -11,32 +11,73 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+}
+
+.tvbox-topbar {
+  gap: 8px 10px;
 }
 
 .tvbox-header-title {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .tvbox-header-title h1 {
   margin: 0;
-  font-size: 1.45rem;
+  font-size: 1.3rem;
+  flex-shrink: 0;
+}
+
+.tvbox-config-pill {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.78rem;
+  padding: 4px 10px;
 }
 
 .tvbox-header-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
+  align-items: center;
+}
+
+.tvbox-bar-btn {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 0.84rem;
+  max-width: 180px;
+}
+
+.tvbox-btn-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tvbox-btn-count {
+  opacity: 0.7;
+  font-size: 0.78em;
+  flex-shrink: 0;
+}
+
+.tv-layout .tvbox-bar-btn {
+  min-height: 48px;
+  padding: 8px 14px;
+  font-size: 16px;
+  max-width: 260px;
 }
 
 .tvbox-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .tvbox-search-form {
@@ -49,12 +90,29 @@
 .tvbox-search-form input {
   flex: 1 1 120px;
   min-width: 0;
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
+  padding: 8px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--text);
-  font-size: 0.94rem;
+  font-size: 0.92rem;
+}
+
+.tvbox-search-form .button {
+  min-height: 40px;
+  padding: 6px 11px;
+  font-size: 0.86rem;
+}
+
+.tv-layout .tvbox-search-form input {
+  height: 50px;
+  font-size: 17px;
+}
+
+.tv-layout .tvbox-search-form .button {
+  min-height: 50px;
+  padding: 8px 16px;
+  font-size: 16px;
 }
 
 .tvbox-chips,
@@ -233,11 +291,11 @@
 .tvbox-section-box {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 14px;
+  border-radius: 10px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .tvbox-section-box h2,
@@ -462,11 +520,11 @@
 
 .tvbox-empty {
   text-align: center;
-  padding: 28px 16px;
+  padding: 18px 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .tvbox-empty p {
@@ -594,18 +652,72 @@
 .tvbox-browse-error {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  border: 1px solid rgba(194, 58, 42, 0.25);
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--accent-border);
   background: var(--surface);
 }
 
 .tvbox-browse-error p {
   margin: 0;
   font-size: 0.9rem;
-  line-height: 1.55;
-  color: var(--accent-ink);
+  line-height: 1.5;
+  color: var(--error);
+}
+
+.tvbox-list-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tvbox-collapse {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--inset);
+}
+
+.tvbox-pan-manual {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.tvbox-pan-manual input {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.tvbox-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.tvbox-field input,
+.tvbox-field select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.9rem;
 }
 
 /* TV D-pad ergonomics & Chromium 67 WebView :focus compatibility */
@@ -630,7 +742,9 @@
 .tv-layout .tvbox-ep-btn:focus,
 .tv-layout .tvbox-site-item:focus,
 .tv-layout .tvbox-history-card:focus,
+.tv-layout .tvbox-preset-foot .button:focus,
+.tv-layout .tvbox-bar-btn:focus,
 .tv-layout .tvbox-form textarea:focus {
   outline: 3px solid var(--ring);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }

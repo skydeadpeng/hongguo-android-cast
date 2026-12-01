@@ -91,19 +91,35 @@ final class IptvHttp {
 
     static Reply open(URI initialUri, String userAgent, String referer, String rangeHeader,
                       boolean head, int connectTimeoutMs, int readTimeoutMs, BooleanSupplier alive) throws IOException {
-        int safeConnect = Math.max(1000, connectTimeoutMs);
-        int safeRead = Math.max(1000, readTimeoutMs);
+        return open(initialUri, userAgent, referer, rangeHeader, head, connectTimeoutMs, readTimeoutMs, 0L, alive);
+    }
+
+    static Reply open(URI initialUri, String userAgent, String referer, String rangeHeader,
+                      boolean head, int connectTimeoutMs, int readTimeoutMs, long deadlineNanos,
+                      BooleanSupplier alive) throws IOException {
+        int safeConnect = Math.max(800, connectTimeoutMs);
+        int safeRead = Math.max(800, readTimeoutMs);
         URI current = initialUri;
         int redirects = 0;
         while (true) {
             if (alive != null && !alive.getAsBoolean()) throw new IOException("直播请求已取消");
+            int hopConnect = safeConnect;
+            int hopRead = safeRead;
+            int callBudgetMs = 0;
+            if (deadlineNanos > 0L) {
+                long remMs = TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime());
+                if (remMs <= 80L) throw new java.net.SocketTimeoutException("timed out");
+                callBudgetMs = (int) Math.min(Integer.MAX_VALUE, remMs);
+                hopConnect = (int) Math.max(500, Math.min(safeConnect, remMs));
+                hopRead = (int) Math.max(500, Math.min(safeRead, remMs));
+            }
             URI valid = IptvParser.validateStreamUri(current == null ? "" : current.toASCIIString());
             if (valid == null) throw new IOException("直播地址无效或被安全策略拦截");
             current = valid;
 
             RawReply raw = "https".equalsIgnoreCase(current.getScheme())
-                ? openHttps(current, userAgent, referer, rangeHeader, head, safeConnect, safeRead)
-                : openPlainHttp(current, userAgent, referer, rangeHeader, head, safeConnect, safeRead);
+                ? openHttps(current, userAgent, referer, rangeHeader, head, hopConnect, hopRead, callBudgetMs)
+                : openPlainHttp(current, userAgent, referer, rangeHeader, head, hopConnect, hopRead, deadlineNanos);
 
             int code = raw.code;
             if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
@@ -147,7 +163,7 @@ final class IptvHttp {
     }
 
     private static RawReply openHttps(URI uri, String ua, String referer, String range, boolean head,
-                                      int connectTimeoutMs, int readTimeoutMs) throws IOException {
+                                      int connectTimeoutMs, int readTimeoutMs, int callTimeoutMs) throws IOException {
         Request.Builder req = new Request.Builder()
             .url(uri.toASCIIString())
             .header("User-Agent", ua)
@@ -155,11 +171,13 @@ final class IptvHttp {
         if (referer != null && !referer.isEmpty()) req.header("Referer", referer);
         if (range != null && !range.isEmpty()) req.header("Range", range);
         if (head) req.head();
-        OkHttpClient client = (connectTimeoutMs == CONNECT_TIMEOUT_MS && readTimeoutMs == READ_TIMEOUT_MS)
+        OkHttpClient client = (connectTimeoutMs == CONNECT_TIMEOUT_MS && readTimeoutMs == READ_TIMEOUT_MS && callTimeoutMs <= 0)
             ? httpsClient()
             : httpsClient().newBuilder()
                 .connectTimeout(connectTimeoutMs, TimeUnit.MILLISECONDS)
                 .readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
+                .callTimeout(callTimeoutMs > 0 ? callTimeoutMs : 0, TimeUnit.MILLISECONDS)
+                .retryOnConnectionFailure(callTimeoutMs <= 0)
                 .build();
         Call call = client.newCall(req.build());
         Response resp = call.execute();
@@ -176,7 +194,7 @@ final class IptvHttp {
     }
 
     private static RawReply openPlainHttp(URI uri, String ua, String referer, String range, boolean head,
-                                          int connectTimeoutMs, int readTimeoutMs) throws IOException {
+                                          int connectTimeoutMs, int readTimeoutMs, long deadlineNanos) throws IOException {
         String rawHost = uri.getHost();
         if (rawHost == null || rawHost.isEmpty()) throw new IOException("主机地址为空");
         String lookupHost = rawHost.startsWith("[") && rawHost.endsWith("]")
@@ -186,12 +204,22 @@ final class IptvHttp {
 
         Socket socket = null;
         IOException lastConnect = null;
-        for (InetAddress addr : addrs) {
+        int maxAddrs = deadlineNanos > 0L ? Math.min(2, addrs.size()) : addrs.size();
+        for (int i = 0; i < maxAddrs; i++) {
+            InetAddress addr = addrs.get(i);
+            int addrConnectMs = connectTimeoutMs;
+            int addrReadMs = readTimeoutMs;
+            if (deadlineNanos > 0L) {
+                long remMs = TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime());
+                if (remMs <= 80L) throw new java.net.SocketTimeoutException("timed out");
+                addrConnectMs = (int) Math.max(400, Math.min(connectTimeoutMs, remMs));
+                addrReadMs = (int) Math.max(400, Math.min(readTimeoutMs, remMs));
+            }
             Socket candidate = new Socket(Proxy.NO_PROXY);
             try {
                 candidate.setTcpNoDelay(true);
-                candidate.connect(new InetSocketAddress(addr, port), connectTimeoutMs);
-                candidate.setSoTimeout(readTimeoutMs);
+                candidate.connect(new InetSocketAddress(addr, port), addrConnectMs);
+                candidate.setSoTimeout(addrReadMs);
                 socket = candidate;
                 break;
             } catch (IOException error) {

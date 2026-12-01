@@ -15,12 +15,12 @@ const ENGINE_LABELS = {
 };
 
 const PAN_PROVIDERS = [
-  { key: 'quark', label: '夸克网盘 Cookie', placeholder: '粘贴夸克网盘完整 Cookie（4K 原画）', quickLogin: true, quickHint: '手机验证码 / 扫码登录自动提取' },
-  { key: 'uc', label: 'UC 网盘 Cookie', placeholder: '粘贴 UC 网盘完整 Cookie', quickLogin: true, quickHint: '手机验证码 / 扫码登录自动提取' },
-  { key: 'ali', label: '阿里云盘 Token', placeholder: '粘贴阿里云盘 Refresh Token', quickLogin: true, quickHint: '网页登录自动提取 Refresh Token' },
-  { key: 'pan115', label: '115 网盘 Cookie', placeholder: '粘贴 115 网盘 Cookie', quickLogin: true, quickHint: '网页 / 扫码登录自动提取 UID/CID/SEID' },
-  { key: 'baidu', label: '百度网盘 Cookie', placeholder: '粘贴百度网盘 Cookie', quickLogin: true, quickHint: '网页登录自动提取 BDUSS' },
-  { key: 'pikpak', label: 'PikPak Token', placeholder: '粘贴 PikPak 凭证', quickLogin: false, quickHint: '手动粘贴或局域网推送' },
+  { key: 'quark', label: '夸克网盘', placeholder: '粘贴夸克 Cookie', quickLogin: true, quickHint: '扫码 / 短信自动获取' },
+  { key: 'uc', label: 'UC 网盘', placeholder: '粘贴 UC Cookie', quickLogin: true, quickHint: '扫码 / 短信自动获取' },
+  { key: 'ali', label: '阿里云盘', placeholder: '粘贴 Refresh Token', quickLogin: true, quickHint: '短信 / 扫码自动获取' },
+  { key: 'pan115', label: '115 网盘', placeholder: '粘贴 115 Cookie', quickLogin: true, quickHint: '扫码 / 网页自动获取' },
+  { key: 'baidu', label: '百度网盘', placeholder: '粘贴百度 Cookie', quickLogin: true, quickHint: '网页登录自动获取' },
+  { key: 'pikpak', label: 'PikPak', placeholder: '粘贴 PikPak Token', quickLogin: false, quickHint: '手动粘贴或扫码推送' },
 ];
 
 const formatTime = (ms) => {
@@ -84,7 +84,10 @@ export default function TvBoxPage({ isTv, notify }) {
   const [urlInput, setUrlInput] = useState('');
   const [jsonName, setJsonName] = useState('');
   const [jsonInput, setJsonInput] = useState('');
+  const [showManualUrl, setShowManualUrl] = useState(() => !isTv);
   const [showJsonPaste, setShowJsonPaste] = useState(false);
+  const [panManualKey, setPanManualKey] = useState('');
+  const [showAdvancedSec, setShowAdvancedSec] = useState(() => !isTv);
   const [configBusy, setConfigBusy] = useState(false);
   const [importingPresetId, setImportingPresetId] = useState('');
   const [lanStatus, setLanStatus] = useState({ running: false, url: '', qrDataUrl: '' });
@@ -463,7 +466,8 @@ export default function TvBoxPage({ isTv, notify }) {
       if (mounted.current) {
         setState(next);
         setPanDraft(prev => ({ ...prev, [providerKey]: '' }));
-        notify?.(val ? '网盘凭证已保存' : '已清除该网盘凭证');
+        setPanManualKey('');
+        notify?.(val ? '凭证已保存' : '已清除凭证');
       }
     } catch (err) {
       notify?.(err?.message || '保存失败');
@@ -479,7 +483,7 @@ export default function TvBoxPage({ isTv, notify }) {
     }
     try {
       const next = await tvboxCall('setAllowJar', { allow: false });
-      if (mounted.current) { setState(next); notify?.('已关闭远程 Jar 爬虫加载'); }
+      if (mounted.current) setState(next);
     } catch (err) {
       notify?.(err?.message || '设置失败');
     }
@@ -489,7 +493,7 @@ export default function TvBoxPage({ isTv, notify }) {
     setJarConfirmOpen(false);
     try {
       const next = await tvboxCall('setAllowJar', { allow: true });
-      if (mounted.current) { setState(next); notify?.('已开启远程 Jar 爬虫加载'); }
+      if (mounted.current) setState(next);
     } catch (err) {
       notify?.(err?.message || '开启失败');
     }
@@ -579,8 +583,7 @@ export default function TvBoxPage({ isTv, notify }) {
     presets.length > 0 && (
       <div className="tvbox-presets-block">
         <div className="tvbox-header">
-          <h3>热门 TVBox 源（一键导入）</h3>
-          <span className="tvbox-subtle">含免 Jar 开箱源、多仓聚合与网盘 4K 热门仓</span>
+          <h3>热门 TVBox 源</h3>
         </div>
         <div className="tvbox-preset-grid">
           {presets.map(p => {
@@ -614,26 +617,28 @@ export default function TvBoxPage({ isTv, notify }) {
   return (
     <div className="tvbox-page">
       {/* Header */}
-      <header className="tvbox-header">
+      <header className="tvbox-header tvbox-topbar">
         <div className="tvbox-header-title">
           <h1>TVBox</h1>
           {activeConfig && (
-            <span className="tvbox-chip">
+            <span className="tvbox-chip tvbox-config-pill">
               {activeConfig.name}{state.activeRepoName ? ` · ${state.activeRepoName}` : ''}
             </span>
           )}
         </div>
         <div className="tvbox-header-actions">
           {hasConfigs && (
-            <button type="button" className="button" onClick={() => setPanel(p => p === 'sites' ? '' : 'sites')}>
-              <Film size={16} />{activeSite ? activeSite.name : '选站源'} ({sites.length})
+            <button type="button" className="button tvbox-bar-btn" onClick={() => setPanel(p => p === 'sites' ? '' : 'sites')}>
+              <Film size={15} /><span className="tvbox-btn-label">{activeSite ? activeSite.name : '站源'}</span>
+              <span className="tvbox-btn-count">({sites.length})</span>
             </button>
           )}
-          <button type="button" className="button" onClick={() => setPanel(p => p === 'favorites' ? '' : 'favorites')}>
-            <Heart size={16} />收藏 ({(state?.favorites || []).length})
+          <button type="button" className="button tvbox-bar-btn" onClick={() => setPanel(p => p === 'favorites' ? '' : 'favorites')}>
+            <Heart size={15} /><span>收藏</span>
+            {(state?.favorites || []).length > 0 && <span className="tvbox-btn-count">({state.favorites.length})</span>}
           </button>
-          <button type="button" className="button" onClick={() => { setPanel(p => p === 'config' ? '' : 'config'); setConfigTab('repos'); }}>
-            <Settings size={16} />配置与网盘
+          <button type="button" className="button tvbox-bar-btn" onClick={() => { setPanel(p => p === 'config' ? '' : 'config'); setConfigTab('repos'); }}>
+            <Settings size={15} /><span>配置与网盘</span>
           </button>
         </div>
       </header>
@@ -641,14 +646,11 @@ export default function TvBoxPage({ isTv, notify }) {
       {/* Jar security confirmation dialog */}
       {jarConfirmOpen && (
         <section className="tvbox-section-box" role="dialog" aria-label="开启远程 Jar 安全确认">
-          <h2>确认开启远程 Jar 爬虫？</h2>
-          <div className="tvbox-warn">
-            远程 Jar（spider）包含第三方编译的动态代码，用于在主流公开仓中解析影视站点和网盘 4K 链接。
-            本应用已将 TVBox 数据与红果账号/云同步完全隔离；但仍请仅使用你信任的订阅接口。
-          </div>
+          <h2>开启远程 Jar 爬虫？</h2>
+          <p className="tvbox-subtle">远程 Jar 含第三方动态代码，仅建议用于信任的订阅接口。数据与红果账号隔离。</p>
           <div className="tvbox-header-actions">
-            <button type="button" className="button primary" onClick={confirmEnableJar}>我已知晓，确认开启</button>
-            <button type="button" className="button" onClick={() => setJarConfirmOpen(false)}>暂不开启</button>
+            <button type="button" className="button primary" onClick={confirmEnableJar}>确认开启</button>
+            <button type="button" className="button" onClick={() => setJarConfirmOpen(false)}>取消</button>
           </div>
         </section>
       )}
@@ -665,8 +667,8 @@ export default function TvBoxPage({ isTv, notify }) {
             <div className="tvbox-qr-box">
               <img src={actionModal.qrDataUrl || actionModal.imageUrl} alt="二维码" />
               <div>
-                <strong>请使用对应网盘 App 扫码</strong>
-                <p>扫码完成后返回或刷新站点即可生效，也可在「配置与网盘」中直接填写 Cookie。</p>
+                <strong>使用对应网盘 App 扫码</strong>
+                <p>完成后返回刷新即可生效。</p>
               </div>
             </div>
           )}
@@ -692,29 +694,9 @@ export default function TvBoxPage({ isTv, notify }) {
             <>
               {renderPresetsGrid()}
 
-              <form className="tvbox-form" onSubmit={submitUrl}>
-                <label>
-                  配置名称（可选）
-                  <input value={urlName} onChange={e => setUrlName(e.target.value)} placeholder="例如：常用多仓 / 自建采集" />
-                </label>
-                <label>
-                  单仓 / 多仓接口地址（支持注释 JSON、加密/图片伪装配置）
-                  <input value={urlInput} onChange={e => setUrlInput(e.target.value)} placeholder="https://..." />
-                </label>
-                <div className="tvbox-header-actions">
-                  <button type="submit" className="button primary" disabled={configBusy}>{configBusy ? '加载中…' : '添加并加载'}</button>
-                  <button type="button" className="button" disabled={configBusy} onClick={pickFile}>选择本地 JSON</button>
-                  {lives.length > 0 && (
-                    <button type="button" className="button" disabled={configBusy} onClick={syncLives}>
-                      <Tv size={16} />一键同步 {lives.length} 个直播源到「直播」页
-                    </button>
-                  )}
-                </div>
-              </form>
-
               {(state?.repos || []).length > 0 && (
                 <div>
-                  <h3>当前多仓子线路（点击切换）</h3>
+                  <h3>当前多仓子线路</h3>
                   <div className="tvbox-chips">
                     {state.repos.map((r, i) => (
                       <button key={r.url + i} type="button"
@@ -724,7 +706,7 @@ export default function TvBoxPage({ isTv, notify }) {
                           setConfigBusy(true);
                           try {
                             const next = await tvboxCall('switchRepo', { configId: state.activeConfigId, repoUrl: r.url }, 45000);
-                            if (mounted.current) { setState(next); notify?.(`已切换子仓：${r.name}`); }
+                            if (mounted.current) setState(next);
                           } catch (err) { notify?.(err?.message || '切换子仓失败'); }
                           finally { if (mounted.current) setConfigBusy(false); }
                         }}>{r.name}</button>
@@ -734,13 +716,13 @@ export default function TvBoxPage({ isTv, notify }) {
               )}
 
               {(state?.configs || []).length > 0 && (
-                <div className="tvbox-form">
-                  <h3>已保存的配置源</h3>
+                <div className="tvbox-list-stack">
+                  <h3>已保存配置</h3>
                   {state.configs.map(cfg => (
                     <div key={cfg.id} className={`tvbox-config-row${cfg.id === state.activeConfigId ? ' active' : ''}`}>
                       <div className="tvbox-config-info">
                         <strong>{cfg.name}{cfg.isMulti ? ' · 多仓' : ''}</strong>
-                        <span>{cfg.siteCount || 0} 站源 · {cfg.liveCount || 0} 直播{cfg.url ? ` · ${cfg.url}` : ''}</span>
+                        <span>{cfg.siteCount || 0} 站 · {cfg.liveCount || 0} 直播</span>
                       </div>
                       <div className="tvbox-header-actions">
                         {cfg.id !== state.activeConfigId && (
@@ -751,13 +733,13 @@ export default function TvBoxPage({ isTv, notify }) {
                         {cfg.url && (
                           <button type="button" className="button" disabled={configBusy} onClick={async () => {
                             setConfigBusy(true);
-                            try { setState(await tvboxCall('refreshConfig', { configId: cfg.id }, 45000)); notify?.('配置已刷新'); }
+                            try { setState(await tvboxCall('refreshConfig', { configId: cfg.id }, 45000)); }
                             catch (err) { notify?.(err?.message || '刷新失败'); }
                             finally { if (mounted.current) setConfigBusy(false); }
                           }}>刷新</button>
                         )}
                         <button type="button" className="button" onClick={async () => {
-                          try { setState(await tvboxCall('removeConfig', { configId: cfg.id })); notify?.('已删除配置'); } catch (err) { notify?.(err?.message); }
+                          try { setState(await tvboxCall('removeConfig', { configId: cfg.id })); } catch (err) { notify?.(err?.message); }
                         }}>删除</button>
                       </div>
                     </div>
@@ -765,59 +747,91 @@ export default function TvBoxPage({ isTv, notify }) {
                 </div>
               )}
 
-              <div>
-                <button type="button" className="button" onClick={() => setShowJsonPaste(v => !v)}>
-                  {showJsonPaste ? '收起 JSON 粘贴' : '粘贴原始 JSON 配置'}
+              <div className="tvbox-header-actions">
+                {isTv && (
+                  <button type="button" className="button primary" onClick={() => { setConfigTab('lan'); startLanPush(); }}>
+                    手机扫码推源
+                  </button>
+                )}
+                <button type="button" className="button" onClick={() => setShowManualUrl(v => !v)}>
+                  {showManualUrl ? '收起手动输入' : '手动输入地址 / JSON'}
                 </button>
-                {showJsonPaste && (
-                  <form className="tvbox-form" onSubmit={submitJson} style={{ marginTop: 8 }}>
-                    <input value={jsonName} onChange={e => setJsonName(e.target.value)} placeholder="配置名称（可选）" />
-                    <textarea value={jsonInput} onChange={e => setJsonInput(e.target.value)} placeholder='粘贴单仓或多仓 JSON 内容，例如 {"sites":[...]}' />
-                    <button type="submit" className="button" disabled={configBusy}>解析并保存</button>
-                  </form>
+                <button type="button" className="button" disabled={configBusy} onClick={pickFile}>本地 JSON</button>
+                {lives.length > 0 && (
+                  <button type="button" className="button" disabled={configBusy} onClick={syncLives}>
+                    <Tv size={15} />同步 {lives.length} 个直播源
+                  </button>
                 )}
               </div>
+
+              {showManualUrl && (
+                <div className="tvbox-collapse">
+                  <form className="tvbox-form" onSubmit={submitUrl}>
+                    <label>
+                      接口地址
+                      <input value={urlInput} onChange={e => setUrlInput(e.target.value)} placeholder={isTv ? '按确认键输入 https://...' : 'https://...'} />
+                    </label>
+                    <label>
+                      名称（选填）
+                      <input value={urlName} onChange={e => setUrlName(e.target.value)} placeholder="留空自动命名" />
+                    </label>
+                    <div className="tvbox-header-actions">
+                      <button type="submit" className="button primary" disabled={configBusy}>{configBusy ? '加载中…' : '添加并加载'}</button>
+                      <button type="button" className="button" onClick={() => setShowJsonPaste(v => !v)}>
+                        {showJsonPaste ? '收起 JSON' : '粘贴 JSON'}
+                      </button>
+                    </div>
+                  </form>
+                  {showJsonPaste && (
+                    <form className="tvbox-form" onSubmit={submitJson} style={{ marginTop: 10 }}>
+                      <input value={jsonName} onChange={e => setJsonName(e.target.value)} placeholder="名称（选填）" />
+                      <textarea value={jsonInput} onChange={e => setJsonInput(e.target.value)} placeholder='{"sites":[...]}' />
+                      <button type="submit" className="button" disabled={configBusy}>解析并保存</button>
+                    </form>
+                  )}
+                </div>
+              )}
             </>
           )}
 
           {configTab === 'lan' && (
-            <div className="tvbox-form">
-              <p>用手机与当前设备连接同一 Wi-Fi，扫码即可在手机浏览器中便捷推送单仓/多仓 URL、网盘 Cookie 或单条直链播放：</p>
+            <div className="tvbox-list-stack">
+              <p className="tvbox-subtle">同一 Wi-Fi 下手机扫码，可推送接口地址或网盘凭证。</p>
               {lanStatus.running ? (
                 <div className="tvbox-qr-box">
                   {lanStatus.qrDataUrl && <img src={lanStatus.qrDataUrl} alt="扫码推送配置" />}
                   <div style={{ flex: 1, minWidth: 200 }}>
-                    <strong>推送地址已就绪</strong>
+                    <strong>推送服务已就绪</strong>
                     <p style={{ wordBreak: 'break-all' }}>{lanStatus.url}</p>
-                    <button type="button" className="button" onClick={stopLanPush}>停止推送服务</button>
+                    <button type="button" className="button" onClick={stopLanPush}>停止服务</button>
                   </div>
                 </div>
               ) : (
-                <button type="button" className="button primary" onClick={startLanPush}>启动局域网扫码推送</button>
+                <button type="button" className="button primary" onClick={startLanPush}>启动扫码推送</button>
               )}
             </div>
           )}
 
           {configTab === 'pan' && (
-            <div className="tvbox-form">
-              <div className="tvbox-tip-box">
-                <strong>手机最快获取方法：</strong>直接点下方网盘的 <b>「快捷登录获取」</b>，在内置官方 HTTPS 页面用验证码 / 账号登录（或点顶栏「电脑版/扫码」切换扫码登录），<b>登录成功后会自动提取并保存 Cookie / Refresh Token</b>，无需电脑抓包。
-                {isTv ? ' 电视端更建议点上方「扫码推源」，用手机推送长 Cookie。' : ''}
-                {' '}凭证仅保存在隔离目录 <code>files/tvbox/pan/</code>，绝不上传或混入红果账号。
+            <div className="tvbox-list-stack">
+              <div className="tvbox-header">
+                <span className="tvbox-subtle">
+                  {isTv ? '推荐手机扫码推送长凭证，或直接扫码登录。' : '点「快捷登录获取」自动提取凭证，本地隔离保存。'}
+                </span>
+                {isTv && (
+                  <button type="button" className="button primary" onClick={() => { setConfigTab('lan'); startLanPush(); }}>
+                    手机扫码推送
+                  </button>
+                )}
               </div>
               {PAN_PROVIDERS.map(p => {
                 const info = state?.pan?.[p.key];
+                const manualOpen = panManualKey === p.key;
                 return (
                   <div key={p.key} className="tvbox-config-row">
                     <div className="tvbox-config-info">
-                      <strong>{p.label} {info?.configured ? '· 已配置' : '· 未配置'}</strong>
+                      <strong>{p.label} · {info?.configured ? '已配置' : '未配置'}</strong>
                       <span>{info?.preview ? info.preview : p.quickHint}</span>
-                      <input
-                        style={{ marginTop: 6 }}
-                        value={panDraft[p.key] ?? ''}
-                        onChange={e => setPanDraft(prev => ({ ...prev, [p.key]: e.target.value }))}
-                        placeholder={p.placeholder}
-                      />
                     </div>
                     <div className="tvbox-header-actions">
                       {p.quickLogin && (
@@ -833,12 +847,33 @@ export default function TvBoxPage({ isTv, notify }) {
                       <button
                         type="button"
                         className="button"
-                        disabled={configBusy || (!info?.configured && !(panDraft[p.key] ?? '').trim())}
-                        onClick={() => savePan(p.key)}
+                        onClick={() => setPanManualKey(manualOpen ? '' : p.key)}
                       >
-                        {(panDraft[p.key] ?? '').trim() ? '保存' : (info?.configured ? '清除' : '保存')}
+                        {manualOpen ? '收起' : '手动粘贴'}
                       </button>
+                      {info?.configured && !manualOpen && (
+                        <button type="button" className="button" disabled={configBusy} onClick={() => savePan(p.key)}>
+                          清除
+                        </button>
+                      )}
                     </div>
+                    {manualOpen && (
+                      <div className="tvbox-pan-manual">
+                        <input
+                          value={panDraft[p.key] ?? ''}
+                          onChange={e => setPanDraft(prev => ({ ...prev, [p.key]: e.target.value }))}
+                          placeholder={p.placeholder}
+                        />
+                        <button
+                          type="button"
+                          className="button primary"
+                          disabled={configBusy || !(panDraft[p.key] ?? '').trim()}
+                          onClick={() => savePan(p.key)}
+                        >
+                          保存
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -846,11 +881,11 @@ export default function TvBoxPage({ isTv, notify }) {
           )}
 
           {configTab === 'security' && (
-            <div className="tvbox-form">
+            <div className="tvbox-list-stack">
               <div className="playback-setting">
                 <div>
-                  <strong>允许运行远程 Jar 爬虫（spider）</strong>
-                  <p>默认关闭。主流公开仓（含网盘 4K 源）依赖动态加载远程 .jar 爬虫；标准采集源（type 0/1/4）、XBPQ 规则源与 QuickJS 源无需此开关。</p>
+                  <strong>允许远程 Jar 爬虫</strong>
+                  <p>网盘 4K 等主流公开仓需开启。</p>
                 </div>
                 <button
                   type="button"
@@ -862,35 +897,43 @@ export default function TvBoxPage({ isTv, notify }) {
               </div>
 
               {parses.length > 0 && (
-                <label>
-                  默认官源解析接口（parses）
+                <label className="tvbox-field">
+                  默认解析接口
                   <select
                     value={state?.activeParseName || ''}
                     onChange={async e => {
                       try { setState(await tvboxCall('selectParse', { parseName: e.target.value })); } catch {}
                     }}
                   >
-                    <option value="">自动匹配解析</option>
+                    <option value="">自动匹配</option>
                     {parses.map((p, i) => <option key={p.name + i} value={p.name}>{p.name} ({p.type === 1 ? 'JSON' : '嗅探'})</option>)}
                   </select>
                 </label>
               )}
 
-              <label>
-                拉取配置 User-Agent（默认 okhttp/3.15）
-                <input value={uaInput} onChange={e => setUaInput(e.target.value)} />
-              </label>
               <div className="tvbox-header-actions">
-                <button type="button" className="button" onClick={async () => {
-                  try { setState(await tvboxCall('setConfigUa', { ua: uaInput })); notify?.('已更新配置 UA'); } catch (err) { notify?.(err?.message); }
-                }}>保存 UA</button>
                 <button type="button" className="button" onClick={async () => {
                   try {
                     const res = await tvboxCall('clearCaches');
-                    notify?.(`已清理 Jar/JS 缓存（${Math.round((res?.clearedBytes || 0) / 1024)} KB）`);
+                    notify?.(`已清理 ${Math.round((res?.clearedBytes || 0) / 1024)} KB 缓存`);
                   } catch (err) { notify?.(err?.message); }
                 }}>清理 Jar / JS 缓存</button>
+                <button type="button" className="button" onClick={() => setShowAdvancedSec(v => !v)}>
+                  {showAdvancedSec ? '收起高级设置' : '高级设置'}
+                </button>
               </div>
+
+              {showAdvancedSec && (
+                <div className="tvbox-collapse">
+                  <label className="tvbox-field">
+                    配置 User-Agent
+                    <input value={uaInput} onChange={e => setUaInput(e.target.value)} />
+                  </label>
+                  <button type="button" className="button" style={{ marginTop: 8 }} onClick={async () => {
+                    try { setState(await tvboxCall('setConfigUa', { ua: uaInput })); notify?.('UA 已保存'); } catch (err) { notify?.(err?.message); }
+                  }}>保存 UA</button>
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -1042,12 +1085,12 @@ export default function TvBoxPage({ isTv, notify }) {
         !hasConfigs ? (
           <>
             <section className="tvbox-section-box tvbox-empty">
-              <h2>尚未添加 TVBox 订阅源</h2>
-              <p>下方已内置多条实测可用的热门 TVBox 单仓 / 多仓与免 Jar 采集仓，点「一键导入」即可使用；也支持自定义 URL、本机 JSON 或手机扫码推源。</p>
+              <h2>尚未添加订阅源</h2>
+              <p>选择下方热门源一键导入，或使用扫码推源。</p>
               <div className="tvbox-header-actions">
-                <button type="button" className="button primary" onClick={() => { setPanel('config'); setConfigTab('repos'); }}>手动输入地址</button>
-                <button type="button" className="button" onClick={() => { setPanel('config'); setConfigTab('lan'); startLanPush(); }}>手机扫码推源</button>
-                <button type="button" className="button" onClick={pickFile}>导入本地文件</button>
+                <button type="button" className="button primary" onClick={() => { setPanel('config'); setConfigTab('lan'); startLanPush(); }}>手机扫码推源</button>
+                <button type="button" className="button" onClick={() => { setPanel('config'); setConfigTab('repos'); setShowManualUrl(true); }}>手动输入地址</button>
+                <button type="button" className="button" onClick={pickFile}>本地文件</button>
               </div>
             </section>
             {presets.length > 0 && (
@@ -1064,7 +1107,7 @@ export default function TvBoxPage({ isTv, notify }) {
                 <input
                   value={keyword}
                   onChange={e => setKeyword(e.target.value)}
-                  placeholder={`搜片名（支持当前站 ${activeSite?.name || ''} 或跨站聚合）`}
+                  placeholder={isTv ? '按确认键输入片名' : '搜索片名'}
                 />
                 <button type="button" className="button" disabled={searchBusy} onClick={() => runSearch('single')}>搜本站</button>
                 <button type="submit" className="button primary" disabled={searchBusy}>{searchBusy ? '搜索中…' : '全站搜'}</button>
@@ -1078,9 +1121,9 @@ export default function TvBoxPage({ isTv, notify }) {
             {!searchMode && (state?.history || []).length > 0 && (
               <div>
                 <div className="tvbox-header" style={{ marginBottom: 6 }}>
-                  <strong>继续观看（TVBox 独立记录）</strong>
+                  <strong>继续观看</strong>
                   <button type="button" className="tvbox-chip" onClick={async () => {
-                    try { setState(await tvboxCall('clearHistory')); notify?.('已清空 TVBox 观看历史'); } catch {}
+                    try { setState(await tvboxCall('clearHistory')); } catch {}
                   }}>清空</button>
                 </div>
                 <div className="tvbox-history-strip">

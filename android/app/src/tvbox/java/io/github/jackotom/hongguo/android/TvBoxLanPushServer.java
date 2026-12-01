@@ -282,12 +282,16 @@ final class TvBoxLanPushServer {
             for (NetworkInterface nif : Collections.list(ifaces)) {
                 if (!nif.isUp() || nif.isLoopback() || nif.isVirtual()) continue;
                 String name = nif.getName() == null ? "" : nif.getName().toLowerCase(Locale.ROOT);
+                if (name.startsWith("tun") || name.startsWith("utun") || name.startsWith("ppp")
+                        || name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("dummy")) {
+                    continue;
+                }
                 boolean preferred = name.startsWith("wlan") || name.startsWith("eth") || name.startsWith("en");
                 for (InetAddress addr : Collections.list(nif.getInetAddresses())) {
                     if (!(addr instanceof Inet4Address) || addr.isLoopbackAddress() || addr.isLinkLocalAddress()) continue;
                     String ip = addr.getHostAddress();
-                    if (ip == null) continue;
-                    if (preferred && addr.isSiteLocalAddress()) return ip;
+                    if (ip == null || !DlnaNetwork.isPrivateIpv4(ip)) continue;
+                    if (preferred) return ip;
                     if (fallback.isEmpty()) fallback = ip;
                 }
             }

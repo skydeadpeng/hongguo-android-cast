@@ -33,98 +33,98 @@ final class TvBoxPresets {
     static final Preset[] ALL = new Preset[]{
         new Preset(
             "builtin_maccms",
-            "精选采集仓（开箱直连）",
+            "精选采集仓",
             "",
             "免Jar · 推荐",
-            "内置 7 个稳定苹果CMS 采集站（非凡/极速/量子/暴风/红牛/魔都/360），零依赖秒加载，无需开启远程 Jar 即可直接搜片播放",
+            "内置 7 个稳定苹果CMS 站，开箱直连",
             false, false, true
         ),
         new Preset(
             "tvyuan_full",
-            "25175 自动测速全量源",
+            "25175 全量源",
             "https://raw.githubusercontent.com/25175/tvyuan/master/tvbox_full.json",
-            "免Jar可用 · 单仓",
-            "GitHub 每小时自动测速聚合（含 300+ 苹果CMS、150+ 规则、110+ JS、800+ Jar 与百余直播源），不开启 Jar 也能直接用 500+ 站点",
+            "免Jar可用",
+            "每小时测速聚合，含 500+ 免 Jar 站",
             false, false, false
         ),
         new Preset(
             "xyq",
-            "香雅情（规则 + JS 源）",
+            "香雅情",
             "https://raw.githubusercontent.com/xyq254245/xyqonlinerule/main/XYQTVBox.json",
-            "免Jar可用 · 单仓",
-            "经典无代码规则 + QuickJS 仓（含 21 规则源、8 JS 源与直播源），免 Jar 直接浏览播放",
+            "免Jar可用",
+            "规则 + QuickJS 仓，含直播源",
             false, false, false
         ),
         new Preset(
             "gao_js",
-            "高天流云 JS 仓",
+            "高天流云 JS",
             "https://raw.githubusercontent.com/gaotianliuyun/gao/master/js.json",
-            "免Jar可用 · JS",
-            "经典 drpy / QuickJS 站点集合，自动走 GitHub 镜像加速",
+            "免Jar · JS",
+            "drpy / QuickJS 站点集合",
             false, false, false
         ),
         new Preset(
             "tvboxorg_multi",
-            "TVboxorg 聚合多仓（21 线）",
+            "TVboxorg 多仓",
             "https://raw.githubusercontent.com/TVboxorg/TVbox/main/dist/tvbox.json",
-            "多仓 · 推荐",
-            "聚合 21 条主流公开子仓，单线失效可随时在「接口与多仓」一键切换备用仓",
+            "多仓 · 21线",
+            "聚合 21 条主流子仓，随时切换",
             true, false, false
         ),
         new Preset(
             "tvyuan_multi",
-            "25175 测速多仓（87 线）",
+            "25175 多仓",
             "https://raw.githubusercontent.com/25175/tvyuan/master/tvbox_multi.json",
-            "多仓",
-            "自动探测维护的 87 条主流子仓集合，涵盖采集、规则、JS 与网盘 4K 线路",
+            "多仓 · 87线",
+            "自动维护的 87 条主流子仓",
             true, false, false
         ),
         new Preset(
             "noimank_multi",
-            "noimank 精选多仓（15 线）",
+            "noimank 多仓",
             "https://raw.githubusercontent.com/noimank/tvbox/main/tvboxmuti.json",
-            "多仓 · 极速",
-            "收录饭太硬、香雅情、高天流云 JS、FongMi 等 15 条精选子仓，响应迅速",
+            "多仓 · 15线",
+            "饭太硬 / 香雅情等 15 条精选线",
             true, false, false
         ),
         new Preset(
             "fantaiying",
-            "饭太硬（经典网盘 4K 仓）",
+            "饭太硬",
             "http://www.饭太硬.net/tv",
-            "热门单仓 · 需Jar",
-            "人气最高的经典主仓之一（50 站 + 5 直播），含大量夸克/UC/阿里 4K 影视源（需开启远程 Jar）",
+            "网盘4K · 需Jar",
+            "经典主仓，50 站 + 网盘 4K 源",
             false, true, false
         ),
         new Preset(
             "moyuer",
-            "摸鱼儿（网盘 / 综合）",
+            "摸鱼儿",
             "http://我不是.摸鱼儿.top",
-            "热门单仓 · 需Jar",
-            "长期维护的综合大仓（100+ 站点），网盘 4K 与直连线路丰富（需开启远程 Jar）",
+            "网盘4K · 需Jar",
+            "100+ 站点，直连与网盘 4K",
             false, true, false
         ),
         new Preset(
             "wangxiaoer",
-            "王小二（放牛娃线路）",
+            "王小二",
             "http://tvbox.王二小放牛娃.top",
-            "热门单仓 · 需Jar",
-            "热门网盘 4K 影视单仓（95 站 + 2 直播），配合夸克/UC/115 凭证体验最佳（需开启远程 Jar）",
+            "网盘4K · 需Jar",
+            "95 站网盘 4K 线路",
             false, true, false
         ),
         new Preset(
             "xiaosa",
-            "潇洒（综合影视仓）",
+            "潇洒",
             "https://qist.wyfc.qzz.io/xiaosa/api.json",
-            "热门单仓 · 需Jar",
-            "HTTPS 直连稳定大仓（110+ 站点），涵盖直连与多网盘 4K 资源（需开启远程 Jar）",
+            "网盘4K · 需Jar",
+            "HTTPS 稳定综合大仓，110+ 站",
             false, true, false
         ),
         new Preset(
             "nanfeng",
-            "南风（XC 综合仓）",
+            "南风 XC",
             "https://raw.githubusercontent.com/yoursmile66/TVBox/main/XC.json",
-            "热门单仓 · 需Jar",
-            "GitHub 镜像加速经典仓（96 站 + 直播），含规则源与热门 Jar 线路",
+            "网盘4K · 需Jar",
+            "经典综合仓，96 站 + 直播源",
             false, true, false
         ),
     };

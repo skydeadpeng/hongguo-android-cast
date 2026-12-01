@@ -329,6 +329,19 @@ final class TvBoxBridge {
         String msg = error == null ? null : error.getMessage();
         if (msg == null || msg.trim().isEmpty()) return fallback;
         String clean = msg.replaceAll("[\\r\\n]+", " ").trim();
+        String lower = clean.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("cleartext communication")) {
+            return "该站点使用明文 HTTP，当前安全策略仅允许 HTTPS，请换用其他站点";
+        }
+        if (lower.contains("end of input at character 0")) {
+            return "该站点返回空数据，接口可能暂不可用，请切换其他站点";
+        }
+        if (lower.contains("unable to resolve host")) {
+            return "站点域名无法解析，可能已失效，请换用其他站点";
+        }
+        if (lower.contains("timed out") || lower.contains("timeout")) {
+            return "站点连接超时，请重试或切换其他站点";
+        }
         return clean.length() > 260 ? clean.substring(0, 260) : clean;
     }
 

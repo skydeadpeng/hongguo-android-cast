@@ -142,7 +142,7 @@ final class NetworkGuard {
         "https://1.12.12.12/resolve?name=%s&type=A",
         "https://223.5.5.5/resolve?name=%s&type=A"
     };
-    private static final long DOH_CACHE_TTL_NANOS = TimeUnit.SECONDS.toNanos(60);
+    private static final long DOH_CACHE_TTL_NANOS = TimeUnit.SECONDS.toNanos(180);
     private static final ConcurrentHashMap<String, CachedDoh> DOH_CACHE = new ConcurrentHashMap<>();
     private static final class CachedDoh {
         final InetAddress[] addresses;
@@ -231,7 +231,7 @@ final class NetworkGuard {
                 if (answer != null && answer.length > 0) {
                     for (InetAddress address : answer) if (address == null || !publicAddress(address)) throw new IOException("域名解析到非公网地址");
                     if (dohProbe == null) {
-                        if (DOH_CACHE.size() > 128) DOH_CACHE.clear();
+                        if (DOH_CACHE.size() > 1024) DOH_CACHE.clear();
                         DOH_CACHE.put(hostname, new CachedDoh(answer, System.nanoTime() + DOH_CACHE_TTL_NANOS));
                     }
                     return answer;

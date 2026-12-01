@@ -70,7 +70,7 @@ final class TvBoxJarLoader {
 
     Spider getSpider(JSONObject site, String globalSpiderSpec) throws Exception {
         if (!store.isAllowJar()) {
-            throw new IOException("当前站源需要运行远程 Jar 爬虫，请在 TVBox「配置管理」中确认并开启「允许运行远程 Jar 爬虫」后再试");
+            throw new IOException("当前站源需开启远程 Jar 爬虫");
         }
         // Ensure local 9978 proxy server is running before any spider init probes it
         TvBoxProxyServer.shared().ensureStarted();

@@ -477,47 +477,69 @@
 .poster-delete:hover { background: rgba(200, 40, 40, .82); }
 .poster-delete:focus-visible { outline: 3px solid var(--ring); }
 
-/* Android phone / WebView TV: warm library surfaces, independent of Electron. */
+/* Android phone / WebView TV unified theme tokens:
+   Phone follows system light/dark cleanly; TV locks to living-room dark cinema. */
 .android-ui-polish {
-  --bg: #faf8f5;
-  --surface: #fff;
-  --inset: #f1ede8;
-  --sidebar: #f5f1ec;
-  --border: #e4ded6;
-  --border-strong: #c7bfb5;
-  --text: #252321;
-  --muted: #615a54;
-  --faint: #70675f;
-  --primary: #bd353c;
-  --primary-hover: #a52b32;
-  --accent: #a52e35;
-  --accent-soft: #f9e6e3;
-  --accent-border: #e4aba6;
-  --error: #a52e35;
-  --ring: #8e2830;
-  --page-gutter: 20px;
+  color-scheme: light dark;
+  --bg: #f6f5f3;
+  --surface: #ffffff;
+  --inset: #efeeeb;
+  --sidebar: #ffffff;
+  --border: #e5e3de;
+  --border-strong: #d2cfc8;
+  --text: #1b1a18;
+  --muted: #5e5b56;
+  --faint: #7a7670;
+  --primary: #cf372e;
+  --primary-hover: #b82d25;
+  --accent: #c43028;
+  --accent-soft: #fdf0ee;
+  --accent-border: #f0c4bf;
+  --error: #c43028;
+  --ring: #cf372e;
+  --page-gutter: 16px;
   background: var(--bg);
   color: var(--text);
 }
 @media (prefers-color-scheme: dark) {
   .android-ui-polish {
-    --bg: #171615;
-    --surface: #22201e;
-    --inset: #2b2825;
-    --sidebar: #1e1c1a;
-    --border: #39342f;
-    --border-strong: #595048;
-    --text: #f5eee7;
-    --muted: #c9bfb5;
-    --faint: #afa399;
-    --primary: #bd353c;
-    --primary-hover: #a82932;
-    --accent: #ffa59f;
-    --accent-soft: #442527;
-    --accent-border: #7c4647;
-    --error: #ffa59f;
-    --ring: #ffc2bd;
+    --bg: #111317;
+    --surface: #191c22;
+    --inset: #22262e;
+    --sidebar: #14171c;
+    --border: #262a33;
+    --border-strong: #383e4b;
+    --text: #f3f4f6;
+    --muted: #9da4b0;
+    --faint: #767e8c;
+    --primary: #e04338;
+    --primary-hover: #ea5347;
+    --accent: #ff6b5e;
+    --accent-soft: #2d1a19;
+    --accent-border: #61312e;
+    --error: #ff6b5e;
+    --ring: #ff7a6e;
   }
+}
+/* TV always stays on comfortable dark cinema surfaces (never glaring white). */
+.android-ui-polish.tv-layout {
+  color-scheme: dark;
+  --bg: #111317;
+  --surface: #191c22;
+  --inset: #22262e;
+  --sidebar: #14171c;
+  --border: #262a33;
+  --border-strong: #383e4b;
+  --text: #f3f4f6;
+  --muted: #9da4b0;
+  --faint: #767e8c;
+  --primary: #e04338;
+  --primary-hover: #ea5347;
+  --accent: #ff6b5e;
+  --accent-soft: #2d1a19;
+  --accent-border: #61312e;
+  --error: #ff6b5e;
+  --ring: #ff7a6e;
 }
 .android-ui-polish .content-shell,
 .android-ui-polish .main-content { background: var(--bg); }
@@ -761,67 +783,58 @@
   .android-ui-polish.phone-layout .nav-items>button { min-height: 44px; }
 }
 
-/* ============ 沉浸深色主题层（2026-11-22）============ */
-/* 锁定深色短剧沉浸风：源顺序覆盖浅色 tokens 与 prefers-color-scheme 分支。 */
-:root{
-  color-scheme:dark;
-  --bg:#0e0f12;--surface:#17191d;--inset:#1e2126;--sidebar:#101216;
-  --border:#24272d;--border-strong:#34383f;
-  --accent-border:#5b3129;--text:#f2f3f5;--muted:#9aa0a8;--faint:#5f646c;
-  --primary:#e8503a;--primary-hover:#ff5a3c;--accent:#ff5a3c;--accent-soft:#2b1713;
-  --error:#ff6b5c;--ring:#ff5a3c;
-  --grad-brand:linear-gradient(135deg,#ff6a4a 0%,#e8402e 55%,#c93122 100%);
-  --shadow-card:0 4px 16px rgba(0,0,0,.46);
-  --shadow-poster:0 6px 18px rgba(0,0,0,.5);
-}
-/* 顶栏：品牌渐变延伸到状态栏底色（原生同色），白 logo。 */
-.phone-brand{background:var(--grad-brand);border-bottom:0;padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:12px;box-shadow:0 2px 14px rgba(214,58,42,.4)}
-.phone-brand>span,.nav-brand>span{background:rgba(255,255,255,.16);border-radius:9px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
-/* 底部导航：深色浮层 + 选中胶囊。 */
-.phone-layout .app-nav{background:rgba(16,18,22,.92);backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.06);padding-top:6px}
-.phone-layout .nav-items{padding:0 10px;gap:4px}
-.phone-layout .nav-items>button{border-radius:14px;min-height:50px;color:var(--faint);transition:background .18s,color .18s}
+/* ============ 统一克制视觉层（2026-12-01）============ */
+/* 所有组件严格读取当前主题变量（手机浅/深自适应 + TV 深色影院），消除半浅半深割裂与冗余阴影。 */
+.phone-brand{background:var(--sidebar);color:var(--text);border-bottom:1px solid var(--border);padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:8px;box-shadow:none}
+.phone-brand>span,.nav-brand>span{background:var(--primary);color:#fff;border-radius:8px;box-shadow:none}
+/* 底部导航：与主体同一主题色，图标文字高对比度清晰可读。 */
+.phone-layout .app-nav{background:var(--sidebar);border-top:1px solid var(--border);padding-top:4px;box-shadow:none}
+.phone-layout .nav-items{padding:0 6px;gap:2px}
+.phone-layout .nav-items>button{border-radius:10px;min-height:48px;color:var(--muted);transition:background .15s ease,color .15s ease}
 .phone-layout .nav-items>button[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
-.phone-layout .nav-items>button:hover{background:rgba(255,255,255,.05)}
+.phone-layout .nav-items>button:hover{background:var(--inset)}
 .phone-layout .nav-items>button:hover[aria-current="page"]{background:var(--accent-soft)}
-/* 海报：阴影 + 按压反馈 + 渐变角标。 */
-.poster-art{border-radius:12px;box-shadow:var(--shadow-poster);border:0;transition:transform .18s ease,box-shadow .18s ease}
-.poster:active .poster-art{transform:scale(.97)}
-.poster-label{background:linear-gradient(135deg,rgba(232,64,46,.95),rgba(201,49,34,.9));font-weight:600;border-radius:8px 0 8px 0;padding:3px 8px;left:0;bottom:0}
+/* 海报：克制 1px 描边与干净角标，无厚重黑影。 */
+.poster-art{border-radius:9px;box-shadow:none;border:1px solid var(--border);transition:border-color .15s ease}
+.poster-label{background:rgba(17,19,23,.78);font-weight:500;border-radius:5px;padding:2px 6px;left:6px;bottom:6px}
 .poster-fallback{background:var(--inset)}
-/* 分类胶囊：深色描边，选中实心红。 */
-.category-tabs button{background:var(--surface);border-color:var(--border)}
-.category-tabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 3px 10px rgba(232,80,58,.35)}
-/* 主按钮：品牌渐变。 */
-.button.primary{background:var(--grad-brand);border-color:transparent;box-shadow:0 4px 14px rgba(214,58,42,.4)}
-.button.primary:hover:not(:disabled){filter:brightness(1.08)}
-/* 详情：封面阴影、选集深色、播放栏深色浮层。 */
-.detail-cover{border-radius:12px;box-shadow:var(--shadow-poster)}
-.episode-grid>button{background:var(--surface);border-color:var(--border);border-radius:9px}
-.episode-grid>button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
-.play-actions{background:rgba(14,15,18,.94);backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.06);border-radius:16px 16px 0 0;margin-inline:-16px;box-shadow:var(--shadow-float)}
-/* Toast：毛玻璃。 */
-.toast{background:rgba(24,26,31,.92);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.09);box-shadow:0 8px 24px rgba(0,0,0,.5)}
-/* 搜索胶囊深色。 */
-.search-controls input{background:var(--surface);border-color:var(--border)}
+/* 分类标签：简洁描边与实心激活态。 */
+.category-tabs button{background:var(--surface);border-color:var(--border);border-radius:8px}
+.category-tabs button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:none}
+/* 主按钮：干净实心填充，去发光阴影。 */
+.button{border-radius:8px;transition:background .15s ease,border-color .15s ease}
+.button.primary{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:none}
+.button.primary:hover:not(:disabled){background:var(--primary-hover);border-color:var(--primary-hover);filter:none}
+/* 详情与底部操作栏。 */
+.detail-cover{border-radius:9px;box-shadow:none;border:1px solid var(--border)}
+.episode-grid>button{background:var(--surface);border-color:var(--border);border-radius:8px}
+.episode-grid>button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent);font-weight:600}
+.play-actions{background:var(--surface);border-top:1px solid var(--border);border-radius:0;margin-inline:-16px;box-shadow:none}
+/* Toast：轻克制浮条，高对比度但不厚重。 */
+.toast{padding:9px 14px;font-size:13px;border-radius:8px;background:var(--text);color:var(--bg);border:1px solid var(--border);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+/* 搜索框：清晰实线描边。 */
+.search-controls input{background:var(--surface);border-color:var(--border-strong);border-radius:8px}
 .search-controls input:focus{border-color:var(--accent)}
 /* 骨架屏：海报 shimmer。 */
-.skeleton-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 10px}
+.skeleton-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 10px}
 .skeleton-item{min-width:0}
-.skeleton-card{aspect-ratio:3/4;border-radius:12px;background:var(--inset);position:relative;overflow:hidden}
-.skeleton-card::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 32%,rgba(255,255,255,.06) 50%,transparent 68%);transform:translateX(-100%);animation:skeleton-shimmer 1.5s infinite}
-.skeleton-line{height:12px;border-radius:6px;background:var(--inset);margin-top:9px;overflow:hidden;position:relative}
-.skeleton-line::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 32%,rgba(255,255,255,.06) 50%,transparent 68%);transform:translateX(-100%);animation:skeleton-shimmer 1.5s infinite}
+.skeleton-card{aspect-ratio:3/4;border-radius:9px;background:var(--inset);position:relative;overflow:hidden}
+.skeleton-card::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 32%,rgba(128,128,128,.12) 50%,transparent 68%);transform:translateX(-100%);animation:skeleton-shimmer 1.5s infinite}
+.skeleton-line{height:12px;border-radius:5px;background:var(--inset);margin-top:8px;overflow:hidden;position:relative}
+.skeleton-line::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 32%,rgba(128,128,128,.12) 50%,transparent 68%);transform:translateX(-100%);animation:skeleton-shimmer 1.5s infinite}
 .skeleton-line.short{width:55%}
 @keyframes skeleton-shimmer{100%{transform:translateX(100%)}}
 @media (prefers-reduced-motion:reduce){.skeleton-card::after,.skeleton-line::after{animation:none}}
-/* 关于页：卡片化分组。 */
-.about-section{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 16px;margin-top:14px;box-shadow:var(--shadow-card)}
-.about-section h2{font-size:16px}
+/* 关于页：干净 1px 分组卡，无重阴影。 */
+.about-section{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-top:12px;box-shadow:none}
+.about-section h2{font-size:15.5px}
 .about-links .button{background:var(--inset);border-color:var(--border)}
 .about-links .button:hover:not(:disabled){background:var(--border)}
-/* 空态更轻。 */
-.state-panel>svg{opacity:.7}
+.state-panel>svg{opacity:.65}
+/* TV 端输入框：浏览聚焦态（主色框）与编辑输入态（琥珀色框）清晰区分。 */
+.tv-layout input[data-tv-guard="1"],.tv-layout textarea[data-tv-guard="1"]{cursor:pointer}
+.tv-layout input[data-tv-guard="1"]:focus,.tv-layout textarea[data-tv-guard="1"]:focus{outline:3px solid var(--ring);outline-offset:2px;border-color:var(--ring)}
+.tv-layout input[data-tv-editing="1"],.tv-layout textarea[data-tv-editing="1"]{outline:3px solid #f59e0b!important;outline-offset:2px;border-color:#f59e0b!important;background:var(--bg)!important;cursor:text}
 
 /* ============ 发现页：热播榜 / 题材筛选 / 最热最新切换 ============ */
 .android-ui-polish .main-content[data-page="discover"] .category-tabs{margin:10px 0 6px;padding:4px 2px 6px}

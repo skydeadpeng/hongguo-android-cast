@@ -22,6 +22,8 @@ final class IptvDefaults {
     static final String AUTO_SOURCE_ID = "auto_smart";
     static final String AUTO_SOURCE_NAME = "智能精选（自动测速）";
 
+    static final String GEO_API_CN_PRIMARY = "https://myip.ipip.net/json";
+    static final String GEO_API_CN_FALLBACK = "https://whois.pconline.com.cn/ipJson.jsp?json=true";
     static final String GEO_API_URL = "http://ip-api.com/json/?lang=zh-CN&fields=status,regionName,isp";
 
     static final class SourceSpec {

@@ -99,7 +99,7 @@ export default function AccountPanel({ focusRequest }) {
   return <section ref={section} className="about-section account-section" aria-labelledby="account-title" aria-busy={!!busy}>
     <h2 id="account-title">红果账号</h2>
     <p className="account-status" role="status" aria-live="polite">{accountStatus(account)}</p>
-    <p className="account-note">扫码登录官方账号（按官网提示，用手机上对应的 App 扫码），同步收藏、历史与进度。未登录也可继续观看，本机记录不会自动上传或合并。</p>
+    <p className="account-note">扫码同步收藏与观看进度。</p>
     {visibleError && <p className="account-error" role="alert">{visibleError}</p>}
     {signedIn && <>
       <dl className="account-details"><div><dt>当前账号</dt><dd>{(passportIn ? account.user?.name : account.web.user?.name) || '红果用户'} {passportIn ? account.user?.maskedPhone || account.user?.idSuffix : account.web.user?.idSuffix}</dd></div><div><dt>待同步</dt><dd>{account.sync.pendingCount} 条</dd></div></dl>

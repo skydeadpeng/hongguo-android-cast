@@ -620,6 +620,8 @@ final class NativeBridge {
                 String url = NetworkGuard.external(LibraryStore.text(params, "url", 4096));
                 activity.runOnUiThread(() -> { if (closed || activity.isFinishing() || activity.isDestroyed()) return; try { activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)); respond(id, new JSONObject().put("opened", true), null); } catch (Exception error) { respond(id, null, "设备上未找到浏览器"); } }); break;
             }
+            case "showKeyboard": activity.showSoftKeyboard(); respond(id, new JSONObject().put("shown", true), null); break;
+            case "hideKeyboard": activity.hideSoftKeyboard(); respond(id, new JSONObject().put("hidden", true), null); break;
             default: throw new Exception("操作无效");
         }
     }

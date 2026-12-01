@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -775,8 +776,8 @@ final class IptvStore {
         List<IptvDefaults.FetchCandidate> candidates = IptvDefaults.fetchCandidates(canonical, preferredGithubRoute);
         IOException lastError = null;
         boolean multi = candidates.size() > 1;
-        int perConnect = multi ? Math.min(connectTimeoutMs, 6_000) : connectTimeoutMs;
-        int perRead = multi ? Math.min(readTimeoutMs, 15_000) : readTimeoutMs;
+        int perConnect = multi ? Math.min(connectTimeoutMs, 4_500) : connectTimeoutMs;
+        int perRead = multi ? Math.min(readTimeoutMs, 12_000) : readTimeoutMs;
         for (IptvDefaults.FetchCandidate candidate : candidates) {
             if (alive != null && !alive.getAsBoolean()) throw new IOException("订阅拉取已取消");
             try {
@@ -806,19 +807,60 @@ final class IptvStore {
                     if (total > MAX_FETCH_BYTES) throw new IOException("订阅文件超过 4 MB 上限");
                     out.write(buf, 0, n);
                 }
-                return out.toString(StandardCharsets.UTF_8.name());
+                return decodeTextBytes(out.toByteArray(), reply.contentType);
             }
         }
     }
 
+    /** Decode response bytes respecting HTTP Content-Type charset (including GBK/GB2312/GB18030
+     *  used by Chinese Geo APIs and legacy M3U/TXT lists), defaulting to UTF-8. */
+    static String decodeTextBytes(byte[] bytes, String contentType) {
+        if (bytes == null || bytes.length == 0) return "";
+        Charset cs = charsetFromContentType(contentType);
+        return new String(bytes, cs != null ? cs : StandardCharsets.UTF_8);
+    }
+
+    private static Charset charsetFromContentType(String contentType) {
+        if (contentType == null || contentType.isEmpty()) return null;
+        String lower = contentType.toLowerCase(Locale.ROOT);
+        int idx = lower.indexOf("charset=");
+        if (idx < 0) return null;
+        String raw = contentType.substring(idx + 8).trim();
+        int semi = raw.indexOf(';');
+        if (semi >= 0) raw = raw.substring(0, semi).trim();
+        if (raw.length() >= 2 && ((raw.startsWith("\"") && raw.endsWith("\"")) || (raw.startsWith("'") && raw.endsWith("'")))) {
+            raw = raw.substring(1, raw.length() - 1).trim();
+        }
+        if (raw.isEmpty()) return null;
+        String norm = raw.toLowerCase(Locale.ROOT);
+        if ("gbk".equals(norm) || "gb2312".equals(norm) || "gb18030".equals(norm)) {
+            try { return Charset.forName("GB18030"); } catch (Exception ignored) {}
+        }
+        try {
+            return Charset.forName(raw);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     /** Allow public & private LAN (udpxy) & IPv6 addresses, while blocking loopback SSRF
-     *  and falling back to trusted DoH whenever a router returns VPN Fake-IP (198.18/15). */
+     *  and falling back to trusted DoH whenever a router returns VPN Fake-IP (198.18/15)
+     *  or system DNS fails to resolve a public hostname. */
     static Dns safeIptvDns() {
         return hostname -> {
             if (IptvParser.isBlockedLoopbackHost(hostname)) throw new UnknownHostException("禁止访问本机回环地址");
-            List<InetAddress> all = systemDnsOverride != null
-                ? systemDnsOverride.apply(hostname)
-                : Dns.SYSTEM.lookup(hostname);
+            List<InetAddress> all;
+            try {
+                all = systemDnsOverride != null
+                    ? systemDnsOverride.apply(hostname)
+                    : Dns.SYSTEM.lookup(hostname);
+            } catch (UnknownHostException sysErr) {
+                if (looksLikePublicDomain(hostname)) {
+                    List<InetAddress> viaDoh = resolveFakeIpViaDoh(hostname);
+                    if (!viaDoh.isEmpty()) return viaDoh;
+                }
+                throw sysErr;
+            }
             if (all == null) all = Collections.emptyList();
             List<InetAddress> allowed = new ArrayList<>(all.size());
             boolean allFakeIp = !all.isEmpty();
@@ -834,6 +876,13 @@ final class IptvStore {
             }
             return allowed;
         };
+    }
+
+    private static boolean looksLikePublicDomain(String host) {
+        if (host == null) return false;
+        String h = host.trim().toLowerCase(Locale.ROOT);
+        if (h.isEmpty() || !h.contains(".") || h.contains(":") || h.matches("[0-9.]+")) return false;
+        return !h.endsWith(".local") && !h.endsWith(".lan") && !h.endsWith(".home") && !h.endsWith(".internal");
     }
 
     private static List<InetAddress> resolveFakeIpViaDoh(String hostname) {

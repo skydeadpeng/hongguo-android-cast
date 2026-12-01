@@ -79,6 +79,7 @@ export default function IptvPage({ isTv, notify }) {
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE_STEP);
   const [managerOpen, setManagerOpen] = useState(false);
+  const [showManualImport, setShowManualImport] = useState(() => !isTv);
   const [importTab, setImportTab] = useState('url');
   const [urlInput, setUrlInput] = useState('');
   const [nameInput, setNameInput] = useState('');
@@ -242,7 +243,6 @@ export default function IptvPage({ isTv, notify }) {
     try {
       const res = await iptvCall('toggleFavorite', { name: channel.name }, 10000);
       if (mounted.current && res?.state) setState(res.state);
-      notify(res?.favorite ? `已收藏「${channel.name}」` : `已取消收藏「${channel.name}」`);
     } catch (err) {
       notify(err?.message || '收藏更新失败');
     }
@@ -254,7 +254,6 @@ export default function IptvPage({ isTv, notify }) {
       const res = await iptvCall('startAutoFetch', { forceReprobe }, 10000);
       if (!mounted.current) return;
       if (res?.autoJob) setAutoJob(res.autoJob);
-      notify(forceReprobe ? '已开始全量重新测速精选' : '已启动智能测速精选（后台运行，可继续看台）');
     } catch (err) {
       notify(err?.message || '启动智能测速失败');
     }
@@ -278,7 +277,7 @@ export default function IptvPage({ isTv, notify }) {
     setWorking(true);
     try {
       const next = await iptvCall('refresh', { sourceId: sub.id }, 35000);
-      if (mounted.current) { setState(next); notify('直播订阅已更新'); }
+      if (mounted.current) setState(next);
     } catch (err) {
       notify(err?.message || '刷新失败');
     } finally {
@@ -366,7 +365,7 @@ export default function IptvPage({ isTv, notify }) {
     setWorking(true);
     try {
       const next = await iptvCall('rename', { sourceId, name: clean }, 10000);
-      if (mounted.current) { setState(next); setRenamingId(''); notify('订阅名称已更新'); }
+      if (mounted.current) { setState(next); setRenamingId(''); }
     } catch (err) {
       notify(err?.message || '重命名失败');
     } finally {
@@ -379,7 +378,7 @@ export default function IptvPage({ isTv, notify }) {
     setWorking(true);
     try {
       const next = await iptvCall('remove', { sourceId: sub.id }, 10000);
-      if (mounted.current) { setState(next); notify(`已删除订阅「${sub.name}」`); }
+      if (mounted.current) setState(next);
     } catch (err) {
       notify(err?.message || '删除订阅失败');
     } finally {
@@ -392,15 +391,7 @@ export default function IptvPage({ isTv, notify }) {
     setGeoIspDraft(nextIsp);
     try {
       const next = await iptvCall('saveGeoOverride', { province: nextProvince, isp: nextIsp }, 10000);
-      if (mounted.current) {
-        setState(next);
-        if (nextProvince && nextIsp) {
-          const ispLabel = ISP_OPTIONS.find(o => o.value === nextIsp)?.label || nextIsp;
-          notify(`已锁定归属：${nextProvince} / ${ispLabel}`);
-        } else if (!nextProvince && !nextIsp) {
-          notify('已切回自动识别归属');
-        }
-      }
+      if (mounted.current) setState(next);
     } catch (err) {
       notify(err?.message || '归属设置保存失败');
     }
@@ -418,7 +409,6 @@ export default function IptvPage({ isTv, notify }) {
         setState(next);
         setPoolNameInput('');
         setPoolUrlInput('');
-        notify('已加入自动测速清单');
       }
     } catch (err) {
       notify(err?.message || '添加失败');
@@ -431,13 +421,13 @@ export default function IptvPage({ isTv, notify }) {
     if (working) return;
     const remaining = autoSources.filter(s => s.url !== targetUrl);
     if (!remaining.length) {
-      notify('至少保留 1 个自动源，或点「恢复默认 4 源」');
+      notify('至少保留 1 个自动源');
       return;
     }
     setWorking(true);
     try {
       const next = await iptvCall('saveAutoSources', { sources: remaining }, 10000);
-      if (mounted.current) { setState(next); notify('已从自动源清单移除'); }
+      if (mounted.current) setState(next);
     } catch (err) {
       notify(err?.message || '移除失败');
     } finally {
@@ -450,7 +440,7 @@ export default function IptvPage({ isTv, notify }) {
     setWorking(true);
     try {
       const next = await iptvCall('resetAutoSources', {}, 10000);
-      if (mounted.current) { setState(next); notify('已恢复默认 4 个公开自动源'); }
+      if (mounted.current) setState(next);
     } catch (err) {
       notify(err?.message || '恢复默认清单失败');
     } finally {
@@ -491,7 +481,7 @@ export default function IptvPage({ isTv, notify }) {
             <span className="iptv-auto-tag">归属：{lockedLabel}</span>
           </div>
           <p className="iptv-auto-desc">
-            聚合 {autoSources.length} 个公开源与 6 省运营商单播源，客户端测速剔除失效/IPv6 线路，同名频道按延迟保留最快 5 条线路（24h 缓存）。
+            自动测速筛选高清流畅线路，保留最快 5 条（24h 缓存）。
           </p>
 
           {autoRunning ? (
@@ -576,59 +566,65 @@ export default function IptvPage({ isTv, notify }) {
         </section>
 
         <section className="iptv-import-box" aria-label="手动导入直播源">
-          <div className="iptv-import-tabs" role="group" aria-label="导入方式">
-            <button type="button" aria-pressed={importTab === 'url'} onClick={() => setImportTab('url')}>M3U 订阅链接</button>
-            <button type="button" aria-pressed={importTab === 'text'} onClick={() => setImportTab('text')}>粘贴内容</button>
-            <button type="button" aria-pressed={importTab === 'file'} onClick={() => setImportTab('file')}>本地文件</button>
+          <div className="iptv-auto-head">
+            <span className="iptv-config-label">手动导入 M3U / TXT</span>
+            <button type="button" className="button" onClick={() => setShowManualImport(v => !v)}>
+              {showManualImport ? '收起' : '展开导入'}
+            </button>
           </div>
-
-          {importTab === 'url' && (
-            <form className="iptv-form" onSubmit={handleAddUrl}>
-              <label>
-                订阅链接（支持 M3U / M3U8 / TXT，GitHub 源自动走镜像加速）
-                <input type="url" required placeholder="https://example.com/live.m3u" value={urlInput} onChange={e => setUrlInput(e.target.value)} disabled={working} />
-              </label>
-              <label>
-                订阅名称（选填）
-                <input type="text" maxLength={40} placeholder="例如：家庭 IPTV / 央视卫视" value={nameInput} onChange={e => setNameInput(e.target.value)} disabled={working} />
-              </label>
-              <p className="iptv-form-hint">同名频道会自动聚合为多条线路，支持 http/https、IPv6 及内网 udpxy 直播源。</p>
-              <div className="iptv-form-actions">
-                <button type="submit" className="button primary" disabled={working || !urlInput.trim()}>{working ? '正在拉取解析…' : '导入订阅'}</button>
-              </div>
-            </form>
-          )}
-
-          {importTab === 'text' && (
-            <form className="iptv-form" onSubmit={handleAddText}>
-              <label>
-                订阅名称（选填）
-                <input type="text" maxLength={40} placeholder="例如：自建频道表" value={nameInput} onChange={e => setNameInput(e.target.value)} disabled={working} />
-              </label>
-              <label>
-                粘贴 M3U 或 TXT 频道内容
-                <textarea required placeholder={"#EXTM3U\n#EXTINF:-1 group-title=\"央视\",CCTV-1\nhttp://..."} value={textInput} onChange={e => setTextInput(e.target.value)} disabled={working} />
-              </label>
-              <div className="iptv-form-actions">
-                <button type="submit" className="button primary" disabled={working || !textInput.trim()}>{working ? '正在解析…' : '解析并导入'}</button>
-              </div>
-            </form>
-          )}
-
-          {importTab === 'file' && (
-            <div className="iptv-form">
-              <label>
-                订阅名称（选填，留空默认取文件名）
-                <input type="text" maxLength={40} placeholder="留空自动使用文件名" value={nameInput} onChange={e => setNameInput(e.target.value)} disabled={working} />
-              </label>
-              <p className="iptv-form-hint">通过系统文件选择器读取本机 .m3u / .m3u8 / .txt 文件（最大 4 MB），无需额外存储权限。</p>
-              <div className="iptv-form-actions">
-                <button type="button" className="button primary" disabled={working} onClick={handlePickFile}>
-                  <Folder size={17} />{working ? '正在读取…' : '选择本地 M3U / TXT 文件'}
-                </button>
-              </div>
+          {showManualImport && <>
+            <div className="iptv-import-tabs" role="group" aria-label="导入方式">
+              <button type="button" aria-pressed={importTab === 'url'} onClick={() => setImportTab('url')}>订阅链接</button>
+              <button type="button" aria-pressed={importTab === 'text'} onClick={() => setImportTab('text')}>粘贴内容</button>
+              <button type="button" aria-pressed={importTab === 'file'} onClick={() => setImportTab('file')}>本地文件</button>
             </div>
-          )}
+
+            {importTab === 'url' && (
+              <form className="iptv-form" onSubmit={handleAddUrl}>
+                <label>
+                  订阅链接
+                  <input type="url" required placeholder={isTv ? '按确认键输入 https://...' : 'https://example.com/live.m3u'} value={urlInput} onChange={e => setUrlInput(e.target.value)} disabled={working} />
+                </label>
+                <label>
+                  名称（选填）
+                  <input type="text" maxLength={40} placeholder="留空自动命名" value={nameInput} onChange={e => setNameInput(e.target.value)} disabled={working} />
+                </label>
+                <div className="iptv-form-actions">
+                  <button type="submit" className="button primary" disabled={working || !urlInput.trim()}>{working ? '拉取中…' : '导入订阅'}</button>
+                </div>
+              </form>
+            )}
+
+            {importTab === 'text' && (
+              <form className="iptv-form" onSubmit={handleAddText}>
+                <label>
+                  名称（选填）
+                  <input type="text" maxLength={40} placeholder="留空自动命名" value={nameInput} onChange={e => setNameInput(e.target.value)} disabled={working} />
+                </label>
+                <label>
+                  M3U / TXT 内容
+                  <textarea required placeholder={"#EXTM3U\n#EXTINF:-1,CCTV-1\nhttp://..."} value={textInput} onChange={e => setTextInput(e.target.value)} disabled={working} />
+                </label>
+                <div className="iptv-form-actions">
+                  <button type="submit" className="button primary" disabled={working || !textInput.trim()}>{working ? '解析中…' : '解析并导入'}</button>
+                </div>
+              </form>
+            )}
+
+            {importTab === 'file' && (
+              <div className="iptv-form">
+                <label>
+                  名称（选填）
+                  <input type="text" maxLength={40} placeholder="留空使用文件名" value={nameInput} onChange={e => setNameInput(e.target.value)} disabled={working} />
+                </label>
+                <div className="iptv-form-actions">
+                  <button type="button" className="button primary" disabled={working} onClick={handlePickFile}>
+                    <Folder size={17} />{working ? '读取中…' : '选择本地 M3U / TXT 文件'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </>}
         </section>
 
         {!!subscriptions.length && (
@@ -691,8 +687,8 @@ export default function IptvPage({ isTv, notify }) {
           <span className="iptv-empty-icon"><Tv size={28} /></span>
           {seeding ? (
             <>
-              <h2>正在加载默认精选直播源…</h2>
-              <p>首次进入正在拉取 vbskycn 精选频道表，几秒后即可直接观看；也可以手动导入你自己的 M3U 订阅。</p>
+              <h2>正在加载默认直播源…</h2>
+              <p>首次进入需几秒拉取频道列表。</p>
               <div className="iptv-empty-actions">
                 <button type="button" className="button" onClick={() => { setImportTab('url'); setManagerOpen(true); }}>
                   手动导入订阅
@@ -714,7 +710,7 @@ export default function IptvPage({ isTv, notify }) {
           ) : (
             <>
               <h2>{seedError ? '默认直播源暂未加载成功' : '开始使用电视直播'}</h2>
-              <p>{seedError || `一键加载默认精选源，或启用智能测速聚合 4 个公开源与 6 省运营商源；支持本机播放、遥控器换台${isTv ? '' : '及手机 DLNA / 浏览器投屏'}。`}</p>
+              <p>{seedError || '一键加载默认源，或启动智能测速精选高清线路。'}</p>
               <div className="iptv-empty-actions">
                 <button type="button" className="button primary" onClick={() => runStarterSeed(true)}>
                   <RefreshCw size={16} />加载默认精选源
@@ -767,7 +763,7 @@ export default function IptvPage({ isTv, notify }) {
 
           {searchOpen && (
             <div className="iptv-search-bar">
-              <input ref={searchInputRef} type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="输入频道名或分组，如 CCTV / 卫视…" aria-label="搜索直播频道" />
+              <input ref={searchInputRef} type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={isTv ? '按确认键输入频道名' : '搜索频道或分组'} aria-label="搜索直播频道" />
               {query && <button type="button" className="iptv-search-clear" onClick={() => setQuery('')}>清除</button>}
             </div>
           )}

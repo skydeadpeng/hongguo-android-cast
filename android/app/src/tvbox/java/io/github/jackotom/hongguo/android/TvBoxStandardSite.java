@@ -42,19 +42,42 @@ final class TvBoxStandardSite {
             String xml = TvBoxHttp.fetchText(api, headers, TIMEOUT_MS);
             return filterCategories(parseMacCmsXml(xml, false), site);
         }
-        // type 1: MacCMS JSON
+        // type 1: MacCMS JSON — fetch ac=list (categories) and ac=detail&pg=1 (first page covers) in parallel
         String listUrl = appendParams(api, mapOf("ac", "list"));
-        JSONObject listResp = parseJsonObject(TvBoxHttp.fetchText(listUrl, headers, TIMEOUT_MS));
-        JSONObject out = new JSONObject();
-        out.put("class", filterCategoriesArray(listResp.optJSONArray("class"), site));
-        // Fetch first page with covers via ac=detail (or videolist)
+        String detailUrl = appendParams(api, mapOf("ac", "detail", "pg", "1"));
+        java.util.concurrent.CompletableFuture<JSONObject> detailFuture = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try {
+                return parseJsonObject(TvBoxHttp.fetchText(detailUrl, headers, TIMEOUT_MS));
+            } catch (Exception ignored) {
+                try {
+                    String videoUrl = appendParams(api, mapOf("ac", "videolist", "pg", "1"));
+                    return parseJsonObject(TvBoxHttp.fetchText(videoUrl, headers, TIMEOUT_MS));
+                } catch (Exception ignored2) {
+                    return null;
+                }
+            }
+        });
+        JSONObject listResp = null;
+        IOException listErr = null;
         try {
-            String detailUrl = appendParams(api, mapOf("ac", "detail", "pg", "1"));
-            JSONObject detailResp = parseJsonObject(TvBoxHttp.fetchText(detailUrl, headers, TIMEOUT_MS));
-            out.put("list", normalizeVodList(detailResp.optJSONArray("list")));
-        } catch (Exception ignored) {
-            out.put("list", normalizeVodList(listResp.optJSONArray("list")));
+            listResp = parseJsonObject(TvBoxHttp.fetchText(listUrl, headers, TIMEOUT_MS));
+        } catch (IOException e) {
+            listErr = e;
         }
+        JSONObject detailResp = null;
+        try {
+            detailResp = detailFuture.get(TIMEOUT_MS + 2000L, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (Exception ignored) {}
+        if (listResp == null && detailResp == null) {
+            throw listErr != null ? listErr : new IOException("采集站首页加载失败");
+        }
+        JSONObject out = new JSONObject();
+        JSONArray classes = listResp != null ? listResp.optJSONArray("class") : null;
+        if ((classes == null || classes.length() == 0) && detailResp != null) classes = detailResp.optJSONArray("class");
+        out.put("class", filterCategoriesArray(classes, site));
+        JSONArray detailList = detailResp != null ? detailResp.optJSONArray("list") : null;
+        JSONArray fallbackList = listResp != null ? listResp.optJSONArray("list") : null;
+        out.put("list", normalizeVodList((detailList != null && detailList.length() > 0) ? detailList : fallbackList));
         return out;
     }
 
@@ -372,8 +395,27 @@ final class TvBoxStandardSite {
 
     static String appendParams(String base, Map<String, String> params) {
         if (params == null || params.isEmpty()) return base;
-        StringBuilder sb = new StringBuilder(base);
-        boolean hasQuery = base.contains("?");
+        int qIdx = base.indexOf('?');
+        String basePath = qIdx >= 0 ? base.substring(0, qIdx) : base;
+        Map<String, String> merged = new LinkedHashMap<>();
+        if (qIdx >= 0 && qIdx + 1 < base.length()) {
+            for (String pair : base.substring(qIdx + 1).split("&")) {
+                if (pair.isEmpty()) continue;
+                int eq = pair.indexOf('=');
+                if (eq > 0) {
+                    String k = pair.substring(0, eq);
+                    String v = pair.substring(eq + 1);
+                    if (!params.containsKey(k)) merged.put(k, v);
+                }
+            }
+        }
+        StringBuilder sb = new StringBuilder(basePath);
+        boolean hasQuery = false;
+        for (Map.Entry<String, String> e : merged.entrySet()) {
+            sb.append(hasQuery ? '&' : '?');
+            hasQuery = true;
+            sb.append(e.getKey()).append('=').append(e.getValue());
+        }
         for (Map.Entry<String, String> e : params.entrySet()) {
             if (e.getKey() == null || e.getValue() == null) continue;
             sb.append(hasQuery ? '&' : '?');

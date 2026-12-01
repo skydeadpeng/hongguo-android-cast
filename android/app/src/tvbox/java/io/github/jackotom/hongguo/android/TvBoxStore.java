@@ -234,23 +234,44 @@ final class TvBoxStore {
 
     private static String pickDefaultSiteKey(JSONArray sites, boolean allowJar) {
         if (sites == null || sites.length() == 0) return "";
+        String firstPlayable = "";
         String firstJarOrOther = "";
         for (int i = 0; i < sites.length(); i++) {
             JSONObject s = sites.optJSONObject(i);
             if (s == null) continue;
             String api = s.optString("api", "");
+            String name = s.optString("name", "");
             String kind = s.optString("engineKind", "other");
             if ("builtin".equals(kind) || "push_agent".equalsIgnoreCase(api) || "csp_LocalFile".equalsIgnoreCase(api)) continue;
             if (!allowJar && "jar".equals(kind)) {
                 if (firstJarOrOther.isEmpty()) firstJarOrOther = s.optString("key", "");
                 continue;
             }
-            if (!"other".equals(kind)) return s.optString("key", "");
-            if (firstJarOrOther.isEmpty()) firstJarOrOther = s.optString("key", "");
+            if (!"other".equals(kind)) {
+                if (firstPlayable.isEmpty()) firstPlayable = s.optString("key", "");
+                if (!looksUtilityOrBannerSite(name, api)) {
+                    return s.optString("key", "");
+                }
+            } else if (firstJarOrOther.isEmpty()) {
+                firstJarOrOther = s.optString("key", "");
+            }
         }
+        if (!firstPlayable.isEmpty()) return firstPlayable;
         if (!firstJarOrOther.isEmpty()) return firstJarOrOther;
         JSONObject first = sites.optJSONObject(0);
         return first == null ? "" : first.optString("key", "");
+    }
+
+    private static boolean looksUtilityOrBannerSite(String name, String api) {
+        String a = api == null ? "" : api.toLowerCase(java.util.Locale.ROOT);
+        if (a.contains("config") || a.contains("mypan") || a.contains("mydrive") || a.contains("local")
+                || a.contains("push") || a.contains("notice")) {
+            return true;
+        }
+        String n = name == null ? "" : name;
+        return n.contains("更新日期") || n.contains("免费分享") || n.contains("配置") || n.contains("设置中心")
+            || n.contains("我的网盘") || n.contains("我的云盘") || n.contains("文件浏览") || n.contains("使用说明")
+            || n.contains("公告");
     }
 
     JSONObject getActiveConfigPayload() {
@@ -291,13 +312,17 @@ final class TvBoxStore {
             throw new IOException("多仓配置内未找到有效子仓");
         }
         Exception lastSubErr = null;
-        int probeLimit = Math.min(6, initialRepos.length());
-        for (int i = 0; i < probeLimit; i++) {
+        int probeLimit = Math.min(8, initialRepos.length());
+        int probed = 0;
+        for (int i = 0; i < initialRepos.length() && probed < probeLimit; i++) {
             JSONObject cand = initialRepos.optJSONObject(i);
             if (cand == null) continue;
             String candUrl = cand.optString("url", "").trim();
             String candName = cand.optString("name", "默认子仓");
             if (candUrl.isEmpty()) continue;
+            String lowerUrl = candUrl.toLowerCase(java.util.Locale.ROOT);
+            if (lowerUrl.endsWith(".m3u") || lowerUrl.endsWith(".m3u8") || lowerUrl.endsWith(".txt")) continue;
+            probed++;
             try {
                 TvBoxConfigLoader.LoadedConfig sub = TvBoxConfigLoader.loadFromUrl(candUrl, ua);
                 if (sub.isMulti && sub.repos.length() > 0) {
