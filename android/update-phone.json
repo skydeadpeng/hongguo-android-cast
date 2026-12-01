@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 126,
-  "versionName": "0.13.3",
+  "versionCode": 127,
+  "versionName": "0.13.4",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.3/Hongguo-0.13.3-phone-release-compatible.apk",
-  "size": 3210755,
-  "sha256": "cba24922417056cbd1433e0394c09b6c0691ccacc4413f1733971e836147ae73",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.4/Hongguo-0.13.4-phone-release-compatible.apk",
+  "size": 8459872,
+  "sha256": "0294ec2d3531f3df83605b2b9e1a2a8eaef08a6c0f040cc31d05555d4dbe82ac",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.3/Hongguo-0.13.3-phone-release-compatible-arm64-v8a.apk",
-      "size": 3014759,
-      "sha256": "b8eed151fbbe8b85f025c04a0ac0072fcff57f7e63e2060d81d8bcc397df96c3"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.4/Hongguo-0.13.4-phone-release-compatible-arm64-v8a.apk",
+      "size": 6547800,
+      "sha256": "2ffe73911ff4db9c44e0ca99fe7c0936985e77eece1e26fa77d8a260dbf2b97c"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.3/Hongguo-0.13.3-phone-release-compatible-armeabi-v7a.apk",
-      "size": 3201830,
-      "sha256": "4d1b07cb02a55aaa58984946b4e71642949dcb302ca8cff174b837702e1c40f7"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.4/Hongguo-0.13.4-phone-release-compatible-armeabi-v7a.apk",
+      "size": 6686821,
+      "sha256": "bab3fb09c1ce2acae86322fca6c7bc14fe10ff63eb72f9b4fc82a1e25c930fa5"
     }
   },
-  "notes": "红果 Android 0.13.3（手机版）\n\n- 修复 IPTV 电视直播投屏降分辨率问题：投屏前先释放本地播放连接，统一常规浏览器 UA 修复芒果 4K 等高清台 403/418 拒连；主清单选流改为分辨率优先并支持多级嵌套解包与令牌刷新。\n- IPTV 投屏实时分辨率显示与切线路：新增被动 MPEG-TS 视频头探测（H.264 / HEVC / MPEG-2），投屏控栏与诊断实时展示当前线路与实际原画分辨率，支持投屏中直接切换线路；智能测速同类低延迟线路优先保留 4K / 1080P 高清源。\n- 21 个外部影视来源新增播放器内清晰度 / 线路切换：多档 HLS 主清单源（如 1080P / 720P / 480P）支持无缝原位锁定清晰度与自动切换；模块多清晰度 / 多线路源（含升级后的 7 个多线路苹果CMS 源）支持播中切档并保留进度，同剧切集自动沿用偏好；单档源显示实际解码分辨率（如 1080P · 单档）。\n- 外源投屏（DLNA / 浏览器）自动继承当前选定的清晰度与线路，主清单解包同步改为分辨率优先。同包名同证书覆盖升级；原生电视版维持 0.1.42。\n",
-  "publishedAt": "2026-11-30T09:24:53.810Z"
+  "notes": "红果 Android 0.13.4（手机版）\n\n- 新增 TVBox 完整订阅与播放子系统（默认隐藏，在「关于 → TVBox → 显示 TVBox」按需开启）：支持单仓 / 多仓 URL、注释 JSON、图片伪装与 AES-128-CBC 加密配置、本机文件导入，以及配置内直播源（lives）一键同步至内置「直播（IPTV）」页。\n- 多引擎站源支持：内置苹果CMS XML/JSON、远程云 API、XBPQ / XPath / AppYsV2 规则源、QuickJS（drpy2 / CatVod ESM）沙箱源及可选远程 Jar 爬虫（默认关闭，需安全确认开启），支持全站聚合搜索、同片换源搜与多维筛选。\n- 新增局域网手机扫码推源（二维码推送接口、网盘 Cookie/Token 或直链播放）与独立隔离存储（files/tvbox/，不混入红果追剧与云同步）。\n- 独立 Media3（ExoPlayer）全屏播放器：支持 HLS / DASH / RTSP / 外挂字幕、本地 9978 代理与去广告（保留 AES-128 密钥并校正隐式 IV）、手势操控、倍速/比例/音轨字幕/片头尾跳过、外部播放器拉起及 DLNA / 浏览器投屏。同包名同证书覆盖升级；原生电视版维持 0.1.42。\n",
+  "publishedAt": "2026-12-01T01:42:00.966Z"
 }

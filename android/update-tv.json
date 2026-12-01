@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 126,
-  "versionName": "0.13.3",
+  "versionCode": 127,
+  "versionName": "0.13.4",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.3/Hongguo-0.13.3-tv-release-compatible.apk",
-  "size": 3205527,
-  "sha256": "a0f823b9c3ea6117e1f5c0ace5a98f307191caa98221ab1565bae64fcc0a1900",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.4/Hongguo-0.13.4-tv-release-compatible.apk",
+  "size": 8452944,
+  "sha256": "8366cb081f400124917a7f1484589dc56660948039f1c885b6e1607916b7dc56",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.3/Hongguo-0.13.3-tv-release-compatible-arm64-v8a.apk",
-      "size": 3009531,
-      "sha256": "b54b5ede2319c9f6b84bf4b5637d66b190455488534e3ac73bffffce8577cc06"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.4/Hongguo-0.13.4-tv-release-compatible-arm64-v8a.apk",
+      "size": 6540876,
+      "sha256": "331575d7f344ea798e65c7506e7e233af1d9631c43473676ea4a54482406544b"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.3/Hongguo-0.13.3-tv-release-compatible-armeabi-v7a.apk",
-      "size": 3196598,
-      "sha256": "89f0a4dc47ed7390ad54283470ee76d97974eea070a7a4155dd2103813514df8"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.4/Hongguo-0.13.4-tv-release-compatible-armeabi-v7a.apk",
+      "size": 6679897,
+      "sha256": "bf5d3f3bc367f1ed855412ded877b074c8d7e65f76ec02b3261ad8ed7e70870d"
     }
   },
-  "notes": "红果 Android 0.13.3（TV 版）\n\n- 21 个外部影视来源新增播放器内清晰度 / 线路切换：多档 HLS 主清单源（如 1080P / 720P / 480P）支持无缝原位锁定清晰度与自动切换；模块多清晰度 / 多线路源（含升级后的 7 个多线路苹果CMS 源）支持遥控器直接切换清晰度或线路并保留进度，同剧切集自动沿用偏好；单档源解码后展示实际分辨率（如 1080P · 单档）。\n- 优化 IPTV 直播代理与智能测速精选：统一默认浏览器 UA 修复芒果 4K 等高清台拒连；智能测速在健康低延迟线路中优先保留 4K / 1080P 高清线路并自动标注画质标签。\n- 同包名同证书覆盖升级；原生电视版维持 0.1.42。\n",
-  "publishedAt": "2026-11-30T09:24:54.498Z"
+  "notes": "红果 Android 0.13.4（TV 版）\n\n- 新增 TVBox 完整订阅与播放子系统（默认隐藏，在「关于 → TVBox → 显示 TVBox」按需开启，开启后左侧导航直达）：全面适配遥控器方向键、返回逐层回退与旧版 TV WebView 焦点样式。\n- 内置局域网手机扫码推源：电视上打开「配置与网盘 → 扫码推源」，手机扫码即可快速推送单仓/多仓 URL、JSON、网盘 4K Cookie/Token（夸克/UC/阿里/115/百度/PikPak）或单条直链直接播放；支持将配置内直播源（lives）一键同步到「直播」页。\n- 支持苹果CMS XML/JSON、远程云 API、XBPQ / XPath / AppYsV2 规则源、QuickJS 沙箱源及可选远程 Jar 爬虫（默认关闭，需安全确认开启）；配备独立 Media3（ExoPlayer）全屏播放器（遥控器焦点高亮、选集抽屉、线路/解析/倍速/画面比例/音轨字幕/片头尾跳过），数据严格隔离于本机目录。\n- 同包名同证书覆盖升级；原生电视版维持 0.1.42。\n",
+  "publishedAt": "2026-12-01T01:42:01.643Z"
 }

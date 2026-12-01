@@ -102,6 +102,12 @@
 - 21 个外部影视来源播放器内清晰度 / 线路切换与投屏画质继承：新增纯 Java `HlsVariantSelector` 并修复 `SourceModuleRuntime.playlist()` 与 `SourceCastProxy.pickBestMasterVariant()` 选流为分辨率优先；`SourceMediaProxy` 与 `SourcePlaybackSessions` 实时解析并支持 `/v<N>/` 原位锁定多档 HLS 清晰度；7 个苹果CMS 模块（`scripts/templates/maccms-module.js`）透出全部可播 `$$$` 线路并更新 `vendor/source-modules/index.json` SHA-256；`PlayerActivity`（手机 + TV）支持多档 HLS 清晰度与模块多档/多线路无损切档保进度并跨集沿用偏好，单档源诚实展示真实解码分辨率（如 `1080P · 单档`）；`SourceCastSource` 投屏自动继承选定的线路与目标清晰度。
 - 手机 / TV WebView **0.13.3 / code 126** 已于 2026-11-30 正式发布（冻结提交 `4bb50ca`，标签 `v0.13.3`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.3` 带 `abis` 字段；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-11-30-0.13.3.md`。
 
+## TVBox 订阅与 Media3 播放子系统接入与 0.13.4 发行（2026-12-01）
+
+- 手机与 TV WebView 完整接入 TVBox 订阅与播放子系统（位于 `android/app/src/tvbox/java/`，通过 `tvNative` 空壳 `TvBoxHook` 保证 `tvNative` 零依赖与包体不变；「关于 → TVBox → 显示 TVBox」默认关闭，开启后手机 7 项底栏 / TV 左侧导航直达）：支持单仓/多仓/嵌套仓库 URL、注释 JSON、图片伪装 `**Base64`、TVBox AES-128-CBC 加密配置、中文 IDN 域名与 `lives` 一键同步至 IPTV；覆盖苹果CMS XML/JSON（`type 0/1`）、远程云 API（`type 4`）、XBPQ/XYQHiker/XPath/AppYsV2 规则源、QuickJS（`drpy2`/CatVod ESM，6 站点 LRU 上限与失败资源回收）及可选远程 `.jar` 爬虫（默认关闭需确认，支持 `127.0.0.1:9978/proxy` 206 Range）；内置局域网扫码推源（ZXing 二维码 + 一次性令牌）与独立隔离目录 `files/tvbox/`（绝不混入红果 `LibraryStore`/云同步）。
+- 独立 Media3（ExoPlayer）全屏播放器 `TvBoxPlayerActivity` 与安全加固：新增专用 `TvBoxHttp.playerHttpClient()`（仅放行本机 `TvBoxProxyServer` 活动端口回环、支持重定向并禁止外部跳转回回环、外网保持 Fake-IP DoH）并统一代理播放流与外挂字幕以维持全局 `usesCleartextTraffic="false"`；`TvBoxM3u8AdFilter` 保留跨被删分片的 `#EXT-X-KEY`/`#EXT-X-MAP` 并在隐式 IV `AES-128` 序号偏移时按 RFC 8216 注入显式 128 位 `IV=`；`TvBoxCastSource.RelayStream` 使用按会话不透明 `seg/s<N>` 映射消除局域网开放 SSRF；`/tvbox-img`、JS `req()` 与媒体代理回环访问均收紧至本机代理自身端口；`TvBoxStore.getState()` 为收藏/历史海报走代理并修复 XBPQ 链式 `a&&b&&c` 与 TV 遥控焦点样式。
+- 手机 / TV WebView **0.13.4 / code 127** 已于 2026-12-01 正式发布（冻结提交 `499d310`，标签 `v0.13.4`，6 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.4` 带 `abis` 字段，`TvBoxCoreTest` 48/48 全绿并在静音 `phone36` 模拟器实测 Media3 出画面连播至 `50.7s`；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-12-01-0.13.4.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

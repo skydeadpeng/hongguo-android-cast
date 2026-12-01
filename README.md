@@ -3,7 +3,9 @@
 > **红果短剧多端第三方客户端** —— 已发布：📱 Android 手机 · 📺 Android TV（WebView / 原生双版本）；开发中：🔵 webOS（LG 电视）· 🍎tv Apple TV（tvOS）。
 > 桌面版（Windows / macOS / Linux）由上游项目发布，本仓库专注手机与电视客户端。全部客户端见 [客户端总览](docs/CLIENTS.md) 或 [Releases](https://github.com/skydeadpeng/hongguo-android-cast/releases)。
 
-**红果短剧的 Android 客户端：手机选剧、电视接着看，一站整合短剧、IPTV 电视直播与 21 个影视来源。** 面向 Android 手机与 Android TV，支持局域网 DLNA 电视投屏与苹果/浏览器接收：手机选电视、选集控播、锁屏与通知栏后台切集、切其他 App 持续自动下一集、断线后台自动重连、提前缓存后 5 集、看过的临时缓存自动清理；支持按剧分组下载、整部无损合并导出、扫码/手机号登录后云同步收藏与观看进度。
+**红果短剧的 Android 客户端：手机选剧、电视接着看，一站整合短剧、IPTV 电视直播、TVBox 订阅与 21 个影视来源。** 面向 Android 手机与 Android TV，支持局域网 DLNA 电视投屏与苹果/浏览器接收：手机选电视、选集控播、锁屏与通知栏后台切集、切其他 App 持续自动下一集、断线后台自动重连、提前缓存后 5 集、看过的临时缓存自动清理；支持按剧分组下载、整部无损合并导出、扫码/手机号登录后云同步收藏与观看进度。
+
+- **TVBox 订阅与 Media3 播放（手机 / TV WebView，0.13.4 新增，默认隐藏，可在「关于 → TVBox → 显示 TVBox」按需开启）**：支持单仓 / 多仓 / 嵌套仓 URL、注释/加密/图片伪装 JSON 与本机文件导入，兼容苹果CMS（XML/JSON）、远程云 API、XBPQ/XPath/AppYsV2 规则源、QuickJS（drpy2 / CatVod ESM）与可选远程 Jar 爬虫（默认关闭，需安全确认），支持局域网手机扫码推源（接口 / 网盘 4K Cookie / 直链播放）、配置直播源一键同步至「直播」页、独立 Media3（ExoPlayer）全屏播放器（HLS 去广告、外挂字幕、倍速/比例/片头尾跳过）与手机端 DLNA/浏览器投屏；全部数据严格隔离于 `files/tvbox/`，不混入红果账号与云同步。
 
 - **IPTV 电视直播（手机底部导航 / TV 左侧导航直达，0.13.2 新增，0.13.3 投屏原画修复）**：开箱内置默认精选直播源与「智能测速精选」引擎（聚合 4 公开源 + 6 省运营商 HTTP 单播注册表，4K/1080P 画质优先与 24h 缓存），支持 M3U / M3U8 / TVBox TXT 导入、多线路自动聚合与故障切换、4 档画面比例与 TV 遥控器静默换台；手机端支持 **DLNA 电视 / 浏览器实时原画投屏**（含实时 MPEG-TS 分辨率探测、投屏中切线、live HLS AES-128 解密与持续 `udpxy` 直播流）。
 - **21 个内置多源「影视来源」（手机 / TV WebView，默认隐藏，可在「关于 → 影视来源 → 显示影视来源」按需开启）**：涵盖爱看机器人（ikanbot）、韩小圈、鬼片、青空、量子/暴风/非凡/极速/红牛/魔都/360 等 7 个苹果CMS 采集源，以及黄果 AI、黄果视频、禁果短剧、剧果、帝果、野果、黑桃、笔盒、Hanime1、MissAV 等；支持 4 路并发全源聚合搜索、**播放器内清晰度 / 线路无缝切换**（HLS 多档主清单、模块多档与多线路苹果CMS，单档源展示实际解码分辨率）、独立续播记录及手机端 DLNA／浏览器投屏（代理直投 / 转 MP4 兼容双模式，自动继承所选清晰度与线路）。
@@ -14,9 +16,14 @@
   <a href="LICENSE"><img alt="GPL-3.0 许可证" src="https://img.shields.io/badge/license-GPL--3.0-555555?style=flat-square"></a>
 </p>
 
-[下载安装](#下载与安装) · [IPTV 电视直播](#iptv-电视直播手机--tv-webview) · [内置影视来源（21 源）](#内置影视来源手机--tv-webview-21-源) · [近期更新](#近期更新01291--0133) · [Android 详细说明](ANDROID.md) · [应用内更新](docs/ANDROID-UPDATES.md) · [客户端总览](docs/CLIENTS.md) · [上游项目](https://github.com/jackotom/hongguo-drama)
+[下载安装](#下载与安装) · [IPTV 电视直播](#iptv-电视直播手机--tv-webview) · [内置影视来源（21 源）](#内置影视来源手机--tv-webview-21-源) · [近期更新](#近期更新01291--0134) · [Android 详细说明](ANDROID.md) · [应用内更新](docs/ANDROID-UPDATES.md) · [客户端总览](docs/CLIENTS.md) · [上游项目](https://github.com/jackotom/hongguo-drama)
 
-## 近期更新（0.12.91 ～ 0.13.3）
+## 近期更新（0.12.91 ～ 0.13.4）
+
+- **0.13.4（2026-12-01，手机 + TV WebView）—— 接入完整 TVBox 订阅、局域网扫码推源与 Media3 播放子系统**（[发行记录](docs/android-release-2026-12-01-0.13.4.md)）
+  - **按需开关与严格隔离**：在「关于 → TVBox → 显示 TVBox」开启（默认关闭），全部配置、收藏、续播进度、网盘 4K 凭证与缓存严格隔离在 `files/tvbox/`，不混入红果追剧与云同步；原生 TV 版 `tvNative` 零依赖隔离，维持 `0.1.42`。
+  - **多仓解包与多引擎站源**：支持单仓/多仓/嵌套仓库 URL、注释 JSON、图片伪装 `**Base64`、AES-128-CBC 加密配置与中文 IDN 域名，支持配置内直播源一键同步到「直播」页；覆盖苹果CMS（type 0/1）、远程云 API（type 4）、XBPQ/XPath/AppYsV2 规则源、QuickJS 沙箱源（drpy2 / CatVod ESM）及可选远程 Jar 爬虫（默认关闭需安全确认）。
+  - **扫码推源与独立 Media3 播放器**：内置局域网手机扫码推源（二维码推送接口、网盘凭证或直链播放）；配备独立 Media3（ExoPlayer）全屏播放器（支持本地代理、HLS 广告过滤并保留 AES-128 密钥与隐式 IV 校正、外挂字幕、倍速/比例/音轨字幕/片头尾跳过、外部播放器拉起及手机端 DLNA/浏览器投屏）。
 
 - **0.13.3（2026-11-30，手机 + TV WebView）—— IPTV 投屏原画分辨率修复与 21 源清晰度/线路切换**（[发行记录](docs/android-release-2026-11-30-0.13.3.md)）
   - **IPTV 直播投屏原画修复**：投屏前先释放本地播放连接，避免单连接高清源被拒后降级标清；统一常规浏览器 UA 修复芒果 4K 等高清台 403/418；主清单解包改为分辨率优先、跳过纯音频轨、支持 4 级嵌套与动态令牌刷新；新增纯 Java 零拷贝 MPEG-TS 视频头探测（H.264 / HEVC / MPEG-2），投屏控栏与诊断实时显示原画分辨率（如 `1920×1080 H.264` / `3840×2160 HEVC`）并支持投屏中直接切线路；智能测速在低延迟健康线路中优先保留 4K / 1080P 高清源。
@@ -119,12 +126,12 @@
 
 ## 下载与安装
 
-当前发行（2026-11-30）：手机 **0.13.3**，TV WebView **0.13.3**，原生 TV **0.1.42**。按设备下载一个 APK 安装即可；手机／TV WebView 要求 Android 8.0+，原生 TV 支持 Android 6.0+。手机与 TV WebView 均含四大热播榜与题材筛选、**IPTV 电视直播**（开箱默认源 + 智能测速精选 + M3U/TXT 导入）、**21 个可选影视来源**（全源并发搜索 + 播放器内清晰度/线路切换 + 独立续播）、32 位子进程 SDK 自愈、更新最速线路记忆与画面比例切换；手机版另含红果短剧 / 21 源 / IPTV 直播的 **DLNA 电视与浏览器原画投屏**、手势操控、紧凑美化播放器与点击即隐、锁屏通知栏切集与切其他 App 后台自动下一集，包体约 3.0～3.2 MB。
+当前发行（2026-12-01）：手机 **0.13.4**，TV WebView **0.13.4**，原生 TV **0.1.42**。按设备下载一个 APK 安装即可；手机／TV WebView 要求 Android 8.0+，原生 TV 支持 Android 6.0+。手机与 TV WebView 均含四大热播榜与题材筛选、**IPTV 电视直播**（开箱默认源 + 智能测速精选 + M3U/TXT 导入）、**TVBox 订阅与 Media3 播放**（按需开启，含多仓/多引擎/扫码推源/网盘 4K 凭证）、**21 个可选影视来源**（全源并发搜索 + 播放器内清晰度/线路切换 + 独立续播）、32 位子进程 SDK 自愈、更新最速线路记忆与画面比例切换；手机版另含红果短剧 / 21 源 / IPTV 直播 / TVBox 的 **DLNA 电视与浏览器投屏**、手势操控、紧凑美化播放器与点击即隐、锁屏通知栏切集与切其他 App 后台自动下一集，分架构包体约 6.2～6.4 MB。
 
 | 客户端 | 版本 | 下载 | 说明 |
 |---|---|---|---|
-| Android 手机 / 平板 | 0.13.3 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.3/Hongguo-0.13.3-phone-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.3/Hongguo-0.13.3-phone-release-compatible-armeabi-v7a.apk) | IPTV 电视直播（默认源/智能测速/4K 原画 DLNA & 浏览器投屏与投屏切线）、21 源清晰度/线路切换与双模式投屏、触屏手势操控、四大热播榜/题材筛选、紧凑美化播放器、后台切集与连播、扫码/手机号登录云同步 |
-| Android TV / 盒子（WebView） | 0.13.3 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.3/Hongguo-0.13.3-tv-release-compatible-arm64-v8a.apk) · [32 位电视](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.3/Hongguo-0.13.3-tv-release-compatible-armeabi-v7a.apk) | 遥控器友好的 WebView 大屏界面（含 IPTV 电视直播/静默换台/智能测速、四大热播榜、21 源清晰度/线路切换与聚合搜索、画面比例切换），原生解码播放；32 位电视子进程 SDK 取源与低内存自愈（应用内更新自动匹配架构） |
+| Android 手机 / 平板 | 0.13.4 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.4/Hongguo-0.13.4-phone-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.4/Hongguo-0.13.4-phone-release-compatible-armeabi-v7a.apk) | TVBox 订阅与 Media3 播放（扫码推源/多仓/多引擎/投屏）、IPTV 电视直播（默认源/智能测速/原画投屏）、21 源清晰度/线路切换与投屏、触屏手势、四大热播榜/题材筛选、后台切集连播与云同步 |
+| Android TV / 盒子（WebView） | 0.13.4 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.4/Hongguo-0.13.4-tv-release-compatible-arm64-v8a.apk) · [32 位电视](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.4/Hongguo-0.13.4-tv-release-compatible-armeabi-v7a.apk) | 遥控器友好的 WebView 大屏界面（含 TVBox 订阅与手机扫码推源/Media3 播放、IPTV 电视直播静默换台与智能测速、四大热播榜、21 源清晰度/线路切换与聚合搜索），原生解码播放；32 位电视子进程 SDK 取源与低内存自愈 |
 | Android 原生 TV | 0.1.42 | [下载 APK（arm64）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-arm64-v8a.apk) · [32 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.42/HongguoNative-0.1.42-tvNative-release-compatible-armeabi-v7a.apk) | 不依赖系统 WebView 的全原生电视界面，支持 Android 6.0+，解码方式可设（含内置软解） |
 
 [查看全部版本](https://github.com/skydeadpeng/hongguo-android-cast/releases) · [版本记录与验证情况](ANDROID.md)

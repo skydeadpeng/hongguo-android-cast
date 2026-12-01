@@ -6,15 +6,20 @@
 
 | 版本 | 当前发行 | 应用 ID | 界面 |
 | --- | --- | --- | --- |
-| 手机 | 0.13.3 / code126 | `io.github.jackotom.hongguo.android` | WebView + 原生播放器，含 IPTV 直播、21 源与手机投屏控制 |
-| TV WebView | 0.13.3 / code126 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 原生播放器，含 IPTV 直播与 21 源 |
+| 手机 | 0.13.4 / code127 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含 IPTV 直播、TVBox、21 源与手机投屏控制 |
+| TV WebView | 0.13.4 / code127 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 原生/Media3 播放器，含 IPTV 直播、TVBox 与 21 源 |
 | 原生 TV 独立版 | 0.1.42 / code43 | `io.github.jackotom.hongguo.android.tvnative` | 原生 Java 横屏界面、Java 取源、共享原生播放器 |
 
 手机 / TV WebView 版支持 Android 8.0（API26）及以上；原生 TV 0.1.22 起最低支持 Android 6.0（API23）。三包可以共存；原生 TV 不依赖系统 WebView。各包私有记录与下载独立，不进行跨包自动迁移。`release-compatible` 是非 debuggable 的 release 构建，沿用既有安装证书，在同包内覆盖更新保留本机记录。原生 TV 0.1.22 起内置软解（libVLC，仅 tvNative flavor），手机 / TV WebView 自 0.12.98 起同样按设备架构分发 `arm64-v8a` / `armeabi-v7a` 安装包，应用内更新按设备支持的 ABI 自动选择对应包。
 
 原生 TV 提供海报分类、搜索、收藏、观看历史与续播、分季选集、官方账号入口、下载 / 离线播放 / 删除、遥控焦点及完整滚动设置。自动检查默认开启：成功检查间隔24小时，失败15分钟后重试；下载与系统安装分别确认，播放期间不弹窗。原生版本使用自己的 `update-tvnative.json`，不混用手机 / TV WebView 渠道。
 
-下载：[手机 / TV WebView 0.13.3](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.3) · [原生 TV 0.1.42](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.42)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+下载：[手机 / TV WebView 0.13.4](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.4) · [原生 TV 0.1.42](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.42)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+
+## 0.13.4 手机 + TV WebView 接入 TVBox 订阅与 Media3 播放子系统（2026-12-01）
+
+- 手机与 TV WebView 完整接入 TVBox 子系统（默认隐藏，在「关于 → TVBox → 显示 TVBox」按需开启）：支持单仓/多仓/嵌套仓解包（注释 JSON、图片伪装 `**Base64`、AES-128-CBC 加密配置与中文 IDN 域名）、配置直播源一键同步至 IPTV、苹果CMS（type 0/1）/远程云 API（type 4）/XBPQ 规则源/QuickJS 沙箱源与可选远程 Jar 爬虫、局域网手机扫码推源与网盘 4K 凭证、独立 Media3 全屏播放器（本地 9978 代理、HLS 去广告并保留 AES-128 密钥/隐式 IV 校正、外挂字幕、手势与遥控器操控、手机端 DLNA/浏览器投屏），数据严格隔离于 `files/tvbox/`；原生 TV 独立版零依赖隔离，维持 `0.1.42`。
+- 详情见 [0.13.4 发行记录](docs/android-release-2026-12-01-0.13.4.md)。
 
 ## 0.13.3 IPTV 投屏原画分辨率修复与 21 源清晰度/线路切换（2026-11-30）
 
