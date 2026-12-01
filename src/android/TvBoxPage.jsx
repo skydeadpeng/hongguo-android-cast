@@ -15,12 +15,12 @@ const ENGINE_LABELS = {
 };
 
 const PAN_PROVIDERS = [
-  { key: 'quark', label: '夸克网盘 Cookie', placeholder: '粘贴夸克网盘完整 Cookie（4K 原画）' },
-  { key: 'uc', label: 'UC 网盘 Cookie', placeholder: '粘贴 UC 网盘完整 Cookie' },
-  { key: 'ali', label: '阿里云盘 Token', placeholder: '粘贴阿里云盘 Refresh Token' },
-  { key: 'pan115', label: '115 网盘 Cookie', placeholder: '粘贴 115 网盘 Cookie' },
-  { key: 'baidu', label: '百度网盘 Cookie', placeholder: '粘贴百度网盘 Cookie' },
-  { key: 'pikpak', label: 'PikPak Token', placeholder: '粘贴 PikPak 凭证' },
+  { key: 'quark', label: '夸克网盘 Cookie', placeholder: '粘贴夸克网盘完整 Cookie（4K 原画）', quickLogin: true, quickHint: '手机验证码 / 扫码登录自动提取' },
+  { key: 'uc', label: 'UC 网盘 Cookie', placeholder: '粘贴 UC 网盘完整 Cookie', quickLogin: true, quickHint: '手机验证码 / 扫码登录自动提取' },
+  { key: 'ali', label: '阿里云盘 Token', placeholder: '粘贴阿里云盘 Refresh Token', quickLogin: true, quickHint: '网页登录自动提取 Refresh Token' },
+  { key: 'pan115', label: '115 网盘 Cookie', placeholder: '粘贴 115 网盘 Cookie', quickLogin: true, quickHint: '网页 / 扫码登录自动提取 UID/CID/SEID' },
+  { key: 'baidu', label: '百度网盘 Cookie', placeholder: '粘贴百度网盘 Cookie', quickLogin: true, quickHint: '网页登录自动提取 BDUSS' },
+  { key: 'pikpak', label: 'PikPak Token', placeholder: '粘贴 PikPak 凭证', quickLogin: false, quickHint: '手动粘贴或局域网推送' },
 ];
 
 const formatTime = (ms) => {
@@ -86,6 +86,7 @@ export default function TvBoxPage({ isTv, notify }) {
   const [jsonInput, setJsonInput] = useState('');
   const [showJsonPaste, setShowJsonPaste] = useState(false);
   const [configBusy, setConfigBusy] = useState(false);
+  const [importingPresetId, setImportingPresetId] = useState('');
   const [lanStatus, setLanStatus] = useState({ running: false, url: '', qrDataUrl: '' });
   const [panDraft, setPanDraft] = useState({});
   const [uaInput, setUaInput] = useState('');
@@ -151,6 +152,9 @@ export default function TvBoxPage({ isTv, notify }) {
     const epoch = ++browseEpoch.current;
     setBrowseBusy(true);
     setBrowseError('');
+    setClasses([]);
+    setFiltersMap({});
+    setItems([]);
     setActiveTid('');
     setActiveFilters({});
     setPage(1);
@@ -389,6 +393,40 @@ export default function TvBoxPage({ isTv, notify }) {
     }
   };
 
+  const importPreset = async (preset) => {
+    if (!preset?.id || configBusy) return;
+    setConfigBusy(true);
+    setImportingPresetId(preset.id);
+    try {
+      const next = await tvboxCall('addPreset', { presetId: preset.id }, 55000);
+      if (!mounted.current) return;
+      setState(next);
+      setPanel('');
+      setDetail(null);
+      setSearchMode('');
+      if (preset.needsJar && !next?.allowJar) {
+        notify?.(`已导入「${preset.name}」，该源需开启远程 Jar 爬虫`);
+      } else {
+        notify?.(`已导入并启用「${preset.name}」`);
+      }
+    } catch (err) {
+      if (mounted.current) notify?.(err?.message || `导入「${preset.name}」失败，请尝试其他热门源`);
+    } finally {
+      if (mounted.current) {
+        setConfigBusy(false);
+        setImportingPresetId('');
+      }
+    }
+  };
+
+  const openQuickPanLogin = async (providerKey) => {
+    try {
+      await tvboxCall('openPanLogin', { provider: providerKey });
+    } catch (err) {
+      notify?.(err?.message || '无法打开网盘快捷登录页');
+    }
+  };
+
   const startLanPush = async () => {
     try {
       const st = await tvboxCall('startLanPush');
@@ -505,6 +543,15 @@ export default function TvBoxPage({ isTv, notify }) {
     return searchResults.filter(r => r.siteKey === searchFilterSite);
   }, [searchResults, searchFilterSite]);
 
+  const importedPresetUrls = useMemo(() => {
+    const set = new Set();
+    for (const c of (state?.configs || [])) {
+      if (c?.url) set.add(c.url);
+      if (c?.presetId) set.add(`preset:${c.presetId}`);
+    }
+    return set;
+  }, [state?.configs]);
+
   if (busy && !state) {
     return <div className="tvbox-page"><div className="state-panel"><p>正在加载 TVBox 订阅中心…</p></div></div>;
   }
@@ -526,6 +573,43 @@ export default function TvBoxPage({ isTv, notify }) {
   const sites = state?.sites || [];
   const lives = state?.lives || [];
   const parses = state?.parses || [];
+  const presets = state?.presets || [];
+
+  const renderPresetsGrid = () => (
+    presets.length > 0 && (
+      <div className="tvbox-presets-block">
+        <div className="tvbox-header">
+          <h3>热门 TVBox 源（一键导入）</h3>
+          <span className="tvbox-subtle">含免 Jar 开箱源、多仓聚合与网盘 4K 热门仓</span>
+        </div>
+        <div className="tvbox-preset-grid">
+          {presets.map(p => {
+            const added = p.builtin ? importedPresetUrls.has(`preset:${p.id}`) : importedPresetUrls.has(p.url);
+            const loadingThis = importingPresetId === p.id;
+            return (
+              <div key={p.id} className={`tvbox-preset-card${added ? ' added' : ''}`}>
+                <div className="tvbox-preset-top">
+                  <strong>{p.name}</strong>
+                  <span className={`tvbox-preset-tag${p.needsJar ? ' jar' : ''}`}>{p.tag}</span>
+                </div>
+                <p className="tvbox-preset-desc">{p.desc}</p>
+                <div className="tvbox-preset-foot">
+                  <button
+                    type="button"
+                    className={`button${!added && p.builtin ? ' primary' : ''}`}
+                    disabled={configBusy}
+                    onClick={() => importPreset(p)}
+                  >
+                    {loadingThis ? '获取中…' : added ? '已导入 · 刷新' : '一键导入'}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    )
+  );
 
   return (
     <div className="tvbox-page">
@@ -606,6 +690,8 @@ export default function TvBoxPage({ isTv, notify }) {
 
           {configTab === 'repos' && (
             <>
+              {renderPresetsGrid()}
+
               <form className="tvbox-form" onSubmit={submitUrl}>
                 <label>
                   配置名称（可选）
@@ -714,14 +800,18 @@ export default function TvBoxPage({ isTv, notify }) {
 
           {configTab === 'pan' && (
             <div className="tvbox-form">
-              <p>凭证仅保存在本机隔离目录 <code>tvbox/pan/</code>，绝不上传或混入红果账号。电视端建议切到「扫码推源」用手机直接发送长 Cookie。</p>
+              <div className="tvbox-tip-box">
+                <strong>手机最快获取方法：</strong>直接点下方网盘的 <b>「快捷登录获取」</b>，在内置官方 HTTPS 页面用验证码 / 账号登录（或点顶栏「电脑版/扫码」切换扫码登录），<b>登录成功后会自动提取并保存 Cookie / Refresh Token</b>，无需电脑抓包。
+                {isTv ? ' 电视端更建议点上方「扫码推源」，用手机推送长 Cookie。' : ''}
+                {' '}凭证仅保存在隔离目录 <code>files/tvbox/pan/</code>，绝不上传或混入红果账号。
+              </div>
               {PAN_PROVIDERS.map(p => {
                 const info = state?.pan?.[p.key];
                 return (
                   <div key={p.key} className="tvbox-config-row">
                     <div className="tvbox-config-info">
                       <strong>{p.label} {info?.configured ? '· 已配置' : '· 未配置'}</strong>
-                      {info?.preview && <span>{info.preview}</span>}
+                      <span>{info?.preview ? info.preview : p.quickHint}</span>
                       <input
                         style={{ marginTop: 6 }}
                         value={panDraft[p.key] ?? ''}
@@ -730,6 +820,16 @@ export default function TvBoxPage({ isTv, notify }) {
                       />
                     </div>
                     <div className="tvbox-header-actions">
+                      {p.quickLogin && (
+                        <button
+                          type="button"
+                          className="button primary"
+                          disabled={configBusy}
+                          onClick={() => openQuickPanLogin(p.key)}
+                        >
+                          {info?.configured ? '重新快捷登录' : '快捷登录获取'}
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="button"
@@ -940,15 +1040,22 @@ export default function TvBoxPage({ isTv, notify }) {
       {/* Main empty onboarding / browse / search view */}
       {!panel && !detail && (
         !hasConfigs ? (
-          <section className="tvbox-section-box tvbox-empty">
-            <h2>尚未添加 TVBox 订阅源</h2>
-            <p>支持单仓 / 多仓 URL（自动解包注释 JSON、加密与图片伪装配置）、苹果CMS、XBPQ 规则源、QuickJS 源、远程 Jar 与网盘 4K，以及局域网手机扫码推源。</p>
-            <div className="tvbox-header-actions">
-              <button type="button" className="button primary" onClick={() => { setPanel('config'); setConfigTab('repos'); }}>添加配置地址</button>
-              <button type="button" className="button" onClick={() => { setPanel('config'); setConfigTab('lan'); startLanPush(); }}>手机扫码推源</button>
-              <button type="button" className="button" onClick={pickFile}>导入本地文件</button>
-            </div>
-          </section>
+          <>
+            <section className="tvbox-section-box tvbox-empty">
+              <h2>尚未添加 TVBox 订阅源</h2>
+              <p>下方已内置多条实测可用的热门 TVBox 单仓 / 多仓与免 Jar 采集仓，点「一键导入」即可使用；也支持自定义 URL、本机 JSON 或手机扫码推源。</p>
+              <div className="tvbox-header-actions">
+                <button type="button" className="button primary" onClick={() => { setPanel('config'); setConfigTab('repos'); }}>手动输入地址</button>
+                <button type="button" className="button" onClick={() => { setPanel('config'); setConfigTab('lan'); startLanPush(); }}>手机扫码推源</button>
+                <button type="button" className="button" onClick={pickFile}>导入本地文件</button>
+              </div>
+            </section>
+            {presets.length > 0 && (
+              <section className="tvbox-section-box">
+                {renderPresetsGrid()}
+              </section>
+            )}
+          </>
         ) : (
           <>
             {/* Search & quick toolbar */}
@@ -1065,17 +1172,24 @@ export default function TvBoxPage({ isTv, notify }) {
                 )}
 
                 {browseError && (
-                  <div className="state-inline error-state" role="alert">
+                  <div className="tvbox-browse-error error-state" role="alert">
                     <p>{browseError}</p>
-                    <button type="button" className="button" onClick={() => activeTid ? loadCategory(activeTid, page, activeFilters, false) : loadSiteHome(activeSite?.key)}>
-                      <RefreshCw size={16} />重试
-                    </button>
+                    <div className="tvbox-header-actions">
+                      {!state?.allowJar && activeSite?.engineKind === 'jar' && (
+                        <button type="button" className="button primary" onClick={() => setJarConfirmOpen(true)}>
+                          确认开启远程 Jar
+                        </button>
+                      )}
+                      <button type="button" className="button" onClick={() => activeTid ? loadCategory(activeTid, page, activeFilters, false) : loadSiteHome(activeSite?.key)}>
+                        <RefreshCw size={16} />重试
+                      </button>
+                    </div>
                   </div>
                 )}
 
                 {browseBusy && items.length === 0 ? (
                   <div className="tvbox-empty"><p>正在加载「{activeSite?.name}」内容…</p></div>
-                ) : items.length === 0 ? (
+                ) : browseError ? null : items.length === 0 ? (
                   <div className="tvbox-empty">
                     <p>当前分类暂无内容，请切换分类或换一个站源。</p>
                   </div>

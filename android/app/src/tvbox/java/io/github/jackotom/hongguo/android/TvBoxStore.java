@@ -117,9 +117,10 @@ final class TvBoxStore {
                 JSONObject s = sites.optJSONObject(i);
                 if (s != null && activeSiteKey.equals(s.optString("key"))) { siteFound = true; break; }
             }
+            boolean allowJar = idx.optBoolean("allowJar", false);
             if (!siteFound && sites.length() > 0) {
-                // Pick first non-push site by default
-                activeSiteKey = pickDefaultSiteKey(sites);
+                // Pick first playable site (prefer non-Jar when allowJar is false)
+                activeSiteKey = pickDefaultSiteKey(sites, allowJar);
                 idx.put("activeSiteKey", activeSiteKey);
                 writeIndexLocked(idx);
             }
@@ -161,8 +162,50 @@ final class TvBoxStore {
                 .put("spider", activePayload.optString("spider", ""))
                 .put("favorites", wrapPosterField(idx.optJSONArray("favorites")))
                 .put("history", wrapPosterField(idx.optJSONArray("history")))
-                .put("pan", getPanMaskedSummaryLocked());
+                .put("pan", getPanMaskedSummaryLocked())
+                .put("presets", TvBoxPresets.listJson());
         }
+    }
+
+    JSONObject addPreset(String presetId) throws Exception {
+        TvBoxPresets.Preset preset = TvBoxPresets.find(presetId);
+        if (preset == null) throw new IOException("未找到该热门源预设");
+        if (preset.builtin) {
+            return upsertBuiltinConfig(preset.id, preset.name, TvBoxPresets.builtinMacCmsJson());
+        }
+        return addConfigUrl(preset.name, preset.url);
+    }
+
+    private JSONObject upsertBuiltinConfig(String presetId, String name, String jsonContent) throws Exception {
+        TvBoxConfigLoader.LoadedConfig loaded = TvBoxConfigLoader.parseText(jsonContent, "");
+        JSONObject payload = loaded.normalized;
+        int siteCount = payload.optJSONArray("sites") == null ? 0 : payload.optJSONArray("sites").length();
+        int liveCount = payload.optJSONArray("lives") == null ? 0 : payload.optJSONArray("lives").length();
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONArray configs = idx.optJSONArray("configs");
+            if (configs == null) configs = new JSONArray();
+            String id = "preset_" + presetId;
+            JSONObject meta = new JSONObject()
+                .put("id", id)
+                .put("name", name)
+                .put("kind", "builtin")
+                .put("url", "")
+                .put("presetId", presetId)
+                .put("isMulti", false)
+                .put("repos", new JSONArray())
+                .put("activeRepoUrl", "")
+                .put("activeRepoName", "")
+                .put("siteCount", siteCount)
+                .put("liveCount", liveCount)
+                .put("updatedAt", System.currentTimeMillis());
+            writeConfigPayloadLocked(id, payload);
+            upsertConfigMetaLocked(idx, configs, meta);
+            idx.put("activeConfigId", id);
+            idx.put("activeSiteKey", pickDefaultSiteKey(payload.optJSONArray("sites"), idx.optBoolean("allowJar", false)));
+            writeIndexLocked(idx);
+        }
+        return getState();
     }
 
     private static JSONArray wrapPosterField(JSONArray src) throws JSONException {
@@ -182,14 +225,30 @@ final class TvBoxStore {
         return out;
     }
 
-    private static String pickDefaultSiteKey(JSONArray sites) {
+    private static boolean hasUsableContent(JSONObject payload) {
+        if (payload == null) return false;
+        JSONArray s = payload.optJSONArray("sites");
+        JSONArray l = payload.optJSONArray("lives");
+        return (s != null && s.length() > 0) || (l != null && l.length() > 0);
+    }
+
+    private static String pickDefaultSiteKey(JSONArray sites, boolean allowJar) {
+        if (sites == null || sites.length() == 0) return "";
+        String firstJarOrOther = "";
         for (int i = 0; i < sites.length(); i++) {
             JSONObject s = sites.optJSONObject(i);
             if (s == null) continue;
             String api = s.optString("api", "");
-            if ("push_agent".equalsIgnoreCase(api) || "csp_LocalFile".equalsIgnoreCase(api)) continue;
-            return s.optString("key", "");
+            String kind = s.optString("engineKind", "other");
+            if ("builtin".equals(kind) || "push_agent".equalsIgnoreCase(api) || "csp_LocalFile".equalsIgnoreCase(api)) continue;
+            if (!allowJar && "jar".equals(kind)) {
+                if (firstJarOrOther.isEmpty()) firstJarOrOther = s.optString("key", "");
+                continue;
+            }
+            if (!"other".equals(kind)) return s.optString("key", "");
+            if (firstJarOrOther.isEmpty()) firstJarOrOther = s.optString("key", "");
         }
+        if (!firstJarOrOther.isEmpty()) return firstJarOrOther;
         JSONObject first = sites.optJSONObject(0);
         return first == null ? "" : first.optString("key", "");
     }
@@ -213,6 +272,60 @@ final class TvBoxStore {
         return null;
     }
 
+    private static final class MultiRepoResolution {
+        final JSONArray repos;
+        final String activeRepoUrl;
+        final String activeRepoName;
+        final JSONObject payload;
+
+        MultiRepoResolution(JSONArray repos, String activeRepoUrl, String activeRepoName, JSONObject payload) {
+            this.repos = repos;
+            this.activeRepoUrl = activeRepoUrl;
+            this.activeRepoName = activeRepoName;
+            this.payload = payload;
+        }
+    }
+
+    private static MultiRepoResolution resolveFirstWorkingMultiRepo(JSONArray initialRepos, String ua) throws Exception {
+        if (initialRepos == null || initialRepos.length() == 0) {
+            throw new IOException("多仓配置内未找到有效子仓");
+        }
+        Exception lastSubErr = null;
+        int probeLimit = Math.min(6, initialRepos.length());
+        for (int i = 0; i < probeLimit; i++) {
+            JSONObject cand = initialRepos.optJSONObject(i);
+            if (cand == null) continue;
+            String candUrl = cand.optString("url", "").trim();
+            String candName = cand.optString("name", "默认子仓");
+            if (candUrl.isEmpty()) continue;
+            try {
+                TvBoxConfigLoader.LoadedConfig sub = TvBoxConfigLoader.loadFromUrl(candUrl, ua);
+                if (sub.isMulti && sub.repos.length() > 0) {
+                    JSONArray innerRepos = sub.repos;
+                    for (int j = 0; j < Math.min(4, innerRepos.length()); j++) {
+                        JSONObject inner = innerRepos.optJSONObject(j);
+                        if (inner == null) continue;
+                        String innerUrl = inner.optString("url", "").trim();
+                        if (innerUrl.isEmpty()) continue;
+                        try {
+                            TvBoxConfigLoader.LoadedConfig leaf = TvBoxConfigLoader.loadFromUrl(innerUrl, ua);
+                            if (hasUsableContent(leaf.normalized)) {
+                                return new MultiRepoResolution(innerRepos, innerUrl, inner.optString("name", candName), leaf.normalized);
+                            }
+                        } catch (Exception e2) {
+                            lastSubErr = e2;
+                        }
+                    }
+                } else if (hasUsableContent(sub.normalized)) {
+                    return new MultiRepoResolution(initialRepos, candUrl, candName, sub.normalized);
+                }
+            } catch (Exception e) {
+                lastSubErr = e;
+            }
+        }
+        throw lastSubErr != null ? lastSubErr : new IOException("多仓前 " + probeLimit + " 条子仓均暂时不可用，请换其他仓库或稍后重试");
+    }
+
     JSONObject addConfigUrl(String rawName, String rawUrl) throws Exception {
         String ua = getConfigUserAgent();
         TvBoxConfigLoader.LoadedConfig loaded = TvBoxConfigLoader.loadFromUrl(rawUrl, ua);
@@ -223,21 +336,11 @@ final class TvBoxStore {
         boolean isMulti = loaded.isMulti;
 
         if (isMulti) {
-            repos = loaded.repos;
-            JSONObject first = repos.optJSONObject(0);
-            if (first == null) throw new IOException("多仓配置内未找到有效子仓");
-            activeRepoUrl = first.optString("url", "");
-            activeRepoName = first.optString("name", "默认子仓");
-            TvBoxConfigLoader.LoadedConfig sub = TvBoxConfigLoader.loadFromUrl(activeRepoUrl, ua);
-            if (sub.isMulti && sub.repos.length() > 0) {
-                // Nested warehouse: expand one level automatically
-                repos = sub.repos;
-                JSONObject inner = repos.optJSONObject(0);
-                activeRepoUrl = inner.optString("url", "");
-                activeRepoName = inner.optString("name", "默认子仓");
-                sub = TvBoxConfigLoader.loadFromUrl(activeRepoUrl, ua);
-            }
-            singlePayload = sub.normalized;
+            MultiRepoResolution resolved = resolveFirstWorkingMultiRepo(loaded.repos, ua);
+            repos = resolved.repos;
+            activeRepoUrl = resolved.activeRepoUrl;
+            activeRepoName = resolved.activeRepoName;
+            singlePayload = resolved.payload;
         } else {
             singlePayload = loaded.normalized;
         }
@@ -283,7 +386,7 @@ final class TvBoxStore {
             writeConfigPayloadLocked(id, singlePayload);
             upsertConfigMetaLocked(idx, configs, meta);
             idx.put("activeConfigId", id);
-            idx.put("activeSiteKey", pickDefaultSiteKey(singlePayload.optJSONArray("sites")));
+            idx.put("activeSiteKey", pickDefaultSiteKey(singlePayload.optJSONArray("sites"), idx.optBoolean("allowJar", false)));
             writeIndexLocked(idx);
         }
         return getState();
@@ -292,14 +395,8 @@ final class TvBoxStore {
     JSONObject addConfigText(String rawName, String content, String kind) throws Exception {
         TvBoxConfigLoader.LoadedConfig loaded = TvBoxConfigLoader.parseText(content, "");
         if (loaded.isMulti) {
-            // Multi-repo pasted text: load first repo immediately
-            JSONArray repos = loaded.repos;
-            JSONObject first = repos.optJSONObject(0);
-            if (first == null) throw new IOException("多仓内容中未找到有效子仓");
-            String repoUrl = first.optString("url", "");
-            String repoName = first.optString("name", "默认子仓");
-            TvBoxConfigLoader.LoadedConfig sub = TvBoxConfigLoader.loadFromUrl(repoUrl, getConfigUserAgent());
-            return saveLocalConfig(rawName, kind, true, repos, repoUrl, repoName, sub.normalized);
+            MultiRepoResolution resolved = resolveFirstWorkingMultiRepo(loaded.repos, getConfigUserAgent());
+            return saveLocalConfig(rawName, kind, true, resolved.repos, resolved.activeRepoUrl, resolved.activeRepoName, resolved.payload);
         }
         return saveLocalConfig(rawName, kind, false, new JSONArray(), "", "", loaded.normalized);
     }
@@ -334,7 +431,7 @@ final class TvBoxStore {
             writeConfigPayloadLocked(id, payload);
             upsertConfigMetaLocked(idx, configs, meta);
             idx.put("activeConfigId", id);
-            idx.put("activeSiteKey", pickDefaultSiteKey(payload.optJSONArray("sites")));
+            idx.put("activeSiteKey", pickDefaultSiteKey(payload.optJSONArray("sites"), idx.optBoolean("allowJar", false)));
             writeIndexLocked(idx);
         }
         return getState();
@@ -384,7 +481,7 @@ final class TvBoxStore {
             meta.put("liveCount", liveCount);
             meta.put("updatedAt", System.currentTimeMillis());
             idx.put("activeConfigId", targetConfigId);
-            idx.put("activeSiteKey", pickDefaultSiteKey(payload.optJSONArray("sites")));
+            idx.put("activeSiteKey", pickDefaultSiteKey(payload.optJSONArray("sites"), idx.optBoolean("allowJar", false)));
             writeIndexLocked(idx);
         }
         return getState();
@@ -419,7 +516,7 @@ final class TvBoxStore {
             if (meta == null) throw new IOException("未找到该配置源");
             idx.put("activeConfigId", configId);
             JSONObject payload = readConfigPayloadLocked(configId);
-            idx.put("activeSiteKey", pickDefaultSiteKey(payload.optJSONArray("sites")));
+            idx.put("activeSiteKey", pickDefaultSiteKey(payload.optJSONArray("sites"), idx.optBoolean("allowJar", false)));
             writeIndexLocked(idx);
         }
         return getState();

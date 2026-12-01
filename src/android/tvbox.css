@@ -490,6 +490,124 @@
   line-height: 1.5;
 }
 
+.tvbox-tip-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.tvbox-subtle {
+  font-size: 0.8rem;
+  color: var(--faint);
+}
+
+.tvbox-presets-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tvbox-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.tv-layout .tvbox-preset-grid {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.tvbox-preset-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.tvbox-preset-card.added {
+  border-color: var(--accent-border);
+}
+
+.tvbox-preset-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tvbox-preset-top strong {
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+.tvbox-preset-tag {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent-border);
+  white-space: nowrap;
+}
+
+.tvbox-preset-tag.jar {
+  background: rgba(235, 160, 48, 0.14);
+  color: #b46a08;
+  border-color: rgba(235, 160, 48, 0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+  .tvbox-preset-tag.jar {
+    color: #f3c16e;
+  }
+}
+
+.tvbox-preset-desc {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--faint);
+}
+
+.tvbox-preset-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.tvbox-preset-foot .button {
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
+}
+
+.tvbox-browse-error {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(194, 58, 42, 0.25);
+  background: var(--surface);
+}
+
+.tvbox-browse-error p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--accent-ink);
+}
+
 /* TV D-pad ergonomics & Chromium 67 WebView :focus compatibility */
 .tv-layout .tvbox-chip {
   min-height: 46px;

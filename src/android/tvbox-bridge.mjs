@@ -4,10 +4,10 @@ const eventListeners = new Set();
 let sequence = 0;
 
 const METHODS = new Set([
-  'getState', 'addConfigUrl', 'addConfigText', 'pickConfigFile',
+  'getState', 'addConfigUrl', 'addConfigText', 'addPreset', 'pickConfigFile',
   'switchRepo', 'refreshConfig', 'selectConfig', 'removeConfig',
   'selectSite', 'selectParse', 'setAllowJar', 'setConfigUa',
-  'syncLivesToIptv', 'savePanCredentials', 'clearCaches',
+  'syncLivesToIptv', 'savePanCredentials', 'openPanLogin', 'clearCaches',
   'toggleFavorite', 'recordHistory', 'removeHistory', 'clearHistory',
   'startLanPush', 'stopLanPush', 'getLanPushStatus',
   'home', 'category', 'detail', 'search', 'searchAll', 'play', 'siteAction', 'openPlayer',

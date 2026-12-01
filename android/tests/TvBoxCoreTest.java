@@ -41,6 +41,7 @@ public final class TvBoxCoreTest {
         testRuleAndPdfhAndPlayLines();
         testSnifferMatcher();
         testStoreIsolationAndPanFiles();
+        testPresetsAndHtmlGuardAndPanLoginHelpers();
         testLocalProxyCkAnd206Range();
         testPlayerHttpClientAndCastRelaySsrf();
         System.out.println("TVBOX_CORE_TESTS_OK passed=" + passed);
@@ -232,9 +233,63 @@ public final class TvBoxCoreTest {
             JSONObject fav0 = favState.getJSONArray("favorites").getJSONObject(0);
             check("favorites wrap hotlink/http poster via /tvbox-img while preserving vodPicRaw",
                 fav0.getString("vodPic").contains("/tvbox-img?u=") && fav0.getString("vodPicRaw").contains("doubanio.com"));
+            check("getState includes curated popular presets", favState.getJSONArray("presets").length() >= 10);
         } finally {
             deleteRec(tmpDir);
         }
+    }
+
+    private static void testPresetsAndHtmlGuardAndPanLoginHelpers() throws Exception {
+        // 1. Built-in preset imports offline and picks playable non-Jar site by default
+        File tmpDir = Files.createTempDirectory("tvbox-preset-test-").toFile();
+        try {
+            TvBoxStore store = new TvBoxStore(tmpDir);
+            JSONObject st = store.addPreset("builtin_maccms");
+            check("builtin_maccms preset imports 7 MacCMS sites",
+                st.getJSONArray("sites").length() == 7 && "ffzy".equals(st.getString("activeSiteKey")));
+
+            // Mixed jar + rule config should select non-Jar rule site when allowJar=false
+            String mixed = "{\"sites\":[{\"key\":\"j1\",\"name\":\"Jar站\",\"type\":3,\"api\":\"csp_Quark\"},{\"key\":\"r1\",\"name\":\"规则站\",\"type\":3,\"api\":\"csp_XBPQ\",\"ext\":\"{}\"}]}";
+            JSONObject st2 = store.addConfigText("混合仓", mixed, "text");
+            check("pickDefaultSiteKey skips Jar site when allowJar is false",
+                "r1".equals(st2.getString("activeSiteKey")));
+        } finally {
+            deleteRec(tmpDir);
+        }
+
+        // 2. HTML page guard returns concise Chinese message instead of CSS parse error
+        boolean htmlRejected = false;
+        try {
+            TvBoxConfigLoader.parseBytes("<!DOCTYPE html><html><head><style>body{color:#fff}</style></head></html>".getBytes(StandardCharsets.UTF_8), "https://dead.test/", "okhttp/3.15");
+        } catch (Exception e) {
+            htmlRejected = e.getMessage() != null && e.getMessage().contains("网页 HTML");
+        }
+        check("HTML response cleanly rejected by TvBoxConfigLoader", htmlRejected);
+
+        // 3. Phone quick Pan login cookie/token extraction helpers
+        String merged = TvBoxPanLoginActivity.mergeCookies("a=1; __pus=tok123", "__pus=tok456; b=2");
+        check("mergeCookies deduplicates preserving latest value",
+            merged.contains("a=1") && merged.contains("__pus=tok456") && merged.contains("b=2") && !merged.contains("tok123"));
+        check("quark requires __pus or __puus",
+            !TvBoxPanLoginActivity.extractValidCredential("quark", "a=1; __pus=abc123", "").isEmpty()
+                && TvBoxPanLoginActivity.extractValidCredential("quark", "a=1; foo=bar", "").isEmpty());
+        check("ali extracts refresh_token >= 16 chars and unquotes JS string",
+            "0123456789abcdef0123".equals(TvBoxPanLoginActivity.extractValidCredential("ali", "",
+                TvBoxPanLoginActivity.unquoteJsString("\"0123456789abcdef0123\"")))
+                && TvBoxPanLoginActivity.extractValidCredential("ali", "", "short").isEmpty());
+        check("pan115 requires UID + CID + SEID",
+            !TvBoxPanLoginActivity.extractValidCredential("pan115", "UID=1; CID=2; SEID=3", "").isEmpty()
+                && TvBoxPanLoginActivity.extractValidCredential("pan115", "UID=1; CID=2", "").isEmpty());
+        check("baidu requires BDUSS",
+            !TvBoxPanLoginActivity.extractValidCredential("baidu", "BDUSS=xyz123; STOKEN=abc", "").isEmpty()
+                && TvBoxPanLoginActivity.extractValidCredential("baidu", "STOKEN=abc", "").isEmpty());
+        check("specFor resolves 5 supported providers and rejects unknown",
+            TvBoxPanLoginActivity.specFor("quark") != null
+                && TvBoxPanLoginActivity.specFor("uc") != null
+                && TvBoxPanLoginActivity.specFor("ali") != null
+                && TvBoxPanLoginActivity.specFor("pan115") != null
+                && TvBoxPanLoginActivity.specFor("baidu") != null
+                && TvBoxPanLoginActivity.specFor("unknown") == null);
     }
 
     private static void testLocalProxyCkAnd206Range() throws Exception {

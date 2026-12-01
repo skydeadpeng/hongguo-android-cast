@@ -25,10 +25,10 @@ final class TvBoxBridge {
     private static final int MAX_MESSAGE_BYTES = 4 * 1024 * 1024 + 65536;
     private static final int MAX_FILE_BYTES = 4 * 1024 * 1024;
     private static final Set<String> METHODS = new HashSet<>(Arrays.asList(
-        "getState", "addConfigUrl", "addConfigText", "pickConfigFile",
+        "getState", "addConfigUrl", "addConfigText", "addPreset", "pickConfigFile",
         "switchRepo", "refreshConfig", "selectConfig", "removeConfig",
         "selectSite", "selectParse", "setAllowJar", "setConfigUa",
-        "syncLivesToIptv", "savePanCredentials", "clearCaches",
+        "syncLivesToIptv", "savePanCredentials", "openPanLogin", "clearCaches",
         "toggleFavorite", "recordHistory", "removeHistory", "clearHistory",
         "startLanPush", "stopLanPush", "getLanPushStatus",
         "home", "category", "detail", "search", "searchAll", "play", "siteAction", "openPlayer"
@@ -124,6 +124,22 @@ final class TvBoxBridge {
                 }
                 return;
             }
+            if ("openPanLogin".equals(method)) {
+                try {
+                    String provider = params.optString("provider", "").trim();
+                    if (TvBoxPanLoginActivity.specFor(provider) == null) {
+                        respond(id, null, "该网盘暂不支持内置快捷登录，请直接粘贴或用扫码推源");
+                        return;
+                    }
+                    Intent intent = new Intent(activity, TvBoxPanLoginActivity.class);
+                    intent.putExtra(TvBoxPanLoginActivity.EXTRA_PROVIDER, provider);
+                    activity.startActivity(intent);
+                    respond(id, new JSONObject().put("started", true), null);
+                } catch (Exception error) {
+                    respond(id, null, safeMessage(error, "无法打开网盘快捷登录页"));
+                }
+                return;
+            }
             runAsync(id, () -> handle(method, params));
         });
     }
@@ -158,6 +174,11 @@ final class TvBoxBridge {
             }
             case "addConfigText": {
                 JSONObject res = store.addConfigText(params.optString("name", ""), params.optString("content", ""), "text");
+                engine.resetRuntimes();
+                return res;
+            }
+            case "addPreset": {
+                JSONObject res = store.addPreset(params.optString("presetId", ""));
                 engine.resetRuntimes();
                 return res;
             }

@@ -62,6 +62,11 @@ final class TvBoxConfigLoader {
     static LoadedConfig parseBytes(byte[] raw, String baseUrl, String userAgent) throws Exception {
         if (raw == null || raw.length == 0) throw new IOException("配置内容为空");
         String unwrapped = unwrapPayload(raw);
+        String trimmedRaw = unwrapped.trim();
+        String lowerHead = trimmedRaw.substring(0, Math.min(trimmedRaw.length(), 256)).toLowerCase(Locale.ROOT);
+        if (lowerHead.startsWith("<!doctype html") || lowerHead.startsWith("<html") || lowerHead.contains("<head>") || lowerHead.contains("<body")) {
+            throw new IOException("该地址返回的是网页 HTML（可能已更换域名、需要特定 UA 或暂时不可用），并非 TVBox JSON 配置");
+        }
         String stripped = stripJsonComments(unwrapped).trim();
         if (stripped.isEmpty()) throw new IOException("未能识别有效的 TVBox JSON 配置");
 

@@ -1405,7 +1405,7 @@ function useTvNavigation(isTv) {
     if (!isTv) return;
     // Horizontal grids whose rows must not leak focus sideways. The sidebar
     // stays out: it is a vertical list, and right must leave into content.
-    const GRID_SELECTORS = '.poster-grid,.episode-grid,.category-tabs,.filter-chips,.sort-toggle,.section-tabs,.iptv-grid,.iptv-import-tabs,.tvbox-grid,.tvbox-chips,.tvbox-filters,.tvbox-episodes,.tvbox-site-grid';
+    const GRID_SELECTORS = '.poster-grid,.episode-grid,.category-tabs,.filter-chips,.sort-toggle,.section-tabs,.iptv-grid,.iptv-import-tabs,.tvbox-grid,.tvbox-chips,.tvbox-filters,.tvbox-episodes,.tvbox-site-grid,.tvbox-preset-grid';
     const keydown = (event) => {
       if (event.defaultPrevented) return;
       if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(event.key)) return;
