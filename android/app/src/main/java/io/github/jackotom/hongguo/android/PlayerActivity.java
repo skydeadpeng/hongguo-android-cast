@@ -129,6 +129,8 @@ public final class PlayerActivity extends Activity {
     private String currentKind = "正在连接片源", lastMediaError;
     private boolean currentManual, currentCache, currentWeb;
     private int lastGoodPosition, sourceShortEdge, automaticCeiling, protectedCeiling;
+    private int pendingSeekTarget = -1;
+    private long lastKnownDuration;
     private Runnable playbackPrepareTimeout, bufferingTimeout;
     private boolean decoderPreparing;
     private long lastProgressSavedAt;
@@ -344,10 +346,18 @@ public final class PlayerActivity extends Activity {
                 if (fromUser) {
                     time.setText(format(progress) + " / " + format(playbackDuration()));
                     // DPAD adjusts a SeekBar without touch-start/touch-stop callbacks.
-                    if (!dragging && prepared && !castCommand("seek", progress)) video.seekTo(progress);
+                    if (!dragging && prepared && !castCommand("seek", progress)) {
+                        pendingSeekTarget = -1; lastGoodPosition = Math.max(0, progress); video.seekTo(progress);
+                    }
                 }
             }
-            public void onStopTrackingTouch(SeekBar bar) { dragging = false; if (prepared && !castCommand("seek", bar.getProgress())) video.seekTo(bar.getProgress()); showControls(); }
+            public void onStopTrackingTouch(SeekBar bar) {
+                dragging = false;
+                if (prepared && !castCommand("seek", bar.getProgress())) {
+                    pendingSeekTarget = -1; lastGoodPosition = Math.max(0, bar.getProgress()); video.seekTo(bar.getProgress());
+                }
+                showControls();
+            }
         });
         LinearLayout actions = new LinearLayout(this); actions.setGravity(Gravity.CENTER_VERTICAL);
         previous = button("上一集", () -> move(-1)); toggle = button("暂停", this::togglePlayback); next = button("下一集", () -> move(1));
@@ -654,6 +664,8 @@ public final class PlayerActivity extends Activity {
             }
             if (outcome == PlayerGestures.UP_SEEK_COMMIT) {
                 if (prepared && !castCommand("seek", gestureScrubTargetMs) && video != null) {
+                    pendingSeekTarget = gestureScrubTargetMs;
+                    lastGoodPosition = Math.max(0, gestureScrubTargetMs);
                     video.seekTo(gestureScrubTargetMs);
                     saveProgress();
                 }
@@ -796,19 +808,54 @@ public final class PlayerActivity extends Activity {
         autoplayButton.setText(autoplay ? "连播 开" : "连播 关"); autoplayButton.setContentDescription(autoplay ? "自动连播已开启" : "自动连播已关闭");
         updateControlsState();
     }
-    private void recordProgress(JSONObject selectedSeries, JSONObject selectedEpisode, long position) {
+    private void persistProgress(JSONObject selectedSeries, JSONObject selectedEpisode, long position, long duration, boolean flush) {
+        long dur = Math.max(0L, duration);
         if (externalSource) {
-            SourceHistoryStore.record(this, selectedSeries, selectedEpisode, position, video == null ? 0 : Math.max(0, video.getDuration()));
+            SourceHistoryStore.record(this, selectedSeries, selectedEpisode, position, dur, flush);
             lastProgressSavedAt = SystemClock.elapsedRealtime();
             return;
         }
-        store.history(selectedSeries, selectedEpisode, position, video == null ? 0 : Math.max(0, video.getDuration()));
+        store.history(selectedSeries, selectedEpisode, position, dur, flush);
         lastProgressSavedAt = SystemClock.elapsedRealtime();
+    }
+    private int safeCurrentPosition() {
+        int rawPos = video.getCurrentPosition();
+        int rawDur = video.getDuration();
+        if (rawDur > 0) lastKnownDuration = rawDur;
+        if (!completed) {
+            // After surfaceDestroyed(), VideoView returns pos=0 and dur=-1 without throwing.
+            // Also guard against saving 0 while an initial resume seek is still in flight.
+            if (rawDur <= 0 && lastGoodPosition > 0) rawPos = lastGoodPosition;
+            else if (rawPos <= 0 && pendingSeekTarget > 0) rawPos = pendingSeekTarget;
+            else if (rawPos <= 0 && lastGoodPosition > 0 && !video.isPlaying()) rawPos = lastGoodPosition;
+        }
+        return Math.max(0, rawPos);
+    }
+    private long safeDuration() {
+        long rawDur = video == null ? 0L : Math.max(0L, video.getDuration());
+        if (rawDur > 0L) lastKnownDuration = rawDur;
+        return rawDur > 0L ? rawDur : lastKnownDuration;
+    }
+    private void recordProgress(JSONObject selectedSeries, JSONObject selectedEpisode, long position) {
+        persistProgress(selectedSeries, selectedEpisode, position, safeDuration(), false);
     }
     private void saveProgress() {
         if (casting()) return; // The service persists the TV position, never the stopped local VideoView.
         if (prepared && episode != null && video != null) try {
-            resumeAt = completed ? 0 : Math.max(0, video.getCurrentPosition()); recordProgress(owner(episode), episode, resumeAt);
+            long dur = safeDuration();
+            boolean seriesEnd = completed && queue != null && !queue.isEmpty() && current + 1 == queue.size() && dur > 0;
+            resumeAt = completed ? 0 : safeCurrentPosition();
+            persistProgress(owner(episode), episode, seriesEnd ? dur : resumeAt, dur, false);
+        } catch (RuntimeException transition) { /* A decoder transition is retried at the next checkpoint. */ }
+    }
+    private void flushProgress() {
+        if (casting()) return;
+        if (softActive && softLayer != null) { SoftDecoder.flushProgress(softLayer); return; }
+        if (prepared && episode != null && video != null) try {
+            long dur = safeDuration();
+            boolean seriesEnd = completed && queue != null && !queue.isEmpty() && current + 1 == queue.size() && dur > 0;
+            resumeAt = completed ? 0 : safeCurrentPosition();
+            persistProgress(owner(episode), episode, seriesEnd ? dur : resumeAt, dur, true);
         } catch (RuntimeException transition) { /* A decoder transition is retried at the next checkpoint. */ }
     }
     private void periodicProgress() {
@@ -819,6 +866,7 @@ public final class PlayerActivity extends Activity {
     private void watchProgressSeeks(MediaPlayer player, int token, VideoView targetView) {
         player.setOnSeekCompleteListener(mp -> {
             if (destroyed || token != generation || video != targetView || mediaPlayer != mp || !prepared || casting()) return;
+            pendingSeekTarget = -1;
             saveProgress();
         });
     }
@@ -844,7 +892,7 @@ public final class PlayerActivity extends Activity {
         return restored;
     }
     private void savePlaybackState(Bundle state) {
-        saveProgress(); state.putInt("position", resumeAt); state.putBoolean("autoplay", autoplay);
+        flushProgress(); state.putInt("position", resumeAt); state.putBoolean("autoplay", autoplay);
         state.putString("quality", quality); state.putString("actualQuality", actualQuality); state.putInt("automaticCeiling", automaticCeiling); state.putDouble("speed", requestedSpeed); state.putBoolean("userPaused", userPaused);
         if (episode != null) { state.putString("vid", episode.optString("vid")); state.putString("seriesId", owner(episode).optString("seriesId")); state.putInt("episodeIndex", episode.optInt("index")); }
     }
@@ -1079,8 +1127,11 @@ public final class PlayerActivity extends Activity {
         if (destroyed || position < 0 || position >= queue.size()) return;
         SoftDecoder.stop(softLayer); softLayer = null; softActive = false; adoptedMedia = null;
         activeExternalSession = null; externalHlsVariant = -1;
-        cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false; if (!recovering) saveProgress(); video.stopPlayback(); releaseCurrent(); mediaPlayer = null;
+        cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false; JSONObject previousEpisode = episode; if (!recovering) saveProgress(); video.stopPlayback(); releaseCurrent(); mediaPlayer = null;
         current = position; episode = queue.get(current); series = owner(episode); final JSONObject target = episode, targetSeries = series;
+        if (previousEpisode != null && !recovering && !previousEpisode.optString("vid").equals(target.optString("vid"))) {
+            persistProgress(targetSeries, target, Math.max(0, startAt), 0, true);
+        }
         if (!offline) {
             if (localWindow == null) localWindow = cache.openQueueWindow(queueSeries == null ? series : queueSeries, queue, current, cleanup, 1, false);
             else localWindow.moveTo(current);
@@ -1091,7 +1142,7 @@ public final class PlayerActivity extends Activity {
         final PlaybackCache.QueueWindow targetWindow = localWindow;
         discardPendingMedia();
         if (recovering) recoveryBudget.carry(previousToken, token); else { recoveryBudget.reset(token); lastMediaError = null; currentManual = false; currentCache = false; currentWeb = false; }
-        resumeAt = Math.max(0, startAt); lastGoodPosition = resumeAt; prepared = false; completed = false; userPaused = remainPaused;
+        resumeAt = Math.max(0, startAt); lastGoodPosition = resumeAt; pendingSeekTarget = -1; lastKnownDuration = 0L; prepared = false; completed = false; userPaused = remainPaused;
         actualSpeed = Float.NaN; videoWidth = videoHeight = sourceShortEdge = 0;
         title.setText(series.optString("title") + " · 第 " + target.optInt("index") + " 集");
         currentKind = "正在连接片源"; status.setText(currentKind); time.setText("00:00 / --:--"); seek.setProgress(0); showControls(); updateButtons();
@@ -1171,7 +1222,15 @@ public final class PlayerActivity extends Activity {
             });
             try { actualSpeed = PlayerOptions.setVerifiedSpeed(player, requestedSpeed, false); }
             catch (Exception error) { actualSpeed = PlayerOptions.observedSpeed(player); Toast.makeText(this, "设备未接受倍速设置，当前速度以播放器确认为准", Toast.LENGTH_LONG).show(); }
-            if (resumeAt > 0 && (video.getDuration() <= 0 || resumeAt < video.getDuration() - 1500)) video.seekTo(resumeAt);
+            int dur = video.getDuration();
+            if (dur > 0) lastKnownDuration = dur;
+            if (resumeAt > 0 && (dur <= 0 || resumeAt < dur - 1500)) {
+                pendingSeekTarget = resumeAt;
+                video.seekTo(resumeAt);
+            } else {
+                pendingSeekTarget = -1;
+                if (dur > 0 && resumeAt >= dur - 1500) { resumeAt = 0; lastGoodPosition = 0; }
+            }
             if (active && !userPaused) video.start();
             recordProgress(targetSeries, target, resumeAt); renderStatus(); updateButtons();
             if (!offline && autoplay) schedulePrefetch(token);
@@ -1190,9 +1249,21 @@ public final class PlayerActivity extends Activity {
         view.setOnCompletionListener(player -> {
             if (destroyed || token != generation || video != view) return;
             cancelPlaybackWatchdogs(); decoderPreparing = false;
-            completed = true; resumeAt = 0; recordProgress(targetSeries, target, 0);
-            if (autoplay && current + 1 < queue.size()) loadAt(current + 1, null, 0);
-            else { currentKind = current + 1 == queue.size() ? "本剧已播完" : "本集已播完 · 可点击下一集"; renderStatus(); showControls(); updateButtons(); }
+            completed = true;
+            long dur = safeDuration();
+            if (autoplay && current + 1 < queue.size()) {
+                JSONObject nextEp = queue.get(current + 1);
+                resumeAt = 0;
+                // Record the next episode immediately so exiting while it resolves/buffers never wipes progress to "Ep N · 0:00".
+                persistProgress(owner(nextEp), nextEp, 0, 0, true);
+                prepared = false;
+                loadAt(current + 1, null, 0);
+            } else {
+                boolean seriesEnd = current + 1 == queue.size() && dur > 0;
+                resumeAt = 0;
+                persistProgress(targetSeries, target, seriesEnd ? dur : 0, dur, true);
+                currentKind = current + 1 == queue.size() ? "本剧已播完" : "本集已播完 · 可点击下一集"; renderStatus(); showControls(); updateButtons();
+            }
         });
         view.setOnErrorListener((player, what, extra) -> {
             if (token == generation && !destroyed && video == view) {
@@ -1626,16 +1697,33 @@ public final class PlayerActivity extends Activity {
         @Override public void onSoftEnded() {
             softActive = false; SoftDecoder.stop(softLayer); softLayer = null;
             completed = true;
-            recordProgress(PlayerActivity.this.series, PlayerActivity.this.episode, 0);
-            if (autoplay && current + 1 < queue.size()) loadAt(current + 1, null, 0);
-            else { currentKind = current + 1 == queue.size() ? "本剧已播完" : "本集已播完 · 可点击下一集"; renderStatus(); showControls(); updateButtons(); }
+            long dur = lastKnownDuration;
+            if (autoplay && current + 1 < queue.size()) {
+                JSONObject nextEp = queue.get(current + 1);
+                resumeAt = 0;
+                persistProgress(owner(nextEp), nextEp, 0, 0, true);
+                prepared = false;
+                loadAt(current + 1, null, 0);
+            } else {
+                boolean seriesEnd = current + 1 == queue.size() && dur > 0;
+                resumeAt = 0;
+                if (PlayerActivity.this.episode != null) {
+                    persistProgress(owner(PlayerActivity.this.episode), PlayerActivity.this.episode, seriesEnd ? dur : 0, dur, true);
+                }
+                currentKind = current + 1 == queue.size() ? "本剧已播完" : "本集已播完 · 可点击下一集"; renderStatus(); showControls(); updateButtons();
+            }
         }
         @Override public void onSoftClosed() {
             softActive = false; softLayer = null;
             if (!destroyed) { renderStatus(); showControls(); updateButtons(); }
         }
         @Override public void onSoftProgress(long positionMs, long durationMs) {
-            recordProgress(PlayerActivity.this.series, PlayerActivity.this.episode, Math.max(0, positionMs));
+            if (PlayerActivity.this.episode == null) return;
+            long pos = Math.max(0L, positionMs);
+            if (durationMs > 0L) lastKnownDuration = durationMs;
+            lastGoodPosition = (int) Math.min(Integer.MAX_VALUE, pos);
+            resumeAt = lastGoodPosition;
+            persistProgress(owner(PlayerActivity.this.episode), PlayerActivity.this.episode, pos, durationMs > 0L ? durationMs : lastKnownDuration, false);
         }
         @Override public void onSoftFailed(String message) {
             softActive = false; SoftDecoder.stop(softLayer); softLayer = null;
@@ -1679,13 +1767,15 @@ public final class PlayerActivity extends Activity {
         if (castCommand("toggle", 0)) return;
         if (!prepared) return;
         if (video.isPlaying()) { video.pause(); userPaused = true; saveProgress(); }
-        else { if (completed) { video.seekTo(0); completed = false; } video.start(); userPaused = false; }
+        else { if (completed) { pendingSeekTarget = -1; lastGoodPosition = 0; video.seekTo(0); completed = false; } video.start(); userPaused = false; }
         updateButtons();
     }
     private void seekBy(int delta) {
         if (castCommand("seekRelative", delta)) { showControls(); return; }
         if (!prepared) return;
-        video.seekTo(Math.max(0, Math.min(Math.max(0, video.getDuration() - 250), video.getCurrentPosition() + delta))); showControls();
+        int targetPos = Math.max(0, Math.min(Math.max(0, video.getDuration() - 250), video.getCurrentPosition() + delta));
+        pendingSeekTarget = -1; lastGoodPosition = targetPos;
+        video.seekTo(targetPos); showControls();
     }
     private void pruneCache() {
         if (!cleanup || offline || destroyed || castWasActive) return;
@@ -1736,8 +1826,17 @@ public final class PlayerActivity extends Activity {
         if (casting()) { cancelPlaybackWatchdogs(); decoderPreparing = false; renderCastControls(); main.postDelayed(this, 500); return; }
         updateBufferingWatchdog(generation, video);
         if (prepared && !dragging) {
-            lastGoodPosition = Math.max(0, video.getCurrentPosition());
-            seek.setMax(Math.max(1, video.getDuration())); seek.setProgress(lastGoodPosition); time.setText(format(video.getCurrentPosition()) + " / " + format(video.getDuration()));
+            int rawPos = Math.max(0, video.getCurrentPosition());
+            int rawDur = Math.max(0, video.getDuration());
+            if (rawDur > 0) lastKnownDuration = rawDur;
+            if (pendingSeekTarget > 0) {
+                if (rawPos >= pendingSeekTarget - 1500) pendingSeekTarget = -1;
+                else if (rawPos == 0) rawPos = pendingSeekTarget;
+            }
+            if (active && rawDur > 0) lastGoodPosition = rawPos;
+            else if (rawPos > 0) lastGoodPosition = rawPos;
+            int displayDur = rawDur > 0 ? rawDur : (int) Math.min(Integer.MAX_VALUE, lastKnownDuration);
+            seek.setMax(Math.max(1, displayDur)); seek.setProgress(lastGoodPosition); time.setText(format(lastGoodPosition) + " / " + format(displayDur));
             if (mediaPlayer != null) {
                 // 换集/换源窗口内实例可能已释放：捕获状态异常并放弃失效引用，避免轮询崩溃。
                 try {
@@ -2169,7 +2268,7 @@ public final class PlayerActivity extends Activity {
         if (browserCastBound) { unbindService(browserCastConnection); browserCastBound = false; }
         browserCastService = null;
     }
-    private void exitPlayer() { if (controlsHud != null) controlsHud.suspend(); saveProgress(); finish(); }
+    private void exitPlayer() { if (controlsHud != null) controlsHud.suspend(); flushProgress(); finish(); }
     @Override public void onBackPressed() { exitPlayer(); }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) { if (event.getAction() == KeyEvent.ACTION_UP) exitPlayer(); return true; }
@@ -2196,7 +2295,7 @@ public final class PlayerActivity extends Activity {
         if (video.hasFocus() && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN)) { showControls(); toggle.requestFocus(); return true; }
         return super.onKeyDown(key, event);
     }
-    @Override protected void onPause() { active = false; cancelPlaybackWatchdogs(); cancelRichGestures(); if (danmaku != null) danmaku.suspend(); touchingControls = false; controlsVisibleAtDown = false; videoTouchActive = false; videoTapHideRequested = false; wakeKey = KeyEvent.KEYCODE_UNKNOWN; if (controlsHud != null) controlsHud.suspend(); saveProgress(); if (!casting() && video != null && prepared) video.pause(); super.onPause(); }
+    @Override protected void onPause() { active = false; cancelPlaybackWatchdogs(); cancelRichGestures(); if (danmaku != null) danmaku.suspend(); touchingControls = false; controlsVisibleAtDown = false; videoTouchActive = false; videoTapHideRequested = false; wakeKey = KeyEvent.KEYCODE_UNKNOWN; if (controlsHud != null) controlsHud.suspend(); flushProgress(); if (!casting() && video != null && prepared) video.pause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); active = true; if (decoderPreparing && !casting() && !castWasActive) armPreparationTimeout(generation, video); updateBufferingWatchdog(generation, video); if (!casting() && prepared && !completed && !userPaused) video.start(); showControls(); }
     @Override protected void onSaveInstanceState(Bundle state) { savePlaybackState(state); super.onSaveInstanceState(state); }
     @Override protected void onDestroy() {

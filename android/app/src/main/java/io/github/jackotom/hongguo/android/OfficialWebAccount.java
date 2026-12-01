@@ -204,6 +204,7 @@ final class OfficialWebAccount {
      * with this exact account id. Every lane is tried; the winning lane is remembered.
      */
     boolean probeCloud(){
+        synchronized(lock){if(profile==null)return false;}
         String[] lanes={LANE_UPSTREAM,LANE_FULL,LANE_MINIMAL,LANE_UPSTREAM_UA};
         for(String lane:lanes){
             OfficialApiClient client=null;
@@ -224,7 +225,7 @@ final class OfficialWebAccount {
                 AccountLog.warn("official_web_cloud_lane_failed:lane="+lane+" "+failure.getClass().getSimpleName());
             }finally{if(client!=null)client.close();}
         }
-        synchronized(lock){cloudReady=false;cloudGeneration++;diagnostic="cloud_probe_rejected";}
+        synchronized(lock){boolean wasReady=cloudReady;cloudReady=false;if(wasReady)cloudGeneration++;diagnostic="cloud_probe_rejected";}
         AccountLog.warn("official_web_cloud_probe_rejected");
         return false;
     }

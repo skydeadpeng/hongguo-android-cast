@@ -184,8 +184,9 @@ final class LibraryStore {
             preferences.edit().putString("favorites", next.toString()).apply(); return library();
         }
     }
-    void history(JSONObject series, JSONObject episode, long position) { history(series, episode, position, 0); }
-    void history(JSONObject series, JSONObject episode, long position, long duration) {
+    void history(JSONObject series, JSONObject episode, long position) { history(series, episode, position, 0, false); }
+    void history(JSONObject series, JSONObject episode, long position, long duration) { history(series, episode, position, duration, false); }
+    void history(JSONObject series, JSONObject episode, long position, long duration, boolean flush) {
         synchronized (LibraryStore.class) {
             try {
                 JSONObject row = new JSONObject(series.toString()).put("vid", episode.getString("vid")).put("index", episode.getInt("index"))
@@ -198,7 +199,8 @@ final class LibraryStore {
                         if (row.optLong("durationMs") == 0 && episode.getString("vid").equals(item.optString("vid"))) row.put("durationMs", Math.max(0, Math.min(86_400_000L, item.optLong("durationMs"))));
                     } else if (next.length() < 100) next.put(item);
                 }
-                preferences.edit().putString("history", next.toString()).apply();
+                SharedPreferences.Editor editor = preferences.edit().putString("history", next.toString());
+                if (flush) editor.commit(); else editor.apply();
             } catch (JSONException ignored) { }
         }
     }

@@ -156,12 +156,37 @@ class Library {
   view() { return { owner: this.owner(), favorites: this.data.favorites, history: this.data.history }; }
   upsertHistory(row) {
     if (!row || !/^\d{1,30}$/.test(String(row.seriesId || ''))) return;
-    const clean = { seriesId: String(row.seriesId), title: String(row.title || '').slice(0, 200), cover: String(row.cover || '').slice(0, 2048),
-      episodeCount: Number(row.episodeCount) || 0, index: Math.max(1, Number(row.index) || 1), vid: String(row.vid || '').slice(0, 30),
-      positionMs: Math.max(0, Number(row.positionMs) || 0), durationMs: Math.max(0, Number(row.durationMs) || 0),
-      updatedAt: Date.now() };
+    const coverUrl = String(row.coverUrl || row.cover || '').slice(0, 4096);
+    const prev = this.data.history.find(item => item.seriesId === String(row.seriesId));
+    const clean = {
+      seriesId: String(row.seriesId),
+      title: String(row.title || prev?.title || '').slice(0, 200),
+      cover: coverUrl || String(prev?.cover || ''),
+      coverUrl: coverUrl || String(prev?.coverUrl || prev?.cover || ''),
+      episodeCount: Number(row.episodeCount) || Number(prev?.episodeCount) || 0,
+      index: Math.max(1, Number(row.index) || 1),
+      vid: String(row.vid || '').slice(0, 30),
+      positionMs: Math.max(0, Number(row.positionMs) || 0),
+      durationMs: Math.max(0, Number(row.durationMs) || 0),
+      updatedAt: Date.now(),
+    };
+    if (clean.durationMs === 0 && prev && prev.vid === clean.vid && Number(prev.durationMs) > 0) {
+      clean.durationMs = Number(prev.durationMs);
+    }
     const rest = this.data.history.filter(item => item.seriesId !== clean.seriesId);
     rest.unshift(clean); this.data.history = rest.slice(0, 200); this.save();
+  }
+  removeHistory(seriesId) {
+    const id = String(seriesId || '');
+    if (!/^\d{1,30}$/.test(id)) throw new Error('剧集编号无效');
+    this.data.history = this.data.history.filter(item => item.seriesId !== id);
+    this.save();
+    return this.view();
+  }
+  clearHistory() {
+    this.data.history = [];
+    this.save();
+    return this.view();
   }
   history(seriesId) { return this.data.history.find(item => item.seriesId === String(seriesId)) || null; }
   toggleFavorite(series) {
@@ -260,11 +285,19 @@ function createAndroidBridge({ userDataDir, onPlay, onResolveResult, openExterna
         case 'searchNewReleases': throw new Error('App 上新通道未接入');
         case 'getLibrary': return library.view();
         case 'getSeriesHistory': return { owner: library.owner(), history: library.history(params && params.seriesId) };
+        case 'removeHistory': return library.removeHistory(params && params.seriesId);
+        case 'clearHistory': return library.clearHistory();
         case 'toggleFavorite': return library.toggleFavorite(params && params.series);
         case 'play': {
-          const series = params && params.series, episodes = Array.isArray(params && params.episodes) ? params.episodes : [];
-          if (!series || !series.seriesId || !episodes.length) throw new Error('播放请求无效');
-          onPlay({ series, episodes, startVid: params && params.episode && params.episode.vid, quality: String(params && params.quality || 'auto'), speed: Number(params && params.speed) || 1 });
+          const series = params && params.series, rawEpisodes = Array.isArray(params && params.episodes) ? params.episodes : [];
+          if (!series || !series.seriesId || !rawEpisodes.length) throw new Error('播放请求无效');
+          const startVid = String((params && params.episode && params.episode.vid) || rawEpisodes[0].vid || '');
+          const saved = library.history(series.seriesId);
+          const resumeMs = saved && String(saved.vid) === startVid && Number(saved.positionMs) > 0
+            && (!Number(saved.durationMs) || Number(saved.positionMs) < Number(saved.durationMs) - 1500)
+            ? Number(saved.positionMs) : 0;
+          const episodes = rawEpisodes.map(ep => String(ep.vid) === startVid && resumeMs > 0 ? { ...ep, resumeMs } : { ...ep });
+          onPlay({ series, episodes, startVid, quality: String(params && params.quality || 'auto'), speed: Number(params && params.speed) || 1 });
           return { opened: true };
         }
         case 'getPlaybackOptions': return { quality: prefs.get('quality', 'auto'), speed: prefs.get('speed', 1) };

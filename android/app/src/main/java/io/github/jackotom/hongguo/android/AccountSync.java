@@ -183,7 +183,8 @@ final class AccountSync {
         syncWorker.execute(()->{
             try{web.restore();}catch(RuntimeException ignored){ }
             // A restored session is not proven until the cloud probe answers with the same id.
-            if(!web.cloudReady())probeWeb();
+            // Never probe when signed out: a rejected guest probe would needlessly race library reads.
+            if(!web.uid().isEmpty()&&!web.cloudReady())probeWeb();
         });
     }
     void flush(){try{flow.suspendLogin();}catch(JSONException ignored){}cancelSync();syncWorker.execute(()->{try{library.checkpoint();}catch(Exception failure){syncError="本机账号记录保存未完成，请检查存储空间";notifyChanged();}});}

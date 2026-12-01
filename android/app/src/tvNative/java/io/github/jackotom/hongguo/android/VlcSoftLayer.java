@@ -32,6 +32,8 @@ public final class VlcSoftLayer {
     private TextView status;
     private Button toggle;
     private long length = -1;
+    private long pendingSeekMs;
+    private long lastKnownTimeMs;
     private boolean seeking, ended, started;
     private long lastReport;
     private Runnable watchdog;
@@ -41,6 +43,8 @@ public final class VlcSoftLayer {
     public boolean start(SoftDecoder.Host host, Activity activity, Uri uri, String userAgent, String referer, long startAtMs, String title) {
         this.host = host;
         this.activity = activity;
+        this.pendingSeekMs = Math.max(0L, startAtMs);
+        this.lastKnownTimeMs = this.pendingSeekMs;
         // Software-decoding 1080P on a weak CPU can take very long to show the first frame; if
         // nothing starts within 30s, fail so the player lowers the quality and retries.
         watchdogHandler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -69,7 +73,8 @@ public final class VlcSoftLayer {
                 switch (event.type) {
                     case MediaPlayer.Event.EndReached:
                         ended = true;
-                        host.onSoftProgress(length > 0 ? length : player.getTime(), length);
+                        long finalPos = length > 0 ? length : Math.max(lastKnownTimeMs, player.getTime());
+                        host.onSoftProgress(finalPos, Math.max(0L, length));
                         host.onSoftEnded();
                         break;
                     case MediaPlayer.Event.EncounteredError:
@@ -77,15 +82,28 @@ public final class VlcSoftLayer {
                         host.onSoftFailed("内置软解播放该分集未成功");
                         break;
                     case MediaPlayer.Event.LengthChanged:
-                        length = event.getLengthChanged(); refreshTime();
+                        length = event.getLengthChanged();
+                        applyPendingSeek();
+                        refreshTime();
                         break;
-                    case MediaPlayer.Event.TimeChanged:
-                        if (!seeking) { seek.setMax((int) Math.max(0, length)); seek.setProgress((int) Math.max(0, player.getTime())); refreshTime(); }
-                        if (length > 0 && System.currentTimeMillis() - lastReport >= 5000) { lastReport = System.currentTimeMillis(); host.onSoftProgress(player.getTime(), length); }
+                    case MediaPlayer.Event.TimeChanged: {
+                        long nowTime = Math.max(0L, player.getTime());
+                        if (pendingSeekMs > 0 && nowTime >= pendingSeekMs - 1500L) pendingSeekMs = 0L;
+                        if (nowTime > 0L || pendingSeekMs == 0L) lastKnownTimeMs = nowTime;
+                        if (!seeking) { seek.setMax((int) Math.max(0, length)); seek.setProgress((int) Math.max(0, nowTime)); refreshTime(); }
+                        if (length > 0 && System.currentTimeMillis() - lastReport >= 5000) { lastReport = System.currentTimeMillis(); host.onSoftProgress(lastKnownTimeMs, length); }
                         break;
+                    }
                     case MediaPlayer.Event.Playing:
+                        if (!started) {
+                            started = true;
+                            watchdogHandler.removeCallbacks(watchdog);
+                        }
+                        applyPendingSeek();
+                        refreshToggle();
+                        break;
                     case MediaPlayer.Event.Paused:
-                        if (!started && event.type == MediaPlayer.Event.Playing) { started = true; watchdogHandler.removeCallbacks(watchdog); }
+                        flushProgress();
                         refreshToggle();
                         break;
                     default: break;
@@ -95,7 +113,6 @@ public final class VlcSoftLayer {
             player.getVLCVout().attachViews();
             player.setVideoScale(MediaPlayer.ScaleType.SURFACE_BEST_FIT);
             player.play();
-            if (startAtMs > 0) player.setTime(startAtMs);
             return true;
         } catch (Throwable error) {
             host.onSoftFailed("内置软解启动未成功");
@@ -104,8 +121,39 @@ public final class VlcSoftLayer {
         }
     }
 
+    private void applyPendingSeek() {
+        if (player == null || pendingSeekMs <= 0L) return;
+        if (length > 0L && pendingSeekMs >= length - 1500L) {
+            pendingSeekMs = 0L;
+            return;
+        }
+        try {
+            player.setTime(pendingSeekMs);
+            lastKnownTimeMs = pendingSeekMs;
+            if (started) pendingSeekMs = 0L;
+        } catch (Throwable ignored) { }
+    }
+
+    /** Reports the latest safe playback position before pause/exit/teardown. */
+    public void flushProgress() {
+        SoftDecoder.Host currentHost = host;
+        if (ended || currentHost == null) return;
+        long pos = lastKnownTimeMs;
+        try {
+            if (player != null) {
+                long raw = player.getTime();
+                if (raw > 0L && (pendingSeekMs == 0L || raw >= pendingSeekMs - 1500L)) pos = raw;
+            }
+        } catch (Throwable ignored) { }
+        if (pendingSeekMs > 0L && pos <= 0L) pos = pendingSeekMs;
+        lastKnownTimeMs = Math.max(0L, pos);
+        lastReport = System.currentTimeMillis();
+        currentHost.onSoftProgress(lastKnownTimeMs, Math.max(0L, length));
+    }
+
     /** Removes the overlay and frees the decoder. Safe to call twice. */
     public void stop() {
+        if (!ended) flushProgress();
         ended = true;
         try { if (watchdogHandler != null && watchdog != null) watchdogHandler.removeCallbacks(watchdog); } catch (Throwable ignored) { }
         try { if (player != null) { player.setEventListener(null); player.stop(); player.getVLCVout().detachViews(); } } catch (Throwable ignored) { }
@@ -149,7 +197,11 @@ public final class VlcSoftLayer {
             @Override public void onStartTrackingTouch(SeekBar bar) { seeking = true; }
             @Override public void onStopTrackingTouch(SeekBar bar) {
                 seeking = false;
-                if (player != null) player.setTime((long) bar.getProgress());
+                long target = Math.max(0L, bar.getProgress());
+                pendingSeekMs = 0L;
+                lastKnownTimeMs = target;
+                if (player != null) player.setTime(target);
+                flushProgress();
             }
         });
         bar.addView(seek, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));

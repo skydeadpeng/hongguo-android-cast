@@ -73,13 +73,45 @@ function state(text, error) {
   stateText.textContent = text || '';
   stateText.className = error ? 'err' : '';
 }
-function saveProgress() {
-  if (!session || !video.duration || !Number.isFinite(video.duration)) return;
-  api.progress({ row: { seriesId: session.seriesId, title: session.title, cover: session.cover, episodeCount: session.episodeCount,
-    index: session.episode.index, vid: session.episode.vid, positionMs: Math.round(video.currentTime * 1000), durationMs: Math.round(video.duration * 1000) } });
+function saveProgress(overridePosMs, overrideEpisode) {
+  if (!session) return;
+  const ep = overrideEpisode || session.episode;
+  if (!ep) return;
+  const durSec = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+  if (overridePosMs === undefined && durSec <= 0 && !(session.startAt > 0)) return;
+  let posMs = overridePosMs !== undefined ? Math.max(0, Math.round(overridePosMs))
+    : Math.max(0, Math.round((video.currentTime || 0) * 1000));
+  if (overridePosMs === undefined && posMs < 1000 && session.startAt > 0) {
+    posMs = Math.max(0, Math.round(session.startAt));
+  }
+  api.progress({ row: {
+    seriesId: session.seriesId,
+    title: session.title,
+    cover: session.coverUrl,
+    coverUrl: session.coverUrl,
+    episodeCount: session.episodeCount,
+    index: ep.index,
+    vid: ep.vid,
+    positionMs: posMs,
+    durationMs: overrideEpisode ? 0 : Math.round(durSec * 1000),
+  } });
 }
+function applyInitialSeek() {
+  if (!session || !session.startAt || session.startAt <= 0) return;
+  const durMs = Number.isFinite(video.duration) && video.duration > 0 ? video.duration * 1000 : 0;
+  if (durMs > 0 && session.startAt >= durMs - 1500) { session.startAt = 0; return; }
+  if (video.readyState < 1 && durMs <= 0) return;
+  try {
+    video.currentTime = session.startAt / 1000;
+    session.startAt = 0;
+  } catch {}
+}
+video.addEventListener('loadedmetadata', applyInitialSeek);
 async function load(episode) {
-  session.episode = episode; session.startAt = episode.resumeMs || 0;
+  const switching = session.episode && String(session.episode.vid) !== String(episode.vid);
+  if (switching && !video.ended) saveProgress();
+  session.episode = episode; session.startAt = Math.max(0, Number(episode.resumeMs) || 0);
+  if (switching) saveProgress(session.startAt, episode);
   // 准备下一集期间保留当前画面，拿到新地址后再切换。
   state(episode.prepared ? '' : '正在准备本集…');
   try {
@@ -90,8 +122,8 @@ async function load(episode) {
     video.src = info.playUrl;
     state('');
     await startPlayback();
-    if (session.startAt > 0 && session.startAt < (video.duration || 1e9)) { try { video.currentTime = session.startAt / 1000; } catch {} }
-    saveProgress();
+    applyInitialSeek();
+    saveProgress(session.startAt > 0 ? session.startAt : Math.max(0, Math.round((video.currentTime || 0) * 1000)));
     prefetchNext();
   } catch (error) { state((error && error.message || '本集解析失败') + '\n可返回后换一集，或稍后重试。', true); }
 }
@@ -142,7 +174,9 @@ api.onSession(payload => {
   session = payload;
   session.title = payload.title || (payload.series && payload.series.title) || '短剧';
   session.seriesId = payload.seriesId || (payload.series && payload.series.seriesId) || '';
+  session.coverUrl = (payload.series && (payload.series.coverUrl || payload.series.cover)) || payload.coverUrl || payload.cover || '';
   session.episodes = payload.episodes || [];
+  session.episodeCount = Number((payload.series && payload.series.episodeCount) || payload.episodeCount) || session.episodes.length;
   session.quality = payload.quality || 'auto';
   session.autoplay = payload.autoplay !== false;
   autoplayButton.textContent = '连播 ' + (session.autoplay ? '开' : '关');
@@ -161,24 +195,30 @@ autoplayButton.addEventListener('click', () => {
 video.addEventListener('timeupdate', () => {
   if (video.duration) { seek.value = Math.round(video.currentTime / video.duration * 1000); timeEl.textContent = fmt(video.currentTime) + ' / ' + fmt(video.duration); }
 });
+video.addEventListener('pause', () => { if (!video.ended) saveProgress(); });
+window.addEventListener('beforeunload', () => saveProgress());
 seek.addEventListener('input', () => { if (video.duration) video.currentTime = seek.value / 1000 * video.duration; });
 seek.addEventListener('change', () => saveProgress());
 toggle.addEventListener('click', () => { if (video.paused) { video.play(); toggle.textContent = '暂停'; } else { video.pause(); toggle.textContent = '播放'; } showHud(); });
 document.getElementById('prev').addEventListener('click', () => { const at = session.episodes.findIndex(item => String(item.vid) === String(session.episode.vid)); if (at > 0) load(session.episodes[at - 1]); showHud(); });
 document.getElementById('next').addEventListener('click', () => { nextEpisode(); showHud(); });
 speedButton.addEventListener('click', () => { speedAt = (speedAt + 1) % SPEEDS.length; video.playbackRate = SPEEDS[speedAt]; speedButton.textContent = '倍速 ' + SPEEDS[speedAt] + '×'; showHud(); });
-document.getElementById('back').addEventListener('click', () => api.close());
+document.getElementById('back').addEventListener('click', () => { saveProgress(); api.close(); });
 video.addEventListener('click', showHud);
 video.addEventListener('mousemove', showHud);
 video.addEventListener('ended', () => {
-  saveProgress();
-  // 连播：播完自动下一集（预取命中时零等待）。
-  if (session.autoplay === false) return;
-  if (nextEpisode()) toast('正在播放下一集');
+  const at = session ? session.episodes.findIndex(item => String(item.vid) === String(session.episode.vid)) : -1;
+  if (session && session.autoplay !== false && at >= 0 && at < session.episodes.length - 1) {
+    saveProgress(0, session.episodes[at + 1]);
+    if (nextEpisode() && typeof toast === 'function') toast('正在播放下一集');
+    return;
+  }
+  const durMs = Number.isFinite(video.duration) && video.duration > 0 ? Math.round(video.duration * 1000) : 0;
+  saveProgress(durMs);
 });
 setInterval(() => { if (!video.paused && !video.ended) saveProgress(); }, 4000);
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') api.close();
+  if (event.key === 'Escape') { saveProgress(); api.close(); }
   else if (event.key === ' ') { event.preventDefault(); toggle.click(); }
   else if (event.key === 'ArrowRight') { video.currentTime = Math.min((video.duration || 0), video.currentTime + 10); showHud(); }
   else if (event.key === 'ArrowLeft') { video.currentTime = Math.max(0, video.currentTime - 10); showHud(); }

@@ -836,7 +836,13 @@ public final class TvBoxPlayerActivity extends Activity {
     private void saveCurrentProgress(boolean finished) {
         if (vodId.isEmpty() || siteKey.isEmpty() || player == null) return;
         long pos = finished ? 0L : Math.max(0L, player.getCurrentPosition());
-        long dur = Math.max(0L, player.getDuration());
+        long rawDur = player.getDuration();
+        long dur = rawDur == C.TIME_UNSET ? 0L : Math.max(0L, rawDur);
+        if (!finished) {
+            // Do not wipe saved resume progress to 0 if paused/exited before stream preparation completes.
+            if (pos <= 0L && pendingSeekMs > 0L) pos = pendingSeekMs;
+            if (pos <= 0L && dur <= 0L && player.getPlaybackState() == Player.STATE_IDLE) return;
+        }
         JSONObject ep = currentEpisodes().optJSONObject(currentEpIdx);
         String epName = ep == null ? ("第" + (currentEpIdx + 1) + "集") : ep.optString("name", "第" + (currentEpIdx + 1) + "集");
         try {

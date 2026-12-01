@@ -313,8 +313,9 @@ function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry
     loadPage(next);
   };
   // Keep real in-progress episodes above the recommendation catalogue.
+  // Short dramas are 60-90s/episode: show anything past episode 1 or watched >= 3s.
   const continueRows = useMemo(() => (library?.history || [])
-    .filter(row => (row.positionMs || 0) > 30_000 && !completedEpisode(row))
+    .filter(row => ((row.index || 1) > 1 || (row.positionMs || 0) >= 3_000) && !completedEpisode(row))
     .slice(0, 12), [library?.history]);
   const feedMode = feed !== null;
   const isRankTab = feedMode && feed.tab === 'rank';

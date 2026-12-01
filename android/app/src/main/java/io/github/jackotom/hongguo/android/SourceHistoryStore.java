@@ -30,6 +30,10 @@ final class SourceHistoryStore {
     }
 
     static synchronized void record(Context context, JSONObject series, JSONObject episode, long positionMs, long durationMs) {
+        record(context, series, episode, positionMs, durationMs, false);
+    }
+
+    static synchronized void record(Context context, JSONObject series, JSONObject episode, long positionMs, long durationMs, boolean flush) {
         if (context == null || series == null || episode == null) return;
         String composite = series.optString("seriesId", "");
         String[] parts = splitKey(composite);
@@ -61,7 +65,8 @@ final class SourceHistoryStore {
                 if (row == null || composite.equals(row.optString("key", ""))) continue;
                 next.put(row);
             }
-            prefs(context).edit().putString(KEY_ITEMS, next.toString()).apply();
+            SharedPreferences.Editor editor = prefs(context).edit().putString(KEY_ITEMS, next.toString());
+            if (flush) editor.commit(); else editor.apply();
         } catch (JSONException ignored) { }
     }
 

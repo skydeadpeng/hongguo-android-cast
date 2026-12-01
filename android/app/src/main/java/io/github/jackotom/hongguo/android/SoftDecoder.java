@@ -32,6 +32,10 @@ final class SoftDecoder {
             return shown ? layer : null;
         } catch (Throwable error) { return null; }
     }
+    static void flushProgress(Object layer) {
+        if (layer == null) return;
+        try { layer.getClass().getMethod("flushProgress").invoke(layer); } catch (Throwable ignored) { }
+    }
     static void stop(Object layer) {
         if (layer == null) return;
         try { layer.getClass().getMethod("stop").invoke(layer); } catch (Throwable ignored) { }
