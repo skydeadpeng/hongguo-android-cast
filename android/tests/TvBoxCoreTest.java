@@ -739,6 +739,16 @@ public final class TvBoxCoreTest {
                 rewrittenMpd.contains("<BaseURL>http://127.0.0.1:9978/media/abc12345/")
                     && !rewrittenMpd.contains("https://upos.bilivideo.com/")
                     && !rewrittenMpd.contains("hvc1.1.6"));
+
+            // 6. PlayerGestures surface layout sizing across landscape, ultrawide fill, portrait vertical, and anamorphic SAR
+            int[] landFit = PlayerGestures.computeSurfaceSize(2340, 1080, 1920, 1080, 1.0f, 0);
+            int[] landFill = PlayerGestures.computeSurfaceSize(2340, 1080, 1920, 1080, 1.0f, 1);
+            int[] portVert = PlayerGestures.computeSurfaceSize(1080, 2340, 720, 1280, 1.0f, 0);
+            int[] sarWide = PlayerGestures.computeSurfaceSize(2340, 1080, 720, 576, 1.4222f, 0);
+            check("computeSurfaceSize fills full landscape height in fit mode and full width in fill mode",
+                landFit[0] == 1920 && landFit[1] == 1080 && landFill[0] == 2340 && landFill[1] >= 1315);
+            check("computeSurfaceSize handles portrait vertical video and anamorphic pixel ratio cleanly",
+                portVert[0] == 1080 && portVert[1] == 1920 && Math.abs(sarWide[0] - 1920) <= 3 && sarWide[1] == 1080);
         } finally {
             deleteRec(healthTmp);
         }

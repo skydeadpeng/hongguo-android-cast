@@ -29,6 +29,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
+import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -45,6 +46,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -121,6 +123,7 @@ public final class TvBoxPlayerActivity extends Activity {
     private ListView drawerList;
     private TextView titleView;
     private TextView metaChip;
+    private TextView summaryChip;
     private TextView subtitleView;
     private TextView osdToastView;
     private TextView timeView;
@@ -134,6 +137,7 @@ public final class TvBoxPlayerActivity extends Activity {
     private Button parseBtn;
     private Button trackBtn;
     private Button skipBtn;
+    private Button infoBtn;
     private Button castBtn;
     private Button orientBtn;
     private LinearLayout castStatusBar;
@@ -151,6 +155,13 @@ public final class TvBoxPlayerActivity extends Activity {
     private String vodId = "";
     private String vodName = "TVBox 播放";
     private String vodPic = "";
+    private String vodTypeName = "";
+    private String vodYear = "";
+    private String vodArea = "";
+    private String vodRemarks = "";
+    private String vodDirector = "";
+    private String vodActor = "";
+    private String vodContent = "";
     private JSONArray lines = new JSONArray();
     private int currentLineIdx = 0;
     private int currentEpIdx = 0;
@@ -160,6 +171,9 @@ public final class TvBoxPlayerActivity extends Activity {
     private int ratioMode = 0;
     private int videoWidth = 0;
     private int videoHeight = 0;
+    private float videoPixelRatio = 1f;
+    private boolean userForcedOrientation = false;
+    private int safeLeft, safeTop, safeRight, safeBottom;
     private long pendingSeekMs = 0L;
     private long introSkipMs = 0L;
     private long outroSkipMs = 0L;
@@ -208,6 +222,11 @@ public final class TvBoxPlayerActivity extends Activity {
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
         if (BuildConfig.IS_TV) {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         }
@@ -236,6 +255,13 @@ public final class TvBoxPlayerActivity extends Activity {
         vodId = data.optString("vodId", "");
         vodName = data.optString("vodName", "TVBox 播放");
         vodPic = data.optString("vodPic", "");
+        vodTypeName = data.optString("typeName", data.optString("type_name", "")).trim();
+        vodYear = data.optString("vodYear", data.optString("vod_year", "")).trim();
+        vodArea = data.optString("vodArea", data.optString("vod_area", "")).trim();
+        vodRemarks = data.optString("vodRemarks", data.optString("vod_remarks", "")).trim();
+        vodDirector = data.optString("vodDirector", data.optString("vod_director", "")).trim();
+        vodActor = data.optString("vodActor", data.optString("vod_actor", "")).trim();
+        vodContent = data.optString("vodContent", data.optString("vod_content", "")).trim();
         lines = data.optJSONArray("lines");
         if (lines == null) lines = new JSONArray();
         currentLineIdx = Math.max(0, Math.min(Math.max(0, lines.length() - 1), data.optInt("lineIndex", 0)));
@@ -263,6 +289,33 @@ public final class TvBoxPlayerActivity extends Activity {
     private void buildUi() {
         rootLayout = new FrameLayout(this);
         rootLayout.setBackgroundColor(Color.BLACK);
+        rootLayout.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or2, ob) -> {
+            if ((r - l) != (or2 - ol) || (b - t) != (ob - ot)) {
+                applyAspectRatio();
+                updateOrientButtonLabel();
+            }
+        });
+        if (Build.VERSION.SDK_INT >= 30) {
+            rootLayout.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                safeLeft = Math.max(0, bars.left);
+                safeTop = Math.max(0, bars.top);
+                safeRight = Math.max(0, bars.right);
+                safeBottom = Math.max(0, bars.bottom);
+                applySafeInsets();
+                return WindowInsets.CONSUMED;
+            });
+        } else if (Build.VERSION.SDK_INT >= 28) {
+            rootLayout.setOnApplyWindowInsetsListener((view, insets) -> {
+                DisplayCutout cutout = insets.getDisplayCutout();
+                safeLeft = cutout == null ? 0 : Math.max(0, cutout.getSafeInsetLeft());
+                safeTop = cutout == null ? 0 : Math.max(0, cutout.getSafeInsetTop());
+                safeRight = cutout == null ? 0 : Math.max(0, cutout.getSafeInsetRight());
+                safeBottom = cutout == null ? 0 : Math.max(0, cutout.getSafeInsetBottom());
+                applySafeInsets();
+                return insets;
+            });
+        }
 
         surfaceView = new SurfaceView(this);
         FrameLayout.LayoutParams surfLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -322,48 +375,65 @@ public final class TvBoxPlayerActivity extends Activity {
         osdLp.topMargin = dp(76);
         rootLayout.addView(osdToastView, osdLp);
 
-        // Top HUD bar (soft gradient)
+        // Top HUD bar (soft gradient, roomy 2-tier layout so video title & info stay crisp even in portrait)
         topBar = new LinearLayout(this);
-        topBar.setOrientation(LinearLayout.HORIZONTAL);
-        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setOrientation(LinearLayout.VERTICAL);
+        topBar.setClickable(true);
         topBar.setPadding(dp(12), dp(12), dp(12), dp(16));
-        topBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xD8000000, 0x00000000}));
+        topBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xE0000000, 0x88000000, 0x00000000}));
+
+        LinearLayout topHeaderRow = new LinearLayout(this);
+        topHeaderRow.setOrientation(LinearLayout.HORIZONTAL);
+        topHeaderRow.setGravity(Gravity.CENTER_VERTICAL);
 
         Button backBtn = chipButton("返回", false);
         backBtn.setOnClickListener(v -> finish());
-        topBar.addView(backBtn);
+        topHeaderRow.addView(backBtn);
 
-        LinearLayout titleCol = new LinearLayout(this);
-        titleCol.setOrientation(LinearLayout.VERTICAL);
-        titleCol.setPadding(dp(10), 0, dp(8), 0);
         titleView = new TextView(this);
         titleView.setTextColor(Color.WHITE);
         titleView.setTextSize(BuildConfig.IS_TV ? 18f : 15f);
         titleView.setTypeface(null, Typeface.BOLD);
         titleView.setSingleLine(true);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
-        titleCol.addView(titleView);
+        titleView.setPadding(dp(10), 0, dp(8), 0);
+        titleView.setOnClickListener(v -> showVideoInfoDialog());
+        topHeaderRow.addView(titleView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        metaChip = new TextView(this);
-        metaChip.setTextColor(0xFFBDC4D0);
-        metaChip.setTextSize(12f);
-        metaChip.setSingleLine(true);
-        metaChip.setEllipsize(TextUtils.TruncateAt.END);
-        titleCol.addView(metaChip);
-        topBar.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        infoBtn = chipButton("详情", false);
+        infoBtn.setOnClickListener(v -> showVideoInfoDialog());
+        topHeaderRow.addView(infoBtn, marginStart(dp(6)));
 
         if (!BuildConfig.IS_TV) {
             castBtn = chipButton("投屏", false);
             castBtn.setOnClickListener(v -> showCastMenu());
-            topBar.addView(castBtn, marginStart(dp(6)));
-
-            orientBtn = chipButton("横/竖", false);
-            orientBtn.setOnClickListener(v -> toggleOrientation());
-            topBar.addView(orientBtn, marginStart(dp(6)));
+            topHeaderRow.addView(castBtn, marginStart(dp(6)));
         }
-        Button extBtn = chipButton("外播", false);
-        extBtn.setOnClickListener(v -> openInExternalPlayer());
-        topBar.addView(extBtn, marginStart(dp(6)));
+        topBar.addView(topHeaderRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Clickable video info strip right under the title row (stream resolution/codec + film metadata)
+        LinearLayout infoStrip = new LinearLayout(this);
+        infoStrip.setOrientation(LinearLayout.VERTICAL);
+        infoStrip.setPadding(dp(4), dp(6), dp(4), 0);
+        infoStrip.setOnClickListener(v -> showVideoInfoDialog());
+
+        metaChip = new TextView(this);
+        metaChip.setTextColor(0xFFD6DCE6);
+        metaChip.setTextSize(BuildConfig.IS_TV ? 13.5f : 12f);
+        metaChip.setSingleLine(true);
+        metaChip.setEllipsize(TextUtils.TruncateAt.END);
+        infoStrip.addView(metaChip);
+
+        summaryChip = new TextView(this);
+        summaryChip.setTextColor(0xFFAAB4C4);
+        summaryChip.setTextSize(BuildConfig.IS_TV ? 13f : 11.5f);
+        summaryChip.setSingleLine(true);
+        summaryChip.setEllipsize(TextUtils.TruncateAt.END);
+        summaryChip.setPadding(0, dp(2), 0, 0);
+        summaryChip.setVisibility(View.GONE);
+        infoStrip.addView(summaryChip);
+
+        topBar.addView(infoStrip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         FrameLayout.LayoutParams topLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         topLp.gravity = Gravity.TOP;
@@ -405,10 +475,11 @@ public final class TvBoxPlayerActivity extends Activity {
         // Bottom HUD bar (compact dark glass capsules matching Hongguo 0.12.96 style)
         bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.VERTICAL);
+        bottomBar.setClickable(true);
         bottomBar.setPadding(dp(12), dp(16), dp(12), dp(12));
-        bottomBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xE6000000, 0x00000000}));
+        bottomBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xE8000000, 0x88000000, 0x00000000}));
 
-        // Single-row progress bar + time
+        // Single-row progress bar + time + direct Fullscreen/Portrait button on phone
         LinearLayout seekRow = new LinearLayout(this);
         seekRow.setOrientation(LinearLayout.HORIZONTAL);
         seekRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -439,6 +510,11 @@ public final class TvBoxPlayerActivity extends Activity {
         timeView.setTextSize(12f);
         timeView.setPadding(dp(8), 0, 0, 0);
         seekRow.addView(timeView);
+        if (!BuildConfig.IS_TV) {
+            orientBtn = chipButton("全屏", false);
+            orientBtn.setOnClickListener(v -> toggleOrientation());
+            seekRow.addView(orientBtn, marginStart(dp(8)));
+        }
         bottomBar.addView(seekRow);
 
         // Primary controls row
@@ -497,6 +573,10 @@ public final class TvBoxPlayerActivity extends Activity {
         skipBtn.setOnClickListener(v -> showSkipDialog());
         chipRow.addView(skipBtn, marginStart(dp(6)));
 
+        Button extBtn = chipButton("外播", false);
+        extBtn.setOnClickListener(v -> openInExternalPlayer());
+        chipRow.addView(extBtn, marginStart(dp(6)));
+
         HorizontalScrollView chipScroll = new HorizontalScrollView(this);
         chipScroll.setHorizontalScrollBarEnabled(false);
         chipScroll.addView(chipRow);
@@ -541,7 +621,10 @@ public final class TvBoxPlayerActivity extends Activity {
         rootLayout.addView(drawerPanel, drLp);
 
         setContentView(rootLayout);
+        applySafeInsets();
+        updateOrientButtonLabel();
         refreshHeaderLabels();
+        if (Build.VERSION.SDK_INT >= 28) rootLayout.requestApplyInsets();
     }
 
     private void initPlayer() {
@@ -587,7 +670,19 @@ public final class TvBoxPlayerActivity extends Activity {
             @Override public void onVideoSizeChanged(VideoSize videoSize) {
                 videoWidth = videoSize.width;
                 videoHeight = videoSize.height;
+                videoPixelRatio = (videoSize.pixelWidthHeightRatio > 0f && Float.isFinite(videoSize.pixelWidthHeightRatio))
+                    ? videoSize.pixelWidthHeightRatio : 1f;
+                if (!BuildConfig.IS_TV && !userForcedOrientation && videoWidth > 0 && videoHeight > 0) {
+                    float effW = videoWidth * videoPixelRatio;
+                    if (effW > videoHeight * 1.12f && !isLandscape()) {
+                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                    }
+                }
                 applyAspectRatio();
+                refreshHeaderLabels();
+            }
+
+            @Override public void onTracksChanged(Tracks tracks) {
                 refreshHeaderLabels();
             }
 
@@ -643,6 +738,16 @@ public final class TvBoxPlayerActivity extends Activity {
         currentStream = null;
         videoWidth = 0;
         videoHeight = 0;
+        videoPixelRatio = 1f;
+        if (surfaceView != null) {
+            FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) surfaceView.getLayoutParams();
+            if (slp != null) {
+                slp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                slp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+                slp.gravity = Gravity.CENTER;
+                surfaceView.setLayoutParams(slp);
+            }
+        }
         refreshHeaderLabels();
         refreshDrawerList();
         showLoading("正在解析播放地址…");
@@ -754,10 +859,18 @@ public final class TvBoxPlayerActivity extends Activity {
     // ---- Gestures & Remote Keys ----
 
     private boolean handleTouch(View view, MotionEvent ev) {
-        if (BuildConfig.IS_TV) return false;
         if (drawerPanel.getVisibility() == View.VISIBLE) {
             if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) toggleDrawer(false);
             return true;
+        }
+        if (BuildConfig.IS_TV) {
+            int act = ev.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN) return true;
+            if (act == MotionEvent.ACTION_UP) {
+                setHudVisible(!hudVisible);
+                return true;
+            }
+            return false;
         }
         int action = ev.getActionMasked();
         float density = getResources().getDisplayMetrics().density;
@@ -867,7 +980,7 @@ public final class TvBoxPlayerActivity extends Activity {
                     seekRelative(-10_000L);
                     return true;
                 }
-                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_INFO) {
                     setHudVisible(true);
                     playPauseBtn.requestFocus();
                     return true;
@@ -966,39 +1079,14 @@ public final class TvBoxPlayerActivity extends Activity {
         int rw = rootLayout.getWidth();
         int rh = rootLayout.getHeight();
         if (rw <= 0 || rh <= 0) return;
-        int vw = videoWidth > 0 ? videoWidth : 16;
-        int vh = videoHeight > 0 ? videoHeight : 9;
-        float targetAspect;
-        if (ratioMode == 2) targetAspect = 16f / 9f;
-        else if (ratioMode == 3) targetAspect = 4f / 3f;
-        else targetAspect = (float) vw / (float) vh;
-
-        int w, h;
-        float screenAspect = (float) rw / (float) rh;
-        int fitW, fitH;
-        if (targetAspect > screenAspect) {
-            fitW = rw;
-            fitH = Math.round(rw / targetAspect);
-        } else {
-            fitH = rh;
-            fitW = Math.round(rh * targetAspect);
-        }
-        if (ratioMode == 1) {
-            // Fill (center-crop up to 2.2x)
-            float scaleX = fitW > 0 ? (float) rw / (float) fitW : 1f;
-            float scaleY = fitH > 0 ? (float) rh / (float) fitH : 1f;
-            float scale = Math.min(2.2f, Math.max(1f, Math.max(scaleX, scaleY)));
-            w = Math.round(fitW * scale);
-            h = Math.round(fitH * scale);
-        } else {
-            w = fitW;
-            h = fitH;
-        }
+        int[] sz = PlayerGestures.computeSurfaceSize(rw, rh, videoWidth, videoHeight, videoPixelRatio, ratioMode);
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) surfaceView.getLayoutParams();
-        lp.width = Math.max(1, w);
-        lp.height = Math.max(1, h);
-        lp.gravity = Gravity.CENTER;
-        surfaceView.setLayoutParams(lp);
+        if (lp.width != sz[0] || lp.height != sz[1] || lp.gravity != Gravity.CENTER) {
+            lp.width = sz[0];
+            lp.height = sz[1];
+            lp.gravity = Gravity.CENTER;
+            surfaceView.setLayoutParams(lp);
+        }
     }
 
     private void showLinePicker() {
@@ -1144,11 +1232,50 @@ public final class TvBoxPlayerActivity extends Activity {
         }
     }
 
+    private boolean isLandscape() {
+        if (rootLayout != null && rootLayout.getWidth() > 0 && rootLayout.getHeight() > 0) {
+            return rootLayout.getWidth() > rootLayout.getHeight();
+        }
+        return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+    }
+
     private void toggleOrientation() {
-        int cur = getResources().getConfiguration().orientation;
-        setRequestedOrientation(cur == Configuration.ORIENTATION_LANDSCAPE
+        userForcedOrientation = true;
+        boolean goPortrait = isLandscape();
+        setRequestedOrientation(goPortrait
             ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+            : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        showOsd(goPortrait ? "已切换竖屏" : "已切换横屏全屏");
+        updateOrientButtonLabel();
+        scheduleHudHide();
+    }
+
+    private void updateOrientButtonLabel() {
+        if (orientBtn == null) return;
+        boolean land = isLandscape();
+        orientBtn.setText(land ? "竖屏" : "全屏");
+        orientBtn.setContentDescription(land ? "退出横屏全屏" : "横屏全屏播放");
+    }
+
+    private void applySafeInsets() {
+        if (topBar != null) {
+            topBar.setPadding(dp(12) + safeLeft, dp(10) + safeTop, dp(12) + safeRight, dp(14));
+        }
+        if (bottomBar != null) {
+            bottomBar.setPadding(dp(12) + safeLeft, dp(14), dp(12) + safeRight, dp(10) + safeBottom);
+        }
+        if (castStatusBar != null) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) castStatusBar.getLayoutParams();
+            if (lp != null) {
+                lp.topMargin = safeTop + dp(72);
+                lp.leftMargin = safeLeft + dp(12);
+                lp.rightMargin = safeRight + dp(12);
+                castStatusBar.setLayoutParams(lp);
+            }
+        }
+        if (drawerPanel != null) {
+            drawerPanel.setPadding(dp(12), dp(14) + safeTop, dp(12) + safeRight, dp(14) + safeBottom);
+        }
     }
 
     // ---- Phone DLNA & Browser Casting ----
@@ -1534,8 +1661,156 @@ public final class TvBoxPlayerActivity extends Activity {
         if (videoWidth > 0 && videoHeight > 0) {
             meta.append(" · ").append(videoWidth).append('×').append(videoHeight);
         }
+        String streamSpec = liveStreamSpecSummary();
+        if (!streamSpec.isEmpty()) {
+            meta.append(" · ").append(streamSpec);
+        }
         metaChip.setText(meta.toString());
+
+        if (summaryChip != null) {
+            StringBuilder sum = new StringBuilder();
+            appendDot(sum, vodYear);
+            appendDot(sum, vodArea);
+            appendDot(sum, vodTypeName);
+            appendDot(sum, vodRemarks);
+            if (!vodActor.isEmpty()) {
+                String shortActors = vodActor.length() > 28 ? vodActor.substring(0, 28) + "…" : vodActor;
+                appendDot(sum, "主演：" + shortActors);
+            } else if (!vodContent.isEmpty()) {
+                String shortDesc = vodContent.length() > 36 ? vodContent.substring(0, 36) + "…" : vodContent;
+                appendDot(sum, shortDesc);
+            }
+            if (sum.length() > 0) {
+                summaryChip.setText(sum.toString());
+                summaryChip.setVisibility(View.VISIBLE);
+            } else {
+                summaryChip.setVisibility(View.GONE);
+            }
+        }
         lineBtn.setText(flag.isEmpty() ? "线路" : ("线路:" + (flag.length() > 6 ? flag.substring(0, 6) : flag)));
+    }
+
+    private String liveStreamSpecSummary() {
+        if (player == null) return "";
+        StringBuilder sb = new StringBuilder();
+        Format vf = player.getVideoFormat();
+        if (vf != null) {
+            String vc = friendlyCodecName(vf.sampleMimeType, vf.codecs);
+            if (!vc.isEmpty()) sb.append(vc);
+            if (vf.frameRate > 1f && Float.isFinite(vf.frameRate)) {
+                if (sb.length() > 0) sb.append(' ');
+                sb.append(Math.round(vf.frameRate)).append("fps");
+            }
+        }
+        Format af = player.getAudioFormat();
+        if (af != null) {
+            String ac = friendlyCodecName(af.sampleMimeType, af.codecs);
+            if (!ac.isEmpty()) {
+                if (sb.length() > 0) sb.append(" · ");
+                sb.append(ac);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String friendlyCodecName(String mime, String codecs) {
+        String s = ((mime == null ? "" : mime) + " " + (codecs == null ? "" : codecs)).toLowerCase(Locale.ROOT);
+        if (s.contains("avc") || s.contains("h264")) return "H.264";
+        if (s.contains("hevc") || s.contains("hvc1") || s.contains("hev1") || s.contains("h265")) return "HEVC";
+        if (s.contains("av01") || s.contains("av1")) return "AV1";
+        if (s.contains("vp9")) return "VP9";
+        if (s.contains("mp4a") || s.contains("aac")) return "AAC";
+        if (s.contains("eac3")) return "E-AC3";
+        if (s.contains("ac3")) return "AC3";
+        if (s.contains("opus")) return "Opus";
+        if (s.contains("flac")) return "FLAC";
+        if (s.contains("mpeg")) return "MP3";
+        return "";
+    }
+
+    private static void appendDot(StringBuilder sb, String part) {
+        if (part == null || part.trim().isEmpty()) return;
+        if (sb.length() > 0) sb.append(" · ");
+        sb.append(part.trim());
+    }
+
+    private void showVideoInfoDialog() {
+        cancelHudHide();
+        JSONObject ep = currentEpisodes().optJSONObject(currentEpIdx);
+        String epName = ep == null ? ("第" + (currentEpIdx + 1) + "集") : ep.optString("name", "第" + (currentEpIdx + 1) + "集");
+        StringBuilder body = new StringBuilder();
+        body.append("片名：").append(vodName).append('\n');
+        body.append("当前剧集：").append(epName)
+            .append("（第 ").append(currentEpIdx + 1).append(" / ").append(Math.max(1, currentEpisodes().length())).append(" 集）\n");
+
+        StringBuilder tags = new StringBuilder();
+        appendDot(tags, vodYear);
+        appendDot(tags, vodArea);
+        appendDot(tags, vodTypeName);
+        appendDot(tags, vodRemarks);
+        if (tags.length() > 0) body.append("分类状态：").append(tags).append('\n');
+        if (!vodDirector.isEmpty()) body.append("导演：").append(vodDirector).append('\n');
+        if (!vodActor.isEmpty()) body.append("主演：").append(vodActor).append('\n');
+
+        body.append("\n—— 实时播放参数 ——\n");
+        body.append("来源站：").append(siteName.isEmpty() ? siteKey : siteName);
+        if (!currentFlag().isEmpty()) body.append(" · 线路：").append(currentFlag());
+        if (currentStream != null && !currentStream.usedParseName.isEmpty()) {
+            body.append(" · 解析：").append(currentStream.usedParseName);
+        }
+        body.append('\n');
+        if (videoWidth > 0 && videoHeight > 0) {
+            body.append("分辨率：").append(videoWidth).append('×').append(videoHeight);
+            if (Math.abs(videoPixelRatio - 1f) > 0.02f) {
+                body.append(String.format(Locale.ROOT, "（SAR %.2f）", videoPixelRatio));
+            }
+            body.append('\n');
+        }
+        Format vf = player == null ? null : player.getVideoFormat();
+        if (vf != null) {
+            String vc = friendlyCodecName(vf.sampleMimeType, vf.codecs);
+            body.append("视频轨：").append(vc.isEmpty() ? (vf.sampleMimeType == null ? "未知" : vf.sampleMimeType) : vc);
+            if (vf.frameRate > 1f && Float.isFinite(vf.frameRate)) {
+                body.append(String.format(Locale.ROOT, " · %.1f fps", vf.frameRate));
+            }
+            if (vf.bitrate > 0) {
+                body.append(String.format(Locale.ROOT, " · %.2f Mbps", vf.bitrate / 1_000_000f));
+            }
+            body.append('\n');
+        }
+        Format af = player == null ? null : player.getAudioFormat();
+        if (af != null) {
+            String ac = friendlyCodecName(af.sampleMimeType, af.codecs);
+            body.append("音频轨：").append(ac.isEmpty() ? (af.sampleMimeType == null ? "未知" : af.sampleMimeType) : ac);
+            if (af.channelCount > 0) body.append(" · ").append(af.channelCount).append("ch");
+            if (af.sampleRate > 0) body.append(" · ").append(af.sampleRate / 1000).append("kHz");
+            body.append('\n');
+        }
+        body.append("画面比例：").append(RATIO_LABELS[ratioMode]);
+        if (player != null && player.getDuration() > 0) {
+            body.append(" · 进度：").append(formatTime(player.getCurrentPosition())).append(" / ").append(formatTime(player.getDuration()));
+        }
+
+        if (!vodContent.isEmpty()) {
+            body.append("\n\n—— 剧情简介 ——\n").append(vodContent);
+        }
+
+        ScrollView scroll = new ScrollView(this);
+        TextView tv = new TextView(this);
+        tv.setText(body.toString());
+        tv.setTextSize(13.5f);
+        tv.setLineSpacing(dp(3), 1f);
+        tv.setPadding(dp(20), dp(14), dp(20), dp(14));
+        tv.setTextIsSelectable(true);
+        scroll.addView(tv);
+
+        new AlertDialog.Builder(this)
+            .setTitle("影片与播放信息")
+            .setView(scroll)
+            .setPositiveButton("关闭", null)
+            .setNeutralButton("切换比例 (" + RATIO_LABELS[(ratioMode + 1) % RATIO_LABELS.length] + ")", (d, w) -> cycleRatio())
+            .setOnDismissListener(d -> scheduleHudHide())
+            .show();
     }
 
     private void refreshDrawerList() {
@@ -1717,7 +1992,16 @@ public final class TvBoxPlayerActivity extends Activity {
 
     @Override public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        rootLayout.post(this::applyAspectRatio);
+        enterFullscreen();
+        updateOrientButtonLabel();
+        applySafeInsets();
+        if (rootLayout != null) {
+            rootLayout.post(() -> {
+                applyAspectRatio();
+                updateOrientButtonLabel();
+            });
+            if (Build.VERSION.SDK_INT >= 28) rootLayout.requestApplyInsets();
+        }
     }
 
     @Override protected void onResume() {

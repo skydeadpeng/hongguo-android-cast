@@ -125,4 +125,38 @@ final class PlayerGestures {
         if (!Float.isFinite(ratio) || ratio <= 1.01f) return 1f;
         return Math.min(2.2f, ratio);
     }
+
+    /** Computes SurfaceView width/height for fit (0), center-crop fill (1, up to 2.4x), 16:9 (2), or 4:3 (3). */
+    static int[] computeSurfaceSize(int containerW, int containerH, int videoW, int videoH, float pixelRatio, int ratioMode) {
+        if (containerW <= 0 || containerH <= 0) return new int[]{1, 1};
+        float effW = (videoW > 0 ? videoW : 16) * (pixelRatio > 0f && Float.isFinite(pixelRatio) ? pixelRatio : 1f);
+        float effH = videoH > 0 ? videoH : 9;
+        float targetAspect;
+        if (ratioMode == 2) targetAspect = 16f / 9f;
+        else if (ratioMode == 3) targetAspect = 4f / 3f;
+        else targetAspect = effW / effH;
+        if (!Float.isFinite(targetAspect) || targetAspect <= 0.05f) targetAspect = 16f / 9f;
+
+        float screenAspect = (float) containerW / (float) containerH;
+        int fitW, fitH;
+        if (targetAspect > screenAspect) {
+            fitW = containerW;
+            fitH = Math.round(containerW / targetAspect);
+        } else {
+            fitH = containerH;
+            fitW = Math.round(containerH * targetAspect);
+        }
+        int w, h;
+        if (ratioMode == 1) {
+            float scaleX = fitW > 0 ? (float) containerW / (float) fitW : 1f;
+            float scaleY = fitH > 0 ? (float) containerH / (float) fitH : 1f;
+            float scale = Math.min(2.4f, Math.max(1f, Math.max(scaleX, scaleY)));
+            w = Math.round(fitW * scale);
+            h = Math.round(fitH * scale);
+        } else {
+            w = fitW;
+            h = fitH;
+        }
+        return new int[]{Math.max(1, w), Math.max(1, h)};
+    }
 }
