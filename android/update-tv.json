@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 132,
-  "versionName": "0.13.9",
+  "versionCode": 133,
+  "versionName": "0.13.10",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.9/Hongguo-0.13.9-tv-release-compatible.apk",
-  "size": 8518376,
-  "sha256": "17f2173f2ab5f25cdda11f9c99bb1a2f72887490df6258238f4f9680e4a29f68",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.10/Hongguo-0.13.10-tv-release-compatible.apk",
+  "size": 8523300,
+  "sha256": "53cd5cd96be50f68dc615338c70f641f360bec7b236863c99434a26302186462",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.9/Hongguo-0.13.9-tv-release-compatible-arm64-v8a.apk",
-      "size": 6606308,
-      "sha256": "fb2933c90ac935f67e8a10548e61359f6a05c6d48d116775634971fdb84fb9ae"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.10/Hongguo-0.13.10-tv-release-compatible-arm64-v8a.apk",
+      "size": 6611228,
+      "sha256": "4340d54e858fbf1454af75a6fc5259b1f6895c8588d4751bf434f323e862eae3"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.9/Hongguo-0.13.9-tv-release-compatible-armeabi-v7a.apk",
-      "size": 6745329,
-      "sha256": "0fec6890bef656abd5571a2a60d38840889510121b9a0f74a35a361b963cdc1a"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.10/Hongguo-0.13.10-tv-release-compatible-armeabi-v7a.apk",
+      "size": 6750249,
+      "sha256": "fff15c750b0990b12a932018d293be3caaa57fd361689571c61271967677f4a4"
     }
   },
-  "notes": "- **TVBox 播放器真正全屏、横屏片自动全屏与全面屏适配**：\n  - 修复横竖屏切换后画面卡在旧竖屏小方块的问题：新增 `OnLayoutChangeListener` 与 `PlayerGestures.computeSurfaceSize()` 实时重算 `SurfaceView` 尺寸，支持非方像素比（SAR）并在切集时重置画面；「铺满」模式放大上限提升至 2.4× 居中裁切，20:9 / 21:9 全面屏也能 100% 铺满无黑边。\n  - 手机播放宽屏影视剧自动切入横屏全屏（竖屏短剧保持竖屏全屏），进度条最右侧新增一键「全屏 / 竖屏」按钮，随时自由切换。\n  - `TvBoxPlayerActivity` 与 `IptvPlayerActivity` 统一启用 `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES` 与系统安全区 `WindowInsets` 适配，画面延伸至刘海/挖孔边缘，控制栏与标题不再被状态栏或手势条遮挡。\n- **点击视频显示完整清晰的影片与实时播放信息**：\n  - 顶栏升级为宽敞两层排版：第一行展示完整片名与集数、`详情`、`投屏`；第二行实时展示来源站、线路、分辨率、视频/音频编码与帧率（如 `1920×1080 · H.264 · AAC`），以及年份、地区、分类、状态与主演摘要。\n  - 点击片名、顶部视频信息区或「详情」按钮可打开完整「影片与播放信息」浮层（导演、主演、可滚动完整剧情简介、实时解码参数及快捷切换比例）。\n  - 顶栏/底栏新增点击拦截防误隐藏；TV 端同步支持鼠标/触摸单击画面唤出视频信息栏，以及遥控器 `INFO` / 上下键在不暂停的情况下查看信息。\n- **兼容性与隔离**：同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），兼容证书支持覆盖升级；`tvNative` 维持 `0.1.42` 零依赖隔离不变。\n",
-  "publishedAt": "2026-12-01T11:32:34.338Z"
+  "notes": "- **全国 29 省运营商纯单播 IPTV 源库与每日自动更新**：\n  - 仓库新增 `iptv/` 省运营商纯单播源库（覆盖全国 **29 省 / 55 份清单 / 16,472 条直连 HTTP/HLS 线路**，涵盖电信、联通、移动、广电四大运营商），并接入 GitHub Actions 每日定时自动同步（北京时间 04:00），上游更新时自动清洗入库。\n  - **严格剔除组播与转发**：自动同步脚本与手机/TV 自动测速引擎双重拦截，无条件过滤所有 `rtp://`、`udp://`、`igmp://`、`rtsp://`、公网/局域网 `udpxy` 转发（`/rtp/`、`/udp/`、`224–239.x.x.x`）与内网 VLAN 不可播地址，确保入库与测速候选均为手机/电视可直接播放的纯单播/OTT 源（手动导入自家路由器 `udpxy` 订阅仍完全保留）。\n- **Android 端智能测速精选升级（31 省 + 广电 + 云端动态索引）**：\n  - `IptvDefaults` / `IptvStore` / `IptvAutoEngine` 扩展支持全国 **31 省/直辖市** 归属识别与「广电」运营商识别，智能测速自动经镜像梯子拉取云端 `iptv/isp-registry.json`（本地 12 小时缓存，离线回落内置省源），按「精确省+运营商 → 同省其他运营商」优先合并并在本机宽带下实时测速精选。\n  - 直播「归属与源清单」界面新增「广电」与全部 31 省手动锁定选项，并动态展示云端省源库同步状态。\n- **兼容性与隔离**：同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），兼容证书支持覆盖升级；`tvNative` 维持 `0.1.42` 零依赖隔离不变。\n",
+  "publishedAt": "2026-12-01T12:55:34.297Z"
 }

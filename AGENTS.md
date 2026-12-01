@@ -140,6 +140,12 @@
 - 点击显示完整视频与实时播放信息：`TvBoxPage.jsx` 透传完整影片元数据（年份/地区/分类/状态/导演/主演/简介）；`TvBoxPlayerActivity` 顶栏重构为宽敞两层排版并实时展示来源/线路/分辨率/视频与音频编码及影片摘要，点击片名/信息栏/「详情」弹出可滚动「影片与播放信息」完整浮层；顶栏与底栏拦截点击防误关控制栏，TV 端支持鼠标/触摸单击及遥控器 `INFO`/上下键无暂停唤出信息栏。
 - 手机 / TV WebView **0.13.9 / code 132** 已于 2026-12-01 正式发布（冻结提交 `e4d09d8`，标签 `v0.13.9`，6 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.9` 带 `abis` 字段，`TvBoxCoreTest` 101/101 全绿并在静音 `phone36` 模拟器真机截图验收自动横屏全屏、2340×1080 铺满、详情浮层与竖屏↔全屏往返切换；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-12-01-0.13.9.md`。
 
+## 全国 29 省运营商纯单播 IPTV 源库、每日自动更新与 0.13.10 发行（2026-12-01）
+
+- 仓库内置省运营商纯单播源库与每日自动更新（`iptv/upstreams.json`、`scripts/sync-iptv-isp.mjs`、`.github/workflows/update-iptv-isp.yml`）：从 95 份公开 GitHub 省运营商直连 HTTP/HLS 单播/OTT 上游清单汇总清洗生成 **29 省 / 55 份清单 / 16,472 条直连线路**（IPv4 `14,782` + IPv6 `1,690`，产出 `iptv/isp-registry.json` 与 `iptv/sync-report.md`）；无条件剔除所有组播协议（`rtp://` / `udp://` / `igmp://`）、`rtsp://`、公网/局域网 `udpxy` 转发（`/rtp/`、`/udp/`、`224–239.x.x.x`）及 VLAN `10.x` 地址；每日 04:00 CST（`cron: '0 20 * * *'`）定时自动同步，仅做拉取清洗去重（不在海外 Runner 淘汰国内运营商内网流），按 SHA-256 判重实现无变更零提交并带 `[skip ci]`。
+- Android 客户端云端动态接入（`IptvDefaults.java`、`IptvStore.java`、`IptvAutoEngine.java`、`src/android/IptvPage.jsx`）：归属省份扩展至全国 **31 省/直辖市**，运营商新增 **广电**（`broadcast`）；智能测速自动经镜像梯子拉取 `iptv/isp-registry.json`（本地 12h 缓存于 `filesDir/iptv/isp_registry_cache.json`，离线回落内置 6 省源）并按「精确省+运营商 → 同省其他运营商」优先在本地网络实时测速；自动抓源入口二次拦截组播/局域网 `udpxy`（保留手动导入自家路由器 `udpxy` 订阅）。
+- 手机 / TV WebView **0.13.10 / code 133** 已于 2026-12-01 正式发布（冻结提交 `f897639`，标签 `v0.13.10`，6 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.10` 带 `abis` 字段，`IptvTest` 205/205、`TvBoxCoreTest` 101/101、`npm run check:android` 62/62、`check-android-browser-receiver` 48/48 全绿且 GitHub Actions Run `46650650539` 实测 `success`；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-12-01-0.13.10.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。
