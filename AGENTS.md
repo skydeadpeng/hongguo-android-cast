@@ -134,6 +134,12 @@
 - TVBox 站源测速引擎与 Media3 DASH/代理流修复：新增 `probeActiveSites()` 6 路并发真实探活（校验实际影片列表、区分 `ok`/`search_only`/`need_jar`/`dead`，24h 隔离缓存于 `files/tvbox/site_health.json`，自动按延迟排序并切离失效站，聚合搜索跳过已测失效站，前端支持「一键测速去失效」与「仅看可用」筛选）；`TvBoxProxyServer` 补齐查询串 `.m3u8`/`type=mpd` 识别、`rewriteDashManifest()` 代理重写 DASH `<BaseURL>` 并在并存 `avc1` 时剔除触发 Media3 1.5.1 `HevcConfig.parseImpl` 越界的冗余 `hvc1` 轨，`TvBoxPlayerActivity` 显式传入 HLS/DASH MIME，`TvBoxBridge` 净化空指针英文报错；维持全局 `usesCleartextTraffic="false"` 安全红线。
 - 手机 / TV WebView **0.13.8 / code 131** 已于 2026-12-01 正式发布（冻结提交 `2ee4eff`，标签 `v0.13.8`，6 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.8` 带 `abis` 字段，`TvBoxCoreTest` 99/99、`npm run check:android` 62/62、`check-android-browser-receiver` 48/48 全绿并在静音 `phone36` 模拟器实测红牛/魔都/360 1080P、饭太硬比特与 B站 DASH 硬解播放；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-12-01-0.13.8.md`。
 
+## TVBox 播放器真全屏与自动横屏、点击显示完整视频信息与 0.13.9 发行（2026-12-01）
+
+- 真全屏与布局自适应修复：`TvBoxPlayerActivity` 与 `IptvPlayerActivity` 统一接入 `OnLayoutChangeListener`、`LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES` 与 `WindowInsets` 安全区适配；新增纯 Java 可单测 `PlayerGestures.computeSurfaceSize()` 支持非方像素比 SAR 与 2.4× 居中裁切铺满（彻底消除横竖屏切换后画面卡在旧尺寸小方块的问题）；手机端播放宽屏影视剧自动切入横屏全屏（竖屏短剧保持竖屏），进度条最右侧新增一键「全屏 / 竖屏」按钮。
+- 点击显示完整视频与实时播放信息：`TvBoxPage.jsx` 透传完整影片元数据（年份/地区/分类/状态/导演/主演/简介）；`TvBoxPlayerActivity` 顶栏重构为宽敞两层排版并实时展示来源/线路/分辨率/视频与音频编码及影片摘要，点击片名/信息栏/「详情」弹出可滚动「影片与播放信息」完整浮层；顶栏与底栏拦截点击防误关控制栏，TV 端支持鼠标/触摸单击及遥控器 `INFO`/上下键无暂停唤出信息栏。
+- 手机 / TV WebView **0.13.9 / code 132** 已于 2026-12-01 正式发布（冻结提交 `e4d09d8`，标签 `v0.13.9`，6 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.9` 带 `abis` 字段，`TvBoxCoreTest` 101/101 全绿并在静音 `phone36` 模拟器真机截图验收自动横屏全屏、2340×1080 铺满、详情浮层与竖屏↔全屏往返切换；`tvNative` 维持 `0.1.42`）；发行记录见 `docs/android-release-2026-12-01-0.13.9.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

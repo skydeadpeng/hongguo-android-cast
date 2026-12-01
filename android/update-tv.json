@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 131,
-  "versionName": "0.13.8",
+  "versionCode": 132,
+  "versionName": "0.13.9",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.8/Hongguo-0.13.8-tv-release-compatible.apk",
-  "size": 8514372,
-  "sha256": "52b4e53a4c63aadb7b4271af844bfd85db9f3aa18fa673146205d66ff8c168c5",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.9/Hongguo-0.13.9-tv-release-compatible.apk",
+  "size": 8518376,
+  "sha256": "17f2173f2ab5f25cdda11f9c99bb1a2f72887490df6258238f4f9680e4a29f68",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.8/Hongguo-0.13.8-tv-release-compatible-arm64-v8a.apk",
-      "size": 6602304,
-      "sha256": "4a9981566feff519f498280b766b9da28b3836e17aedd084cbb49d788a3b413d"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.9/Hongguo-0.13.9-tv-release-compatible-arm64-v8a.apk",
+      "size": 6606308,
+      "sha256": "fb2933c90ac935f67e8a10548e61359f6a05c6d48d116775634971fdb84fb9ae"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.8/Hongguo-0.13.8-tv-release-compatible-armeabi-v7a.apk",
-      "size": 6741321,
-      "sha256": "6c080a028bfce23a3ff8adb4976184c7b7e43ff48eeb2ef27e59db8357cf0a82"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.9/Hongguo-0.13.9-tv-release-compatible-armeabi-v7a.apk",
+      "size": 6745329,
+      "sha256": "0fec6890bef656abd5571a2a60d38840889510121b9a0f74a35a361b963cdc1a"
     }
   },
-  "notes": "- **TVBox 热门预设源实测清洗与 20 站免 Jar 精选直连仓**：剔除超时、403/失效与臃肿大杂烩旧仓，保留 7 个实测存活预设；内置免 Jar「精选直连仓」由 7 站扩充至 **20 个实测存活 HTTPS 苹果CMS 站**（红牛、魔都、360、如意、金鹰、樱花、爱坤、非凡、量子、暴风、极速、新浪、无尽、最大、光速、闪电、豪华、速播、茅台、电影天堂），自动过滤杂乱/成人分类；保留饭太硬、潇洒、摸鱼儿、南风、TVboxorg 多仓、noimank 多仓 6 个活跃社区仓，并增强横幅/公告占位站（如 `点我切源`）自动跳过。\n- **苹果CMS 直连线路优先**：解析苹果CMS 影片线路时自动将直连 `.m3u8` 线路（如 `hnm3u8`、`ffm3u8`、`lzm3u8`）置于 HTML 分享包装页之前，大幅减少首播失败与慢嗅探卡顿，同时不影响 Jar 站网盘 4K 线路排序。\n- **TVBox 新增「一键测速去失效 / 仅看可用」站源筛选引擎**：6 路并发真实探活（严格校验存在可播影片，自动区分 `可用` / `仅搜索` / `需开Jar` / `失效`，不再把无片空壳站误标为可用置顶），24 小时隔离缓存于 `files/tvbox/site_health.json`；测速后按延迟升序排序、自动切离失效当前站，聚合搜索同步跳过已测失效站；浏览报错框新增「一键测速换可用站」。\n- **修复社区 Jar 代理流（B站 DASH 与 `proxy?do=m3u8`）Media3 播放报错**：补齐本地代理查询串的 `.mpd`/`.m3u8` 格式识别与显式 MIME 提示，新增 DASH `<MPD>` `<BaseURL>` 代理重写（自动注入 Referer/UA 与 DoH）并规避 B站 `hvc1` 轨在 Media3 1.5.1 下的 `HevcConfig` 越界异常；清理爬虫空指针英文报错提示。\n- **兼容性与隔离**：同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），兼容证书支持覆盖升级；维持全局 `usesCleartextTraffic=\"false\"`，`tvNative` 维持 `0.1.42` 零依赖隔离不变。\n",
-  "publishedAt": "2026-12-01T09:52:43.388Z"
+  "notes": "- **TVBox 播放器真正全屏、横屏片自动全屏与全面屏适配**：\n  - 修复横竖屏切换后画面卡在旧竖屏小方块的问题：新增 `OnLayoutChangeListener` 与 `PlayerGestures.computeSurfaceSize()` 实时重算 `SurfaceView` 尺寸，支持非方像素比（SAR）并在切集时重置画面；「铺满」模式放大上限提升至 2.4× 居中裁切，20:9 / 21:9 全面屏也能 100% 铺满无黑边。\n  - 手机播放宽屏影视剧自动切入横屏全屏（竖屏短剧保持竖屏全屏），进度条最右侧新增一键「全屏 / 竖屏」按钮，随时自由切换。\n  - `TvBoxPlayerActivity` 与 `IptvPlayerActivity` 统一启用 `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES` 与系统安全区 `WindowInsets` 适配，画面延伸至刘海/挖孔边缘，控制栏与标题不再被状态栏或手势条遮挡。\n- **点击视频显示完整清晰的影片与实时播放信息**：\n  - 顶栏升级为宽敞两层排版：第一行展示完整片名与集数、`详情`、`投屏`；第二行实时展示来源站、线路、分辨率、视频/音频编码与帧率（如 `1920×1080 · H.264 · AAC`），以及年份、地区、分类、状态与主演摘要。\n  - 点击片名、顶部视频信息区或「详情」按钮可打开完整「影片与播放信息」浮层（导演、主演、可滚动完整剧情简介、实时解码参数及快捷切换比例）。\n  - 顶栏/底栏新增点击拦截防误隐藏；TV 端同步支持鼠标/触摸单击画面唤出视频信息栏，以及遥控器 `INFO` / 上下键在不暂停的情况下查看信息。\n- **兼容性与隔离**：同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），兼容证书支持覆盖升级；`tvNative` 维持 `0.1.42` 零依赖隔离不变。\n",
+  "publishedAt": "2026-12-01T11:32:34.338Z"
 }
