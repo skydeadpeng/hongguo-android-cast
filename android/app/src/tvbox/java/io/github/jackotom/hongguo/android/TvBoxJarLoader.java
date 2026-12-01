@@ -270,40 +270,62 @@ final class TvBoxJarLoader {
         throw new IOException("未在 spider JAR 中找到站源类：" + api + (lastErr != null ? " (" + lastErr.getMessage() + ")" : ""));
     }
 
-    /** Inject saved cloud-drive credentials into ext placeholders & write standard token files. */
+    /** Inject saved cloud-drive credentials into ext placeholders & rewrite local /file endpoints to active proxy port. */
     private String resolveSpiderExt(JSONObject site) {
         Object ext = site.opt("ext");
         if (ext == null || ext == JSONObject.NULL) return "";
         String raw = (ext instanceof JSONObject || ext instanceof JSONArray) ? ext.toString() : String.valueOf(ext).trim();
-        Map<String, String> pan = store.getPanCredentials();
-        File panDir = store.panDir();
-        // Replace common cloud-drive token placeholders or clan:// paths when user configured credentials
-        if (!pan.isEmpty()) {
-            if (pan.containsKey("quark")) {
-                raw = raw.replace("http://127.0.0.1:9978/file/tvbox/quark_cookie.txt", new File(panDir, "quark_cookie.txt").getAbsolutePath());
-                raw = raw.replace("clan://localhost/tvbox/quark_cookie.txt", new File(panDir, "quark_cookie.txt").getAbsolutePath());
-            }
-            if (pan.containsKey("uc")) {
-                raw = raw.replace("http://127.0.0.1:9978/file/tvbox/uc_cookie.txt", new File(panDir, "uc_cookie.txt").getAbsolutePath());
-            }
-            if (pan.containsKey("ali")) {
-                raw = raw.replace("http://127.0.0.1:9978/file/tvbox/token.txt", new File(panDir, "alitoken.txt").getAbsolutePath());
-                raw = raw.replace("http://127.0.0.1:9978/file/tvbox/alitoken.txt", new File(panDir, "alitoken.txt").getAbsolutePath());
-            }
+        return resolveSpiderExtText(raw, store.getPanCredentials(), TvBoxProxyServer.shared().getPort());
+    }
+
+    static String resolveSpiderExtText(String raw, Map<String, String> pan, int proxyPort) {
+        if (raw == null || raw.isEmpty()) return "";
+        int port = proxyPort > 0 ? proxyPort : 9978;
+        String baseFileUrl = "http://127.0.0.1:" + port + "/file/";
+        // Rewrite clan://localhost/... and legacy 9978 /file/... URLs to our active loopback proxy port
+        String out = raw
+            .replace("clan://localhost/", baseFileUrl)
+            .replace("CLAN://localhost/", baseFileUrl);
+        if (port != 9978) {
+            out = out.replace("http://127.0.0.1:9978/file/", baseFileUrl)
+                .replace("http://localhost:9978/file/", baseFileUrl);
         }
-        // If ext is a JSON object with quark/uc/ali cookie keys left blank, auto-populate from TvBoxStore
-        if (raw.startsWith("{")) {
+        Map<String, String> creds = pan == null ? java.util.Collections.emptyMap() : pan;
+        // If ext is a JSON object with cloud-drive cookie/token keys left blank, auto-populate from TvBoxStore
+        if (!creds.isEmpty() && out.startsWith("{")) {
             try {
-                JSONObject obj = new JSONObject(raw);
+                JSONObject obj = new JSONObject(out);
                 boolean modified = false;
-                if (obj.has("quark") && obj.optString("quark", "").isEmpty() && pan.containsKey("quark")) { obj.put("quark", pan.get("quark")); modified = true; }
-                if (obj.has("uc") && obj.optString("uc", "").isEmpty() && pan.containsKey("uc")) { obj.put("uc", pan.get("uc")); modified = true; }
-                if (obj.has("aliToken") && obj.optString("aliToken", "").isEmpty() && pan.containsKey("ali")) { obj.put("aliToken", pan.get("ali")); modified = true; }
-                if (obj.has("token") && obj.optString("token", "").isEmpty() && pan.containsKey("ali")) { obj.put("token", pan.get("ali")); modified = true; }
-                if (modified) raw = obj.toString();
+                modified |= fillIfBlank(obj, "quark", creds.get("quark"));
+                modified |= fillIfBlank(obj, "quark_cookie", creds.get("quark"));
+                modified |= fillIfBlank(obj, "quarkCookie", creds.get("quark"));
+                modified |= fillIfBlank(obj, "uc", creds.get("uc"));
+                modified |= fillIfBlank(obj, "uc_cookie", creds.get("uc"));
+                modified |= fillIfBlank(obj, "ucCookie", creds.get("uc"));
+                modified |= fillIfBlank(obj, "ali", creds.get("ali"));
+                modified |= fillIfBlank(obj, "aliToken", creds.get("ali"));
+                modified |= fillIfBlank(obj, "ali_token", creds.get("ali"));
+                modified |= fillIfBlank(obj, "token", creds.get("ali"));
+                modified |= fillIfBlank(obj, "pan115", creds.get("pan115"));
+                modified |= fillIfBlank(obj, "cookie115", creds.get("pan115"));
+                modified |= fillIfBlank(obj, "115_cookie", creds.get("pan115"));
+                modified |= fillIfBlank(obj, "baidu", creds.get("baidu"));
+                modified |= fillIfBlank(obj, "baidu_cookie", creds.get("baidu"));
+                modified |= fillIfBlank(obj, "pikpak", creds.get("pikpak"));
+                if (modified) out = obj.toString();
             } catch (Exception ignored) {}
         }
-        return raw;
+        return out;
+    }
+
+    private static boolean fillIfBlank(JSONObject obj, String key, String value) throws Exception {
+        if (value == null || value.isEmpty() || !obj.has(key)) return false;
+        String cur = obj.optString(key, "").trim();
+        if (cur.isEmpty()) {
+            obj.put(key, value);
+            return true;
+        }
+        return false;
     }
 
     private static byte[] extractZipBytesIfEmbedded(byte[] bytes) {

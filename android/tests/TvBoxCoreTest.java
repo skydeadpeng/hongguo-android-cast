@@ -45,6 +45,7 @@ public final class TvBoxCoreTest {
         testLocalProxyCkAnd206Range();
         testPlayerHttpClientAndCastRelaySsrf();
         testChineseUrlsGithubUnwrapAndXyqRuleAndDefaultPicker();
+        testPanQrAuthAndVirtualFileServing();
         System.out.println("TVBOX_CORE_TESTS_OK passed=" + passed);
     }
 
@@ -570,6 +571,104 @@ public final class TvBoxCoreTest {
         JSONObject xyqDetail = TvBoxRuleEngine.detail(xyqSite, "https://cdn.test/video.m3u8");
         check("XYQHiker direct-play detail returns playable episode",
             xyqDetail.getJSONArray("list").getJSONObject(0).getString("vod_play_url").contains("https://cdn.test/video.m3u8"));
+    }
+
+    private static void testPanQrAuthAndVirtualFileServing() throws Exception {
+        // 1. Official QR session & poll parsing for all 5 cloud drives
+        check("TvBoxPanQrAuth supports all 5 providers",
+            TvBoxPanQrAuth.supportsQr("quark") && TvBoxPanQrAuth.supportsQr("uc")
+                && TvBoxPanQrAuth.supportsQr("ali") && TvBoxPanQrAuth.supportsQr("pan115")
+                && TvBoxPanQrAuth.supportsQr("baidu") && !TvBoxPanQrAuth.supportsQr("pikpak"));
+
+        TvBoxPanQrAuth.Session qSess = TvBoxPanQrAuth.parseQuarkSession(
+            new JSONObject("{\"status\":2000000,\"data\":{\"members\":{\"token\":\"tok_quark_123\"}}}"), "req-1");
+        check("Quark QR session builds official su.quark.cn URL",
+            qSess.qrContent.startsWith("https://su.quark.cn/4_eMHBJ?token=tok_quark_123"));
+
+        TvBoxPanQrAuth.Session uSess = TvBoxPanQrAuth.parseUcSession(
+            new JSONObject("{\"status\":2000000,\"data\":{\"members\":{\"token\":\"tok_uc_456\"}}}"), "req-2");
+        check("UC QR session builds official su.uc.cn URL",
+            uSess.qrContent.startsWith("https://su.uc.cn/1_n0ZCv?") && uSess.qrContent.contains("token=tok_uc_456"));
+
+        TvBoxPanQrAuth.Session aSess = TvBoxPanQrAuth.parseAliSession(
+            new JSONObject("{\"content\":{\"success\":true,\"data\":{\"t\":1700000000,\"ck\":\"ck999\",\"codeContent\":\"https://passport.aliyundrive.com/qrcodeCheck.htm?lgToken=abc\"}}}"));
+        check("Aliyun Drive QR session extracts t, ck, and codeContent",
+            "ck999".equals(aSess.ck) && "1700000000".equals(aSess.t) && aSess.qrContent.contains("lgToken=abc"));
+
+        String bizExtJson = "{\"pds_login_result\":{\"refreshToken\":\"ali_refresh_token_0123456789abcdef\"}}";
+        String bizExtB64 = java.util.Base64.getEncoder().encodeToString(bizExtJson.getBytes(StandardCharsets.UTF_8));
+        TvBoxPanQrAuth.PollResult aliConfirmed = TvBoxPanQrAuth.parseAliPollResponse(
+            new JSONObject().put("content", new JSONObject().put("data",
+                new JSONObject().put("qrCodeStatus", "CONFIRMED").put("bizExt", bizExtB64))));
+        check("Aliyun Drive CONFIRMED decodes bizExt refreshToken",
+            aliConfirmed.state == TvBoxPanQrAuth.PollState.CONFIRMED
+                && "ali_refresh_token_0123456789abcdef".equals(aliConfirmed.credential));
+        TvBoxPanQrAuth.PollResult aliScanned = TvBoxPanQrAuth.parseAliPollResponse(
+            new JSONObject("{\"content\":{\"data\":{\"qrCodeStatus\":\"SCANED\"}}}"));
+        check("Aliyun Drive SCANED reports SCANNED state",
+            aliScanned.state == TvBoxPanQrAuth.PollState.SCANNED);
+
+        TvBoxPanQrAuth.Session s115 = TvBoxPanQrAuth.parse115Session(
+            new JSONObject("{\"state\":1,\"data\":{\"uid\":\"u115\",\"time\":12345,\"sign\":\"sig115\",\"qrcode\":\"https://115.com/scan/dg-u115\"}}"));
+        check("115 QR session extracts uid/sign/qrcode",
+            "u115".equals(s115.token) && "sig115".equals(s115.sign) && s115.qrContent.contains("dg-u115"));
+        String ck115 = TvBoxPanQrAuth.parse115LoginCookie(
+            new JSONObject("{\"state\":1,\"data\":{\"cookie\":{\"UID\":\"1_A\",\"CID\":\"2_B\",\"SEID\":\"3_C\",\"KID\":\"4_D\"}}}"), null);
+        check("115 login parser emits complete UID/CID/SEID/KID cookie",
+            ck115.contains("UID=1_A") && ck115.contains("CID=2_B") && ck115.contains("SEID=3_C") && ck115.contains("KID=4_D"));
+
+        TvBoxPanQrAuth.PollResult bdWait = TvBoxPanQrAuth.parseBaiduUnicast("{\"errno\":1}");
+        TvBoxPanQrAuth.PollResult bdScan = TvBoxPanQrAuth.parseBaiduUnicast("{\"errno\":0,\"channel_v\":\"{\\\"status\\\":1}\"}");
+        TvBoxPanQrAuth.PollResult bdOk = TvBoxPanQrAuth.parseBaiduUnicast("{\"errno\":0,\"channel_v\":\"{\\\"status\\\":0,\\\"v\\\":\\\"bduss_ticket_xyz\\\"}\"}");
+        check("Baidu unicast parses WAITING, SCANNED, and CONFIRMED ticket",
+            bdWait.state == TvBoxPanQrAuth.PollState.WAITING
+                && bdScan.state == TvBoxPanQrAuth.PollState.SCANNED
+                && bdOk.state == TvBoxPanQrAuth.PollState.CONFIRMED
+                && "bduss_ticket_xyz".equals(bdOk.credential));
+
+        Map<String, List<String>> scHeaders = new LinkedHashMap<>();
+        scHeaders.put("Set-Cookie", java.util.Arrays.asList(
+            "__pus=pus_val; Path=/; HttpOnly",
+            "__puus=deleted; Max-Age=0; Path=/",
+            "__puus=puus_real; Path=/; Secure"));
+        Map<String, String> collected = new LinkedHashMap<>();
+        TvBoxPanQrAuth.collectSetCookies(scHeaders, collected);
+        check("collectSetCookies ignores deleted/Max-Age=0 and merges __pus + __puus",
+            "pus_val".equals(collected.get("__pus")) && "puus_real".equals(collected.get("__puus")));
+
+        // 2. Virtual /file/... pan credential serving + traversal block + Jar ext rewriting
+        Map<String, String> panMap = new LinkedHashMap<>();
+        panMap.put("quark", "__pus=q1; __puus=q2");
+        panMap.put("uc", "__pus=u1; __puus=u2");
+        panMap.put("ali", "ali_tok_1234567890abcdef");
+        panMap.put("pan115", "UID=1; CID=2; SEID=3");
+        panMap.put("baidu", "BDUSS=bd1; STOKEN=st1");
+        check("Proxy /file/TVBox/quark_cookie.txt serves saved Quark cookie case-insensitively",
+            "__pus=q1; __puus=q2".equals(TvBoxProxyServer.resolvePanVirtualFile("/file/TVBox/quark_cookie.txt", panMap)));
+        check("Proxy /file/tvbox/token.txt serves saved Ali token",
+            "ali_tok_1234567890abcdef".equals(TvBoxProxyServer.resolvePanVirtualFile("/file/tvbox/token.txt", panMap)));
+        String tokenm = TvBoxProxyServer.resolvePanVirtualFile("/file/TVBox/tokenm.json", panMap);
+        JSONObject tokenmObj = new JSONObject(tokenm);
+        check("Proxy /file/TVBox/tokenm.json synthesizes complete multi-pan JSON",
+            "ali_tok_1234567890abcdef".equals(tokenmObj.getString("token"))
+                && "__pus=q1; __puus=q2".equals(tokenmObj.getString("quark_cookie"))
+                && "UID=1; CID=2; SEID=3".equals(tokenmObj.getString("pan115_cookie")));
+        check("Proxy /file/ blocks path traversal and unknown arbitrary files",
+            TvBoxProxyServer.resolvePanVirtualFile("/file/../../etc/passwd", panMap) == null
+                && TvBoxProxyServer.resolvePanVirtualFile("/file/tvbox/%2e%2e/secret.txt", panMap) == null
+                && TvBoxProxyServer.resolvePanVirtualFile("/file/tvbox/unknown.db", panMap) == null);
+
+        String rewrittenClan = TvBoxJarLoader.resolveSpiderExtText("clan://localhost/TVBox/quark_cookie.txt", panMap, 9981);
+        check("JarLoader rewrites clan://localhost/ to active loopback /file/ port",
+            "http://127.0.0.1:9981/file/TVBox/quark_cookie.txt".equals(rewrittenClan));
+        String filledJson = TvBoxJarLoader.resolveSpiderExtText(
+            "{\"quark_cookie\":\"\",\"uc_cookie\":\"keep_me\",\"aliToken\":\"\",\"cookie115\":\"\"}", panMap, 9978);
+        JSONObject filledObj = new JSONObject(filledJson);
+        check("JarLoader fills blank pan JSON keys without overwriting explicit values",
+            "__pus=q1; __puus=q2".equals(filledObj.getString("quark_cookie"))
+                && "keep_me".equals(filledObj.getString("uc_cookie"))
+                && "ali_tok_1234567890abcdef".equals(filledObj.getString("aliToken"))
+                && "UID=1; CID=2; SEID=3".equals(filledObj.getString("cookie115")));
     }
 
     private static byte[] pad16(byte[] src) {

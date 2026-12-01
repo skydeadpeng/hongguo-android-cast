@@ -8,6 +8,15 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <queries>
+        <package android:name="com.quark.browser" />
+        <package android:name="com.UCMobile" />
+        <package android:name="com.uc.browser" />
+        <package android:name="com.alicloud.databox" />
+        <package android:name="com.ylmf.androidclient" />
+        <package android:name="com.baidu.netdisk" />
+        <package android:name="com.baidu.searchbox" />
+    </queries>
     <application>
         <service android:name=".BrowserCastService" android:exported="false" android:foregroundServiceType="connectedDevice|mediaPlayback" />
         <service android:name=".DlnaCastService" android:exported="false" android:foregroundServiceType="connectedDevice|mediaPlayback" />

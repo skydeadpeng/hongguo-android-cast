@@ -219,6 +219,10 @@ final class TvBoxProxyServer {
                 handleSpiderProxy(method, query, reqHeaders, out);
                 return;
             }
+            if (path.startsWith("/file/")) {
+                handlePanVirtualFile(method, path, out);
+                return;
+            }
             if (path.startsWith("/media/")) {
                 handleMediaProxy(method, path, reqHeaders, out);
                 return;
@@ -287,6 +291,90 @@ final class TvBoxProxyServer {
             byte[] bytes = bodyObj == null ? new byte[0] : String.valueOf(bodyObj).getBytes(StandardCharsets.UTF_8);
             extraHeaders.putIfAbsent("Content-Length", String.valueOf(bytes.length));
             streamHttpResponse(out, status, mime, extraHeaders, "HEAD".equals(method) ? null : new ByteArrayInputStream(bytes));
+        }
+    }
+
+    /** Serve saved cloud-drive credentials on standard TVBox /file/... paths (sandboxed to TvBoxStore pan map). */
+    private void handlePanVirtualFile(String method, String path, OutputStream out) throws IOException {
+        if (!"GET".equals(method) && !"HEAD".equals(method)) {
+            writeSimple(out, 405, "text/plain", "Method Not Allowed");
+            return;
+        }
+        String content = resolvePanVirtualFile(path, TvBoxHostApi.panCredentials());
+        if (content == null) {
+            writeSimple(out, 404, "text/plain; charset=utf-8", "Not Found");
+            return;
+        }
+        String mime = path.toLowerCase(Locale.ROOT).endsWith(".json")
+            ? "application/json; charset=utf-8"
+            : "text/plain; charset=utf-8";
+        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+        Map<String, String> hdrs = new LinkedHashMap<>();
+        hdrs.put("Content-Length", String.valueOf(bytes.length));
+        hdrs.put("Cache-Control", "no-store");
+        streamHttpResponse(out, 200, mime, hdrs, "HEAD".equals(method) ? null : new ByteArrayInputStream(bytes));
+    }
+
+    /** Strictly maps known TVBox cloud-drive filenames under /file/... to saved credentials; never reads arbitrary files. */
+    static String resolvePanVirtualFile(String rawPath, Map<String, String> pan) {
+        if (rawPath == null || !rawPath.startsWith("/file/") || rawPath.contains("..") || rawPath.indexOf('\0') >= 0 || rawPath.indexOf('\\') >= 0) {
+            return null;
+        }
+        String decoded;
+        try {
+            decoded = URLDecoder.decode(rawPath, "UTF-8");
+        } catch (Exception ignored) {
+            return null;
+        }
+        if (decoded.contains("..") || decoded.indexOf('\0') >= 0 || decoded.indexOf('\\') >= 0) return null;
+        int slash = decoded.lastIndexOf('/');
+        String name = (slash >= 0 ? decoded.substring(slash + 1) : decoded).trim().toLowerCase(Locale.ROOT);
+        if (name.isEmpty()) return null;
+        Map<String, String> creds = pan == null ? Collections.emptyMap() : pan;
+        switch (name) {
+            case "quark_cookie.txt":
+            case "quark.txt":
+            case "quarkcookie.txt":
+                return creds.getOrDefault("quark", "");
+            case "uc_cookie.txt":
+            case "uc.txt":
+            case "uccookie.txt":
+                return creds.getOrDefault("uc", "");
+            case "alitoken.txt":
+            case "token.txt":
+            case "ali_token.txt":
+            case "ali.txt":
+            case "aliyundrive.txt":
+                return creds.getOrDefault("ali", "");
+            case "115_cookie.txt":
+            case "115.txt":
+            case "pan115.txt":
+            case "115cookie.txt":
+                return creds.getOrDefault("pan115", "");
+            case "baidu_cookie.txt":
+            case "baidu.txt":
+            case "bd_cookie.txt":
+                return creds.getOrDefault("baidu", "");
+            case "pikpak.txt":
+            case "pikpak_token.txt":
+                return creds.getOrDefault("pikpak", "");
+            case "tokenm.json":
+            case "tokentemplate.json": {
+                try {
+                    org.json.JSONObject obj = new org.json.JSONObject();
+                    obj.put("token", creds.getOrDefault("ali", ""));
+                    obj.put("quark_cookie", creds.getOrDefault("quark", ""));
+                    obj.put("uc_cookie", creds.getOrDefault("uc", ""));
+                    obj.put("pan115_cookie", creds.getOrDefault("pan115", ""));
+                    obj.put("baidu_cookie", creds.getOrDefault("baidu", ""));
+                    obj.put("pikpak_token", creds.getOrDefault("pikpak", ""));
+                    return obj.toString();
+                } catch (Exception ignored) {
+                    return "{}";
+                }
+            }
+            default:
+                return null;
         }
     }
 

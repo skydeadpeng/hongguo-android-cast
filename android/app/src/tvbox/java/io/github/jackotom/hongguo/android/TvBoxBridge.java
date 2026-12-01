@@ -34,6 +34,7 @@ final class TvBoxBridge {
         "home", "category", "detail", "search", "searchAll", "play", "siteAction", "openPlayer"
     ));
 
+    private static volatile TvBoxBridge activeBridge;
     private final MainActivity activity;
     private final TvBoxStore store;
     private final TvBoxEngine engine;
@@ -43,6 +44,8 @@ final class TvBoxBridge {
 
     TvBoxBridge(MainActivity activity) {
         this.activity = activity;
+        TvBoxHostApi.attachAppContext(activity);
+        activeBridge = this;
         this.store = TvBoxStore.shared(activity);
         this.engine = TvBoxEngine.shared(activity);
         this.lanPush = new TvBoxLanPushServer(new TvBoxLanPushServer.Listener() {
@@ -345,8 +348,20 @@ final class TvBoxBridge {
         return clean.length() > 260 ? clean.substring(0, 260) : clean;
     }
 
+    static void notifyExternalStateUpdate(JSONObject state, String noticeText) {
+        TvBoxBridge bridge = activeBridge;
+        if (bridge == null || bridge.closed) return;
+        if (state != null) bridge.emitEvent("state", state);
+        if (noticeText != null && !noticeText.isEmpty()) {
+            try {
+                bridge.emitEvent("notice", new JSONObject().put("text", noticeText));
+            } catch (Exception ignored) {}
+        }
+    }
+
     void close() {
         closed = true;
+        if (activeBridge == this) activeBridge = null;
         lanPush.stop();
         worker.shutdownNow();
     }

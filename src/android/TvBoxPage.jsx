@@ -15,11 +15,11 @@ const ENGINE_LABELS = {
 };
 
 const PAN_PROVIDERS = [
-  { key: 'quark', label: '夸克网盘', placeholder: '粘贴夸克 Cookie', quickLogin: true, quickHint: '扫码 / 短信自动获取' },
-  { key: 'uc', label: 'UC 网盘', placeholder: '粘贴 UC Cookie', quickLogin: true, quickHint: '扫码 / 短信自动获取' },
-  { key: 'ali', label: '阿里云盘', placeholder: '粘贴 Refresh Token', quickLogin: true, quickHint: '短信 / 扫码自动获取' },
-  { key: 'pan115', label: '115 网盘', placeholder: '粘贴 115 Cookie', quickLogin: true, quickHint: '扫码 / 网页自动获取' },
-  { key: 'baidu', label: '百度网盘', placeholder: '粘贴百度 Cookie', quickLogin: true, quickHint: '网页登录自动获取' },
+  { key: 'quark', label: '夸克网盘', placeholder: '粘贴夸克 Cookie', quickLogin: true, quickHint: '官方扫码 / 存码打开夸克 App' },
+  { key: 'uc', label: 'UC 网盘', placeholder: '粘贴 UC Cookie', quickLogin: true, quickHint: '官方扫码 / 存码打开 UC 浏览器' },
+  { key: 'ali', label: '阿里云盘', placeholder: '粘贴 Refresh Token', quickLogin: true, quickHint: '官方扫码 / 存码打开阿里云盘 App' },
+  { key: 'pan115', label: '115 网盘', placeholder: '粘贴 115 Cookie', quickLogin: true, quickHint: '官方扫码 / 存码打开 115 App' },
+  { key: 'baidu', label: '百度网盘', placeholder: '粘贴百度 Cookie', quickLogin: true, quickHint: '官方扫码 / 存码打开百度网盘 App' },
   { key: 'pikpak', label: 'PikPak', placeholder: '粘贴 PikPak Token', quickLogin: false, quickHint: '手动粘贴或扫码推送' },
 ];
 
@@ -816,7 +816,7 @@ export default function TvBoxPage({ isTv, notify }) {
             <div className="tvbox-list-stack">
               <div className="tvbox-header">
                 <span className="tvbox-subtle">
-                  {isTv ? '推荐手机扫码推送长凭证，或直接扫码登录。' : '点「快捷登录获取」自动提取凭证，本地隔离保存。'}
+                  {isTv ? '手机扫码认证或扫码推送长凭证，自动同步给各站源。' : '点「快捷登录获取」支持官方扫码、单手机存码打开 App 自动获取，或切网页登录。'}
                 </span>
                 {isTv && (
                   <button type="button" className="button primary" onClick={() => { setConfigTab('lan'); startLanPush(); }}>
