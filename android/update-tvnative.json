@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 44,
-  "versionName": "0.1.43",
+  "versionCode": 45,
+  "versionName": "0.1.44",
   "minSdk": 23,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.43/HongguoNative-0.1.43-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 48431634,
-  "sha256": "4d5ac26a4bf71c0489cca533b47f2a995093a43565d8732ead742a4b1cf31db7",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.44/HongguoNative-0.1.44-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 48451622,
+  "sha256": "7f6bba80fc1643441c2d519f9423735a4fea9d247b97831984c5f106b2f18caa",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.43/HongguoNative-0.1.43-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 48431634,
-      "sha256": "4d5ac26a4bf71c0489cca533b47f2a995093a43565d8732ead742a4b1cf31db7"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.44/HongguoNative-0.1.44-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 48451622,
+      "sha256": "7f6bba80fc1643441c2d519f9423735a4fea9d247b97831984c5f106b2f18caa"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.43/HongguoNative-0.1.43-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 44671087,
-      "sha256": "afa3a0e0f1e543cb0d7cf5f823e81cd9bdfba53a860a93158afae84681b9212e"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.44/HongguoNative-0.1.44-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 44691076,
+      "sha256": "6abed71cf6cafa911201921cb7315922a09d58b39cec03d6751bc242b6072d2f"
     }
   },
-  "notes": "红果原生电视版 0.1.43\n\n- 修复退出播放返回剧集详情页时，主按钮偶发/持续卡死在置灰「读取记录…」的问题（移除游客态返回前台的无效云端探测与代次竞态）。\n- 修复播完自动切下一集或手动切集期间按返回导致观看进度清回「上一集 · 0:00」、以及退出/切后台异步写盘丢失进度的问题（改为同步 `.commit()` 落盘并防止 Surface 销毁与初始 Seek 回零覆写）。\n- 修复内置软解（libVLC）启动前定位失效导致从头重播、暂停/拖动/停止未即时落盘及丢失总时长的问题。\n- 同包名同证书分架构覆盖升级，数据不迁移不清理。\n",
-  "publishedAt": "2026-12-01T18:05:59.811Z"
+  "notes": "红果原生电视版 0.1.44\n\n- 修复红果短剧无法获取片源（「App 接口未返回有效数据」）：升级纯 Java V5 播放取源至 `7.4.5.32` + Medusa `field21 = 312` 五级梯子（`preload/v1` 主备双节点 `reading.snssdk.com` / `sinfonlineb` → `player/v1` → `video_tab` 主备双节点 `sinfonlineb` / `hl`），360P–1080P 全档稳定返回兼容片源，不再受旧 `7.4.3.32` 封控与旧 SDK 下载 404 影响，低版本 Android 6.0+ 及 32 位电视均可秒级取源并配合内置 libVLC 软解播放。\n- 修复 `AppMediaSource` 对 `preload/v1` 嵌套 `video_meta.codec_type` 编码字段的识别。\n- 同包名同证书（`minSdk 23`，`arm64-v8a` / `armeabi-v7a`）分架构覆盖升级，数据不迁移不清理。\n",
+  "publishedAt": "2026-12-02T07:03:52.213Z"
 }
