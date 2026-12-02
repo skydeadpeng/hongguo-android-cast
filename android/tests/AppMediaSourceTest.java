@@ -95,6 +95,13 @@ public final class AppMediaSourceTest {
         rejected(model(missing), "auto", null, "INVALID_RESPONSE");
         missing.put("encrypt_info", new JSONObject());
         rejected(model(missing), "auto", null, "INVALID_RESPONSE");
+        // nested video_meta.codec_type (preload/v1 shape) maps bytevc1 -> hevc
+        JSONObject nested = new JSONObject().put("main_url", encoded("nested-hevc"))
+            .put("video_meta", new JSONObject().put("codec_type", "bytevc1").put("definition", "1080p").put("vwidth", 1080).put("vheight", 1920))
+            .put("encrypt_info", new JSONObject().put("encrypt", true).put("spade_a", KEY_A));
+        JSONObject nestedResolved = resolve(model(nested), "auto", null);
+        check("hevc".equals(nestedResolved.getString("codec")) && nestedResolved.getInt("width") == 1080 && nestedResolved.getInt("height") == 1920,
+            "nested video_meta.codec_type bytevc1 normalizes to hevc");
         // provider failure mapping (plain transport IOException → APP_INVALID_RESPONSE)
         try { new AppMediaSource(vid -> { throw new IOException("x"); }).resolve("880006", "auto", null); throw new AssertionError("no error"); }
         catch (AppMediaSource.AppSourceException expected) { check("APP_INVALID_RESPONSE".equals(expected.code), "provider failure mapped, got " + expected.code); }

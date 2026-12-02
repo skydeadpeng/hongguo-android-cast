@@ -18,6 +18,7 @@ import { getAndroidSourcesApi } from './android-sources.mjs';
 import './android-sources.css';
 import { createOfficialSeasonLookup, requestOfficialSeries } from './official-series.mjs';
 import { announcementLink, createAnnouncements } from './announcements.mjs';
+import { RADAR_SUBTABS, normalizeRadarPayload, resolveBoardTrend } from './drama-radar.mjs';
 import { completedEpisode, filterHistory, withHistoryHints } from './history-view.mjs';
 import { pickSpatialCandidate, pickInitialControl } from './tv-navigation.mjs';
 import {
@@ -120,7 +121,10 @@ function Poster({ item, onOpen, history, onDelete }) {
   const coverError = () => { const twin = webpCover(src); if (twin) setSrc(twin); else setFailed(true); };
   const open = () => onOpen(item, history?.vid);
   const rank = !history && Number.isSafeInteger(item.rank) && item.rank > 0 ? item.rank : 0;
+  const trendPill = !history && typeof item.trendPill === 'string' ? item.trendPill : '';
   const cornerLabel = item.episodeLabel || (item.releasedToday ? '今日上新' : item.episodeCount ? `${item.episodeCount} 集` : '');
+  const captionExtra = !history && typeof item.trendExtra === 'string' ? item.trendExtra : '';
+  const radarReason = !history && typeof item.radarReason === 'string' ? item.radarReason : '';
   // 卡片可携带删除入口：外层用可聚焦 div（避免按钮嵌套），删除键独立成按钮并阻断冒泡。
   return <div className="poster" role="button" tabIndex={0} aria-label={`打开${item.title}`}
     onClick={event => { if (event.target.closest('.poster-delete')) return; open(); }}
@@ -128,13 +132,15 @@ function Poster({ item, onOpen, history, onDelete }) {
     <span className="poster-art">
       {src && !failed ? <img ref={imageRef} src={src} alt="" loading="lazy" onError={coverError} /> : <span className="poster-fallback"><Film size={32} /><span>暂无封面</span></span>}
       {rank > 0 ? <span className={`poster-rank ${rank <= 3 ? `rank-${rank}` : 'rank-other'}`} aria-label={`第 ${rank} 名`}>{rank}</span> : null}
+      {trendPill ? <span className={`poster-trend trend-${item.trendTone || 'up'}`}>{trendPill}</span> : null}
       {cornerLabel ? <span className="poster-label">{cornerLabel}</span> : null}
       {onDelete ? <button type="button" className="poster-delete" onClick={event => { event.stopPropagation(); onDelete(item); }} aria-label={`删除${item.title}的观看记录`}>×</button> : null}
     </span>
     <strong>{item.title || '未命名短剧'}</strong>
     {history ? <span className="poster-caption">看到第 {history.index} 集 · {timeText(history.positionMs)}</span>
-      : item.heat ? <span className="poster-caption"><span className="poster-heat">{item.heat}</span>{item.tags?.length ? ` · ${item.tags[0]}` : ''}</span>
-        : item.tags?.length ? <span className="poster-caption">{item.tags.slice(0, 2).join(' / ')}</span> : null}
+      : radarReason ? <span className="poster-caption"><span className="poster-radar-note">{radarReason}</span></span>
+        : item.heat ? <span className="poster-caption"><span className="poster-heat">{item.heat}</span>{captionExtra ? ` · ${captionExtra}` : item.tags?.length ? ` · ${item.tags[0]}` : ''}</span>
+          : item.tags?.length ? <span className="poster-caption">{item.tags.slice(0, 2).join(' / ')}</span> : null}
     {history?.hint ? <span className="poster-hint">{history.hint}</span> : null}
   </div>;
 }
@@ -180,15 +186,51 @@ function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry
   const [feedError, setFeedError] = useState(false);
   const [genres, setGenres] = useState(DEFAULT_GENRES);
   const [themesByGenre, setThemesByGenre] = useState({});
+  const [radar, setRadar] = useState({ busy: false, loaded: false, data: null, error: '', subtab: 'potential' });
+  const radarGen = useRef(0);
+  const radarHasData = useRef(false);
+  const radarBusy = useRef(false);
   const feedGen = useRef(0);
   const feedEverLoaded = useRef(false);
   const feedCache = useRef(new Map());
+
+  const loadRadar = useCallback((force = false) => {
+    const current = ++radarGen.current;
+    radarBusy.current = true;
+    setRadar(prev => ({ ...prev, busy: true, error: '' }));
+    nativeCall('getDramaRadar', { force }, 20000).then(raw => {
+      if (radarGen.current !== current) return;
+      radarBusy.current = false;
+      const parsed = normalizeRadarPayload(raw);
+      if (!parsed) {
+        setRadar(prev => ({ ...prev, busy: false, loaded: true, error: prev.data ? '' : '暂时无法获取短剧雷达数据，请稍后重试。' }));
+        return;
+      }
+      radarHasData.current = true;
+      setRadar(prev => ({ ...prev, busy: false, loaded: true, data: parsed, error: '' }));
+    }).catch(error => {
+      if (radarGen.current !== current) return;
+      radarBusy.current = false;
+      setRadar(prev => ({ ...prev, busy: false, loaded: true, error: prev.data ? '' : discoverErrorText(error) }));
+    });
+  }, []);
+
+  useEffect(() => { loadRadar(false); }, [loadRadar]);
 
   const cacheKey = ({ tab, board, sort, theme, newGenre }) =>
     tab === 'rank' ? `rank:${board}` : tab === 'new' ? `new:${newGenre}` : `cat:${tab}:${sort}:${theme}`;
 
   const loadFeed = useCallback((query, { append = false, refresh = false } = {}) => {
     const tab = query.tab || 'rank';
+    if (tab === 'radar') {
+      feedGen.current++;
+      setFeed(previous => ({
+        ...(previous || { items: [], board: 'hot-drama', sort: 'hot_score', theme: '', newGenre: 'short_play', offset: 0, sessionId: '', hasMore: false }),
+        tab: 'radar', busy: false, error: '',
+      }));
+      if (refresh || (!radarHasData.current && !radarBusy.current)) loadRadar(refresh);
+      return;
+    }
     const board = query.board || 'hot-drama';
     const sort = query.sort === 'online_time' ? 'online_time' : 'hot_score';
     const theme = tab === 'rank' || tab === 'new' ? '' : (query.theme || '');
@@ -257,12 +299,13 @@ function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry
         setFeed(previous => ({ ...(previous || { items: [], tab, board, sort, theme, newGenre }), busy: false, error: discoverErrorText(error) }));
       }
     });
-  }, []);
+  }, [loadRadar]);
 
   useEffect(() => { loadFeed({ tab: 'rank', board: 'hot-drama' }); }, [loadFeed]);
 
   const mainTabs = useMemo(() => [
     { id: 'rank', label: '热播榜' },
+    { id: 'radar', label: '趋势雷达' },
     ...genres,
     { id: 'new', label: '近7天新剧' },
   ], [genres]);
@@ -319,15 +362,46 @@ function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry
     .slice(0, 12), [library?.history]);
   const feedMode = feed !== null;
   const isRankTab = feedMode && feed.tab === 'rank';
+  const isRadarTab = feedMode && feed.tab === 'radar';
   const isNewTab = feedMode && feed.tab === 'new';
-  const isCategoryTab = feedMode && !isRankTab && !isNewTab;
+  const isCategoryTab = feedMode && !isRankTab && !isRadarTab && !isNewTab;
   const activeThemes = isCategoryTab ? (themesByGenre[feed.tab] || []) : [];
   const activeBoardMeta = RANK_BOARDS.find(b => b.id === feed?.board) || RANK_BOARDS[0];
+  const activeRadarMeta = RADAR_SUBTABS.find(b => b.id === radar.subtab) || RADAR_SUBTABS[0];
   const activeGenreMeta = genres.find(g => g.id === feed?.tab);
   const activeThemeMeta = activeThemes.find(t => t.id === feed?.theme);
   const sectionHeading = isRankTab ? activeBoardMeta.heading
-    : isNewTab ? '近7天新剧'
-      : activeGenreMeta ? (activeThemeMeta ? `${activeGenreMeta.label} · ${activeThemeMeta.label}` : activeGenreMeta.label) : '热门推荐';
+    : isRadarTab ? activeRadarMeta.heading
+      : isNewTab ? '近7天新剧'
+        : activeGenreMeta ? (activeThemeMeta ? `${activeGenreMeta.label} · ${activeThemeMeta.label}` : activeGenreMeta.label) : '热门推荐';
+  const displayedFeedItems = useMemo(() => {
+    if (!feedMode || !Array.isArray(feed?.items)) return [];
+    if (!isRankTab || !radar.data) return feed.items;
+    return feed.items.map(item => {
+      const overlay = resolveBoardTrend(radar.data, feed.board, item.seriesId);
+      if (!overlay) return item;
+      return { ...item, trendPill: overlay.pill, trendTone: overlay.tone, trendExtra: overlay.extra };
+    });
+  }, [feedMode, feed?.items, feed?.board, isRankTab, radar.data]);
+  const displayedRadarItems = useMemo(() => {
+    const rows = radar.data?.lists?.[radar.subtab] || [];
+    return rows.map(item => {
+      const reason = item.reasons?.length ? item.reasons[0]
+        : item.rating > 0 && item.tags?.length ? `${item.rating.toFixed(1)}分 · ${item.tags[0]}`
+          : item.heat && item.tags?.length ? `${item.heat} · ${item.tags[0]}`
+            : item.tags?.slice(0, 2).join(' / ') || item.heat || '';
+      return {
+        ...item,
+        trendPill: item.radarMetric,
+        trendTone: item.radarTone,
+        radarReason: reason,
+      };
+    });
+  }, [radar.data, radar.subtab]);
+  const openRadarDashboard = () => {
+    const url = radar.data?.dashboardUrl;
+    if (url) nativeCall('openExternal', { url }).catch(() => { });
+  };
   const searchButton = <button type="button" className="home-search" onClick={onSearch}><Search size={17} /><span>搜索短剧名称</span></button>;
   const sourceShortcuts = onSources ? <div className="android-source-shortcuts">{searchButton}<button ref={sourceEntry} type="button" className="button" onClick={onSources}><Film size={16} />影视来源</button></div> : searchButton;
   return <>
@@ -336,6 +410,7 @@ function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry
     {sourceShortcuts}
     {feedMode && <div className="category-tabs" role="group" aria-label="发现栏目">{mainTabs.map(chip => <button key={chip.id} type="button" aria-pressed={feed.tab === chip.id} disabled={!!feed.busy && feed.tab === chip.id} onClick={() => loadFeed({ tab: chip.id, board: feed.board, sort: feed.sort, theme: '', newGenre: feed.newGenre })}>{chip.label}</button>)}</div>}
     {isRankTab && <div className="filter-chips" role="group" aria-label="热播榜单">{RANK_BOARDS.map(item => <button key={item.id} type="button" aria-pressed={feed.board === item.id} onClick={() => loadFeed({ tab: 'rank', board: item.id })}>{item.label}</button>)}</div>}
+    {isRadarTab && <div className="filter-chips" role="group" aria-label="趋势榜单">{RADAR_SUBTABS.map(item => <button key={item.id} type="button" aria-pressed={radar.subtab === item.id} onClick={() => setRadar(prev => ({ ...prev, subtab: item.id }))}>{item.label}</button>)}</div>}
     {isNewTab && <div className="filter-chips" role="group" aria-label="新剧分类">{DEFAULT_GENRES.map(item => <button key={item.id} type="button" aria-pressed={feed.newGenre === item.id} onClick={() => loadFeed({ tab: 'new', newGenre: item.id })}>{item.label}</button>)}</div>}
     {isCategoryTab && !!activeThemes.length && <div className="filter-chips" role="group" aria-label="题材筛选">
       <button type="button" aria-pressed={!feed.theme} onClick={() => loadFeed({ tab: feed.tab, sort: feed.sort, theme: '' })}>全部</button>
@@ -346,7 +421,32 @@ function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry
       <h2>继续观看</h2>
       <div className="home-continue-row"><PosterGrid items={continueRows} onOpen={onOpen} history /></div>
     </section>}
-    {feedMode ? <>
+    {isRadarTab ? <>
+      {radar.data && <section className="radar-brief" aria-label="今日趋势要点">
+        <div className="radar-brief-head">
+          <div className="radar-brief-meta">
+            <strong>短剧雷达 · {radar.data.date}</strong>
+            <span>已连续追踪 {radar.data.historyDays} 天{radar.data.stale ? ' · 离线缓存' : ''}</span>
+          </div>
+          <button type="button" className="radar-dash-btn" onClick={openRadarDashboard}><ExternalLink size={14} /><span>完整看板</span></button>
+        </div>
+        {!!radar.data.insights?.length && <p className="radar-brief-text">{radar.data.insights.slice(0, 2).map(i => i.text).join(' ')}</p>}
+        {!!radar.data.risingTags?.length && <div className="radar-rising-tags" aria-label="升温题材">
+          <span className="radar-rising-label">升温题材</span>
+          {radar.data.risingTags.slice(0, 6).map(t => <span key={t.tag} className="radar-tag-pill">{t.tag}{t.momentum != null && t.momentum > 0 ? ` +${t.momentum.toFixed(1)}%` : ''}</span>)}
+        </div>}
+      </section>}
+      <div className="home-section-head">
+        <h2>{sectionHeading}</h2>
+        <div className="home-head-actions">
+          <button type="button" className="home-next" disabled={!!radar.busy} aria-label="刷新趋势雷达" onClick={() => loadRadar(true)}><RefreshCw size={14} /><span>刷新</span></button>
+        </div>
+      </div>
+      <p className="radar-subtab-hint">{activeRadarMeta.hint}</p>
+      <Status busy={!!radar.busy && !displayedRadarItems.length} error={radar.error || ''} preserve={!!displayedRadarItems.length} onRetry={() => loadRadar(true)} empty={!displayedRadarItems.length && { title: '趋势雷达暂无数据', text: '请稍后点右上角刷新重试，或在浏览器查看完整看板。' }}>
+        <PosterGrid items={displayedRadarItems} onOpen={onOpen} />
+      </Status>
+    </> : feedMode ? <>
       <div className="home-section-head">
         <h2>{sectionHeading}</h2>
         <div className="home-head-actions">
@@ -357,10 +457,10 @@ function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry
           <button type="button" className="home-next" disabled={!!feed.busy} aria-label="刷新列表" onClick={() => loadFeed(feed, { refresh: true })}><RefreshCw size={14} /><span>刷新</span></button>
         </div>
       </div>
-      <Status busy={!!feed.busy && !feed.items.length} error={feed.error || ''} preserve={!!feed.items.length} onRetry={() => loadFeed(feed, { refresh: true })} empty={!feed.items.length && { title: '暂时没有内容', text: '稍后再来看看，或用搜索找到想看的短剧。' }}>
-        <PosterGrid items={feed.items} onOpen={onOpen} />
+      <Status busy={!!feed.busy && !displayedFeedItems.length} error={feed.error || ''} preserve={!!displayedFeedItems.length} onRetry={() => loadFeed(feed, { refresh: true })} empty={!displayedFeedItems.length && { title: '暂时没有内容', text: '稍后再来看看，或用搜索找到想看的短剧。' }}>
+        <PosterGrid items={displayedFeedItems} onOpen={onOpen} />
       </Status>
-      {!!feed.items.length && <div className="home-more">
+      {!!displayedFeedItems.length && <div className="home-more">
         {feed.busy ? <span className="home-more-note">正在加载…</span>
           : feed.hasMore ? <button type="button" className="button" onClick={() => loadFeed(feed, { append: true })}>{isRankTab ? '加载更多榜单' : '加载更多'}</button>
             : <span className="home-more-note">到底了</span>}

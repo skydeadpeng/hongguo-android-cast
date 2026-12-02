@@ -46,9 +46,16 @@ final class PlaybackSignerV5 {
         "1335ae0e178f3409a7803db83892dde5b9b7f0c750e24aef077badd678a09b850b84ec1597e4963cb5e675df1c0d6fb618496ecd76c35c798325590c2fb27a5e");
     private static final int[] HASH_TABLE = {0xebb64faf,0x7aadcc2,0xcf3187bf,0xe01138ff,0x6d0bfcff,0x5a30a3be,0xb41ad638,0x34180eb8,0xf233eb6f,0xb1a584cc,0xccc30dc7,0x47d1db51,0xd55653de,0x70a84fa1,0x57473c12,0xf76f0288,0x2c077f0a,0xda0dcad0,0xfbb86f6c,0xfdc4cf00,0x688a020d,0xe676c6a6,0x8cd6338b,0x1a3c8d0e,0xcce8b06b,0x6ad0ed0b,0xa0522717,0xdc71ac83,0x2285db71,0xd5b4dda6,0x736f8650,0x6560306c,0x617ce2a6,0xe423417e,0xa40e143,0x544e4032,0x88dffb2a,0x716c1ae0,0x4c467a88,0x5b23bb3,0xe1d0b866,0xbaa3dcb8,0xae3374d3,0xc3381a50,0x1702f75b,0xfe6da368,0xf0b4cf48,0x4e0ffbb8,0x72aad10d,0x26c53a3d,0xf2bce0f6,0xb4557581,0x4a257fdd,0x8c3182a2,0xab0b3b86,0x3d5dfb14,0x4f103634,0xd37b52d7,0x444eff16,0xeb0a33d1,0x6ca86f6e,0x284ba7,0x8387cfa,0x5fb37586};
     static final String PLAYER_V1_API = "https://api5-normal-sinfonlinea.fqnovel.com/novel/player/multi_video_model/player/v1";
+    /** Current-app 7.4.5.32 preload endpoints (Medusa field 21 = 312; verified 2026-12-02). */
+    static final String PRELOAD_V1_API = "https://reading.snssdk.com/novel/player/multi_video_model/preload/v1";
+    static final String PRELOAD_V1_BACKUP_API = "https://api5-normal-sinfonlineb.fqnovel.com/novel/player/multi_video_model/preload/v1";
+    /** Secondary video_tab host for timeout/empty recovery. */
+    static final String VIDEO_TAB_ALT_API = "https://api5-normal-hl.fqnovel.com/reading/bookapi/video_tab/multi_video_model/v1/";
     /** Signed series detail: the complete numeric episode list (upstream 8.5, field 21 = 312). */
     static final String VIDEO_DETAIL_API = "https://api5-normal-sinfonlineb.fqnovel.com/novel/player/video_detail/v1/";
     static final String PLAYER_V1_UA = "com.phoenix.read/73932 (Linux; U; Android 12; zh_CN_#Hans; PGT-AN10; Build/V417IR;tt-ok/3.12.13.20)";
+    static final String CURRENT_APP_UA = "okhttp/4.12.0";
+    static final String VIDEO_TAB_UA = "com.phoenix.read/73932 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)";
     private static final SecureRandom RANDOM = new SecureRandom();
     /** The official medusa plaintext embeds a per-process nonce and start time; one pair per cold start. */
     private static final String PROCESS_NONCE = base64Url(random(18));

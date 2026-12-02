@@ -100,7 +100,10 @@ final class AppMediaSource {
         Set<String> seen = new HashSet<>();
         for (Object[] selected : ranked) {
             JSONObject row = (JSONObject) selected[0];
-            String codec = text(row.opt("codec_type")).toLowerCase(Locale.ROOT);
+            JSONObject meta = row.optJSONObject("video_meta");
+            String codec = text(row.opt("codec_type"));
+            if (codec.isEmpty() && meta != null) codec = text(meta.opt("codec_type"));
+            codec = codec.toLowerCase(Locale.ROOT);
             String spade = text(row.opt("spade_a"));
             JSONObject encryption = row.optJSONObject("encrypt_info");
             if (spade.isEmpty() && encryption != null) spade = text(encryption.opt("spade_a"));

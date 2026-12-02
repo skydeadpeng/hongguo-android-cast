@@ -12,6 +12,13 @@ const passport = require('./passport-register.cjs');
 const hongguo = require('./hongguo');
 
 const CATALOG_API = 'https://api5-normal-lq.fqnovel.com/reading/distribution/category/landpage/v/';
+const RADAR_REPO = 'skydeadpeng/drama-radar';
+const RADAR_RAW_URL = `https://raw.githubusercontent.com/${RADAR_REPO}/main/data/app-radar.json`;
+const RADAR_JSDELIVR_URL = `https://cdn.jsdelivr.net/gh/${RADAR_REPO}@main/data/app-radar.json`;
+const RADAR_PAGES_URL = 'https://skydeadpeng.github.io/drama-radar/data/hongguo/app_radar.json';
+const RADAR_PROXY_HOSTS = ['gh-proxy.com', 'v4.gh-proxy.org', 'gh-proxy.org', 'ghfast.top'];
+const RADAR_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const RADAR_MAX_BYTES = 1024 * 1024;
 const PAGE_LIMIT = 20;
 const GENRE = {
   '真人剧': 'short_play', 'short_play': 'short_play',
@@ -226,6 +233,77 @@ function createAndroidBridge({ userDataDir, onPlay, onResolveResult, openExterna
   const say = message => { if (log) log(message); };
   const UNSUPPORTED = name => { throw new Error(`${name}将在桌面版后续版本开放`); };
   const identityFile = path.join(userDataDir, 'passport-device.json');
+  const radarCacheFile = path.join(userDataDir, 'drama-radar-cache.json');
+  let radarInFlight = null;
+
+  function parseRadarPayload(raw) {
+    if (!raw) return null;
+    try {
+      const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+      if (Number(obj.schema) !== 1 || !/^\d{4}-\d{2}-\d{2}$/.test(String(obj.date || ''))) return null;
+      if (!obj.lists || typeof obj.lists !== 'object' || !obj.board_trends || typeof obj.board_trends !== 'object') return null;
+      return obj;
+    } catch { return null; }
+  }
+  function readRadarCache() {
+    try {
+      const saved = JSON.parse(fs.readFileSync(radarCacheFile, 'utf8'));
+      const payload = parseRadarPayload(saved && saved.payload);
+      if (!payload) return null;
+      return { fetchedAt: Number(saved.fetchedAt) || 0, route: String(saved.route || ''), payload };
+    } catch { return null; }
+  }
+  function writeRadarCache(fetchedAt, route, payload) {
+    try {
+      fs.mkdirSync(path.dirname(radarCacheFile), { recursive: true });
+      fs.writeFileSync(radarCacheFile, JSON.stringify({ fetchedAt, route, payload }));
+    } catch { }
+  }
+  function radarCandidates(preferredRoute) {
+    const list = [
+      ...RADAR_PROXY_HOSTS.map(host => ({ url: `https://${host}/${RADAR_RAW_URL}`, routeKey: host })),
+      { url: RADAR_JSDELIVR_URL, routeKey: 'jsdelivr' },
+      { url: RADAR_RAW_URL, routeKey: 'direct' },
+      { url: RADAR_PAGES_URL, routeKey: 'pages' },
+    ];
+    if (preferredRoute) {
+      const idx = list.findIndex(item => item.routeKey === preferredRoute);
+      if (idx > 0) list.unshift(...list.splice(idx, 1));
+    }
+    return list;
+  }
+  async function getDramaRadar(params) {
+    const force = !!(params && params.force);
+    const now = Date.now();
+    const cached = readRadarCache();
+    if (!force && cached && cached.fetchedAt > 0 && cached.fetchedAt <= now && (now - cached.fetchedAt) < RADAR_CACHE_TTL_MS) {
+      return { ...cached.payload, _from_cache: true, _stale: false, _route: cached.route, _cached_at: cached.fetchedAt };
+    }
+    if (!radarInFlight) {
+      radarInFlight = (async () => {
+        for (const candidate of radarCandidates(cached ? cached.route : '')) {
+          try {
+            const response = await axios.get(candidate.url, {
+              timeout: 7000, maxRedirects: 0, maxContentLength: RADAR_MAX_BYTES, responseType: 'text',
+              headers: { Accept: 'application/json', 'User-Agent': 'Hongguo-Desktop-DramaRadar' },
+              validateStatus: status => status === 200,
+            });
+            const payload = parseRadarPayload(response.data);
+            if (payload) {
+              const stamp = Date.now();
+              writeRadarCache(stamp, candidate.routeKey, payload);
+              return { ...payload, _from_cache: false, _stale: false, _route: candidate.routeKey, _cached_at: stamp };
+            }
+          } catch { /* try next mirror */ }
+        }
+        return cached
+          ? { ...cached.payload, _from_cache: true, _stale: true, _route: cached.route, _cached_at: cached.fetchedAt }
+          : null;
+      })().finally(() => { radarInFlight = null; });
+    }
+    return radarInFlight;
+  }
   let identityPromise = null;
   // 设备注册一次并持久化；失败不落盘，下次重试。
   function ensureRegisteredDevice() {
@@ -323,6 +401,7 @@ function createAndroidBridge({ userDataDir, onPlay, onResolveResult, openExterna
         }
         case 'clearSearchHistory': prefs.set('searchKeywords', []); return { keywords: [] };
         case 'getAnnouncements': return { items: [] };
+        case 'getDramaRadar': return getDramaRadar(params);
         case 'openExternal': {
           // 公告/说明里的网页链接：只放行 http(s)，真正交给系统浏览器（此前是只回执成功的空操作）。
           const url = String(params && params.url || '');

@@ -137,21 +137,9 @@ final class RegisteredPlaybackModel implements AutoCloseable {
         owner = Thread.currentThread();
         try {
             check();
-            // 2026-11-23 evening: the platform stopped answering every locally signed shape. The SDK
-            // route (SdkPlaybackClient) leads on devices that can run it; whenever it cannot serve an
-            // episode — unsupported device, not prepared yet, refusal or empty answer — the ladder
-            // below runs exactly as before.
-            JSONObject sdkModel = sdkModel(vid, speculative);
-            check();
-            if (sdkModel != null) {
-                HOLLOW_STREAK.set(0); DENIAL_ROTATIONS.set(0);
-                return new JSONObject().put("vid", vid).put("video_model", sdkModel);
-            }
-            check();
             // This fresh in-memory device is unrelated to AccountSync/OfficialAccountVault.
             // The upstream registration line matches the working TV clients' profile; the
             // older PassportDevice line yields identities the v5 model endpoint hollows.
-            check();
             String[] identity;
             try { identity = bootstrap.register(); traceV5("bootstrap ok did=" + identity[0] + (identity[0].equals(SHARED_IDENTITY.get() == null ? "" : SHARED_IDENTITY.get()[0]) ? " (shared)" : " (fresh)")); }
             catch (Exception failure) { traceV5("bootstrap failed: " + failure); check(); throw failure; }
@@ -161,16 +149,14 @@ final class RegisteredPlaybackModel implements AutoCloseable {
             String cookies = identity.length > 3 && identity[3] != null ? identity[3] : "";
             if (!OfficialApiClient.validID(did) || !OfficialApiClient.validID(iid))
                 throw new ModelError("App片源设备登记未完成", "APP_INVALID_RESPONSE");
-            // 2026-11-23: the platform answers only the V5-signed bodyless video_tab GET;
-            // the legacy Argus tab GET and the v5 POST both earn hollow 200s, so the V5
-            // GET leads and the v5 POST and the legacy tab GET follow (each was the sole
-            // served shape earlier that week). When every shape answers hollow for a
-            // foreground fetch, rotate the identity once (fresh registration, 30s quota)
-            // and walk the same ladder on it. A degraded identity instead answers with
-            // business denials (code!=0): those also rotate once, bounded by a process
-            // allowance so a looping failure cannot spend registrations forever. HTTP,
-            // format failures, service backoff and trial markers stay terminal;
-            // speculative prefetch never spends a registration.
+            // 2026-12-02: the platform began answering 7.4.3.32 player/v1 and Medusa field 21 = 377
+            // with hollow 200s (including the 7.4.3.32 SDK route). The 7.4.5.32 + field 21 = 312 V5
+            // ladder leads (preload/v1 primary + backup -> player/v1 -> video_tab primary + alt);
+            // when every shape answers hollow on a foreground fetch, rotate the identity once (30s
+            // quota) and walk the ladder again, then fall back to SdkPlaybackClient if armed.
+            // A degraded identity answers business denials (code!=0): those rotate once, bounded by
+            // a process allowance. HTTP, format failures, service backoff and trial markers stay
+            // terminal; speculative prefetch never spends a registration.
             String[] used = identity;
             JSONObject projected;
             try {
@@ -188,15 +174,25 @@ final class RegisteredPlaybackModel implements AutoCloseable {
                 used = rotated;
             }
             if (projected == null) {
-                if (speculative || !mayRotateForeground()) throw new ModelError("App接口未返回有效数据", "APP_EMPTY_RESPONSE");
-                String[] rotated = reRegister();
-                if (rotated == null) throw new ModelError("App接口未返回有效数据", "APP_EMPTY_RESPONSE");
-                String rCdid = rotated.length > 2 && rotated[2] != null && !rotated[2].isEmpty() ? rotated[2] : PlaybackSignerV5.newCdid();
-                String rCookies = rotated.length > 3 && rotated[3] != null ? rotated[3] : "";
-                traceV5("rotated did=" + rotated[0]);
-                projected = resolve(rotated[0], rotated[1], rCdid, vid, rCookies);
-                used = rotated;
-                if (projected == null) throw new ModelError("App接口未返回有效数据", "APP_EMPTY_RESPONSE");
+                if (!speculative && mayRotateForeground()) {
+                    String[] rotated = reRegister();
+                    if (rotated != null) {
+                        String rCdid = rotated.length > 2 && rotated[2] != null && !rotated[2].isEmpty() ? rotated[2] : PlaybackSignerV5.newCdid();
+                        String rCookies = rotated.length > 3 && rotated[3] != null ? rotated[3] : "";
+                        traceV5("rotated did=" + rotated[0]);
+                        projected = resolve(rotated[0], rotated[1], rCdid, vid, rCookies);
+                        used = rotated;
+                    }
+                }
+                if (projected == null) {
+                    JSONObject sdkModel = sdkModel(vid, speculative);
+                    check();
+                    if (sdkModel != null) {
+                        HOLLOW_STREAK.set(0); DENIAL_ROTATIONS.set(0);
+                        return new JSONObject().put("vid", vid).put("video_model", sdkModel);
+                    }
+                    throw new ModelError("App接口未返回有效数据", "APP_EMPTY_RESPONSE");
+                }
             }
             check();
             HOLLOW_STREAK.set(0);
@@ -295,49 +291,110 @@ final class RegisteredPlaybackModel implements AutoCloseable {
         }
         return null;
     }
-    /** Playback model ladder: the V5 video_tab GET leads; the v5 POST and the legacy
-     * Argus tab GET follow. Tab failures (typed errors, malformed gzip) fall through
-     * like tabVideoModel's null return; cancellation and deadline still win first.
-     * Returns null when the ladder is still hollow after the v5 POST answered empty —
-     * the rotation signal. Any other v5 POST failure propagates unchanged. */
+    @FunctionalInterface private interface RouteAttempt { JSONObject run() throws Exception; }
+    /**
+     * Playback model ladder (2026-12-02): V5-signed 7.4.5.32 + Medusa field 21 = 312 leads across
+     * preload/v1 (reading.snssdk.com -> sinfonlineb), player/v1 (sinfonlinea), and bodyless
+     * video_tab (sinfonlineb -> hl). preload/v1 (device_level=4) and player/v1 (device_level=1)
+     * return all five 360p-1080p rungs in bytevc1 (avoiding bytevc2-only lower rungs on video_tab).
+     * Explicit service backoff, trial-only refusals and business denials stop the identity immediately;
+     * empty 200s and per-host transient failures fall through to alternate hosts/endpoints, rethrowing
+     * the first non-empty typed/transport failure if every shape fails without a hollow-only outcome.
+     */
     private JSONObject resolve(String did, String iid, String cdid, String vid, String cookies) throws Exception {
-        try { return videoTabV5(did, iid, cdid, vid); }
-        catch (ModelError | java.util.zip.ZipException | java.io.EOFException tabFailure) { check(); }
-        try { return playerV1(did, iid, cdid, vid); }
-        catch (ModelError postFailure) {
+        RouteAttempt[] ladder = {
+            () -> preloadV1(did, iid, cdid, vid, PlaybackSignerV5.PRELOAD_V1_API),
+            () -> preloadV1(did, iid, cdid, vid, PlaybackSignerV5.PRELOAD_V1_BACKUP_API),
+            () -> playerV1(did, iid, cdid, vid),
+            () -> videoTabV5(did, iid, cdid, vid, VIDEO_TAB_API),
+            () -> videoTabV5(did, iid, cdid, vid, PlaybackSignerV5.VIDEO_TAB_ALT_API),
+        };
+        Exception nonEmptyFailure = null;
+        for (RouteAttempt attempt : ladder) {
             check();
-            if (!"APP_EMPTY_RESPONSE".equals(postFailure.code)) throw postFailure;
+            try {
+                return attempt.run();
+            } catch (ModelError failure) {
+                check();
+                if ("APP_SERVICE_BACKOFF".equals(failure.code)
+                    || "BUSINESS_REJECTED".equals(failure.code)
+                    || "BUSINESS_DENIED".equals(failure.code)) {
+                    throw failure;
+                }
+                if (!"APP_EMPTY_RESPONSE".equals(failure.code) && nonEmptyFailure == null) {
+                    nonEmptyFailure = failure;
+                }
+            } catch (java.util.zip.ZipException | java.io.EOFException | SocketTimeoutException failure) {
+                check();
+                if (nonEmptyFailure == null) nonEmptyFailure = failure;
+            }
         }
-        try { return videoTab(did, iid, cdid, vid, cookies); }
-        catch (ModelError | java.util.zip.ZipException | java.io.EOFException tabFailure) { check(); }
+        if (nonEmptyFailure != null) throw nonEmptyFailure;
         return null;
     }
-    /** The v5 player profile both V5 shapes share (jackotom 7.7, hongguoTV 0.1.37). */
+    /** Current-app 7.4.5.32 profile shared across preload/v1, player/v1 and video_tab (verified 2026-12-02). */
     private static Map<String, String> v5Query(String did, String iid, String cdid) {
         Map<String, String> query = new LinkedHashMap<>();
         query.put("aid", "8662"); query.put("app_name", "novelread");
-        query.put("version_code", "74332"); query.put("version_name", "7.4.3.32");
-        query.put("channel", "vivo_8662_64"); query.put("device_platform", "android");
-        query.put("device_type", "PGT-AN10"); query.put("os_version", "12"); query.put("update_version_code", "74332");
+        query.put("version_code", "74532"); query.put("version_name", "7.4.5.32");
+        query.put("update_version_code", "74532"); query.put("manifest_version_code", "74532");
+        query.put("os", "android"); query.put("ssmix", "a");
+        query.put("channel", "update_64"); query.put("device_platform", "android");
+        query.put("device_type", "25053RT47C"); query.put("device_brand", "Redmi");
+        query.put("os_version", "16"); query.put("os_api", "36");
+        query.put("ac", "wifi"); query.put("language", "zh");
+        query.put("host_abi", "arm64-v8a");
         query.put("iid", iid);
         query.put("cdid", cdid);
         query.put("device_id", did);
         return query;
     }
-    /** Leading shape since 2026-11-23: the V5-signed bodyless video_tab GET. The empty
-     * body makes every digest MD5(""), and no registration or account cookie is sent,
-     * exactly like the v5 POST. The platform drops the legacy Argus GET below with a
-     * hollow 200. */
-    private JSONObject videoTabV5(String did, String iid, String cdid, String vid) throws Exception {
+    private static String hostOf(String url) {
+        try { return new URI(url).getHost(); } catch (Exception ignored) { return url; }
+    }
+    /** Leading shape since 2026-12-02: V5-signed 7.4.5.32 preload/v1 (Medusa field 21 = 312, device_level = 4). */
+    private JSONObject preloadV1(String did, String iid, String cdid, String vid, String endpoint) throws Exception {
+        check();
+        Map<String, String> query = v5Query(did, iid, cdid);
+        JSONObject payload = new JSONObject()
+            .put("biz_param", new JSONObject().put("detail_page_version", 0).put("device_level", 4).put("disable_digg_stat", false)
+                .put("disable_video_relate_book", false).put("need_all_video_definition", true).put("need_mp4_align", false)
+                .put("use_os_player", false).put("use_server_dns", false).put("video_platform", 1024))
+            .put("mixed_video_id_map", new JSONObject().put("1004", new JSONArray().put(vid)))
+            .put("dr_scene", "preload");
+        byte[] body = gzip(payload.toString().getBytes(StandardCharsets.UTF_8));
+        PlaybackSignerV5.Request signed = PlaybackSignerV5.signPlayback(endpoint, query, body, System.currentTimeMillis(), PlaybackSignerV5.DETAIL_FIELD21);
+        Map<String, String> headers = new LinkedHashMap<>(signed.headers);
+        headers.put("User-Agent", PlaybackSignerV5.CURRENT_APP_UA);
+        headers.put("Accept", "application/json");
+        headers.put("Content-Encoding", "gzip");
+        headers.put("Connection", "close");
+        check();
+        OfficialApiClient.Response response;
+        try { response = modelTransport.execute(new OfficialApiClient.Request(signed.url, "POST", headers, body, deadline)); }
+        catch (ConnectException refused) {
+            check();
+            throw new ModelError("App片源连接暂未建立，请重试", "ECONNREFUSED");
+        }
+        check();
+        traceV5("preload/v1 host=" + hostOf(endpoint) + " vid=" + vid + " http=" + response.status + " bytes=" + response.body.length);
+        if (response.body.length == 0) noteHollowFetch(); else HOLLOW_STREAK.set(0);
+        return adopt(response, vid, deadline);
+    }
+    /** V5-signed bodyless video_tab GET (7.4.5.32, Medusa field 21 = 312); primary sinfonlineb + backup hl. */
+    private JSONObject videoTabV5(String did, String iid, String cdid, String vid, String endpoint) throws Exception {
         check();
         Map<String, String> query = v5Query(did, iid, cdid);
         query.put("video_id", vid); query.put("video_id_type", "0"); query.put("device_level", "1");
         query.put("need_all_video_definition", "1"); query.put("need_mp4_align", "0"); query.put("use_os_player", "0");
         query.put("video_platform", "1024"); query.put("source", "0"); query.put("from_video_id", "");
-        PlaybackSignerV5.Request signed = PlaybackSignerV5.signPlayback(VIDEO_TAB_API, query, new byte[0], System.currentTimeMillis());
+        PlaybackSignerV5.Request signed = PlaybackSignerV5.signPlayback(endpoint, query, new byte[0], System.currentTimeMillis(), PlaybackSignerV5.DETAIL_FIELD21);
         Map<String, String> headers = new LinkedHashMap<>(signed.headers);
-        headers.put("User-Agent", PlaybackSignerV5.PLAYER_V1_UA);
-        headers.put("Accept", "application/json");
+        headers.remove("x-ss-stub");
+        headers.remove("Content-Type");
+        headers.put("User-Agent", PlaybackSignerV5.VIDEO_TAB_UA);
+        headers.put("Accept", "application/json; charset=utf-8");
+        headers.put("Accept-Language", "zh-CN,zh;q=0.9");
         check();
         OfficialApiClient.Response response;
         try { response = modelTransport.execute(new OfficialApiClient.Request(signed.url, "GET", headers, signed.body, deadline)); }
@@ -346,10 +403,11 @@ final class RegisteredPlaybackModel implements AutoCloseable {
             throw new ModelError("App片源连接暂未建立，请重试", "ECONNREFUSED");
         }
         check();
-        traceV5("video_tab/v5 vid=" + vid + " http=" + response.status + " bytes=" + response.body.length);
+        traceV5("video_tab/v5 host=" + hostOf(endpoint) + " vid=" + vid + " http=" + response.status + " bytes=" + response.body.length);
+        if (response.body.length == 0) noteHollowFetch(); else HOLLOW_STREAK.set(0);
         return adopt(response, vid, deadline);
     }
-    /** v5 player request, second in the ladder: gzip JSON and no account/registration cookies. */
+    /** V5 player/v1 POST (7.4.5.32, Medusa field 21 = 312, device_level = 1): gzip JSON and no account/registration cookies. */
     private JSONObject playerV1(String did, String iid, String cdid, String vid) throws Exception {
         Map<String, String> query = v5Query(did, iid, cdid);
         JSONObject payload = new JSONObject()
@@ -359,9 +417,9 @@ final class RegisteredPlaybackModel implements AutoCloseable {
             .put("mixed_video_id_map", new JSONObject().put("1004", new JSONArray().put(vid)))
             .put("dr_scene", "player");
         byte[] body = gzip(payload.toString().getBytes(StandardCharsets.UTF_8));
-        PlaybackSignerV5.Request signed = PlaybackSignerV5.signPlayback(PlaybackSignerV5.PLAYER_V1_API, query, body, System.currentTimeMillis());
+        PlaybackSignerV5.Request signed = PlaybackSignerV5.signPlayback(PlaybackSignerV5.PLAYER_V1_API, query, body, System.currentTimeMillis(), PlaybackSignerV5.DETAIL_FIELD21);
         Map<String, String> headers = new LinkedHashMap<>(signed.headers);
-        headers.put("User-Agent", PlaybackSignerV5.PLAYER_V1_UA);
+        headers.put("User-Agent", PlaybackSignerV5.CURRENT_APP_UA);
         headers.put("Accept", "application/json");
         headers.put("Content-Encoding", "gzip");
         headers.put("Connection", "close");
@@ -562,14 +620,21 @@ final class RegisteredPlaybackModel implements AutoCloseable {
         }
         static URI validate(OfficialApiClient.Request request) throws Exception {
             URI uri = new URI(request.url);
-            boolean post = "/novel/player/multi_video_model/v1/".equals(uri.getRawPath()) && request.method.equals("POST");
-            boolean tab = "/reading/bookapi/video_tab/multi_video_model/v1/".equals(uri.getRawPath()) && request.method.equals("GET") && request.body.length == 0;
+            String host = uri.getHost(), path = uri.getRawPath();
+            boolean post = "/novel/player/multi_video_model/v1/".equals(path) && request.method.equals("POST")
+                && "api5-normal-sinfonlineb.fqnovel.com".equals(host);
+            boolean tab = "/reading/bookapi/video_tab/multi_video_model/v1/".equals(path) && request.method.equals("GET") && request.body.length == 0
+                && ("api5-normal-sinfonlineb.fqnovel.com".equals(host) || "api5-normal-hl.fqnovel.com".equals(host));
             // The signed series detail (complete episode list, 2026-11-27) shares the model host and client.
-            boolean detail = "/novel/player/video_detail/v1/".equals(uri.getRawPath()) && request.method.equals("POST");
-            // The v5 player/v1 form lives on the sinfonlinea host; everything else stays on sinfonlineb.
-            boolean player = "/novel/player/multi_video_model/player/v1".equals(uri.getRawPath()) && request.method.equals("POST")
-                && "api5-normal-sinfonlinea.fqnovel.com".equals(uri.getHost());
-            if (!"https".equals(uri.getScheme()) || !player && !"api5-normal-sinfonlineb.fqnovel.com".equals(uri.getHost()) || !post && !tab && !player && !detail || uri.getPort() != -1 || uri.getUserInfo() != null || uri.getFragment() != null || request.body.length > 128 * 1024)
+            boolean detail = "/novel/player/video_detail/v1/".equals(path) && request.method.equals("POST")
+                && "api5-normal-sinfonlineb.fqnovel.com".equals(host);
+            // The v5 player/v1 form lives on sinfonlinea; preload/v1 runs on reading.snssdk.com and sinfonlineb.
+            boolean player = "/novel/player/multi_video_model/player/v1".equals(path) && request.method.equals("POST")
+                && "api5-normal-sinfonlinea.fqnovel.com".equals(host);
+            boolean preload = "/novel/player/multi_video_model/preload/v1".equals(path) && request.method.equals("POST")
+                && ("reading.snssdk.com".equals(host) || "api5-normal-sinfonlineb.fqnovel.com".equals(host));
+            if (!"https".equals(uri.getScheme()) || (!post && !tab && !player && !preload && !detail)
+                || uri.getPort() != -1 || uri.getUserInfo() != null || uri.getFragment() != null || request.body.length > 128 * 1024)
                 throw new ModelError("App片源服务地址无效", "INVALID_INPUT");
             return uri;
         }
@@ -649,7 +714,8 @@ final class RegisteredPlaybackModel implements AutoCloseable {
         private java.net.InetAddress nextNode(String host) {
             try {
                 java.net.InetAddress[] nodes = java.net.InetAddress.getAllByName(host);
-                int index = nodeCursor.getAndIncrement() % nodes.length;
+                if (nodes == null || nodes.length == 0) return null;
+                int index = (nodeCursor.getAndIncrement() & 0x7fffffff) % nodes.length;
                 return nodes[index];
             } catch (Exception broken) { return null; }
         }
