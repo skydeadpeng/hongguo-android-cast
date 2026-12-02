@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 134,
-  "versionName": "0.13.11",
+  "versionCode": 135,
+  "versionName": "0.13.12",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.11/Hongguo-0.13.11-phone-release-compatible.apk",
-  "size": 8532228,
-  "sha256": "a70c0a95839210e7d48908297d04cab6a8db2f7ce644c2bd24851e5452cc7b42",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.12/Hongguo-0.13.12-phone-release-compatible.apk",
+  "size": 8540012,
+  "sha256": "52ad4b6477744600437dfad3b7c2842e39a6f65cd514b391a6351d572d776bdc",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.11/Hongguo-0.13.11-phone-release-compatible-arm64-v8a.apk",
-      "size": 6620156,
-      "sha256": "f6d9826a09701f6eb2885ebabf8da745538fe6cf2ec8d225143371457cad64c5"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.12/Hongguo-0.13.12-phone-release-compatible-arm64-v8a.apk",
+      "size": 6627940,
+      "sha256": "6461d385382c5f05b335ae2daf76b4996cc37937f294a7ef24c8aa2d6a0a94d9"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.11/Hongguo-0.13.11-phone-release-compatible-armeabi-v7a.apk",
-      "size": 6759177,
-      "sha256": "11700bbc55e87903cd992983d13bf25a7045868a6afcc5566b9e7160df865e28"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.12/Hongguo-0.13.12-phone-release-compatible-armeabi-v7a.apk",
+      "size": 6766961,
+      "sha256": "85d1a39402f71ee50949b6724f72ead00e8edb1c826a14cb0dd6505bafaf8f05"
     }
   },
-  "notes": "- **修复红果全端播放进度丢失、归零与首页「继续观看」不显示**：\n  - **自动连播与切集保护**：播完自动进入下一集或手动切换分集时立即同步落盘下一集，不再因在加载/缓冲期间按返回把观看历史清回「上一集 · 0:00」；播完最后一集保留完整时长以准确标记「已看完」，重播时仍自动从 `00:00` 起播。\n  - **Surface 销毁回零、初始续播竞态与退出同步刷盘**：防止 `VideoView` 退出销毁返回 `0/-1` 或初始 `seekTo` 未落地时以 `0` 覆写进度；退出播放、切后台与状态保存改用同步 `.commit()` 落盘（红果主剧库与 21 源独立历史均生效），彻底消除强杀/断电丢进度。\n  - **首页「继续观看」阈值适配短剧时长**：将显示阈值由 `> 30 秒` 调整为「已看到第 2 集及以上，或本集已看 `≥ 3 秒` 且未看完」，60–90 秒短剧随看随现。\n  - **消除游客态前台云探测竞态**：未登录时切回主页/详情页不再触发 `official_web_cloud_probe_rejected` 并递增账号代次，避免与本地剧库读取冲突。\n  - **TVBox 播放器同步加固**：未就绪（`STATE_IDLE`）期间暂停/退出不再以 `0` 覆盖待续播进度。\n- **兼容性与隔离**：同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），兼容证书支持覆盖升级；原生电视版同步发布 `0.1.43`。\n",
-  "publishedAt": "2026-12-01T18:05:58.471Z"
+  "notes": "- **修复红果短剧无法获取片源（「App 接口未返回有效数据」）**：\n  - **升级 V5 播放取源协议（`7.4.5.32` + Medusa `field21 = 312`）**：上游切空旧版 `7.4.3.32` `player/v1` 及 `field21 = 377` 请求后，改为由 V5 签名 `7.4.5.32` + `field21 = 312` 五级梯子领衔（`preload/v1` 主备双节点 `reading.snssdk.com` / `sinfonlineb` → `player/v1` → `video_tab` 主备双节点 `sinfonlineb` / `hl`），360P–1080P 全档稳定返回安卓硬解兼容的 HEVC 片源，旧 SDK 路线退为兜底，32 位与 64 位设备冷启首播无等待。\n  - **修复嵌套编码识别**：补齐 `AppMediaSource` 对 `preload/v1` 响应中 `video_meta.codec_type` 的回退读取。\n- **发现页新增「趋势雷达」与热播榜趋势角标**：\n  - 接入 `skydeadpeng/drama-radar` 每日短剧趋势数据源（支持国内镜像梯子、jsDelivr 与 Pages 兜底及 6 小时本地缓存），发现页新增「趋势雷达」专区，含 **潜力新剧 / 收藏飙升 / 名次飙升 / 热度增速 / 首次上榜 / 7日黑马** 六大子榜，并为四大官方热播榜卡片叠加日涨跌趋势角标。\n- **兼容性与架构包**：同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），兼容证书支持覆盖升级；`tvNative` 原生电视版无改动维持 `0.1.43`。\n",
+  "publishedAt": "2026-12-02T06:37:54.148Z"
 }
