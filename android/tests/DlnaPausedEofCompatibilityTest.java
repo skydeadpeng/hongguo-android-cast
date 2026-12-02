@@ -44,8 +44,21 @@ public final class DlnaPausedEofCompatibilityTest {
         }
     }
     private static void exactProfileOnly(){
-        for(String name:Arrays.asList("普通电视", "Zeekr", "Zeekr-8507", "FakeZeekr-8507_投屏", "Zeekr-8507_投屏 extra", "Zeekr-_投屏"))try(F f=new F(name,10,6,0,0)){f.arm();for(int i=0;i<6;i++)f.paused();f.noNext("nonprofile receiver pause remains a pause: "+name);f.sample("STOPPED",0,0);f.sample("STOPPED",0,0);f.noNext("nonprofile pause still invalidates ordinary terminal evidence");}
-        try(F f=new F("zeekr-8507_投屏",10,6,0,0)){f.arm();f.three();f.next("known Zeekr profile is case insensitive, not dependent on synthetic fixture title");}
+        for(String name:Arrays.asList("鹏友2049258的屏幕", "小明的屏幕", "普通电视", "zeekr-8507_投屏"))try(F f=new F(name,10,6,0,0)){
+            f.arm();f.three();f.next("strict exact paused EOF works regardless of device name: "+name);
+        }
+        // Real Xpeng diagnostic replay: 49s episode at current=166 -> 167.
+        try(F f=new F("鹏友2049258的屏幕",200,166,0,0)){
+            f.receiver.delegate.duration=49000;
+            f.sample("PLAYING",47000,49000);f.sample("PLAYING",48000,49000);
+            f.sample("PAUSED_PLAYBACK",49000,49000);f.noNext("first Xpeng paused EOF sample waits");
+            f.sample("PAUSED_PLAYBACK",49000,49000);f.noNext("second Xpeng paused EOF sample waits");
+            f.sample("PAUSED_PLAYBACK",49000,49000);f.next("third Xpeng 49000/49000 sample over 2s advances 166 -> 167");
+        }
+        for(String name:Arrays.asList("普通电视", "鹏友2049258的屏幕", ZEEKR))try(F f=new F(name,10,6,0,0)){
+            f.arm();for(int i=0;i<6;i++)f.sample("PAUSED_PLAYBACK",END-1000,END);f.noNext("pre-EOF pause stays paused: "+name);
+            f.sample("STOPPED",0,0);f.sample("STOPPED",0,0);f.noNext("mid/tail pause still invalidates ordinary terminal evidence: "+name);
+        }
     }
     private static void strictRawTiming(){
         for(long[] shape:new long[][]{{END-1,END},{END+1,END},{END,0},{0,END},{0,0},{END+1000,END+1000}})try(F f=new F()){f.arm();for(int i=0;i<5;i++)f.sample("PAUSED_PLAYBACK",shape[0],shape[1]);f.noNext("only stable raw exact EOF qualifies: "+Arrays.toString(shape));}
@@ -109,6 +122,6 @@ public final class DlnaPausedEofCompatibilityTest {
         group("manual-intent-arrives-during-blocked-status",DlnaPausedEofCompatibilityTest::intentsDuringStatus);
         group("manual-intent-wins-after-auto-continuation-queued",DlnaPausedEofCompatibilityTest::intentsAfterAutoQueued);
         group("actual-cache-range-HTTP-and-delayed-read-lease-handoff",DlnaPausedEofCompatibilityTest::cacheAndHttpLeases);
-        System.out.println("DLNA_PAUSED_EOF_"+(failed==0?"OK":"FAILED")+" groupsPassed="+passed+" groupsFailed="+failed+" checks="+checks+" actualSession=true profile=ZeekrOnly actualCacheAndHttp=true loopbackOnly=true lanNetworkRequests=0 deviceTests=not_run");if(failed!=0)System.exit(1);
+        System.out.println("DLNA_PAUSED_EOF_"+(failed==0?"OK":"FAILED")+" groupsPassed="+passed+" groupsFailed="+failed+" checks="+checks+" actualSession=true profile=UniversalPausedEof actualCacheAndHttp=true loopbackOnly=true lanNetworkRequests=0 deviceTests=not_run");if(failed!=0)System.exit(1);
     }
 }

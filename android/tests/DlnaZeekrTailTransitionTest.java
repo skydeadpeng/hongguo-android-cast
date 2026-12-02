@@ -273,8 +273,11 @@ public final class DlnaZeekrTailTransitionTest {
         }
     }
     private static void ordinaryTv() {
-        for (String device : Arrays.asList("FF 75S365C-33CE", "普通电视", "Zeekr", "OtherZeekr-8507_投屏")) try (F f = new F(END, device, 0)) {
-            f.arm(); f.tail(127000); f.three(); f.noNext("one-second tail compatibility remains scoped to exact Zeekr profile");
+        for (String device : Arrays.asList("鹏友2049258的屏幕", "小明的屏幕", "FF 75S365C-33CE", "普通电视")) try (F f = new F(END, device, 0)) {
+            f.arm(); f.tail(127000); f.three(); f.next("strict one-second tail to exact EOF works across device names: " + device);
+        }
+        for (String device : Arrays.asList("鹏友2049258的屏幕", "普通电视")) try (F f = new F(END, device, 0)) {
+            f.arm(); for (int i = 0; i < 6; i++) f.tail(127000); f.noNext("fixed non-exact tail pause never advances: " + device);
         }
     }
     private static void disabledAndSelection() {

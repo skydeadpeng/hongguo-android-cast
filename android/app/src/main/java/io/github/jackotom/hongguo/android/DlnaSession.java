@@ -95,7 +95,6 @@ public final class DlnaSession implements AutoCloseable {
     private final Scheduler scheduler;private final Controller control;private final Source source;private final Server server;private final Listener listener;
     private final String sid,seriesTitle,device;private final int count;private final boolean cleanup;
     private final AtomicLong generation=new AtomicLong(),userIntent=new AtomicLong();
-    private final boolean pausedEofProfile;
     private final List<Publication> exposed=new ArrayList<>();
     private volatile Snapshot snapshot=Snapshot.idle("");
     private volatile boolean closed;private boolean working;private boolean autoplay,desiredPlaying=true,disconnected,stopping,ended,seenPlaying,nearEnd;
@@ -114,7 +113,6 @@ public final class DlnaSession implements AutoCloseable {
     DlnaSession(Scheduler scheduler,Controller control,Source source,Server server,Listener listener,String sid,String title,String device,int count,String quality,boolean autoplay,boolean cleanup) {
         if(count<1||count>1000)throw new IllegalArgumentException("投屏队列无效");
         this.scheduler=scheduler;this.control=control;this.source=source;this.server=server;this.listener=listener;this.sid=sid;seriesTitle=title;this.device=device;this.count=count;preferred=MediaQuality.normalize(quality);actual=preferred;this.autoplay=autoplay;this.cleanup=cleanup;
-        pausedEofProfile=device!=null&&device.matches("(?i)Zeekr-[A-Za-z0-9]{1,32}_投屏");
     }
     public Snapshot snapshot(){return snapshot;}
     /** Immutable local diagnostic snapshot: no receiver I/O, URLs or inferred playback success. */
@@ -255,14 +253,14 @@ public final class DlnaSession implements AutoCloseable {
             }else if("PLAYING".equals(status.state)){
                 observePausedEofPlaying(status,now,pollIntent);
                 seenPlaying=true;endArmed=true;lastPlayingAt=now;nearEnd=isNearEnd(position,duration);terminalPolls=0;
-            }else if("PAUSED_PLAYBACK".equals(status.state)&&pausedEofProfile){
+            }else if("PAUSED_PLAYBACK".equals(status.state)){
                 resetTerminalEvidence();
                 natural=pausedCompletion=pausedEof(status,now,pollIntent);
                 verifying=!natural&&!ended&&pausedSamples>0;
             }else if("TRANSITIONING".equals(status.state)&&recent){
                 resetPausedEvidence();terminalPolls=0; // A short transition preserves evidence but never completes on its own.
             }else resetEndEvidence();
-            lastState=status.state;state=ended&&(terminal||(pausedEofProfile&&"PAUSED_PLAYBACK".equals(status.state)))?"ENDED":status.state;error="";
+            lastState=status.state;state=ended&&(terminal||"PAUSED_PLAYBACK".equals(status.state))?"ENDED":status.state;error="";
             if(verifying)state="VERIFYING_END";
             if("NO_MEDIA_PRESENT".equals(state)){error="电视未报告当前媒体；未自动跳集";state="ERROR";}
             if(natural){ended=true;state="ENDED";}
@@ -295,7 +293,6 @@ public final class DlnaSession implements AutoCloseable {
     private void resetEndEvidence(){resetTerminalEvidence();resetPausedEvidence();}
     private void resetPausedEvidence(){pausedEpoch=-1;pausedIntent=-1;pausedDuration=0;pausedPosition=-1;pausedForwardAt=-1;pausedFirstAt=-1;pausedCandidateDuration=0;pausedSamples=0;pausedPreviousPosition=-1;pausedPreviousForwardAt=-1;pausedWindowAt=-1;pausedLastTail=-1;pausedBlock="WAIT_PLAYING_PROGRESS";}
     private void observePausedEofPlaying(Status status,long now,long intent){
-        if(!pausedEofProfile)return;
         if(working||ended||!desiredPlaying||generation.get()!=confirmedToken||userIntent.get()!=intent
             ||(status.durationMs>0&&status.positionMs>status.durationMs)){resetPausedEvidence();return;}
         pausedSamples=0;pausedFirstAt=-1;pausedCandidateDuration=0;pausedWindowAt=-1;pausedLastTail=-1;
@@ -406,7 +403,7 @@ public final class DlnaSession implements AutoCloseable {
         try{
             if(command.equals("pause")){desiredPlaying=false;resetEndEvidence();if(pendingPublication==null)control.pause();}
             else if(command.equals("play")){desiredPlaying=true;if(pendingPublication==null){if(ended){control.seek(0);position=0;}ended=false;resetEndEvidence();seenPlaying=false;control.play();}}
-            else {if(currentPublication==null||pendingPublication!=null)throw new IOException("请等待电视确认本集后再定位");resetEndEvidence();if(pausedEofProfile)ended=false;control.seek(duration>0?Math.min(ms,duration):ms);}
+            else {if(currentPublication==null||pendingPublication!=null)throw new IOException("请等待电视确认本集后再定位");resetEndEvidence();ended=false;control.seek(duration>0?Math.min(ms,duration):ms);}
             poll();
         }catch(Exception failure){error="投屏控制未确认："+message(failure);emit(snapshot.preparing);}
     });}
@@ -423,7 +420,7 @@ public final class DlnaSession implements AutoCloseable {
     @Override public void close(){if(closed)return;closed=true;working=false;source.close();generation.incrementAndGet();if(preparation!=null)preparation.cancel();if(poll!=null)poll.cancel();server.close();state="DISCONNECTED";error="本机供流已关闭；电视端停止尚未确认";emit(false);scheduler.close();}
     private void emit(boolean preparing){
         long now=scheduler.nowMs();
-        eofDiagnostic="片尾判定：profile="+(pausedEofProfile?"ZEEKR":"STANDARD")+"；连播="+autoplay+"；播放意图="+desiredPlaying
+        eofDiagnostic="片尾判定：profile=PAUSED_EOF；连播="+autoplay+"；播放意图="+desiredPlaying
             +"；同集="+(generation.get()==confirmedToken)+"；推进位置="+pausedPosition+"；推进距今ms="+(pausedForwardAt<0?-1:Math.max(0,now-pausedForwardAt))
             +"；末尾样本="+pausedSamples+"/3；确认ms="+(pausedFirstAt<0?-1:Math.max(0,now-pausedFirstAt))+"；原因="+pausedBlock+"\n片尾首拒："+pausedRejection+"\n片尾采样（=本集/!其他，@间隔ms）："+sampleTrace;
         int selected=current<0?target:current;Prepared media=currentMedia;

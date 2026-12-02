@@ -233,10 +233,15 @@ public final class DlnaZeekrTimingTest {
         }
     }
     private static void ordinaryReceiver() {
-        for (String name : Arrays.asList("普通电视", "Zeekr", "FakeZeekr-8507_投屏", "Zeekr-8507_投屏 extra"))
+        for (String name : Arrays.asList("鹏友2049258的屏幕", "小明的屏幕", "普通电视", "Zeekr"))
             try (F f = new F(0, name, 0, 0)) {
-                f.arm(0); for (int i = 0; i < 6; i++) f.paused();
-                f.noNext("unknown-duration compatibility remains restricted to exact known device profile");
+                f.arm(0); f.three();
+                f.next("strict unknown-duration paused EOF works across device names: " + name);
+            }
+        for (String name : Arrays.asList("鹏友2049258的屏幕", "普通电视"))
+            try (F f = new F(0, name, 0, 0)) {
+                f.arm(0); for (int i = 0; i < 6; i++) f.sample("PAUSED_PLAYBACK", END - 1000, END);
+                f.noNext("non-exact pause never advances on any device: " + name);
             }
     }
     private static void incompatibleStateAndUri() {
@@ -339,7 +344,7 @@ public final class DlnaZeekrTimingTest {
             for (int i = 0; i < 8; i++) f.sample("PLAYING", 97000 + i * 1000, 0);
             f.paused();
             String value = (String) method.invoke(f.session);
-            check(value.contains("profile=ZEEKR") && value.contains("推进距今ms=1000")
+            check(value.contains("profile=PAUSED_EOF") && value.contains("推进距今ms=1000")
                 && value.contains("末尾样本=1/3") && value.contains("原因=VERIFYING"),
                 "diagnostics reports profile, actual forward age, candidate sample count and reason");
             String trace = value.substring(value.lastIndexOf('：') + 1);
