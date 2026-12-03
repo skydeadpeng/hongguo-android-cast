@@ -196,6 +196,7 @@ export default function IptvPage({ isTv, notify }) {
   const autoConfig = state?.autoConfig || {};
   const autoSources = autoConfig.sources || [];
   const provinces = autoConfig.provinces || [];
+  const provinceIsps = autoConfig.provinceIsps || {};
   const autoRunning = Boolean(autoJob?.running);
 
   useEffect(() => { setLimit(PAGE_STEP); }, [group, query, activeSourceId]);
@@ -410,7 +411,7 @@ export default function IptvPage({ isTv, notify }) {
     const ispLabel = ISP_OPTIONS.find(o => o.value === geoIspDraft)?.label || geoIspDraft;
     setProvinceLoading(true);
     try {
-      const next = await iptvCall('loadProvinceDirect', { province: geoProvinceDraft, isp: geoIspDraft }, 35000);
+      const next = await iptvCall('loadProvinceDirect', { province: geoProvinceDraft, isp: geoIspDraft }, 40000);
       if (!mounted.current) return;
       setState(next);
       setAutoJob(next?.autoJob || null);
@@ -495,6 +496,17 @@ export default function IptvPage({ isTv, notify }) {
       ? `${geoProvinceDraft}/${lockedIspLabel}${provinceOnlyDraft ? ' · 仅省源' : ''}`
       : '自动识别';
     const showPublicPool = !hasLockedProvince || !provinceOnlyDraft;
+    const availIsps = geoProvinceDraft && Array.isArray(provinceIsps[geoProvinceDraft]) ? provinceIsps[geoProvinceDraft] : null;
+    const provinceUnavailable = Boolean(geoProvinceDraft && availIsps && availIsps.length === 0);
+    const ispFallbackMode = Boolean(hasLockedProvince && availIsps && availIsps.length > 0 && !availIsps.includes(geoIspDraft));
+    const availIspLabels = availIsps ? availIsps.map(v => ISP_OPTIONS.find(o => o.value === v)?.label || v).join('/') : '';
+    const pickProvinceIsp = (nextProvince) => {
+      if (!nextProvince) return '';
+      const list = Array.isArray(provinceIsps[nextProvince]) ? provinceIsps[nextProvince] : [];
+      if (geoIspDraft && list.includes(geoIspDraft)) return geoIspDraft;
+      if (list.length > 0) return list[0];
+      return geoIspDraft || 'telecom';
+    };
     return (
       <div className="iptv-manager">
         <div className="iptv-manager-head">
@@ -515,20 +527,32 @@ export default function IptvPage({ isTv, notify }) {
 
           <div className="iptv-geo-block">
             <div className="iptv-geo-row">
-              <select aria-label="归属省份" value={geoProvinceDraft} disabled={working || provinceLoading || autoRunning} onChange={e => handleGeoChange(e.target.value, e.target.value ? (geoIspDraft || 'telecom') : '', provinceOnlyDraft)}>
+              <select aria-label="归属省份" value={geoProvinceDraft} disabled={working || provinceLoading || autoRunning} onChange={e => handleGeoChange(e.target.value, pickProvinceIsp(e.target.value), provinceOnlyDraft)}>
                 <option value="">省份：自动检测（使用公开源）</option>
-                {provinces.map(p => <option key={p} value={p}>{p}</option>)}
+                {provinces.map(p => {
+                  const list = provinceIsps[p];
+                  const missing = Array.isArray(list) && list.length === 0;
+                  return <option key={p} value={p}>{missing ? `${p}（暂未收录）` : p}</option>;
+                })}
               </select>
               <select aria-label="运营商" value={geoIspDraft} disabled={working || provinceLoading || autoRunning || !geoProvinceDraft} onChange={e => handleGeoChange(e.target.value ? geoProvinceDraft : '', e.target.value, provinceOnlyDraft)}>
-                {ISP_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.value ? `运营商：${o.label}` : '运营商：自动'}</option>)}
+                {ISP_OPTIONS.map(o => {
+                  const isFallback = Boolean(o.value && availIsps && availIsps.length > 0 && !availIsps.includes(o.value));
+                  const label = !o.value ? '运营商：自动' : isFallback ? `运营商：${o.label}（同省兜底）` : `运营商：${o.label}`;
+                  return <option key={o.value} value={o.value}>{label}</option>;
+                })}
               </select>
             </div>
             <p className="iptv-auto-desc">
-              {hasLockedProvince
-                ? (provinceOnlyDraft
-                  ? `已选 ${geoProvinceDraft}${lockedIspLabel}：只保留该省纯单播 IPTV，不混入其他公开源，并自动移除多余默认公开列表。`
-                  : `已选 ${geoProvinceDraft}${lockedIspLabel}（叠加公开源模式）：测速时会合并下方 ${autoSources.length} 个公开源。`)
-                : '选择你所在的省份和运营商即可直接看本省 IPTV（省去杂乱公开源）；不选则使用公开源智能测速。'}
+              {provinceUnavailable
+                ? `项目仓库暂未收录 ${geoProvinceDraft} 的省级单播源，可改用智能测速或下方手动导入。`
+                : hasLockedProvince
+                  ? (ispFallbackMode
+                    ? `仓库暂未单独收录 ${geoProvinceDraft}${lockedIspLabel}，将直接拉取 ${geoProvinceDraft}同省单播（${availIspLabels}）${provinceOnlyDraft ? '，不混入其他公开源。' : `，并在测速时合并下方 ${autoSources.length} 个公开源。`}`
+                    : (provinceOnlyDraft
+                      ? `已选 ${geoProvinceDraft}${lockedIspLabel}：直接从项目仓库拉取该省纯单播 IPTV，不混入其他公开源，并自动移除多余默认公开列表。`
+                      : `已选 ${geoProvinceDraft}${lockedIspLabel}（叠加公开源模式）：测速时会合并下方 ${autoSources.length} 个公开源。`))
+                  : '选择你所在的省份和运营商即可直接从仓库拉取本省 IPTV（省去杂乱公开源）；不选则使用公开源智能测速。'}
             </p>
           </div>
 
@@ -551,7 +575,7 @@ export default function IptvPage({ isTv, notify }) {
               <button type="button" className="button danger" onClick={handleCancelAuto}>停止测速</button>
             ) : hasLockedProvince ? (
               <>
-                <button type="button" className="button primary" disabled={working || seeding || provinceLoading} onClick={handleLoadProvinceDirect}>
+                <button type="button" className="button primary" disabled={working || seeding || provinceLoading || provinceUnavailable} onClick={handleLoadProvinceDirect}>
                   <Tv size={15} />{provinceLoading ? '加载中…' : `直接加载 ${geoProvinceDraft}${lockedIspLabel} IPTV`}
                 </button>
                 <button type="button" className="button" disabled={working || seeding || provinceLoading} onClick={() => handleStartAuto(false)}>

@@ -8,7 +8,7 @@ const METHODS = new Set([
   'getState', 'addUrl', 'addText', 'pickFile', 'refresh',
   'rename', 'remove', 'selectSource', 'toggleFavorite', 'playChannel',
   'seedDefault', 'startAutoFetch', 'cancelAutoFetch',
-  'saveAutoSources', 'resetAutoSources', 'saveGeoOverride',
+  'saveAutoSources', 'resetAutoSources', 'saveGeoOverride', 'loadProvinceDirect',
 ]);
 
 export function hasAndroidIptv() {

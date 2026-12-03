@@ -28,6 +28,8 @@ final class IptvDefaults {
 
     static final String REMOTE_ISP_REGISTRY_URL =
         "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp-registry.json";
+    static final String REPO_ISP_BASE_URL =
+        "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/";
     static final long REMOTE_REGISTRY_TTL_MS = 12L * 60L * 60L * 1000L;
 
     static final String GEO_API_CN_PRIMARY = "https://myip.ipip.net/json";
@@ -109,77 +111,66 @@ final class IptvDefaults {
 
     private static final Set<String> ALL_PROVINCES_SET = Collections.unmodifiableSet(new LinkedHashSet<>(ALL_PROVINCES));
 
-    /** Offline fallback ISP sources used when the remote GitHub ISP registry is not yet cached/reachable. */
+    /** Built-in 29-province / 55-playlist repository map pointing directly to this project's
+     *  GitHub iptv/isp/<code>-<isp>.m3u files, used immediately even before isp-registry.json syncs. */
     static final Map<String, Map<String, List<SourceSpec>>> PROVINCE_SOURCES = buildProvinceSources();
 
     private static final Map<String, String> PROVINCE_ALIASES = buildProvinceAliases();
 
     private IptvDefaults() {}
 
+    private static void addRepoProvince(Map<String, Map<String, List<SourceSpec>>> root,
+                                        String province, String code, String... isps) {
+        Map<String, List<SourceSpec>> byIsp = new LinkedHashMap<>();
+        for (String isp : isps) {
+            String url = REPO_ISP_BASE_URL + code + "-" + isp + ".m3u";
+            byIsp.put(isp, Collections.unmodifiableList(Collections.singletonList(
+                new SourceSpec(province + ispLabel(isp) + "单播", url)
+            )));
+        }
+        root.put(province, Collections.unmodifiableMap(byIsp));
+    }
+
     private static Map<String, Map<String, List<SourceSpec>>> buildProvinceSources() {
         Map<String, Map<String, List<SourceSpec>>> root = new LinkedHashMap<>();
-
-        Map<String, List<SourceSpec>> jiangsu = new LinkedHashMap<>();
-        jiangsu.put("mobile", Collections.unmodifiableList(Arrays.asList(
-            new SourceSpec("江苏移动(cicivi)", "https://raw.githubusercontent.com/cicivi/jsyd-iptv/main/m3u/iptv.m3u8"),
-            new SourceSpec("江苏移动(molu)", "https://raw.githubusercontent.com/molu8072/IPTV/main/%E6%B1%9F%E8%8B%8F%E7%A7%BB%E5%8A%A8.m3u"),
-            new SourceSpec("江苏移动(0x13)", "https://raw.githubusercontent.com/0x1301FDF/iptv/main/iptv.m3u8")
-        )));
-        jiangsu.put("unicom", Collections.unmodifiableList(Arrays.asList(
-            new SourceSpec("江苏联通(JSLT)", "https://raw.githubusercontent.com/cainiaoxiaoyuan/JSLT_iptv/main/JSLT.m3u8"),
-            new SourceSpec("江苏联通(lesca)", "https://raw.githubusercontent.com/lesca/jiangsu-iptv/main/iptv_js_full-latest.m3u")
-        )));
-        jiangsu.put("telecom", Collections.unmodifiableList(Collections.singletonList(
-            new SourceSpec("江苏电信(ott)", "https://raw.githubusercontent.com/beckjimmy1005-beep/jsiptv/main/JSIPTV.m3u")
-        )));
-        root.put("江苏", Collections.unmodifiableMap(jiangsu));
-
-        Map<String, List<SourceSpec>> beijing = new LinkedHashMap<>();
-        beijing.put("telecom", Collections.unmodifiableList(Collections.singletonList(
-            new SourceSpec("北京电信(laobaitv)", "https://raw.githubusercontent.com/zqs1qiwan/laobaitv/main/chinatelecom/beijing/main.m3u")
-        )));
-        beijing.put("unicom", Collections.unmodifiableList(Collections.singletonList(
-            new SourceSpec("北京联通(laobaitv)", "https://raw.githubusercontent.com/zqs1qiwan/laobaitv/main/chinaunicom/beijing/main.m3u")
-        )));
-        beijing.put("mobile", Collections.unmodifiableList(Collections.singletonList(
-            new SourceSpec("北京移动OTT(laobaitv)", "https://raw.githubusercontent.com/zqs1qiwan/laobaitv/main/chinamobile/beijing/ott/main.m3u")
-        )));
-        root.put("北京", Collections.unmodifiableMap(beijing));
-
-        Map<String, List<SourceSpec>> shandong = new LinkedHashMap<>();
-        shandong.put("mobile", Collections.unmodifiableList(Collections.singletonList(
-            new SourceSpec("山东移动(laobaitv)", "https://raw.githubusercontent.com/zqs1qiwan/laobaitv/main/chinamobile/shandong/main.m3u")
-        )));
-        shandong.put("unicom", Collections.unmodifiableList(Collections.singletonList(
-            new SourceSpec("山东联通·济南(laobaitv)", "https://raw.githubusercontent.com/zqs1qiwan/laobaitv/main/chinaunicom/shandong/jinan/main.m3u")
-        )));
-        root.put("山东", Collections.unmodifiableMap(shandong));
-
-        Map<String, List<SourceSpec>> sichuan = new LinkedHashMap<>();
-        sichuan.put("telecom", Collections.unmodifiableList(Collections.singletonList(
-            new SourceSpec("四川电信·成都(laobaitv)", "https://raw.githubusercontent.com/zqs1qiwan/laobaitv/main/chinatelecom/sichuan/chengdu/main.m3u")
-        )));
-        sichuan.put("mobile", Collections.unmodifiableList(Collections.singletonList(
-            new SourceSpec("四川移动(laobaitv)", "https://raw.githubusercontent.com/zqs1qiwan/laobaitv/main/chinamobile/sichuan/main.m3u")
-        )));
-        root.put("四川", Collections.unmodifiableMap(sichuan));
-
-        Map<String, List<SourceSpec>> xinjiang = new LinkedHashMap<>();
-        xinjiang.put("telecom", Collections.unmodifiableList(Collections.singletonList(
-            new SourceSpec("新疆电信(laobaitv)", "https://raw.githubusercontent.com/zqs1qiwan/laobaitv/main/chinatelecom/xinjiang/main.m3u")
-        )));
-        xinjiang.put("mobile", Collections.unmodifiableList(Collections.singletonList(
-            new SourceSpec("新疆移动(laobaitv)", "https://raw.githubusercontent.com/zqs1qiwan/laobaitv/main/chinamobile/xinjiang/main.m3u")
-        )));
-        root.put("新疆", Collections.unmodifiableMap(xinjiang));
-
-        Map<String, List<SourceSpec>> guizhou = new LinkedHashMap<>();
-        guizhou.put("telecom", Collections.unmodifiableList(Collections.singletonList(
-            new SourceSpec("贵州电信(laobaitv)", "https://raw.githubusercontent.com/zqs1qiwan/laobaitv/main/chinatelecom/guizhou/main.m3u")
-        )));
-        root.put("贵州", Collections.unmodifiableMap(guizhou));
-
+        addRepoProvince(root, "北京", "beijing", "telecom", "unicom", "mobile");
+        addRepoProvince(root, "上海", "shanghai", "unicom", "mobile");
+        addRepoProvince(root, "重庆", "chongqing", "telecom", "broadcast");
+        addRepoProvince(root, "河北", "hebei", "mobile");
+        addRepoProvince(root, "山西", "shanxi", "mobile");
+        addRepoProvince(root, "内蒙古", "neimenggu", "mobile");
+        addRepoProvince(root, "辽宁", "liaoning", "mobile", "broadcast");
+        addRepoProvince(root, "吉林", "jilin", "mobile");
+        addRepoProvince(root, "黑龙江", "heilongjiang", "mobile");
+        addRepoProvince(root, "江苏", "jiangsu", "telecom", "unicom", "mobile");
+        addRepoProvince(root, "浙江", "zhejiang", "unicom", "mobile", "broadcast");
+        addRepoProvince(root, "安徽", "anhui", "telecom", "mobile", "broadcast");
+        addRepoProvince(root, "福建", "fujian", "telecom", "mobile", "broadcast");
+        addRepoProvince(root, "江西", "jiangxi", "telecom", "mobile", "broadcast");
+        addRepoProvince(root, "山东", "shandong", "telecom", "unicom", "mobile");
+        addRepoProvince(root, "河南", "henan", "telecom", "mobile");
+        addRepoProvince(root, "湖北", "hubei", "mobile");
+        addRepoProvince(root, "湖南", "hunan", "mobile", "broadcast");
+        addRepoProvince(root, "广东", "guangdong", "unicom", "mobile", "broadcast");
+        addRepoProvince(root, "广西", "guangxi", "mobile");
+        addRepoProvince(root, "四川", "sichuan", "telecom", "unicom", "mobile");
+        addRepoProvince(root, "贵州", "guizhou", "telecom", "mobile");
+        addRepoProvince(root, "云南", "yunnan", "mobile");
+        addRepoProvince(root, "西藏", "xizang", "mobile");
+        addRepoProvince(root, "陕西", "shaanxi", "mobile", "broadcast");
+        addRepoProvince(root, "甘肃", "gansu", "mobile");
+        addRepoProvince(root, "青海", "qinghai", "mobile");
+        addRepoProvince(root, "宁夏", "ningxia", "broadcast");
+        addRepoProvince(root, "新疆", "xinjiang", "telecom", "mobile");
         return Collections.unmodifiableMap(root);
+    }
+
+    static int builtInProvincePlaylistCount() {
+        int count = 0;
+        for (Map<String, List<SourceSpec>> byIsp : PROVINCE_SOURCES.values()) {
+            for (List<SourceSpec> list : byIsp.values()) count += list.size();
+        }
+        return count;
     }
 
     private static Map<String, String> buildProvinceAliases() {
@@ -225,6 +216,29 @@ final class IptvDefaults {
     static JSONArray provincesJson() {
         JSONArray out = new JSONArray();
         for (String p : ALL_PROVINCES) out.put(p);
+        return out;
+    }
+
+    static JSONObject provinceIspsJson(RemoteRegistry remote) throws JSONException {
+        JSONObject out = new JSONObject();
+        String[] ispOrder = {"telecom", "unicom", "mobile", "broadcast"};
+        for (String province : ALL_PROVINCES) {
+            Map<String, List<SourceSpec>> byIsp = null;
+            if (remote != null && remote.sourcesByProvince != null) {
+                byIsp = remote.sourcesByProvince.get(province);
+            }
+            if (byIsp == null || byIsp.isEmpty()) {
+                byIsp = PROVINCE_SOURCES.get(province);
+            }
+            JSONArray arr = new JSONArray();
+            if (byIsp != null && !byIsp.isEmpty()) {
+                for (String isp : ispOrder) {
+                    List<SourceSpec> specs = byIsp.get(isp);
+                    if (specs != null && !specs.isEmpty()) arr.put(isp);
+                }
+            }
+            out.put(province, arr);
+        }
         return out;
     }
 
@@ -392,8 +406,9 @@ final class IptvDefaults {
         return all;
     }
 
-    /** Expand raw.githubusercontent.com URLs into mirror + jsDelivr + direct candidates,
-     *  prioritizing the last known fastest working route. Non-GitHub URLs stay untouched. */
+    /** Expand raw.githubusercontent.com URLs into diverse jsDelivr edges + mirror proxies + direct,
+     *  ordering Wave 1 across independent CDNs (fastly, gcore, cdn.jsdelivr, gh-proxy.org) so parallel
+     *  mirror racing finishes fast, while promoting the last known fastest route to index 0. */
     static List<FetchCandidate> fetchCandidates(URI canonical, String preferredRouteKey) {
         if (canonical == null) return Collections.emptyList();
         if (!"https".equalsIgnoreCase(canonical.getScheme())
@@ -402,14 +417,26 @@ final class IptvDefaults {
         }
         String raw = canonical.toASCIIString();
         List<FetchCandidate> list = new ArrayList<>();
+        URI fastly = toJsDelivrUri(canonical, "fastly.jsdelivr.net");
+        if (fastly != null) list.add(new FetchCandidate(fastly, "fastly"));
+        URI gcore = toJsDelivrUri(canonical, "gcore.jsdelivr.net");
+        if (gcore != null) list.add(new FetchCandidate(gcore, "gcore"));
+        URI jsdelivr = toJsDelivrUri(canonical, "cdn.jsdelivr.net");
+        if (jsdelivr != null) list.add(new FetchCandidate(jsdelivr, "jsdelivr"));
+        boolean promotedGhProxyOrg = false;
         for (String proxyHost : UpdatePolicy.PROXY_HOSTS) {
+            if ("gh-proxy.org".equals(proxyHost)) {
+                try {
+                    list.add(new FetchCandidate(new URI("https://" + proxyHost + "/" + raw), proxyHost));
+                    promotedGhProxyOrg = true;
+                } catch (Exception ignored) {}
+            }
+        }
+        for (String proxyHost : UpdatePolicy.PROXY_HOSTS) {
+            if (promotedGhProxyOrg && "gh-proxy.org".equals(proxyHost)) continue;
             try {
                 list.add(new FetchCandidate(new URI("https://" + proxyHost + "/" + raw), proxyHost));
             } catch (Exception ignored) {}
-        }
-        URI jsdelivr = toJsDelivrUri(canonical);
-        if (jsdelivr != null) {
-            list.add(new FetchCandidate(jsdelivr, "jsdelivr"));
         }
         list.add(new FetchCandidate(canonical, "direct"));
         if (preferredRouteKey != null && !preferredRouteKey.isEmpty() && list.size() > 1) {
@@ -426,7 +453,12 @@ final class IptvDefaults {
     }
 
     static URI toJsDelivrUri(URI rawGithub) {
+        return toJsDelivrUri(rawGithub, "cdn.jsdelivr.net");
+    }
+
+    static URI toJsDelivrUri(URI rawGithub, String cdnHost) {
         if (rawGithub == null || !"raw.githubusercontent.com".equalsIgnoreCase(rawGithub.getHost())) return null;
+        if (cdnHost == null || cdnHost.isEmpty()) return null;
         String path = rawGithub.getRawPath();
         if (path == null || !path.startsWith("/")) return null;
         // /{owner}/{repo}/{branch}/{rest...}
@@ -435,7 +467,7 @@ final class IptvDefaults {
             return null;
         }
         try {
-            return new URI("https://cdn.jsdelivr.net/gh/" + parts[0] + "/" + parts[1] + "@" + parts[2] + "/" + parts[3]);
+            return new URI("https://" + cdnHost + "/gh/" + parts[0] + "/" + parts[1] + "@" + parts[2] + "/" + parts[3]);
         } catch (Exception ignored) {
             return null;
         }

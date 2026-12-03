@@ -47,9 +47,40 @@ try {
     assert.equal(fs.existsSync(path.join(root, java + name + '.java')), false, name);
   }
   assert.doesNotMatch(read('android/app/src/tvNative/AndroidManifest.xml'), /TvHuangguoDetailActivity/);
+
+  // Enforce exact JS <-> Java method parity on IptvBridge so UI calls can never reject as invalid.
+  const extractSetLiterals = (source, pattern, label) => {
+    const match = source.match(pattern);
+    assert.ok(match, `${label} METHODS declaration missing`);
+    const names = new Set();
+    for (const m of match[1].matchAll(/['"]([A-Za-z0-9_]+)['"]/g)) names.add(m[1]);
+    assert.ok(names.size > 0, `${label} METHODS empty`);
+    return names;
+  };
+  const jsIptvMethods = extractSetLiterals(
+    read('src/android/iptv-bridge.mjs'),
+    /const\s+METHODS\s*=\s*new\s+Set\(\[([\s\S]*?)\]\)/,
+    'iptv-bridge.mjs'
+  );
+  const javaIptvMethods = extractSetLiterals(
+    read(java + 'IptvBridge.java'),
+    /Set<String>\s+METHODS\s*=\s*new\s+HashSet<>\(Arrays\.asList\(([\s\S]*?)\)\)/,
+    'IptvBridge.java'
+  );
+  for (const m of javaIptvMethods) {
+    assert.ok(jsIptvMethods.has(m), `iptv-bridge.mjs missing Java IptvBridge method: ${m}`);
+  }
+  for (const m of jsIptvMethods) {
+    assert.ok(javaIptvMethods.has(m), `IptvBridge.java missing JS iptv-bridge method: ${m}`);
+  }
+  const iptvPageSrc = read('src/android/IptvPage.jsx');
+  for (const m of iptvPageSrc.matchAll(/iptvCall\(\s*['"]([A-Za-z0-9_]+)['"]/g)) {
+    assert.ok(jsIptvMethods.has(m[1]), `IptvPage.jsx calls unregistered IPTV bridge method: ${m[1]}`);
+  }
+
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.ok(scripts['build:android'] && scripts['build:android:ui']);
-  console.log('ANDROID_PROJECT_OK phone+tv native_bridge independent_source');
+  console.log('ANDROID_PROJECT_OK phone+tv native_bridge independent_source iptv_bridge_parity');
 } catch (error) {
   console.error('ANDROID_PROJECT_INVALID ' + error.message);
   process.exit(1);

@@ -97,6 +97,13 @@ final class IptvHttp {
     static Reply open(URI initialUri, String userAgent, String referer, String rangeHeader,
                       boolean head, int connectTimeoutMs, int readTimeoutMs, long deadlineNanos,
                       BooleanSupplier alive) throws IOException {
+        return open(initialUri, userAgent, referer, rangeHeader, head, connectTimeoutMs, readTimeoutMs,
+            deadlineNanos, false, alive);
+    }
+
+    static Reply open(URI initialUri, String userAgent, String referer, String rangeHeader,
+                      boolean head, int connectTimeoutMs, int readTimeoutMs, long deadlineNanos,
+                      boolean allowCompression, BooleanSupplier alive) throws IOException {
         int safeConnect = Math.max(800, connectTimeoutMs);
         int safeRead = Math.max(800, readTimeoutMs);
         URI current = initialUri;
@@ -118,7 +125,7 @@ final class IptvHttp {
             current = valid;
 
             RawReply raw = "https".equalsIgnoreCase(current.getScheme())
-                ? openHttps(current, userAgent, referer, rangeHeader, head, hopConnect, hopRead, callBudgetMs)
+                ? openHttps(current, userAgent, referer, rangeHeader, head, hopConnect, hopRead, callBudgetMs, allowCompression)
                 : openPlainHttp(current, userAgent, referer, rangeHeader, head, hopConnect, hopRead, deadlineNanos);
 
             int code = raw.code;
@@ -163,11 +170,16 @@ final class IptvHttp {
     }
 
     private static RawReply openHttps(URI uri, String ua, String referer, String range, boolean head,
-                                      int connectTimeoutMs, int readTimeoutMs, int callTimeoutMs) throws IOException {
+                                      int connectTimeoutMs, int readTimeoutMs, int callTimeoutMs,
+                                      boolean allowCompression) throws IOException {
         Request.Builder req = new Request.Builder()
             .url(uri.toASCIIString())
-            .header("User-Agent", ua)
-            .header("Accept-Encoding", "identity");
+            .header("User-Agent", ua);
+        // Keep identity encoding for media proxies / range requests; let OkHttp transparently
+        // negotiate gzip for text playlist/JSON subscriptions (up to ~8x smaller transfers).
+        if (!allowCompression || head || (range != null && !range.isEmpty())) {
+            req.header("Accept-Encoding", "identity");
+        }
         if (referer != null && !referer.isEmpty()) req.header("Referer", referer);
         if (range != null && !range.isEmpty()) req.header("Range", range);
         if (head) req.head();

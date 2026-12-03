@@ -22,6 +22,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletionService;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import okhttp3.Dns;
@@ -472,15 +480,16 @@ final class IptvStore {
         if (geoProvince.isEmpty() || "other".equals(geoIsp)) { geoProvince = ""; geoIsp = ""; }
         boolean provinceOnly = autoCfg == null || autoCfg.optBoolean("provinceOnly", true);
         CachedRemoteRegistry cachedReg = loadCachedRemoteRegistry();
+        IptvDefaults.RemoteRegistry remote = cachedReg == null ? null : cachedReg.registry;
         JSONObject registryMeta;
-        if (cachedReg != null && cachedReg.registry != null) {
-            registryMeta = cachedReg.registry.metaToJson().put("fetchedAt", cachedReg.fetchedAt);
+        if (remote != null) {
+            registryMeta = remote.metaToJson().put("fetchedAt", cachedReg.fetchedAt);
         } else {
             registryMeta = new JSONObject()
                 .put("isRemote", false)
                 .put("updatedAt", "")
                 .put("provinceCount", IptvDefaults.PROVINCE_SOURCES.size())
-                .put("playlistCount", 0)
+                .put("playlistCount", IptvDefaults.builtInProvincePlaylistCount())
                 .put("totalStreams", 0)
                 .put("fetchedAt", 0L);
         }
@@ -488,6 +497,7 @@ final class IptvStore {
             .put("sources", sourcesJson)
             .put("isCustomSources", isCustom)
             .put("provinces", IptvDefaults.provincesJson())
+            .put("provinceIsps", IptvDefaults.provinceIspsJson(remote))
             .put("registryMeta", registryMeta)
             .put("geoProvince", geoProvince)
             .put("geoIsp", geoIsp)
@@ -967,31 +977,167 @@ final class IptvStore {
         return fetchTextWithMirrors(uri, 8_000, 18_000, () -> true);
     }
 
-    /** Fetch subscription/playlist text, automatically trying GitHub mirrors + jsDelivr + direct
-     *  for raw.githubusercontent.com URLs and remembering the fastest working route. */
+    private static final int MIRROR_RACE_CONCURRENCY = 4;
+    private static final long MIRROR_PREFERRED_HEDGE_MS = 1_500L;
+
+    interface MirrorRunner {
+        String fetch(URI uri, int connectTimeoutMs, int readTimeoutMs, long deadlineNanos, BooleanSupplier alive) throws IOException;
+    }
+
+    private static final class RaceOutcome {
+        final String routeKey;
+        final String body;
+        final IOException error;
+
+        RaceOutcome(String routeKey, String body, IOException error) {
+            this.routeKey = routeKey;
+            this.body = body;
+            this.error = error;
+        }
+    }
+
+    static void resetPreferredGithubRouteForTest() {
+        preferredGithubRoute = "";
+    }
+
+    static String preferredGithubRouteForTest() {
+        return preferredGithubRoute;
+    }
+
+    /** Fetch subscription/playlist text, racing GitHub mirrors + jsDelivr edges in parallel waves
+     *  (with fast hedging when a preferred route is already cached) and remembering the fastest route. */
     static String fetchTextWithMirrors(URI canonical, int connectTimeoutMs, int readTimeoutMs,
                                        BooleanSupplier alive) throws IOException {
-        List<IptvDefaults.FetchCandidate> candidates = IptvDefaults.fetchCandidates(canonical, preferredGithubRoute);
-        IOException lastError = null;
-        boolean multi = candidates.size() > 1;
-        int perConnect = multi ? Math.min(connectTimeoutMs, 4_500) : connectTimeoutMs;
-        int perRead = multi ? Math.min(readTimeoutMs, 12_000) : readTimeoutMs;
-        for (IptvDefaults.FetchCandidate candidate : candidates) {
+        return fetchTextWithMirrors(canonical, connectTimeoutMs, readTimeoutMs, alive,
+            (uri, c, r, deadline, a) -> fetchSingleText(canonical, uri, c, r, deadline, a));
+    }
+
+    static String fetchTextWithMirrors(URI canonical, int connectTimeoutMs, int readTimeoutMs,
+                                       BooleanSupplier alive, MirrorRunner runner) throws IOException {
+        String preferred = preferredGithubRoute;
+        List<IptvDefaults.FetchCandidate> candidates = IptvDefaults.fetchCandidates(canonical, preferred);
+        if (candidates.isEmpty()) throw new IOException("订阅地址无效");
+        if (candidates.size() == 1) {
             if (alive != null && !alive.getAsBoolean()) throw new IOException("订阅拉取已取消");
+            return runner.fetch(candidates.get(0).uri, connectTimeoutMs, readTimeoutMs, 0L, alive);
+        }
+
+        int perConnect = Math.min(connectTimeoutMs, 4_500);
+        int perRead = Math.min(readTimeoutMs, 8_500);
+        long waveBudgetMs = Math.max(4_500L, Math.min(9_500L, (long) perConnect + perRead));
+        boolean hasPreferred = preferred != null && !preferred.isEmpty()
+            && preferred.equals(candidates.get(0).routeKey);
+        IOException lastError = null;
+
+        for (int start = 0; start < candidates.size(); start += MIRROR_RACE_CONCURRENCY) {
+            if (alive != null && !alive.getAsBoolean()) throw new IOException("订阅拉取已取消");
+            int end = Math.min(candidates.size(), start + MIRROR_RACE_CONCURRENCY);
+            List<IptvDefaults.FetchCandidate> wave = candidates.subList(start, end);
+            boolean hedgeFirst = (start == 0 && hasPreferred && wave.size() > 1);
+            long waveDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(waveBudgetMs);
+
+            AtomicBoolean won = new AtomicBoolean(false);
+            BooleanSupplier raceAlive = () -> !won.get() && (alive == null || alive.getAsBoolean());
+            ExecutorService pool = Executors.newFixedThreadPool(wave.size(), r -> {
+                Thread t = new Thread(r, "iptv-mirror-race");
+                t.setDaemon(true);
+                return t;
+            });
+            CompletionService<RaceOutcome> cs = new ExecutorCompletionService<>(pool);
+            List<Future<RaceOutcome>> futures = new ArrayList<>(wave.size());
             try {
-                String body = fetchSingleText(candidate.uri, perConnect, perRead, alive);
-                if (multi) preferredGithubRoute = candidate.routeKey;
-                return body;
-            } catch (IOException error) {
-                lastError = error;
+                IptvDefaults.FetchCandidate firstCand = wave.get(0);
+                futures.add(cs.submit(() -> runMirrorCandidate(firstCand, perConnect, perRead, waveDeadline, raceAlive, runner)));
+                int inFlight = 1;
+
+                if (hedgeFirst) {
+                    long hedgeWait = Math.min(MIRROR_PREFERRED_HEDGE_MS, Math.max(200L, waveBudgetMs / 3L));
+                    Future<RaceOutcome> fast = cs.poll(hedgeWait, TimeUnit.MILLISECONDS);
+                    if (fast != null) {
+                        inFlight--;
+                        RaceOutcome o = extractOutcome(fast);
+                        if (o.body != null) {
+                            won.set(true);
+                            preferredGithubRoute = o.routeKey;
+                            return o.body;
+                        }
+                        if (o.error != null) lastError = o.error;
+                    }
+                }
+
+                for (int i = 1; i < wave.size(); i++) {
+                    IptvDefaults.FetchCandidate cand = wave.get(i);
+                    futures.add(cs.submit(() -> runMirrorCandidate(cand, perConnect, perRead, waveDeadline, raceAlive, runner)));
+                    inFlight++;
+                }
+
+                while (inFlight > 0) {
+                    if (alive != null && !alive.getAsBoolean()) throw new IOException("订阅拉取已取消");
+                    long remMs = TimeUnit.NANOSECONDS.toMillis(waveDeadline - System.nanoTime());
+                    long waitMs = remMs <= 0L ? 150L : Math.min(500L, remMs);
+                    Future<RaceOutcome> done = cs.poll(waitMs, TimeUnit.MILLISECONDS);
+                    if (done == null) {
+                        if (System.nanoTime() >= waveDeadline) {
+                            if (lastError == null) lastError = new java.net.SocketTimeoutException("镜像请求超时");
+                            break;
+                        }
+                        continue;
+                    }
+                    inFlight--;
+                    RaceOutcome o = extractOutcome(done);
+                    if (o.body != null) {
+                        won.set(true);
+                        preferredGithubRoute = o.routeKey;
+                        return o.body;
+                    }
+                    if (o.error != null) lastError = o.error;
+                }
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                throw new IOException("订阅拉取已取消");
+            } finally {
+                won.set(true);
+                for (Future<RaceOutcome> f : futures) f.cancel(true);
+                pool.shutdownNow();
             }
         }
         throw lastError != null ? lastError : new IOException("订阅请求失败");
     }
 
-    private static String fetchSingleText(URI uri, int connectTimeoutMs, int readTimeoutMs,
-                                          BooleanSupplier alive) throws IOException {
-        try (IptvHttp.Reply reply = IptvHttp.open(uri, SUB_UA, "", null, false, connectTimeoutMs, readTimeoutMs, alive)) {
+    private static RaceOutcome runMirrorCandidate(IptvDefaults.FetchCandidate cand, int connectTimeoutMs,
+                                                  int readTimeoutMs, long deadlineNanos,
+                                                  BooleanSupplier alive, MirrorRunner runner) {
+        try {
+            if (alive != null && !alive.getAsBoolean()) return new RaceOutcome(cand.routeKey, null, null);
+            String body = runner.fetch(cand.uri, connectTimeoutMs, readTimeoutMs, deadlineNanos, alive);
+            if (body == null || body.trim().isEmpty()) {
+                return new RaceOutcome(cand.routeKey, null, new IOException("订阅返回空内容"));
+            }
+            return new RaceOutcome(cand.routeKey, body, null);
+        } catch (IOException error) {
+            return new RaceOutcome(cand.routeKey, null, error);
+        } catch (Exception error) {
+            return new RaceOutcome(cand.routeKey, null, new IOException(error.getMessage() == null ? "镜像请求失败" : error.getMessage(), error));
+        }
+    }
+
+    private static RaceOutcome extractOutcome(Future<RaceOutcome> future) {
+        try {
+            RaceOutcome o = future.get();
+            return o != null ? o : new RaceOutcome("", null, new IOException("镜像请求失败"));
+        } catch (ExecutionException e) {
+            Throwable c = e.getCause();
+            IOException io = c instanceof IOException ? (IOException) c : new IOException(c == null ? "镜像请求失败" : c.getMessage());
+            return new RaceOutcome("", null, io);
+        } catch (Exception e) {
+            return new RaceOutcome("", null, new IOException("镜像请求失败"));
+        }
+    }
+
+    private static String fetchSingleText(URI canonical, URI targetUri, int connectTimeoutMs, int readTimeoutMs,
+                                          long deadlineNanos, BooleanSupplier alive) throws IOException {
+        try (IptvHttp.Reply reply = IptvHttp.open(targetUri, SUB_UA, "", null, false,
+                connectTimeoutMs, readTimeoutMs, deadlineNanos, true, alive)) {
             if (reply.code < 200 || reply.code >= 300 || reply.stream == null) {
                 throw new IOException("订阅请求失败（HTTP " + reply.code + "）");
             }
@@ -1005,7 +1151,39 @@ final class IptvStore {
                     if (total > MAX_FETCH_BYTES) throw new IOException("订阅文件超过 4 MB 上限");
                     out.write(buf, 0, n);
                 }
-                return decodeTextBytes(out.toByteArray(), reply.contentType);
+                String text = decodeTextBytes(out.toByteArray(), reply.contentType);
+                validateFetchedText(canonical, text, reply.contentType);
+                return text;
+            }
+        }
+    }
+
+    /** Reject HTML parking / WAF challenge pages returned with HTTP 200 by misbehaving proxy mirrors
+     *  so the parallel race discards them and accepts a genuine JSON or M3U/TXT response. */
+    static void validateFetchedText(URI canonical, String text, String contentType) throws IOException {
+        String trimmed = text == null ? "" : text.trim();
+        if (trimmed.startsWith("\uFEFF")) trimmed = trimmed.substring(1).trim();
+        if (trimmed.isEmpty()) throw new IOException("订阅返回空内容");
+        String path = canonical == null || canonical.getPath() == null
+            ? "" : canonical.getPath().toLowerCase(Locale.ROOT);
+        String ct = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
+        if (path.endsWith(".json")) {
+            char first = trimmed.charAt(0);
+            if (first != '{' && first != '[') {
+                throw new IOException("镜像返回非 JSON 响应");
+            }
+            return;
+        }
+        if (path.endsWith(".m3u") || path.endsWith(".m3u8") || path.endsWith(".txt")) {
+            String head = trimmed.substring(0, Math.min(256, trimmed.length())).toLowerCase(Locale.ROOT);
+            boolean looksHtml = head.startsWith("<!doctype html") || head.startsWith("<html") || head.startsWith("<?xml");
+            boolean hasPlaylist = trimmed.contains("#EXTM3U") || trimmed.contains("#EXTINF");
+            if (looksHtml && !hasPlaylist) {
+                throw new IOException("镜像返回网页拦截页");
+            }
+            if (ct.contains("text/html") && !hasPlaylist
+                    && !trimmed.contains("http://") && !trimmed.contains("https://")) {
+                throw new IOException("镜像返回网页错误页");
             }
         }
     }

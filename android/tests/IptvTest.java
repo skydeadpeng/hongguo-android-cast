@@ -42,6 +42,7 @@ public final class IptvTest {
         testDlnaControlTsProtocolInfo();
         testIptvStorePersistence();
         testDefaultsAndGitHubMirrorRouting();
+        testParallelMirrorRacingAndHtmlGuard();
         testFakeIpDnsFallbackAndLanPreservation();
         testStarterSeedAndAutoConfigPersistence();
         testAutoEngineProbingRetryRankingAndCache();
@@ -446,7 +447,8 @@ public final class IptvTest {
     private static void testDefaultsAndGitHubMirrorRouting() throws Exception {
         check(IptvDefaults.PUBLIC_SOURCES.size() == 4, "4 built-in public IPTV sources");
         check(IptvDefaults.provinces().size() == 31, "31 mainland provinces supported in geo registry");
-        check(IptvDefaults.PROVINCE_SOURCES.size() == 6, "6 provinces in offline fallback ISP registry");
+        check(IptvDefaults.PROVINCE_SOURCES.size() == 29, "29 provinces in built-in repo-direct ISP registry");
+        check(IptvDefaults.builtInProvincePlaylistCount() == 55, "55 playlists in built-in repo-direct ISP registry");
         for (IptvDefaults.SourceSpec spec : IptvDefaults.PUBLIC_SOURCES) {
             check(IptvParser.validateStreamUri(spec.url) != null, "public source valid URI: " + spec.name);
         }
@@ -454,6 +456,7 @@ public final class IptvTest {
             for (List<IptvDefaults.SourceSpec> list : isps.values()) {
                 for (IptvDefaults.SourceSpec spec : list) {
                     check(IptvParser.validateStreamUri(spec.url) != null, "province source valid URI: " + spec.name);
+                    check(spec.url.startsWith(IptvDefaults.REPO_ISP_BASE_URL), "province source points directly to project GitHub repo: " + spec.url);
                 }
             }
         }
@@ -472,19 +475,108 @@ public final class IptvTest {
         check("broadcast".equals(IptvDefaults.normalizeIsp("广东广电网络")), "normalizeIsp 广电->broadcast");
         check("broadcast".equals(IptvDefaults.normalizeIsp("华数有线")), "normalizeIsp 华数->broadcast");
         check("广电".equals(IptvDefaults.ispLabel("broadcast")), "ispLabel broadcast->广电");
-        check(IptvDefaults.provinceSourcesFor("江苏", "unicom").size() == 2, "Jiangsu unicom returns 2 sources");
-        check(IptvDefaults.provinceSourcesFor("江苏", "other").size() == 6, "Jiangsu other falls back to all 6");
+        check(IptvDefaults.provinceSourcesFor("江苏", "unicom").size() == 1
+            && IptvDefaults.provinceSourcesFor("江苏", "unicom").get(0).url.endsWith("/jiangsu-unicom.m3u"),
+            "Jiangsu unicom resolves directly to repo jiangsu-unicom.m3u");
+        check(IptvDefaults.provinceSourcesFor("江苏", "other").size() == 3, "Jiangsu other falls back to all 3 repo ISPs");
+        check(IptvDefaults.provinceSourcesFor("广东", "mobile").size() == 1
+            && IptvDefaults.provinceSourcesFor("广东", "mobile").get(0).url.endsWith("/guangdong-mobile.m3u"),
+            "Guangdong mobile resolves directly to repo guangdong-mobile.m3u even without remote registry");
+
+        JSONObject provIsps = IptvDefaults.provinceIspsJson(null);
+        check(provIsps.getJSONArray("广东").length() == 3
+            && "unicom".equals(provIsps.getJSONArray("广东").getString(0)), "provinceIspsJson exposes Guangdong ISPs");
+        check(provIsps.getJSONArray("湖北").length() == 1
+            && "mobile".equals(provIsps.getJSONArray("湖北").getString(0)), "provinceIspsJson exposes Hubei mobile");
+        check(provIsps.getJSONArray("天津").length() == 0, "provinceIspsJson marks unlisted province empty");
 
         URI gh = new URI("https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.m3u");
         List<IptvDefaults.FetchCandidate> cands = IptvDefaults.fetchCandidates(gh, "jsdelivr");
-        check(cands.size() == UpdatePolicy.PROXY_HOSTS.length + 2, "github raw expands to proxies + jsdelivr + direct");
+        check(cands.size() == UpdatePolicy.PROXY_HOSTS.length + 4, "github raw expands to fastly + gcore + jsdelivr + proxies + direct");
         check("jsdelivr".equals(cands.get(0).routeKey), "preferred route prioritized first");
         check("https://cdn.jsdelivr.net/gh/vbskycn/iptv@master/tv/iptv4.m3u".equals(cands.get(0).uri.toASCIIString()), "jsDelivr rewrite exact");
         check("direct".equals(cands.get(cands.size() - 1).routeKey), "direct remains final fallback");
+        boolean hasFastly = false, hasGcore = false;
+        for (IptvDefaults.FetchCandidate c : cands) {
+            if ("fastly".equals(c.routeKey) && c.uri.toASCIIString().startsWith("https://fastly.jsdelivr.net/gh/")) hasFastly = true;
+            if ("gcore".equals(c.routeKey) && c.uri.toASCIIString().startsWith("https://gcore.jsdelivr.net/gh/")) hasGcore = true;
+        }
+        check(hasFastly && hasGcore, "fastly and gcore jsDelivr mirrors included");
 
         URI nonGh = new URI("http://192.168.1.1:4022/live.m3u");
         List<IptvDefaults.FetchCandidate> directOnly = IptvDefaults.fetchCandidates(nonGh, "gh-proxy.com");
         check(directOnly.size() == 1 && "direct".equals(directOnly.get(0).routeKey), "non-GitHub URL stays direct");
+    }
+
+    private static void testParallelMirrorRacingAndHtmlGuard() throws Exception {
+        // 1. HTML/non-JSON guard catches proxy WAF/parking pages while allowing valid JSON, M3U, and TXT
+        boolean rejectedHtmlM3u = false;
+        try {
+            IptvStore.validateFetchedText(new URI("https://raw.githubusercontent.com/a/b/main/x.m3u"),
+                "<!DOCTYPE html><html><body>Just a moment...</body></html>", "text/html");
+        } catch (IOException expected) { rejectedHtmlM3u = true; }
+        check(rejectedHtmlM3u, "HTML challenge rejected for .m3u mirror response");
+
+        boolean rejectedBadJson = false;
+        try {
+            IptvStore.validateFetchedText(new URI("https://raw.githubusercontent.com/a/b/main/isp-registry.json"),
+                "404: Not Found", "text/plain");
+        } catch (IOException expected) { rejectedBadJson = true; }
+        check(rejectedBadJson, "non-JSON body rejected for .json mirror response");
+
+        IptvStore.validateFetchedText(new URI("https://raw.githubusercontent.com/a/b/main/x.m3u"),
+            "\uFEFF#EXTM3U\n#EXTINF:-1,CCTV-1\nhttp://203.0.113.1/c1.m3u8\n", "text/plain");
+        IptvStore.validateFetchedText(new URI("https://raw.githubusercontent.com/a/b/main/x.txt"),
+            "CCTV-1,http://203.0.113.1/c1.m3u8\n", "text/html");
+        IptvStore.validateFetchedText(new URI("https://raw.githubusercontent.com/a/b/main/isp-registry.json"),
+            "{\"schemaVersion\":1}", "application/json");
+        check(true, "valid M3U, TXT, and JSON accepted by validateFetchedText");
+
+        // 2. Cold parallel race wins immediately via fast mirror even while first mirror hangs
+        URI gh = new URI(IptvDefaults.REPO_ISP_BASE_URL + "guangdong-mobile.m3u");
+        try {
+            IptvStore.resetPreferredGithubRouteForTest();
+            long t0 = System.nanoTime();
+            String body = IptvStore.fetchTextWithMirrors(gh, 4_000, 6_000, () -> true, (uri, c, r, deadline, alive) -> {
+                String host = uri.getHost();
+                if ("fastly.jsdelivr.net".equals(host)) {
+                    try { Thread.sleep(3_000L); } catch (InterruptedException ie) { throw new IOException("interrupted"); }
+                    return "#EXTM3U\nslow";
+                }
+                if ("gcore.jsdelivr.net".equals(host)) {
+                    throw new IOException("502 bad gateway");
+                }
+                if ("cdn.jsdelivr.net".equals(host)) {
+                    try { Thread.sleep(60L); } catch (InterruptedException ie) { throw new IOException("interrupted"); }
+                    return "#EXTM3U\n#EXTINF:-1,CCTV-1\nhttp://203.0.113.1/ok.m3u8\n";
+                }
+                throw new IOException("down");
+            });
+            long elapsedMs = (System.nanoTime() - t0) / 1_000_000L;
+            check(body.contains("CCTV-1"), "parallel mirror race returns winning body");
+            check(elapsedMs < 1_200L, "parallel race finishes fast without waiting for hung mirror (" + elapsedMs + "ms)");
+            check("jsdelivr".equals(IptvStore.preferredGithubRouteForTest()), "winning route cached as preferredGithubRoute");
+
+            // 3. Warm preferred route completes solo without hitting other mirrors
+            AtomicInteger warmCalls = new AtomicInteger(0);
+            String warmBody = IptvStore.fetchTextWithMirrors(gh, 4_000, 6_000, () -> true, (uri, c, r, deadline, alive) -> {
+                warmCalls.incrementAndGet();
+                if ("cdn.jsdelivr.net".equals(uri.getHost())) return "#EXTM3U\nwarm-hit";
+                throw new IOException("unexpected mirror: " + uri.getHost());
+            });
+            check(warmBody.contains("warm-hit") && warmCalls.get() == 1, "warm preferred route wins solo in 1 call");
+
+            // 4. Warm preferred route failing immediately fails over to wave peers and updates preference
+            String failoverBody = IptvStore.fetchTextWithMirrors(gh, 4_000, 6_000, () -> true, (uri, c, r, deadline, alive) -> {
+                if ("cdn.jsdelivr.net".equals(uri.getHost())) throw new IOException("cdn blip");
+                if ("gcore.jsdelivr.net".equals(uri.getHost())) return "#EXTM3U\ngcore-win";
+                throw new IOException("down");
+            });
+            check(failoverBody.contains("gcore-win") && "gcore".equals(IptvStore.preferredGithubRouteForTest()),
+                "failed preferred route fails over to wave peer and updates preferredGithubRoute");
+        } finally {
+            IptvStore.resetPreferredGithubRouteForTest();
+        }
     }
 
     private static void testFakeIpDnsFallbackAndLanPreservation() throws Exception {
@@ -604,7 +696,7 @@ public final class IptvTest {
                 String u = uri.toASCIIString();
                 if (u.contains("/a.m3u")) return m3uPublic;
                 if (u.contains("/broken.m3u")) throw new IOException("simulated 502");
-                if (u.contains("JSLT.m3u8")) return m3uProv;
+                if (u.contains("jiangsu-unicom.m3u")) return m3uProv;
                 throw new IOException("other province source unavailable");
             };
 
