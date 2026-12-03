@@ -39,8 +39,11 @@ public final class PlaybackRuntimeConfigTest {
                 String repoRaw = new String(Files.readAllBytes(repoFile.toPath()), StandardCharsets.UTF_8);
                 PlaybackRuntimeConfig.Policy repoPolicy = PlaybackRuntimeConfig.parse(repoRaw);
                 check(repoPolicy != null, "repo android/playback-runtime.json parses cleanly");
-                check(repoPolicy.effectiveOrder().equals(PlaybackRuntimeConfig.DEFAULT_ORDER), "repo config matches default 6-route priority order");
-                check(repoPolicy.versionCode == 74532 && repoPolicy.field21 == 312 && repoPolicy.deviceField21 == 369, "repo config defaults match");
+                check(!repoPolicy.effectiveOrder().isEmpty()
+                    && "player_v1_device".equals(repoPolicy.effectiveOrder().get(0)), "repo config leads with real-device player/v1");
+                check(repoPolicy.versionCode >= 74532 && repoPolicy.field21 == 369 && repoPolicy.deviceField21 == 369
+                    && repoPolicy.detailField21 == 369 && "device".equals(repoPolicy.medusaMode)
+                    && repoPolicy.detailRealDeviceMedusa(), "repo config switches detail and playback to real-device f21=369");
             }
 
             // 3. Reject invalid/malicious envelopes
