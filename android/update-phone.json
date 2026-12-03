@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 139,
-  "versionName": "0.13.16",
+  "versionCode": 140,
+  "versionName": "0.13.17",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.16/Hongguo-0.13.16-phone-release-compatible.apk",
-  "size": 8556380,
-  "sha256": "0d6b35d000af1ecd549d73fb943e41d2b8158a1f4515236133d743dfdde39695",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.17/Hongguo-0.13.17-phone-release-compatible.apk",
+  "size": 8308421,
+  "sha256": "43d49dea8a57cd7c39c2fbabe7359ce59f77bb66b6b3d92ecbf7970468fd8102",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.16/Hongguo-0.13.16-phone-release-compatible-arm64-v8a.apk",
-      "size": 6644308,
-      "sha256": "c4bcf6ccfab88513b67050eee008c7501e4de2a7e79282108300b6f98c7ee45d"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.17/Hongguo-0.13.17-phone-release-compatible-arm64-v8a.apk",
+      "size": 6396349,
+      "sha256": "c9b919eb07846a444fdc31f98bba6f9c5871741f58b1344698399427bb014122"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.16/Hongguo-0.13.16-phone-release-compatible-armeabi-v7a.apk",
-      "size": 6783329,
-      "sha256": "aa3a9304fff84012d206f2f339d3235110d948313c61616663fdb5159b9ad05b"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.17/Hongguo-0.13.17-phone-release-compatible-armeabi-v7a.apk",
+      "size": 6535370,
+      "sha256": "19237e022464532fce7034ae60dc94455051db2494732d126ac54d9f5ec46ce7"
     }
   },
-  "notes": "- 修复 IPTV 选定省级源点击「直接加载」时前端桥接立即报错（补齐 `loadProvinceDirect` 方法注册并新增前后端桥接一致性自动校验）。\n- 省级 IPTV 全部 29 省 / 55 份纯单播清单直连本项目 GitHub 仓库（`iptv/isp/`），不再回落旧版外部 6 省源。\n- 新增 `fastly.jsdelivr.net` / `gcore.jsdelivr.net` 节点，GitHub 拉取升级为 4 路并发竞速 + 优先线路对冲 + 代理 HTML 拦截页过滤 + 透明 gzip 压缩，省源冷启动数秒即开。\n- 订阅管理页选择省份时自动匹配仓库已收录运营商，并清晰标注同省兜底与暂未收录省份。\n",
-  "publishedAt": "2026-12-03T10:20:53.187Z"
+  "notes": "- **修复红果上游停用 `field21 = 312` 导致的点击剧集报错（Code 110001）**：内置默认全线切换为真机 Medusa 模式 + `field21 = 369`（5 条不重复线路 `player_v1_device` → `preload_device` → `preload_backup` → `video_tab_device` → `video_tab_alt`），冷启无缓存首点即可正常加载全集与 1080P 播放。\n- **报错当场自动热刷新并原地重试（不再卡 2 小时缓存）**：分集详情遇到 `110001` / 空响应或前台播放取源全空时，自动并发竞速拉取最新远程配置并在规则变动后当次立即重新签名重试；后台缓存 TTL 缩短至 30 分钟，镜像扩充至 8 路并发竞速并禁用代理缓存。\n- **应用内直接手动更新线路配置**：「关于」页新增「播放线路配置」卡片，展示当前模式 / `f21` / 来源镜像 / 规则时间，点击「更新线路配置」可随时一键拉取最新远程配置并即时生效，无需重装应用。\n- **兼容性**：同包名同兼容证书覆盖升级，提供 `arm64-v8a` / `armeabi-v7a` 分架构与双架构通用包，观看记录、收藏、下载与外部源数据均保留不变。\n",
+  "publishedAt": "2026-12-03T12:02:35.966Z"
 }
