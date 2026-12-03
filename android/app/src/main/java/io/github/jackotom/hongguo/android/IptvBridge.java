@@ -28,7 +28,7 @@ final class IptvBridge {
         "getState", "addUrl", "addText", "pickFile", "refresh", "rename", "remove",
         "selectSource", "toggleFavorite", "playChannel",
         "seedDefault", "startAutoFetch", "cancelAutoFetch",
-        "saveAutoSources", "resetAutoSources", "saveGeoOverride"
+        "saveAutoSources", "resetAutoSources", "saveGeoOverride", "loadProvinceDirect"
     ));
 
     private final MainActivity activity;
@@ -158,8 +158,12 @@ final class IptvBridge {
                 return store.saveAutoSources(params.optJSONArray("sources"));
             case "resetAutoSources":
                 return store.resetAutoSources();
-            case "saveGeoOverride":
-                return store.saveGeoOverride(params.optString("province", ""), params.optString("isp", ""));
+            case "saveGeoOverride": {
+                Boolean provinceOnly = params.has("provinceOnly") ? Boolean.valueOf(params.optBoolean("provinceOnly", true)) : null;
+                return store.saveGeoOverride(params.optString("province", ""), params.optString("isp", ""), provinceOnly);
+            }
+            case "loadProvinceDirect":
+                return store.loadProvinceDirect(params.optString("province", ""), params.optString("isp", ""));
             default:
                 throw new IllegalArgumentException("不支持的操作");
         }

@@ -580,7 +580,7 @@ public final class IptvTest {
         File dir = Files.createTempDirectory("iptv-auto-test").toFile();
         try {
             IptvStore store = new IptvStore(dir);
-            store.saveGeoOverride("江苏", "unicom");
+            store.saveGeoOverride("江苏", "unicom", false);
             JSONArray pool = new JSONArray()
                 .put(new JSONObject().put("name", "PublicA").put("url", "http://203.0.113.10/a.m3u"))
                 .put(new JSONObject().put("name", "BrokenSrc").put("url", "http://203.0.113.10/broken.m3u"));
@@ -825,14 +825,22 @@ public final class IptvTest {
             check(gdTelFallback.size() >= 2, "remote registry falls back to same-province other ISPs when exact ISP absent");
         }
 
-        // 3. End-to-end IptvAutoEngine with dynamic remote registry + 12h cache + multicast stripping
+        // 3. End-to-end IptvAutoEngine with dynamic remote registry + 12h cache + multicast stripping + provincial-only isolation
         File dir = Files.createTempDirectory("iptv-remote-reg-test").toFile();
         try {
             IptvStore store = new IptvStore(dir);
+            // Seed built-in starter public subscription AND one user custom subscription to verify
+            // provincial IPTV prunes built-in public clutter while preserving user custom imports.
+            store.seedStarterDefault(true, (uri, c, r, alive) ->
+                "#EXTM3U\n#EXTINF:-1 group-title=\"公开源\",公开台\nhttp://203.0.113.40/starter.m3u8\n");
+            store.addText("我的自建源", "#EXTM3U\n#EXTINF:-1 group-title=\"自建\",自建台\nhttp://203.0.113.41/custom.m3u8\n", "text");
+            check(store.getState().getJSONArray("subscriptions").length() == 2, "starter + custom subscriptions present before province mode");
+
             store.saveGeoOverride("广东省", "广电");
             String[] geoSaved = store.getGeoOverride();
             check(geoSaved != null && "广东".equals(geoSaved[0]) && "broadcast".equals(geoSaved[1]),
                 "broadcast ISP override persists cleanly");
+            check(store.isProvinceOnly(), "manual provincial IPTV defaults to provinceOnly=true");
 
             store.saveAutoSources(new JSONArray()
                 .put(new JSONObject().put("name", "Pub").put("url", "http://203.0.113.50/pub.m3u")));
@@ -847,11 +855,14 @@ public final class IptvTest {
                 + "}}]}";
 
             String gdBroadcastM3u = "#EXTM3U\n"
-                + "#EXTINF:-1 group-title=\"广东频道\",广东珠江\nhttp://203.0.113.60/gd_zj.m3u8\n"
+                + "#EXTINF:-1 group-title=\"老白TV赞助：免费！请勿相信各类广告\",广告提示\nhttp://203.0.113.60/ad.m3u8\n"
+                + "#EXTINF:-1 group-title=\"广东频道\",广东珠江\nhttp://203.0.113.60/gd_zj_sd_480p.m3u8\n"
+                + "#EXTINF:-1 group-title=\"广东频道\",广东珠江\nhttp://203.0.113.60/gd_zj_1080p.m3u8\n"
                 + "#EXTINF:-1 group-title=\"组播过滤\",伪装单播组播台\nhttp://110.252.211.133:4022/rtp/239.253.92.83:8012\n";
             String pubM3u = "#EXTM3U\n#EXTINF:-1 group-title=\"央视频道\",CCTV-1\nhttp://203.0.113.60/c1.m3u8\n";
 
             AtomicInteger regFetches = new AtomicInteger(0);
+            AtomicInteger pubFetches = new AtomicInteger(0);
             IptvAutoEngine.Fetcher fetcher = (uri, c, r, alive) -> {
                 String u = uri.toASCIIString();
                 if (u.contains("isp-registry.json")) {
@@ -859,16 +870,49 @@ public final class IptvTest {
                     return mockRegistryJson;
                 }
                 if (u.contains("guangdong-broadcast.m3u")) return gdBroadcastM3u;
-                if (u.contains("/pub.m3u")) return pubM3u;
+                if (u.contains("/pub.m3u")) { pubFetches.incrementAndGet(); return pubM3u; }
                 throw new IOException("unexpected url: " + u);
             };
             IptvAutoEngine.Prober prober = (line, t, alive) ->
                 new IptvAutoEngine.ProbeResult(true, 80, false, false, System.currentTimeMillis(), 1080);
 
+            // 3a. Instant direct provincial load: skips probing, skips public sources, drops ad/multicast,
+            //     ranks 1080P before 480P, prunes built-in starter public source, preserves user custom sub.
+            JSONObject directState = store.loadProvinceDirect("广东省", "广电", fetcher, false);
+            check(pubFetches.get() == 0, "loadProvinceDirect never fetches public sources");
+            check(directState.getJSONArray("channels").length() == 1, "direct provincial load strips ad notice and multicast");
+            check(IptvDefaults.AUTO_SOURCE_ID.equals(directState.getString("activeSourceId")), "direct provincial load activates fixed slot");
+            JSONArray subsAfterDirect = directState.getJSONArray("subscriptions");
+            check(subsAfterDirect.length() == 2, "built-in starter pruned while user custom subscription preserved");
+            boolean hasStarter = false, hasCustom = false, hasProvinceSub = false;
+            for (int i = 0; i < subsAfterDirect.length(); i++) {
+                JSONObject s = subsAfterDirect.getJSONObject(i);
+                if (IptvDefaults.STARTER_SOURCE_ID.equals(s.getString("id"))) hasStarter = true;
+                if ("我的自建源".equals(s.getString("name"))) hasCustom = true;
+                if (IptvDefaults.AUTO_SOURCE_ID.equals(s.getString("id"))
+                        && "广东广电 IPTV".equals(s.getString("name"))
+                        && "province".equals(s.getString("kind"))) hasProvinceSub = true;
+            }
+            check(!hasStarter && hasCustom && hasProvinceSub, "starter removed, custom kept, provincial sub named cleanly");
+            IptvStore.Catalog directCat = store.loadCatalog(IptvDefaults.AUTO_SOURCE_ID);
+            check(directCat.channels.size() == 1 && directCat.channels.get(0).lines.size() == 2
+                && directCat.channels.get(0).lines.get(0).url.contains("1080p"),
+                "direct provincial load aggregates lines and prefers 1080P over 480P");
+
+            // 3b. Smart probe with provinceOnly=true (default) still skips public sources completely
             IptvAutoEngine engine = new IptvAutoEngine(store, fetcher, prober);
-            IptvAutoEngine.RunResult r1 = engine.runSync(new AtomicBoolean(true), false);
-            check(r1.succeeded && r1.channelCount == 2, "remote registry run merges Guangdong broadcast + public, drops multicast line");
-            check(regFetches.get() == 1, "remote registry fetched once on first run");
+            IptvAutoEngine.RunResult rOnly = engine.runSync(new AtomicBoolean(true), false);
+            check(rOnly.succeeded && rOnly.channelCount == 1 && pubFetches.get() == 0,
+                "provinceOnly=true smart probe uses ONLY provincial IPTV and never fetches public sources");
+            check(regFetches.get() == 1, "12h remote registry cache reused after direct load");
+
+            // 3c. Opting out of provinceOnly (provinceOnly=false) merges provincial + public sources
+            store.saveGeoOverride("广东省", "广电", false);
+            check(!store.isProvinceOnly(), "provinceOnly=false persisted");
+            IptvAutoEngine.RunResult rMerged = engine.runSync(new AtomicBoolean(true), false);
+            check(rMerged.succeeded && rMerged.channelCount == 2 && pubFetches.get() == 1,
+                "provinceOnly=false merges Guangdong broadcast + public, drops ad notice and multicast line");
+            check(regFetches.get() == 1, "12h remote registry cache skips re-fetching isp-registry.json");
 
             JSONObject state = store.getState();
             JSONObject meta = state.getJSONObject("autoConfig").getJSONObject("registryMeta");
@@ -878,11 +922,7 @@ public final class IptvTest {
                 && IptvDefaults.provinceSourcesFor("广东", "mobile", cachedReg).get(0).url.contains("guangdong-broadcast.m3u"),
                 "loopback URL in remote registry rejected safely");
 
-            // Second non-forced run reuses 12h isp_registry_cache.json without hitting network
-            IptvAutoEngine.RunResult r2 = engine.runSync(new AtomicBoolean(true), false);
-            check(r2.succeeded && regFetches.get() == 1, "12h remote registry cache skips re-fetching isp-registry.json");
-
-            // Forced run refreshes remote registry
+            // 3d. Forced run refreshes remote registry
             IptvAutoEngine.RunResult r3 = engine.runSync(new AtomicBoolean(true), true);
             check(r3.succeeded && regFetches.get() == 2, "forceReprobe refreshes remote isp-registry.json");
         } finally {

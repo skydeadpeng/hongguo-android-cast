@@ -260,6 +260,80 @@ final class IptvAutoEngine {
         return true;
     }
 
+    static final class DirectProvinceResult {
+        final IptvParser.Playlist playlist;
+        final String subscriptionName;
+        final String summary;
+        final int sourceOk;
+        final int sourceTotal;
+
+        DirectProvinceResult(IptvParser.Playlist playlist, String subscriptionName, String summary,
+                             int sourceOk, int sourceTotal) {
+            this.playlist = playlist;
+            this.subscriptionName = subscriptionName;
+            this.summary = summary;
+            this.sourceOk = sourceOk;
+            this.sourceTotal = sourceTotal;
+        }
+    }
+
+    /** Directly fetch and clean a locked provincial IPTV playlist without probing or mixing public sources. */
+    static DirectProvinceResult fetchProvinceDirect(IptvStore store, String province, String isp,
+                                                    Fetcher fetcher, boolean checkLocalIpv6) throws IOException {
+        BooleanSupplier alive = () -> !Thread.currentThread().isInterrupted();
+        IptvDefaults.RemoteRegistry remoteRegistry = resolveRemoteRegistry(store, fetcher, false, alive);
+        List<IptvDefaults.SourceSpec> specs = IptvDefaults.provinceSourcesFor(province, isp, remoteRegistry);
+        if (specs.isEmpty()) {
+            throw new IOException("暂未收录 " + province + " 的省级 IPTV 源，可改用智能测速或手动导入");
+        }
+        boolean exactMatch = IptvDefaults.hasExactProvinceIsp(province, isp, remoteRegistry);
+        List<RawCandidate> collected = new ArrayList<>();
+        int okSources = 0;
+        for (IptvDefaults.SourceSpec spec : specs) {
+            if (!alive.getAsBoolean()) throw new IOException("省级 IPTV 加载已取消");
+            try {
+                URI uri = IptvParser.validateStreamUri(spec.url);
+                if (uri == null) continue;
+                String body = fetcher.fetch(uri, FETCH_CONNECT_MS, FETCH_READ_MS, alive);
+                if (body == null || body.isEmpty()) continue;
+                IptvParser.Playlist parsed = IptvParser.parse(body);
+                if (parsed.channels.isEmpty()) continue;
+                okSources++;
+                Set<String> spamUrls = detectPlaceholderUrls(parsed);
+                for (IptvParser.Channel ch : parsed.channels) {
+                    if (isNoticeOrAdGroup(ch.group)) continue;
+                    for (IptvParser.Line line : ch.lines) {
+                        if (!spamUrls.contains(line.url) && !isUnsupportedAutoRelayOrMulticastUrl(line.url)) {
+                            collected.add(new RawCandidate(ch.name, ch.group, ch.logo, ch.tvgId, line));
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        if (collected.isEmpty()) {
+            throw new IOException("拉取 " + province + IptvDefaults.ispLabel(isp) + " IPTV 清单失败，请稍后重试");
+        }
+        List<RawCandidate> deduped = dedupeCandidates(collected);
+        boolean ipv6Available = !checkLocalIpv6 || hasGlobalIpv6();
+        List<RawCandidate> usable = new ArrayList<>(deduped.size());
+        for (RawCandidate c : deduped) {
+            if (!ipv6Available && isIpv6LiteralUrl(c.line.url)) continue;
+            usable.add(c);
+        }
+        if (usable.isEmpty()) usable = deduped; // Preserve IPv6-only playlists if filtering dropped everything
+        IptvParser.Playlist clean = assembleDirectPlaylist(usable, MAX_LINES_PER_CHANNEL, province);
+        if (clean.channels.isEmpty()) {
+            throw new IOException(province + IptvDefaults.ispLabel(isp) + " IPTV 未解析出可用频道");
+        }
+        int totalLines = 0;
+        for (IptvParser.Channel ch : clean.channels) totalLines += ch.lines.size();
+        String subName = exactMatch
+            ? (province + IptvDefaults.ispLabel(isp) + " IPTV")
+            : (province + " IPTV（同省单播）");
+        String summary = subName + " · " + clean.channels.size() + " 台（" + totalLines + " 条线路 · 仅省级 IPTV）";
+        return new DirectProvinceResult(clean, subName, summary, okSources, specs.size());
+    }
+
     /** Synchronous full pipeline — invoked by background worker or directly in offline tests. */
     RunResult runSync(AtomicBoolean aliveFlag, boolean forceReprobe) {
         BooleanSupplier alive = () -> aliveFlag == null || aliveFlag.get();
@@ -284,17 +358,27 @@ final class IptvAutoEngine {
                     }
                 }
             }
-            for (IptvDefaults.SourceSpec s : publicSources) {
-                if (seenSourceUrls.add(s.url)) {
-                    allSources.add(s);
+            boolean provinceOnly = geo != null && geo.manual && addedGeo > 0 && store.isProvinceOnly();
+            if (!provinceOnly) {
+                for (IptvDefaults.SourceSpec s : publicSources) {
+                    if (seenSourceUrls.add(s.url)) {
+                        allSources.add(s);
+                    }
                 }
             }
             if (!alive.getAsBoolean()) return finishCancelled(geoText);
 
             String regTag = remoteRegistry != null ? "云端省源" : "省源";
-            String fetchHint = addedGeo > 0
-                ? "归属 " + geoText + "，拉取 " + allSources.size() + " 个直播源（含 " + addedGeo + " 个" + regTag + "）…"
-                : "正在拉取 " + allSources.size() + " 个公开直播源…";
+            String fetchHint;
+            if (provinceOnly) {
+                fetchHint = "已锁定 " + geoText + "，仅拉取 " + addedGeo + " 个" + regTag + "（不混入公开源）…";
+            } else if (addedGeo > 0) {
+                fetchHint = "归属 " + geoText + "，拉取 " + allSources.size() + " 个直播源（含 " + addedGeo + " 个" + regTag + "）…";
+            } else if (geo != null && geo.manual) {
+                fetchHint = "暂未收录 " + geoText + " 省源，已回落拉取 " + allSources.size() + " 个公开直播源…";
+            } else {
+                fetchHint = "正在拉取 " + allSources.size() + " 个公开直播源…";
+            }
             updateProgress(true, "fetching", fetchHint, 0, allSources.size(), 0, geoText, "", true, false);
 
             // 2. Fetch and parse all sources concurrently (failures skip without blocking)
@@ -380,7 +464,8 @@ final class IptvAutoEngine {
             if (!alive.getAsBoolean()) return finishCancelled(geoText);
 
             // 7. Build multi-line ranked playlist (top 5 fastest lines per channel)
-            IptvParser.Playlist ranked = assembleRankedPlaylist(deduped, probeMap, MAX_LINES_PER_CHANNEL);
+            String preferredProvince = geo == null ? "" : geo.province;
+            IptvParser.Playlist ranked = assembleRankedPlaylist(deduped, probeMap, MAX_LINES_PER_CHANNEL, preferredProvince);
             if (ranked.channels.isEmpty()) {
                 String msg = "共检测 " + deduped.size() + " 条线路但当前网络均不可用，已保留原有频道";
                 updateProgress(false, "error", msg, deduped.size(), deduped.size(), 0, geoText, msg, true, true);
@@ -390,9 +475,15 @@ final class IptvAutoEngine {
             int totalLines = 0;
             for (IptvParser.Channel ch : ranked.channels) totalLines += ch.lines.size();
             String summary = "可用 " + ranked.channels.size() + " 台（" + totalLines + " 条线路 / 测速 " + deduped.size() + "）"
-                + (geoText.isEmpty() ? "" : " · " + geoText);
+                + (geoText.isEmpty() ? "" : " · " + geoText)
+                + (provinceOnly ? " · 仅省源" : "");
 
-            store.saveAutoSubscription(ranked, summary);
+            if (provinceOnly) {
+                String provSubName = geo.province + IptvDefaults.ispLabel(geo.isp) + " IPTV（测速）";
+                store.saveAutoSubscription(ranked, summary, provSubName, "auto", true, geo.province, geo.isp);
+            } else {
+                store.saveAutoSubscription(ranked, summary, IptvDefaults.AUTO_SOURCE_NAME, "auto", false, "", "");
+            }
             updateProgress(false, "done", summary, deduped.size(), deduped.size(), totalLines, geoText, "", true, true);
             return new RunResult(true, false, ranked.channels.size(), totalLines, deduped.size(),
                 fetched.okSources, allSources.size(), geoText, summary, "");
@@ -483,6 +574,11 @@ final class IptvAutoEngine {
     }
 
     private IptvDefaults.RemoteRegistry resolveRemoteRegistry(boolean forceRefresh, BooleanSupplier alive) {
+        return resolveRemoteRegistry(store, fetcher, forceRefresh, alive);
+    }
+
+    static IptvDefaults.RemoteRegistry resolveRemoteRegistry(IptvStore store, Fetcher fetcher,
+                                                             boolean forceRefresh, BooleanSupplier alive) {
         long now = System.currentTimeMillis();
         IptvStore.CachedRemoteRegistry cached = store.loadCachedRemoteRegistry();
         if (!forceRefresh && cached != null && cached.registry != null
@@ -501,6 +597,15 @@ final class IptvAutoEngine {
             }
         } catch (Exception ignored) {}
         return cached == null ? null : cached.registry;
+    }
+
+    /** Filter out upstream sponsor/disclaimer banner pseudo-groups (not real TV channel groups). */
+    static boolean isNoticeOrAdGroup(String group) {
+        if (group == null) return false;
+        String g = group.trim();
+        if (g.isEmpty()) return false;
+        return g.contains("赞助") || g.contains("请勿相信") || g.contains("广告")
+            || g.contains("免责声明") || g.contains("更新公告") || g.contains("防失联");
     }
 
     /** Auto-scraped online playlists must not feed LAN udpxy templates or multicast relay streams
@@ -569,6 +674,7 @@ final class IptvAutoEngine {
                                 okSources.incrementAndGet();
                                 Set<String> spamUrls = detectPlaceholderUrls(parsed);
                                 for (IptvParser.Channel ch : parsed.channels) {
+                                    if (isNoticeOrAdGroup(ch.group)) continue;
                                     for (IptvParser.Line line : ch.lines) {
                                         if (!spamUrls.contains(line.url) && !isUnsupportedAutoRelayOrMulticastUrl(line.url)) {
                                             items.add(new RawCandidate(ch.name, ch.group, ch.logo, ch.tvgId, line));
@@ -1049,6 +1155,13 @@ final class IptvAutoEngine {
     static IptvParser.Playlist assembleRankedPlaylist(List<RawCandidate> candidates,
                                                       Map<String, ProbeResult> probeMap,
                                                       int maxLinesPerChannel) {
+        return assembleRankedPlaylist(candidates, probeMap, maxLinesPerChannel, "");
+    }
+
+    static IptvParser.Playlist assembleRankedPlaylist(List<RawCandidate> candidates,
+                                                      Map<String, ProbeResult> probeMap,
+                                                      int maxLinesPerChannel,
+                                                      String preferredProvince) {
         Map<String, ChannelBucket> buckets = new LinkedHashMap<>();
         for (RawCandidate c : candidates) {
             ProbeResult pr = probeMap.get(c.line.url);
@@ -1084,7 +1197,7 @@ final class IptvAutoEngine {
             return Integer.compare(la, lb);
         };
 
-        // Group channels and order priority groups (央视 -> 卫视 -> others -> 未分组)
+        // Group channels and order priority groups (央视 -> 卫视 -> 4K/高清 -> 本省地方 -> 其他 -> 未分组)
         Map<String, List<IptvParser.Channel>> byGroup = new LinkedHashMap<>();
         int cap = Math.max(1, maxLinesPerChannel);
         for (ChannelBucket bucket : buckets.values()) {
@@ -1113,7 +1226,72 @@ final class IptvAutoEngine {
         }
 
         List<String> orderedGroups = new ArrayList<>(byGroup.keySet());
-        Collections.sort(orderedGroups, (a, b) -> Integer.compare(groupRank(a), groupRank(b)));
+        Collections.sort(orderedGroups, (a, b) -> Integer.compare(groupRank(a, preferredProvince), groupRank(b, preferredProvince)));
+
+        List<IptvParser.Channel> finalChannels = new ArrayList<>();
+        for (String grp : orderedGroups) {
+            List<IptvParser.Channel> grpList = byGroup.get(grp);
+            if (grpList != null) finalChannels.addAll(grpList);
+        }
+        return new IptvParser.Playlist(orderedGroups, finalChannels);
+    }
+
+    /** Direct provincial IPTV assembly without speed probing: aggregates duplicate channels,
+     *  orders lines by resolution hint (4K > 1080P > standard > SD) preserving source order on ties,
+     *  and prioritizes 央视 -> 卫视 -> 4K/高清 -> local province -> others -> 未分组. */
+    static IptvParser.Playlist assembleDirectPlaylist(List<RawCandidate> candidates,
+                                                      int maxLinesPerChannel,
+                                                      String preferredProvince) {
+        Map<String, ChannelBucket> buckets = new LinkedHashMap<>();
+        for (RawCandidate c : candidates) {
+            if (c == null || c.line == null || c.line.url == null || c.line.url.isEmpty()) continue;
+            if (isNoticeOrAdGroup(c.group)) continue;
+            String nameKey = normalizeChannelNameKey(c.name);
+            if (nameKey.isEmpty()) continue;
+            ChannelBucket bucket = buckets.get(nameKey);
+            if (bucket == null) {
+                String grp = (c.group == null || c.group.trim().isEmpty()) ? IptvParser.DEFAULT_GROUP : c.group.trim();
+                bucket = new ChannelBucket(c.name.trim(), grp, c.logo, c.tvgId);
+                buckets.put(nameKey, bucket);
+            } else {
+                if ((bucket.group.isEmpty() || IptvParser.DEFAULT_GROUP.equals(bucket.group))
+                        && c.group != null && !c.group.trim().isEmpty() && !IptvParser.DEFAULT_GROUP.equals(c.group.trim())) {
+                    bucket.group = c.group.trim();
+                }
+                if (bucket.logo.isEmpty() && c.logo != null && !c.logo.isEmpty()) bucket.logo = c.logo;
+                if (bucket.tvgId.isEmpty() && c.tvgId != null && !c.tvgId.isEmpty()) bucket.tvgId = c.tvgId;
+            }
+            int hint = inferHeightHint(null, c.line.url, c.line.label, null);
+            bucket.scored.add(new ScoredLine(c.line, null, hint));
+        }
+
+        Comparator<ScoredLine> directOrder = (a, b) -> Integer.compare(
+            qualityTier(b.heightHint, 1), qualityTier(a.heightHint, 1));
+
+        Map<String, List<IptvParser.Channel>> byGroup = new LinkedHashMap<>();
+        int cap = Math.max(1, maxLinesPerChannel);
+        for (ChannelBucket bucket : buckets.values()) {
+            Collections.sort(bucket.scored, directOrder);
+            List<IptvParser.Line> topLines = new ArrayList<>(Math.min(cap, bucket.scored.size()));
+            for (ScoredLine sl : bucket.scored) {
+                if (topLines.size() >= cap) break;
+                String label = sl.line.label;
+                if (label == null || label.isEmpty()) {
+                    label = sl.heightHint >= 2160 ? "4K"
+                        : sl.heightHint >= 1080 ? "1080P"
+                        : (sl.heightHint > 0 && sl.heightHint < 720) ? "标清" : "";
+                }
+                topLines.add(new IptvParser.Line(sl.line.url, sl.line.userAgent, sl.line.referer, label));
+            }
+            if (topLines.isEmpty()) continue;
+            String grp = bucket.group.isEmpty() ? IptvParser.DEFAULT_GROUP : bucket.group;
+            String id = IptvParser.channelId(IptvParser.channelKey(grp, bucket.displayName));
+            IptvParser.Channel ch = new IptvParser.Channel(id, bucket.displayName, grp, bucket.logo, bucket.tvgId, topLines);
+            byGroup.computeIfAbsent(grp, k -> new ArrayList<>()).add(ch);
+        }
+
+        List<String> orderedGroups = new ArrayList<>(byGroup.keySet());
+        Collections.sort(orderedGroups, (a, b) -> Integer.compare(groupRank(a, preferredProvince), groupRank(b, preferredProvince)));
 
         List<IptvParser.Channel> finalChannels = new ArrayList<>();
         for (String grp : orderedGroups) {
@@ -1128,12 +1306,14 @@ final class IptvAutoEngine {
         return name.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
     }
 
-    private static int groupRank(String group) {
+    private static int groupRank(String group, String preferredProvince) {
         if (group == null) return 99;
         String g = group.trim();
         if (g.contains("央视") || g.equalsIgnoreCase("CCTV")) return 1;
         if (g.contains("卫视")) return 2;
         if (g.contains("4K") || g.contains("高清")) return 3;
+        if (preferredProvince != null && !preferredProvince.isEmpty() && g.contains(preferredProvince)) return 4;
+        if (g.contains("省内") || g.contains("省级") || g.contains("省台")) return 5;
         if (IptvParser.DEFAULT_GROUP.equals(g)) return 100;
         return 10;
     }

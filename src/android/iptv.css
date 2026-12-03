@@ -105,6 +105,7 @@
 .iptv-auto-actions{display:flex;gap:8px;flex-wrap:wrap}
 .iptv-auto-actions .button{min-height:38px;padding:6px 12px;font-size:13px}
 .iptv-auto-actions .button.danger{color:var(--error);border-color:var(--accent-border)}
+.iptv-toggle-pill.on{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent);font-weight:600}
 
 .iptv-auto-config{margin-top:4px;padding-top:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:14px}
 .iptv-config-head{display:flex;align-items:center;justify-content:space-between;gap:8px}

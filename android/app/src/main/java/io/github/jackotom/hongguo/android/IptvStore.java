@@ -285,22 +285,67 @@ final class IptvStore {
 
     /** Save/replace the deterministic smart auto-source subscription after speed probing. */
     JSONObject saveAutoSubscription(IptvParser.Playlist parsed, String summary) throws IOException, JSONException {
+        return saveAutoSubscription(parsed, summary, IptvDefaults.AUTO_SOURCE_NAME, "auto", false, "", "");
+    }
+
+    /** Save/replace the fixed smart/provincial subscription, optionally renaming it and pruning
+     *  the built-in starter public source so provincial IPTV stays clean without extra clutter. */
+    JSONObject saveAutoSubscription(IptvParser.Playlist parsed, String summary, String displayName,
+                                    String kind, boolean pruneBuiltinStarter,
+                                    String geoProvince, String geoIsp) throws IOException, JSONException {
+        String safeName = (displayName == null || displayName.trim().isEmpty())
+            ? IptvDefaults.AUTO_SOURCE_NAME : displayName.trim();
+        String safeKind = "province".equals(kind) ? "province" : "auto";
         synchronized (lock) {
             JSONObject index = readIndexLocked();
             JSONObject autoCfg = index.optJSONObject("autoConfig");
             if (autoCfg == null) { autoCfg = new JSONObject(); index.put("autoConfig", autoCfg); }
             autoCfg.put("lastRunAt", System.currentTimeMillis());
             autoCfg.put("lastSummary", summary == null ? "" : summary);
+            if (pruneBuiltinStarter) {
+                removeFixedSubscriptionLocked(index, IptvDefaults.STARTER_SOURCE_ID);
+            }
             writeIndexLocked(index);
             return upsertFixedSubscriptionLocked(
                 IptvDefaults.AUTO_SOURCE_ID,
-                IptvDefaults.AUTO_SOURCE_NAME,
-                "auto",
+                safeName,
+                safeKind,
                 "",
                 parsed,
-                true
+                true,
+                true,
+                geoProvince,
+                geoIsp
             );
         }
+    }
+
+    /** Instantly load a locked provincial IPTV unicast playlist without slow speed probing,
+     *  cleaning multicast/spam/ad groups and unreachable IPv6 on IPv4-only networks, and pruning
+     *  the built-in public starter source so the channel list contains only the chosen province IPTV. */
+    JSONObject loadProvinceDirect(String rawProvince, String rawIsp) throws Exception {
+        return loadProvinceDirect(rawProvince, rawIsp, IptvStore::fetchTextWithMirrors, true);
+    }
+
+    JSONObject loadProvinceDirect(String rawProvince, String rawIsp,
+                                  IptvAutoEngine.Fetcher fetcher, boolean checkLocalIpv6) throws Exception {
+        String province = IptvDefaults.normalizeProvince(rawProvince);
+        String isp = IptvDefaults.normalizeIsp(rawIsp);
+        if (province.isEmpty() || "other".equals(isp)) {
+            throw new IOException("请先选择具体的省份和运营商");
+        }
+        saveGeoOverride(province, isp, true);
+        IptvAutoEngine.DirectProvinceResult res = IptvAutoEngine.fetchProvinceDirect(
+            this, province, isp, fetcher, checkLocalIpv6);
+        return saveAutoSubscription(
+            res.playlist,
+            res.summary,
+            res.subscriptionName,
+            "province",
+            true,
+            province,
+            isp
+        );
     }
 
     List<IptvDefaults.SourceSpec> getAutoSources() {
@@ -378,7 +423,19 @@ final class IptvStore {
         }
     }
 
+    boolean isProvinceOnly() {
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            JSONObject autoCfg = index.optJSONObject("autoConfig");
+            return autoCfg == null || autoCfg.optBoolean("provinceOnly", true);
+        }
+    }
+
     JSONObject saveGeoOverride(String rawProvince, String rawIsp) throws JSONException {
+        return saveGeoOverride(rawProvince, rawIsp, null);
+    }
+
+    JSONObject saveGeoOverride(String rawProvince, String rawIsp, Boolean provinceOnly) throws JSONException {
         String p = IptvDefaults.normalizeProvince(rawProvince);
         String isp = IptvDefaults.normalizeIsp(rawIsp);
         synchronized (lock) {
@@ -388,9 +445,17 @@ final class IptvStore {
             if (!p.isEmpty() && !"other".equals(isp)) {
                 autoCfg.put("geoProvince", p);
                 autoCfg.put("geoIsp", isp);
+                if (provinceOnly != null) {
+                    autoCfg.put("provinceOnly", provinceOnly.booleanValue());
+                } else if (!autoCfg.has("provinceOnly")) {
+                    autoCfg.put("provinceOnly", true);
+                }
             } else {
                 autoCfg.remove("geoProvince");
                 autoCfg.remove("geoIsp");
+                if (provinceOnly != null) {
+                    autoCfg.put("provinceOnly", provinceOnly.booleanValue());
+                }
             }
             writeIndexLocked(index);
         }
@@ -405,6 +470,7 @@ final class IptvStore {
         String geoProvince = autoCfg == null ? "" : IptvDefaults.normalizeProvince(autoCfg.optString("geoProvince", ""));
         String geoIsp = autoCfg == null ? "" : IptvDefaults.normalizeIsp(autoCfg.optString("geoIsp", ""));
         if (geoProvince.isEmpty() || "other".equals(geoIsp)) { geoProvince = ""; geoIsp = ""; }
+        boolean provinceOnly = autoCfg == null || autoCfg.optBoolean("provinceOnly", true);
         CachedRemoteRegistry cachedReg = loadCachedRemoteRegistry();
         JSONObject registryMeta;
         if (cachedReg != null && cachedReg.registry != null) {
@@ -425,6 +491,7 @@ final class IptvStore {
             .put("registryMeta", registryMeta)
             .put("geoProvince", geoProvince)
             .put("geoIsp", geoIsp)
+            .put("provinceOnly", provinceOnly)
             .put("lastRunAt", autoCfg == null ? 0L : autoCfg.optLong("lastRunAt", 0L))
             .put("lastSummary", autoCfg == null ? "" : autoCfg.optString("lastSummary", ""));
     }
@@ -454,13 +521,30 @@ final class IptvStore {
     }
 
     JSONObject refresh(String sourceId) throws Exception {
-        String url;
+        String url = "";
+        String kind;
+        String geoProvince = "";
+        String geoIsp = "";
         synchronized (lock) {
             JSONObject index = readIndexLocked();
             JSONObject sub = findSubscription(index, sourceId);
             if (sub == null) throw new IOException("未找到该订阅源");
-            if (!"url".equals(sub.optString("kind"))) throw new IOException("仅 URL 订阅源支持在线刷新");
-            url = sub.optString("url", "");
+            kind = sub.optString("kind", "");
+            if ("province".equals(kind)) {
+                geoProvince = sub.optString("geoProvince", "");
+                geoIsp = sub.optString("geoIsp", "");
+                if (geoProvince.isEmpty() || geoIsp.isEmpty()) {
+                    String[] ov = getGeoOverride();
+                    if (ov != null) { geoProvince = ov[0]; geoIsp = ov[1]; }
+                }
+            } else if ("url".equals(kind)) {
+                url = sub.optString("url", "");
+            } else {
+                throw new IOException("仅在线订阅或省级 IPTV 支持在线刷新");
+            }
+        }
+        if ("province".equals(kind)) {
+            return loadProvinceDirect(geoProvince, geoIsp);
         }
         URI uri = IptvParser.validateStreamUri(url);
         if (uri == null) throw new IOException("订阅链接无效");
@@ -690,9 +774,50 @@ final class IptvStore {
         return getState();
     }
 
+    private void removeFixedSubscriptionLocked(JSONObject index, String fixedId) throws JSONException {
+        if (fixedId == null || fixedId.isEmpty()) return;
+        JSONArray subs = index.optJSONArray("subscriptions");
+        if (subs == null) return;
+        JSONArray next = new JSONArray();
+        boolean removed = false;
+        for (int i = 0; i < subs.length(); i++) {
+            JSONObject item = subs.optJSONObject(i);
+            if (item == null) continue;
+            if (fixedId.equals(item.optString("id"))) {
+                removed = true;
+                continue;
+            }
+            next.put(item);
+        }
+        if (!removed) return;
+        index.put("subscriptions", next);
+        JSONObject last = index.optJSONObject("lastWatched");
+        if (last != null && fixedId.equals(last.optString("sourceId"))) {
+            index.remove("lastWatched");
+        }
+        JSONArray recent = index.optJSONArray("recent");
+        if (recent != null) {
+            JSONArray kept = new JSONArray();
+            for (int i = 0; i < recent.length(); i++) {
+                JSONObject r = recent.optJSONObject(i);
+                if (r != null && !fixedId.equals(r.optString("sourceId"))) kept.put(r);
+            }
+            index.put("recent", kept);
+        }
+        File subFile = catalogFile(fixedId);
+        if (subFile.exists()) subFile.delete();
+    }
+
     private JSONObject upsertFixedSubscriptionLocked(String fixedId, String defaultName, String kind,
                                                      String url, IptvParser.Playlist parsed,
                                                      boolean selectAlways) throws IOException, JSONException {
+        return upsertFixedSubscriptionLocked(fixedId, defaultName, kind, url, parsed, selectAlways, false, "", "");
+    }
+
+    private JSONObject upsertFixedSubscriptionLocked(String fixedId, String defaultName, String kind,
+                                                     String url, IptvParser.Playlist parsed,
+                                                     boolean selectAlways, boolean updateName,
+                                                     String geoProvince, String geoIsp) throws IOException, JSONException {
         JSONObject index = readIndexLocked();
         JSONArray subs = index.optJSONArray("subscriptions");
         if (subs == null) { subs = new JSONArray(); index.put("subscriptions", subs); }
@@ -703,11 +828,16 @@ final class IptvStore {
         writeCatalogLocked(fixedId, parsed);
         long now = System.currentTimeMillis();
         if (existing != null) {
+            if (updateName && defaultName != null && !defaultName.isEmpty()) existing.put("name", defaultName);
             existing.put("kind", kind);
             existing.put("url", url);
             existing.put("channelCount", parsed.channels.size());
             existing.put("groupCount", parsed.groups.size());
             existing.put("updatedAt", now);
+            if (geoProvince != null && !geoProvince.isEmpty()) existing.put("geoProvince", geoProvince);
+            else existing.remove("geoProvince");
+            if (geoIsp != null && !geoIsp.isEmpty()) existing.put("geoIsp", geoIsp);
+            else existing.remove("geoIsp");
         } else {
             JSONObject meta = new JSONObject()
                 .put("id", fixedId)
@@ -717,6 +847,8 @@ final class IptvStore {
                 .put("channelCount", parsed.channels.size())
                 .put("groupCount", parsed.groups.size())
                 .put("updatedAt", now);
+            if (geoProvince != null && !geoProvince.isEmpty()) meta.put("geoProvince", geoProvince);
+            if (geoIsp != null && !geoIsp.isEmpty()) meta.put("geoIsp", geoIsp);
             // Insert fixed built-in/auto source at top for immediate visibility
             JSONArray next = new JSONArray();
             next.put(meta);

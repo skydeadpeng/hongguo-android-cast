@@ -94,6 +94,8 @@ export default function IptvPage({ isTv, notify }) {
   const [poolUrlInput, setPoolUrlInput] = useState('');
   const [geoProvinceDraft, setGeoProvinceDraft] = useState('');
   const [geoIspDraft, setGeoIspDraft] = useState('');
+  const [provinceOnlyDraft, setProvinceOnlyDraft] = useState(true);
+  const [provinceLoading, setProvinceLoading] = useState(false);
   const mounted = useRef(true);
   const searchInputRef = useRef(null);
   const autoSeedAttempted = useRef(false);
@@ -132,6 +134,7 @@ export default function IptvPage({ isTv, notify }) {
       setAutoJob(next?.autoJob || null);
       setGeoProvinceDraft(next?.autoConfig?.geoProvince || '');
       setGeoIspDraft(next?.autoConfig?.geoIsp || '');
+      setProvinceOnlyDraft(next?.autoConfig?.provinceOnly ?? true);
       setError('');
       const hasSubs = Array.isArray(next?.subscriptions) && next.subscriptions.length > 0;
       if (!hasSubs && !next?.bootstrapped && !autoSeedAttempted.current) {
@@ -387,14 +390,38 @@ export default function IptvPage({ isTv, notify }) {
     }
   };
 
-  const handleGeoChange = async (nextProvince, nextIsp) => {
+  const handleGeoChange = async (nextProvince, nextIsp, nextProvinceOnly = provinceOnlyDraft) => {
     setGeoProvinceDraft(nextProvince);
     setGeoIspDraft(nextIsp);
+    setProvinceOnlyDraft(nextProvinceOnly);
     try {
-      const next = await iptvCall('saveGeoOverride', { province: nextProvince, isp: nextIsp }, 10000);
-      if (mounted.current) setState(next);
+      const next = await iptvCall('saveGeoOverride', { province: nextProvince, isp: nextIsp, provinceOnly: nextProvinceOnly }, 10000);
+      if (mounted.current) {
+        setState(next);
+        setProvinceOnlyDraft(next?.autoConfig?.provinceOnly ?? true);
+      }
     } catch (err) {
       notify(err?.message || '归属设置保存失败');
+    }
+  };
+
+  const handleLoadProvinceDirect = async () => {
+    if (!geoProvinceDraft || !geoIspDraft || working || provinceLoading || autoRunning) return;
+    const ispLabel = ISP_OPTIONS.find(o => o.value === geoIspDraft)?.label || geoIspDraft;
+    setProvinceLoading(true);
+    try {
+      const next = await iptvCall('loadProvinceDirect', { province: geoProvinceDraft, isp: geoIspDraft }, 35000);
+      if (!mounted.current) return;
+      setState(next);
+      setAutoJob(next?.autoJob || null);
+      setProvinceOnlyDraft(next?.autoConfig?.provinceOnly ?? true);
+      setGroup('__all__');
+      setManagerOpen(false);
+      notify(`已切换 ${geoProvinceDraft}${ispLabel} IPTV · ${next?.channels?.length || 0} 台`);
+    } catch (err) {
+      if (mounted.current) notify(err?.message || '省级 IPTV 加载失败');
+    } finally {
+      if (mounted.current) setProvinceLoading(false);
     }
   };
 
@@ -462,9 +489,12 @@ export default function IptvPage({ isTv, notify }) {
   if (managerOpen) {
     const pct = progressPercent(autoJob);
     const registryMeta = autoConfig.registryMeta || {};
-    const lockedLabel = autoConfig.geoProvince && autoConfig.geoIsp
-      ? `${autoConfig.geoProvince}/${ISP_OPTIONS.find(o => o.value === autoConfig.geoIsp)?.label || autoConfig.geoIsp}`
+    const hasLockedProvince = Boolean(geoProvinceDraft && geoIspDraft);
+    const lockedIspLabel = ISP_OPTIONS.find(o => o.value === geoIspDraft)?.label || geoIspDraft;
+    const lockedLabel = hasLockedProvince
+      ? `${geoProvinceDraft}/${lockedIspLabel}${provinceOnlyDraft ? ' · 仅省源' : ''}`
       : '自动识别';
+    const showPublicPool = !hasLockedProvince || !provinceOnlyDraft;
     return (
       <div className="iptv-manager">
         <div className="iptv-manager-head">
@@ -474,17 +504,33 @@ export default function IptvPage({ isTv, notify }) {
           <h2>订阅源管理</h2>
         </div>
 
-        <section className="iptv-auto-card" aria-label="默认源与智能测速">
+        <section className="iptv-auto-card" aria-label="省级 IPTV 与智能测速">
           <div className="iptv-auto-head">
             <div className="iptv-auto-title-wrap">
               <Zap size={18} />
-              <h3>智能测速精选</h3>
+              <h3>{hasLockedProvince ? '省级 IPTV（直连秒开）' : '省级 IPTV / 智能测速'}</h3>
             </div>
-            <span className="iptv-auto-tag">归属：{lockedLabel}</span>
+            <span className="iptv-auto-tag">{lockedLabel}</span>
           </div>
-          <p className="iptv-auto-desc">
-            自动测速筛选高清流畅线路，保留最快 5 条（24h 缓存）。
-          </p>
+
+          <div className="iptv-geo-block">
+            <div className="iptv-geo-row">
+              <select aria-label="归属省份" value={geoProvinceDraft} disabled={working || provinceLoading || autoRunning} onChange={e => handleGeoChange(e.target.value, e.target.value ? (geoIspDraft || 'telecom') : '', provinceOnlyDraft)}>
+                <option value="">省份：自动检测（使用公开源）</option>
+                {provinces.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+              <select aria-label="运营商" value={geoIspDraft} disabled={working || provinceLoading || autoRunning || !geoProvinceDraft} onChange={e => handleGeoChange(e.target.value ? geoProvinceDraft : '', e.target.value, provinceOnlyDraft)}>
+                {ISP_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.value ? `运营商：${o.label}` : '运营商：自动'}</option>)}
+              </select>
+            </div>
+            <p className="iptv-auto-desc">
+              {hasLockedProvince
+                ? (provinceOnlyDraft
+                  ? `已选 ${geoProvinceDraft}${lockedIspLabel}：只保留该省纯单播 IPTV，不混入其他公开源，并自动移除多余默认公开列表。`
+                  : `已选 ${geoProvinceDraft}${lockedIspLabel}（叠加公开源模式）：测速时会合并下方 ${autoSources.length} 个公开源。`)
+                : '选择你所在的省份和运营商即可直接看本省 IPTV（省去杂乱公开源）；不选则使用公开源智能测速。'}
+            </p>
+          </div>
 
           {autoRunning ? (
             <div className="iptv-auto-progress" role="status">
@@ -496,13 +542,32 @@ export default function IptvPage({ isTv, notify }) {
             </div>
           ) : autoConfig.lastSummary ? (
             <p className="iptv-auto-summary">
-              上次精选：{autoConfig.lastSummary}{autoConfig.lastRunAt ? ` · ${formatTime(autoConfig.lastRunAt)}` : ''}
+              当前状态：{autoConfig.lastSummary}{autoConfig.lastRunAt ? ` · ${formatTime(autoConfig.lastRunAt)}` : ''}
             </p>
           ) : null}
 
           <div className="iptv-auto-actions">
             {autoRunning ? (
               <button type="button" className="button danger" onClick={handleCancelAuto}>停止测速</button>
+            ) : hasLockedProvince ? (
+              <>
+                <button type="button" className="button primary" disabled={working || seeding || provinceLoading} onClick={handleLoadProvinceDirect}>
+                  <Tv size={15} />{provinceLoading ? '加载中…' : `直接加载 ${geoProvinceDraft}${lockedIspLabel} IPTV`}
+                </button>
+                <button type="button" className="button" disabled={working || seeding || provinceLoading} onClick={() => handleStartAuto(false)}>
+                  <Zap size={14} />{provinceOnlyDraft ? '仅测速本省源' : '测速精选'}
+                </button>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={provinceOnlyDraft}
+                  className={`button iptv-toggle-pill${provinceOnlyDraft ? ' on' : ''}`}
+                  disabled={working || provinceLoading}
+                  onClick={() => handleGeoChange(geoProvinceDraft, geoIspDraft, !provinceOnlyDraft)}
+                >
+                  {provinceOnlyDraft ? '✓ 仅用本省源' : '已叠加公开源'}
+                </button>
+              </>
             ) : (
               <>
                 <button type="button" className="button primary" disabled={working || seeding} onClick={() => handleStartAuto(false)}>
@@ -513,36 +578,20 @@ export default function IptvPage({ isTv, notify }) {
                     <RefreshCw size={14} />强制重测
                   </button>
                 )}
+                <button type="button" className="button" disabled={working || seeding} onClick={() => runStarterSeed(true)}>
+                  {seeding ? '正在恢复…' : '恢复默认公开源'}
+                </button>
               </>
             )}
-            <button type="button" className="button" disabled={working || seeding} onClick={() => runStarterSeed(true)}>
-              {seeding ? '正在恢复…' : '恢复默认精选源'}
-            </button>
-            <button type="button" className="button" aria-expanded={autoConfigOpen} onClick={() => setAutoConfigOpen(v => !v)}>
-              <Settings size={14} />{autoConfigOpen ? '收起配置' : '归属与源清单'}
-            </button>
+            {showPublicPool && (
+              <button type="button" className="button" aria-expanded={autoConfigOpen} onClick={() => setAutoConfigOpen(v => !v)}>
+                <Settings size={14} />{autoConfigOpen ? '收起公开源' : `公开源清单 (${autoSources.length})`}
+              </button>
+            )}
           </div>
 
-          {autoConfigOpen && (
+          {showPublicPool && autoConfigOpen && (
             <div className="iptv-auto-config">
-              <div className="iptv-geo-block">
-                <div className="iptv-config-label">归属省运营商源（挂代理易误判时可手动锁定）</div>
-                <div className="iptv-geo-row">
-                  <select aria-label="归属省份" value={geoProvinceDraft} onChange={e => handleGeoChange(e.target.value, e.target.value ? (geoIspDraft || 'unicom') : '')}>
-                    <option value="">省份：自动检测</option>
-                    {provinces.map(p => <option key={p} value={p}>{p}</option>)}
-                  </select>
-                  <select aria-label="运营商" value={geoIspDraft} onChange={e => handleGeoChange(e.target.value ? geoProvinceDraft : '', e.target.value)}>
-                    {ISP_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.value ? `运营商：${o.label}` : '运营商：自动'}</option>)}
-                  </select>
-                </div>
-                <p className="iptv-form-hint">
-                  {registryMeta.isRemote
-                    ? `已同步云端全国 ${registryMeta.provinceCount || 0} 省运营商纯单播源库（${registryMeta.playlistCount || 0} 份清单，仅直连 HTTP/HLS，已自动剔除组播；不适用当前网络的线路会被测速淘汰）。`
-                    : '已接入云端全国运营商纯单播源库（测速时自动拉取最新省源，离线回落内置省源；仅直连 HTTP/HLS，已自动剔除组播）。'}
-                </p>
-              </div>
-
               <div className="iptv-pool-block">
                 <div className="iptv-config-head">
                   <span className="iptv-config-label">自动测速公开源清单（{autoSources.length}）</span>
@@ -550,6 +599,11 @@ export default function IptvPage({ isTv, notify }) {
                     <button type="button" className="iptv-link-btn" disabled={working} onClick={handleResetPool}>恢复默认 4 源</button>
                   )}
                 </div>
+                <p className="iptv-form-hint">
+                  {registryMeta.isRemote
+                    ? `云端已同步全国 ${registryMeta.provinceCount || 0} 省纯单播源库（${registryMeta.playlistCount || 0} 份清单，仅 HTTP/HLS，已自动剔除组播）。`
+                    : '选择省份后默认仅使用本省源；此处公开源仅在自动检测或关闭「仅用本省源」时参与测速。'}
+                </p>
                 <div className="iptv-pool-list">
                   {autoSources.map(src => (
                     <div key={src.url} className="iptv-pool-row">
@@ -638,7 +692,7 @@ export default function IptvPage({ isTv, notify }) {
             {subscriptions.map(sub => {
               const isActive = sub.id === activeSourceId;
               const isRenaming = renamingId === sub.id;
-              const kindLabel = sub.kind === 'auto' ? '智能测速' : sub.kind === 'url' ? '在线订阅' : sub.kind === 'file' ? '本地文件' : '文本导入';
+              const kindLabel = sub.kind === 'province' ? '省级 IPTV' : sub.kind === 'auto' ? '智能测速' : sub.kind === 'url' ? '在线订阅' : sub.kind === 'file' ? '本地文件' : '文本导入';
               return (
                 <article key={sub.id} className={`iptv-sub-row${isActive ? ' active' : ''}`}>
                   <div className="iptv-sub-top">
@@ -658,8 +712,8 @@ export default function IptvPage({ isTv, notify }) {
                   ) : (
                     <div className="iptv-sub-actions">
                       {!isActive && <button type="button" className="button primary" disabled={working} onClick={() => handleSelectSource(sub.id)}>切换使用</button>}
-                      {(sub.kind === 'url' || sub.kind === 'auto') && (
-                        <button type="button" className="button" disabled={working || (sub.kind === 'auto' && autoRunning)} onClick={() => handleRefresh(sub)}>
+                      {(sub.kind === 'url' || sub.kind === 'auto' || sub.kind === 'province') && (
+                        <button type="button" className="button" disabled={working || provinceLoading || (sub.kind === 'auto' && autoRunning)} onClick={() => handleRefresh(sub)}>
                           <RefreshCw size={15} />{sub.kind === 'auto' ? '重新测速' : '刷新'}
                         </button>
                       )}
@@ -743,8 +797,8 @@ export default function IptvPage({ isTv, notify }) {
               <button type="button" className="iptv-icon-btn" aria-pressed={searchOpen} aria-label="搜索频道" onClick={() => { setSearchOpen(v => !v); if (searchOpen) setQuery(''); }}>
                 <Search size={17} />{isTv && <span>搜索</span>}
               </button>
-              {(activeSub?.kind === 'url' || activeSub?.kind === 'auto') && (
-                <button type="button" className="iptv-icon-btn" disabled={working || (activeSub?.kind === 'auto' && autoRunning)} aria-label="刷新当前订阅" onClick={() => handleRefresh(activeSub)}>
+              {(activeSub?.kind === 'url' || activeSub?.kind === 'auto' || activeSub?.kind === 'province') && (
+                <button type="button" className="iptv-icon-btn" disabled={working || provinceLoading || (activeSub?.kind === 'auto' && autoRunning)} aria-label="刷新当前订阅" onClick={() => handleRefresh(activeSub)}>
                   <RefreshCw size={17} />{isTv && <span>刷新</span>}
                 </button>
               )}

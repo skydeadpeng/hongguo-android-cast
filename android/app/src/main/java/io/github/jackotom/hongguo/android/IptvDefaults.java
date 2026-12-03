@@ -367,6 +367,19 @@ final class IptvDefaults {
         return lookupProvinceSources(PROVINCE_SOURCES, province, isp);
     }
 
+    static boolean hasExactProvinceIsp(String rawProvince, String rawIsp, RemoteRegistry remote) {
+        String province = normalizeProvince(rawProvince);
+        String isp = normalizeIsp(rawIsp);
+        if (province.isEmpty() || "other".equals(isp)) return false;
+        if (remote != null && remote.sourcesByProvince != null) {
+            Map<String, List<SourceSpec>> byIsp = remote.sourcesByProvince.get(province);
+            if (byIsp != null && byIsp.get(isp) != null && !byIsp.get(isp).isEmpty()) return true;
+            if (byIsp != null && !byIsp.isEmpty()) return false;
+        }
+        Map<String, List<SourceSpec>> fallback = PROVINCE_SOURCES.get(province);
+        return fallback != null && fallback.get(isp) != null && !fallback.get(isp).isEmpty();
+    }
+
     private static List<SourceSpec> lookupProvinceSources(
             Map<String, Map<String, List<SourceSpec>>> sourceMap, String province, String isp) {
         if (sourceMap == null) return Collections.emptyList();
