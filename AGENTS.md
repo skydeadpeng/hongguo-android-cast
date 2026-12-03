@@ -169,6 +169,12 @@
 - 起播与网络优化（`EpisodeResolver`、`PlaybackSources`、`NetworkGuard`）：`hasKnownNoWebRoute` 在已知 `v1_...` 预览剧集第 4 集及之后直接优先走 App 取源（保留失败后官网兜底，正片与下集预取均跳过 6–10 秒无效官网探测）；`officialAddresses` 复用 180 秒 DoH 缓存并按调用方剩余预算收敛超时；`publicAddresses` 仅对 RFC 2544 Fake-IP（`198.18.0.0/15`）启用 DoH 自动兜底，维持回环与内网严格拦截。
 - 手机 / TV WebView **0.13.14 / code 137**（标签 `v0.13.14`）与原生电视 **tvNative 0.1.45 / code 46**（标签 `v0.1.45`）已于 2026-12-03 同源正式发布（冻结提交 `0d0b773`，8 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 与字节数核对一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 全部切至新版本带 `abis` 字段，全量离线单测与静音模拟器实测 1080P 秒级出画面通过）；发行记录见 `docs/android-release-2026-12-03-0.13.14.md`。
 
+## IPTV 省级源纯净模式、一键秒开与 0.13.15 发行（2026-12-03）
+
+- 应用户要求优化 IPTV 省级源体验（`IptvStore`、`IptvAutoEngine`、`IptvDefaults`、`IptvBridge`、`src/android/IptvPage.jsx`、`src/android/iptv.css`）：锁定归属省份 + 运营商时默认开启 `provinceOnly`（仅拉取本省纯单播 IPTV，不再混入 4 个公开大合集，未收录省份自动安全回落公开源），加载或测速完成后自动清理多余的内置默认源 `builtin_vbskycn`（保留用户手动导入的自定义订阅），订阅名称直显为 `{省份}{运营商} IPTV`。
+- 新增 `loadProvinceDirect` 免测速一键直连加载（剔除组播/中继、赞助广告假分组、占位死链及纯 IPv4 下的 IPv6 地址，按清晰度与 `央视 → 卫视 → 4K/高清 → 本省地方` 排序，主页刷新键支持直接重拉），同时保留「仅测速本省源」；订阅管理页将省/运营商选择器置顶，开启纯省源时自动隐藏下方 4 个公开源清单。
+- 手机 / TV WebView **0.13.15 / code 138** 已于 2026-12-03 正式发布（冻结提交 `dc3b939`，标签 `v0.13.15`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.15` 带 `abis` 字段，`IptvTest` 215/215、`npm run check:android` 62/62、`lintVital*` 全绿；`tvNative` 无 IPTV 直播界面维持 `0.1.45` 且 `android/update-tvnative.json` 不变）；发行记录见 `docs/android-release-2026-12-03-0.13.15.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

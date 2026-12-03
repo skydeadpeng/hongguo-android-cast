@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 137,
-  "versionName": "0.13.14",
+  "versionCode": 138,
+  "versionName": "0.13.15",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.14/Hongguo-0.13.14-tv-release-compatible.apk",
-  "size": 8541188,
-  "sha256": "6b6b758ed135e7f9101175a15c41621773496c4be971502f1c0a7258c50f2488",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.15/Hongguo-0.13.15-tv-release-compatible.apk",
+  "size": 8544408,
+  "sha256": "7986dd91124c84e05677f43863569d36e5bb6dc5f2c79b78ad78a26fa190797c",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.14/Hongguo-0.13.14-tv-release-compatible-arm64-v8a.apk",
-      "size": 6629116,
-      "sha256": "2cbd390c979676eebf70250f2f8b02a1612153ef22c0d5b7b43a10c363929d5a"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.15/Hongguo-0.13.15-tv-release-compatible-arm64-v8a.apk",
+      "size": 6632340,
+      "sha256": "a504dea2bde2a77e5dccc835cbe738fb512cd1f70373dcd523879b41e2759376"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.14/Hongguo-0.13.14-tv-release-compatible-armeabi-v7a.apk",
-      "size": 6768137,
-      "sha256": "1abe39f18908c1a333a437ef361410e9fe88b0288f4471557383b47e0976ab4d"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.15/Hongguo-0.13.15-tv-release-compatible-armeabi-v7a.apk",
+      "size": 6771361,
+      "sha256": "086eda9259cc7c99c9a6a9542cd424993bb2f3ccb9effe7c9513aaffd019dbf6"
     }
   },
-  "notes": "- **红果短剧协议抗封升级与起播大幅提速（第 4 集起起播提速约 10 倍）**：\n  - **新增真实设备 Medusa 块 + `field21 = 369` 主取源路线**：`player_v1_device`（`player/v1` + 真实设备特征块 + `field21 = 369` + Cronet UA）与独立域名备份 `preload_device`（`reading.snssdk.com/preload/v1`）领衔六级取源梯子，解决旧 `device_id` 持久化后在 `field21 = 312` 路线上返回空体的问题，首跳直接命中（约 200ms），并保留 `preload/v1`、`video_tab` 与 SDK 多重兜底。\n  - **支持远端热切换播放策略（`android/playback-runtime.json`）**：冷启经国内镜像梯子后台拉取并缓存 2 小时、空响应触发冷却刷新；严格白名单校验，后续上游再调参数或路线顺序时无需强更 APK 即可动态热切换。\n  - **第 4 集及之后跳过无效官网探测**：已识别官网仅返回前几集 `v1_...` 令牌的剧集，第 4 集起正文起播、下集预取、投屏与下载均直接走 App 取源（保留失败后官网兜底），彻底消除 6–10 秒无效官网超时等待；同时为官网 DoH 解析复用 180 秒缓存。\n  - **Fake-IP（`198.18.0.0/15`）自动 DoH 兜底**：兼容路由器/旁路由透明代理 Fake-IP 环境下的片单、剧集与视频下载，同时维持对回环与局域网内网地址的严格 SSRF 拦截。\n- **兼容性与架构包**：同步发布手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用双架构），兼容证书支持直接覆盖升级；原生电视版 `tvNative` 同步升级至 `0.1.45`。\n",
-  "publishedAt": "2026-12-03T06:15:21.315Z"
+  "notes": "- **IPTV 直播省级源纯净模式与一键秒开**：\n  - **选定省级 IPTV 默认纯省源（不再混入多余公开源）**：锁定归属省份与运营商后，默认仅拉取并使用该省运营商纯单播 IPTV 清单，不再把 4 个公开大合集（`vbskycn` / `Guovin` / `Meroser` / `Fanmingming`）和上千个杂台混进列表；加载或测速完成后自动移除多余的内置默认公开源（`精选直播（vbskycn）`），完整保留用户自己手动导入的自定义订阅。\n  - **新增省级 IPTV「直接加载（免测速秒开）」**：选定省份 + 运营商后点击「直接加载」，约 1 秒拉取云端同步的本省纯单播列表，自动剔除组播/中继链接、赞助广告假分组、占位死链及纯 IPv4 网络下不可达的 IPv6 地址，同名频道聚合按清晰度（`4K > 1080P > 标准 > 标清`）与分组优先级（`央视 → 卫视 → 4K/高清 → 本省地方 → 其他`）排序，支持主页顶部「刷新」键一键更新；同时保留「仅测速本省源」供大省列表按需淘汰失效线路。\n  - **订阅管理页瘦身精简**：将省份 + 运营商选择器直接提到顶部主卡片，开启「仅用本省源」时自动隐藏下方 4 个公开源清单（需要叠加公开源时仍可手动切换开关）。\n- **兼容性与架构包**：同步发布手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用双架构），兼容证书支持直接在线覆盖升级；原生电视版 `tvNative` 无 IPTV 直播界面，维持 `0.1.45`。\n",
+  "publishedAt": "2026-12-03T06:46:12.230Z"
 }
