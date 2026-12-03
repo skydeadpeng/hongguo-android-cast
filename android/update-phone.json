@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 140,
-  "versionName": "0.13.17",
+  "versionCode": 141,
+  "versionName": "0.13.18",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.17/Hongguo-0.13.17-phone-release-compatible.apk",
-  "size": 8308421,
-  "sha256": "43d49dea8a57cd7c39c2fbabe7359ce59f77bb66b6b3d92ecbf7970468fd8102",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.18/Hongguo-0.13.18-phone-release-compatible.apk",
+  "size": 8566836,
+  "sha256": "15612797794fe5a56a65a63cab7eda8d539c5588b6da64d48142e876a922e448",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.17/Hongguo-0.13.17-phone-release-compatible-arm64-v8a.apk",
-      "size": 6396349,
-      "sha256": "c9b919eb07846a444fdc31f98bba6f9c5871741f58b1344698399427bb014122"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.18/Hongguo-0.13.18-phone-release-compatible-arm64-v8a.apk",
+      "size": 6654764,
+      "sha256": "c99959a7d9ebe5fc2cca937f723b87ed17e5cd451cea1bc7ab49fb675c04f5bb"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.17/Hongguo-0.13.17-phone-release-compatible-armeabi-v7a.apk",
-      "size": 6535370,
-      "sha256": "19237e022464532fce7034ae60dc94455051db2494732d126ac54d9f5ec46ce7"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.18/Hongguo-0.13.18-phone-release-compatible-armeabi-v7a.apk",
+      "size": 6793785,
+      "sha256": "4f679394157f550256f5bbb40a0d5b36f3829fd62f17f93cc5434eb1cbe634c9"
     }
   },
-  "notes": "- **修复红果上游停用 `field21 = 312` 导致的点击剧集报错（Code 110001）**：内置默认全线切换为真机 Medusa 模式 + `field21 = 369`（5 条不重复线路 `player_v1_device` → `preload_device` → `preload_backup` → `video_tab_device` → `video_tab_alt`），冷启无缓存首点即可正常加载全集与 1080P 播放。\n- **报错当场自动热刷新并原地重试（不再卡 2 小时缓存）**：分集详情遇到 `110001` / 空响应或前台播放取源全空时，自动并发竞速拉取最新远程配置并在规则变动后当次立即重新签名重试；后台缓存 TTL 缩短至 30 分钟，镜像扩充至 8 路并发竞速并禁用代理缓存。\n- **应用内直接手动更新线路配置**：「关于」页新增「播放线路配置」卡片，展示当前模式 / `f21` / 来源镜像 / 规则时间，点击「更新线路配置」可随时一键拉取最新远程配置并即时生效，无需重装应用。\n- **兼容性**：同包名同兼容证书覆盖升级，提供 `arm64-v8a` / `armeabi-v7a` 分架构与双架构通用包，观看记录、收藏、下载与外部源数据均保留不变。\n",
-  "publishedAt": "2026-12-03T12:02:35.966Z"
+  "notes": "- **紧急修复 `0.13.17` 打开「影视来源」报错**：`0.13.17` 干净打包时未自动执行 `build-android-source-modules.cjs`，导致 21 个内置影视来源脚本资源（`assets/source-modules/*`）漏打进安装包；本版已修复 `scripts/build-android.sh` 在每次构建前自动校验并生成全部 21 个影视来源模块资源。\n- **新增发布防回归校验**：`scripts/check-android-release.mjs` 强制逐包校验安装包内必须包含 `assets/source-modules/index.json` 及全部 21 个模块的 `manifest.json` / `main.js` / `runtime.js`，杜绝后续干净构建再漏资源。\n- **保留 `0.13.17` 全部红果热切增强**：内置默认真机 Medusa + `field21 = 369`、点剧/播放报错当场自动并发热刷原地重试、以及「关于 → 播放线路配置 → 更新线路配置」应用内一键热切。\n- **兼容性**：同包名同兼容证书覆盖升级，提供 `arm64-v8a` / `armeabi-v7a` 分架构与双架构通用包；`tvNative` 无影视来源界面，维持 `0.1.46` 不变。\n",
+  "publishedAt": "2026-12-03T15:41:55.681Z"
 }

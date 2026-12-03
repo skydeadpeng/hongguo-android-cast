@@ -188,6 +188,11 @@
 - 应用内一键手动更新线路配置（`NativeBridge`、`src/android/bridge.mjs`、`src/android/App.jsx`、`TvNativeActivity`、`scripts/check-android-project.cjs`）：新增 `getPlaybackConfig` / `refreshPlaybackConfig` 独立线程桥接及主桥接 JS↔Java 一致性静态校验；手机 / TV WebView「关于」页与原生电视 `tvNative`「设置」页均新增「播放线路配置」卡片与一键「更新线路配置 / 立即更新」按钮，随时可绕过缓存即时生效。
 - 手机 / TV WebView **0.13.17 / code 140**（标签 `v0.13.17`）与原生电视 **tvNative 0.1.46 / code 47**（标签 `v0.1.46`）已于 2026-12-03 同源正式发布（冻结提交 `3f4a3dc`，纯净构建不含工作区未提交的 IPTV 在研改动，8 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 全部切至新版本带 `abis` 字段，全量离线单测、`lintVital*` 与实网 `110001` 自动热刷原地恢复验收通过）；发行记录见 `docs/android-release-2026-12-03-0.13.17.md`。
 
+## 修复 0.13.17 影视来源模块漏打包与 0.13.18 发行（2026-12-03）
+
+- 根因与修复：`scripts/build-android.sh` 此前未自动调用 `node scripts/build-android-source-modules.cjs`，导致 `0.13.17` 在干净工作树构建时遗漏全部 21 个 `assets/source-modules/*` 导致打开「影视来源」报错；已修复 `scripts/build-android.sh` 每次构建前自动生成校验 21 个模块，并在 `scripts/check-android-release.mjs` 新增第 10 项强校验（`aapt list` 核对 `index.json` 与 21 个模块 `manifest.json`/`main.js`/`runtime.js`）。
+- 手机 / TV WebView **0.13.18 / code 141** 已于 2026-12-03 正式发布（冻结提交 `8472632`，标签 `v0.13.18`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.18` 带 `abis` 字段，`ANDROID_RELEASE_OK (10/10)` 与 `lintVital*` 全绿；`tvNative` 无影视来源界面维持 `0.1.46` 且 `android/update-tvnative.json` 不变）；发行记录见 `docs/android-release-2026-12-03-0.13.18.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。
