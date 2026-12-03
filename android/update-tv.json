@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 135,
-  "versionName": "0.13.12",
+  "versionCode": 137,
+  "versionName": "0.13.14",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.12/Hongguo-0.13.12-tv-release-compatible.apk",
-  "size": 8534672,
-  "sha256": "60a06828dbb7e66b3b3f4d26c8a0d749cce73b62cddc8db0db7f014f2060d425",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.14/Hongguo-0.13.14-tv-release-compatible.apk",
+  "size": 8541188,
+  "sha256": "6b6b758ed135e7f9101175a15c41621773496c4be971502f1c0a7258c50f2488",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.12/Hongguo-0.13.12-tv-release-compatible-arm64-v8a.apk",
-      "size": 6622604,
-      "sha256": "58d39554e21d4c7baddd4bf3eca639f32631bbac05010f916d61afa2eabfa639"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.14/Hongguo-0.13.14-tv-release-compatible-arm64-v8a.apk",
+      "size": 6629116,
+      "sha256": "2cbd390c979676eebf70250f2f8b02a1612153ef22c0d5b7b43a10c363929d5a"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.12/Hongguo-0.13.12-tv-release-compatible-armeabi-v7a.apk",
-      "size": 6761625,
-      "sha256": "54d7ac1fd8748a4ecb3bd93a04d956431a940db508bd1e31ed30040707c47a54"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.14/Hongguo-0.13.14-tv-release-compatible-armeabi-v7a.apk",
+      "size": 6768137,
+      "sha256": "1abe39f18908c1a333a437ef361410e9fe88b0288f4471557383b47e0976ab4d"
     }
   },
-  "notes": "- **修复红果短剧无法获取片源（「App 接口未返回有效数据」）**：\n  - **升级 V5 播放取源协议（`7.4.5.32` + Medusa `field21 = 312`）**：上游切空旧版 `7.4.3.32` `player/v1` 及 `field21 = 377` 请求后，改为由 V5 签名 `7.4.5.32` + `field21 = 312` 五级梯子领衔（`preload/v1` 主备双节点 `reading.snssdk.com` / `sinfonlineb` → `player/v1` → `video_tab` 主备双节点 `sinfonlineb` / `hl`），360P–1080P 全档稳定返回安卓硬解兼容的 HEVC 片源，旧 SDK 路线退为兜底，32 位与 64 位设备冷启首播无等待。\n  - **修复嵌套编码识别**：补齐 `AppMediaSource` 对 `preload/v1` 响应中 `video_meta.codec_type` 的回退读取。\n- **发现页新增「趋势雷达」与热播榜趋势角标**：\n  - 接入 `skydeadpeng/drama-radar` 每日短剧趋势数据源（支持国内镜像梯子、jsDelivr 与 Pages 兜底及 6 小时本地缓存），发现页新增「趋势雷达」专区，含 **潜力新剧 / 收藏飙升 / 名次飙升 / 热度增速 / 首次上榜 / 7日黑马** 六大子榜，并为四大官方热播榜卡片叠加日涨跌趋势角标。\n- **兼容性与架构包**：同步提供手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用包），兼容证书支持覆盖升级；`tvNative` 原生电视版无改动维持 `0.1.43`。\n",
-  "publishedAt": "2026-12-02T06:37:54.778Z"
+  "notes": "- **红果短剧协议抗封升级与起播大幅提速（第 4 集起起播提速约 10 倍）**：\n  - **新增真实设备 Medusa 块 + `field21 = 369` 主取源路线**：`player_v1_device`（`player/v1` + 真实设备特征块 + `field21 = 369` + Cronet UA）与独立域名备份 `preload_device`（`reading.snssdk.com/preload/v1`）领衔六级取源梯子，解决旧 `device_id` 持久化后在 `field21 = 312` 路线上返回空体的问题，首跳直接命中（约 200ms），并保留 `preload/v1`、`video_tab` 与 SDK 多重兜底。\n  - **支持远端热切换播放策略（`android/playback-runtime.json`）**：冷启经国内镜像梯子后台拉取并缓存 2 小时、空响应触发冷却刷新；严格白名单校验，后续上游再调参数或路线顺序时无需强更 APK 即可动态热切换。\n  - **第 4 集及之后跳过无效官网探测**：已识别官网仅返回前几集 `v1_...` 令牌的剧集，第 4 集起正文起播、下集预取、投屏与下载均直接走 App 取源（保留失败后官网兜底），彻底消除 6–10 秒无效官网超时等待；同时为官网 DoH 解析复用 180 秒缓存。\n  - **Fake-IP（`198.18.0.0/15`）自动 DoH 兜底**：兼容路由器/旁路由透明代理 Fake-IP 环境下的片单、剧集与视频下载，同时维持对回环与局域网内网地址的严格 SSRF 拦截。\n- **兼容性与架构包**：同步发布手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用双架构），兼容证书支持直接覆盖升级；原生电视版 `tvNative` 同步升级至 `0.1.45`。\n",
+  "publishedAt": "2026-12-03T06:15:21.315Z"
 }

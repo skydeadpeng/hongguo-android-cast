@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 136,
-  "versionName": "0.13.13",
+  "versionCode": 137,
+  "versionName": "0.13.14",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.13/Hongguo-0.13.13-phone-release-compatible.apk",
-  "size": 8540144,
-  "sha256": "b709ab719dc00b0ff37f62699540449b0c7adbe177bde48b64311dfe8c7b5e53",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.14/Hongguo-0.13.14-phone-release-compatible.apk",
+  "size": 8546948,
+  "sha256": "3dbe4bee8271a423ea6d061b2136b3ff51d012395d969e5f61c4a29cea86bf6c",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.13/Hongguo-0.13.13-phone-release-compatible-arm64-v8a.apk",
-      "size": 6628072,
-      "sha256": "fb9bf49fadbbe71f7bf0f8ef6bdd6d790ba927e65684a28bcb40a31dea14adcd"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.14/Hongguo-0.13.14-phone-release-compatible-arm64-v8a.apk",
+      "size": 6634880,
+      "sha256": "c3b3f284a201b4560275898b9eeba54572aede3bd834801b613a04087e04de78"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.13/Hongguo-0.13.13-phone-release-compatible-armeabi-v7a.apk",
-      "size": 6767093,
-      "sha256": "a1283501794d9317b993e8fd13a75b21212ee1795174d95ef6f1d4089bc1386f"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.14/Hongguo-0.13.14-phone-release-compatible-armeabi-v7a.apk",
+      "size": 6773901,
+      "sha256": "cd81e224388c535fd4a99abfd652b7c14467d9ac0a115041e9217e4fb7f059ad"
     }
   },
-  "notes": "- **修复小鹏等车机 / 电视 DLNA 投屏播完不能自动播放下一集**：\n  - `DlnaSession` 移除原先仅限极氪设备名（`Zeekr-xxxx_投屏`）的白名单限制，对所有 DLNA 设备统一启用严格的「精确片尾暂停（`PAUSED_PLAYBACK`）」判定（`profile=PAUSED_EOF`）。\n  - 保留全部防误跳守卫：必须先观测到真实向前 `PLAYING` 推进、手机侧处于播放意图、同集 URI、`position == duration` 精确到达片尾、连续 3 次且持续 ≥ 2 秒稳定，任意中途/提前 1 秒暂停或用户操作均不触发；原有 `STOPPED` / `NO_MEDIA_PRESENT` 标准电视路径完全保持不变。\n  - 修复小鹏车机（如 `鹏友xxxx的屏幕`、自定义昵称车机屏幕）及其他播完停在 `PAUSED_PLAYBACK` 的车机/投屏器自动连播体验。\n- **兼容性与架构包**：本轮仅升级手机版，提供 `arm64-v8a`、`armeabi-v7a`、通用双架构共 3 个兼容签名安装包，支持直接在线覆盖升级；TV WebView 无改动维持 `0.13.12`，`tvNative` 原生电视版维持 `0.1.44`。\n",
-  "publishedAt": "2026-12-02T11:53:55.447Z"
+  "notes": "- **红果短剧协议抗封升级与起播大幅提速（第 4 集起起播提速约 10 倍）**：\n  - **新增真实设备 Medusa 块 + `field21 = 369` 主取源路线**：`player_v1_device`（`player/v1` + 真实设备特征块 + `field21 = 369` + Cronet UA）与独立域名备份 `preload_device`（`reading.snssdk.com/preload/v1`）领衔六级取源梯子，解决旧 `device_id` 持久化后在 `field21 = 312` 路线上返回空体的问题，首跳直接命中（约 200ms），并保留 `preload/v1`、`video_tab` 与 SDK 多重兜底。\n  - **支持远端热切换播放策略（`android/playback-runtime.json`）**：冷启经国内镜像梯子后台拉取并缓存 2 小时、空响应触发冷却刷新；严格白名单校验，后续上游再调参数或路线顺序时无需强更 APK 即可动态热切换。\n  - **第 4 集及之后跳过无效官网探测**：已识别官网仅返回前几集 `v1_...` 令牌的剧集，第 4 集起正文起播、下集预取、投屏与下载均直接走 App 取源（保留失败后官网兜底），彻底消除 6–10 秒无效官网超时等待；同时为官网 DoH 解析复用 180 秒缓存。\n  - **Fake-IP（`198.18.0.0/15`）自动 DoH 兜底**：兼容路由器/旁路由透明代理 Fake-IP 环境下的片单、剧集与视频下载，同时维持对回环与局域网内网地址的严格 SSRF 拦截。\n- **兼容性与架构包**：同步发布手机版与 TV WebView 版各 3 个架构包（`arm64-v8a`、`armeabi-v7a`、通用双架构），兼容证书支持直接覆盖升级；原生电视版 `tvNative` 同步升级至 `0.1.45`。\n",
+  "publishedAt": "2026-12-03T06:15:20.640Z"
 }

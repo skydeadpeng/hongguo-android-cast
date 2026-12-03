@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 45,
-  "versionName": "0.1.44",
+  "versionCode": 46,
+  "versionName": "0.1.45",
   "minSdk": 23,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.44/HongguoNative-0.1.44-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 48451622,
-  "sha256": "7f6bba80fc1643441c2d519f9423735a4fea9d247b97831984c5f106b2f18caa",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.45/HongguoNative-0.1.45-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 48451615,
+  "sha256": "1c6a3fe19c434ede29bec5803c089fdb7044638059dde6524e1920d4016f195d",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.44/HongguoNative-0.1.44-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 48451622,
-      "sha256": "7f6bba80fc1643441c2d519f9423735a4fea9d247b97831984c5f106b2f18caa"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.45/HongguoNative-0.1.45-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 48451615,
+      "sha256": "1c6a3fe19c434ede29bec5803c089fdb7044638059dde6524e1920d4016f195d"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.44/HongguoNative-0.1.44-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 44691076,
-      "sha256": "6abed71cf6cafa911201921cb7315922a09d58b39cec03d6751bc242b6072d2f"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.45/HongguoNative-0.1.45-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 44691073,
+      "sha256": "9dcc539744b4525c87be44b25ba0c086cb33f3b2f5872c6aca793bdd0c648a28"
     }
   },
-  "notes": "红果原生电视版 0.1.44\n\n- 修复红果短剧无法获取片源（「App 接口未返回有效数据」）：升级纯 Java V5 播放取源至 `7.4.5.32` + Medusa `field21 = 312` 五级梯子（`preload/v1` 主备双节点 `reading.snssdk.com` / `sinfonlineb` → `player/v1` → `video_tab` 主备双节点 `sinfonlineb` / `hl`），360P–1080P 全档稳定返回兼容片源，不再受旧 `7.4.3.32` 封控与旧 SDK 下载 404 影响，低版本 Android 6.0+ 及 32 位电视均可秒级取源并配合内置 libVLC 软解播放。\n- 修复 `AppMediaSource` 对 `preload/v1` 嵌套 `video_meta.codec_type` 编码字段的识别。\n- 同包名同证书（`minSdk 23`，`arm64-v8a` / `armeabi-v7a`）分架构覆盖升级，数据不迁移不清理。\n",
-  "publishedAt": "2026-12-02T07:03:52.213Z"
+  "notes": "红果原生电视版 0.1.45\n\n- **真实设备 Medusa 块 + `field21 = 369` 领衔取源**：新增 `player_v1_device` 与独立域名备份 `preload_device` 置于六级梯子首位，解决持久化旧 `device_id` 在 `field21 = 312` 上返回空体的问题，单次请求约 250ms 命中 1080P 全档位并保持 `minSdk 23`（Android 6.0+）与内置 libVLC 软解零新增依赖。\n- **接入远端热切换配置（`android/playback-runtime.json`）**：冷启通过国内镜像梯子后台拉取并本地缓存，支持无需重装 APK 远程热切换路线顺序、版本号与 `field21` 参数（严格白名单校验）。\n- **第 4 集及之后起播提速约 10 倍**：跳过已知无官网令牌的分集无效数字页探测，正文起播与下集预取直接首跳命中，点击到出画面由 12 秒+ 降至约 1–2 秒；官网 DoH 解析复用 180 秒缓存，并补齐路由器 Fake-IP（`198.18.0.0/15`）自动 DoH 兜底。\n- **兼容性**：同包名同兼容证书（`minSdk 23`，`arm64-v8a` / `armeabi-v7a`）分架构覆盖升级，观看记录与下载数据不迁移不清理。\n",
+  "publishedAt": "2026-12-03T06:15:22.059Z"
 }

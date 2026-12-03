@@ -162,6 +162,13 @@
 - 小鹏车机实机诊断（`鹏友2049258的屏幕`，`PAUSED_PLAYBACK`、`49000/49000`）确认其播完一集后与极氪同样停在精确片尾暂停；`DlnaSession` 移除原先仅限 `Zeekr-xxxx_投屏` 的 `pausedEofProfile` 设备名白名单，对所有 DLNA 设备统一启用严格的精确片尾暂停判定（`profile=PAUSED_EOF`，保留全部真实向前推进、播放意图、同集 URI、`position == duration` 连续 3 次 / ≥ 2 秒守卫与原有 `STOPPED`/`NO_MEDIA_PRESENT` 路径）。
 - 手机版 **0.13.13 / code 136** 已于 2026-12-02 正式发布（冻结提交 `378b9bf`，标签 `v0.13.13`，3 个分架构与双架构通用手机包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 已切至 `0.13.13` 带 `abis` 字段，9 组 DLNA 套件 1,058 项检查、`npm run check:android` 62 项、`lintVitalPhoneRelease` 与兼容证书校验全绿；TV WebView 无改动维持 `0.13.12` 且 `android/update-tv.json` 不变，`tvNative` 维持 `0.1.44`）；发行记录见 `docs/android-release-2026-12-02-0.13.13.md`。
 
+## 真实设备块取源、远端热切换配置、起播提速与 0.13.14 / tvNative 0.1.45 三端发行（2026-12-03）
+
+- 真实设备 Medusa 块 + `field21 = 369` 领衔取源（`PlaybackSignerV5`、`RegisteredPlaybackModel`）：按 `device_id` 确定性生成完整真实设备 Medusa 结构（field 12/15/23/24，`flags=00`，避开上游已切空的 `04 05` 并严格保持 `field(10) == outer_prefix_flags`），默认 6 路梯子调整为 `player_v1_device` → `preload_device` → `preload_primary` → `preload_backup` → `video_tab` → `video_tab_alt`，解决持久化旧 `device_id` 在 `f21=312` 返回空 200 的问题并实现首跳 ~200ms 命中。
+- 远端热切换（`PlaybackRuntimeConfig`、`android/playback-runtime.json`、`HongguoApplication`、`AppEpisodeList`）：纯 Java 兼容 `minSdk 23`，经 7 路国内镜像梯子拉取并原子缓存 2 小时（全空 5 分钟冷却刷新），严格白名单校验可热切换路线顺序、版本号、`medusaMode`/`medusaFlags`、`field21`、`deviceLevel`、`sdkFallback` 与详情参数，禁止注入任意域名或凭据。
+- 起播与网络优化（`EpisodeResolver`、`PlaybackSources`、`NetworkGuard`）：`hasKnownNoWebRoute` 在已知 `v1_...` 预览剧集第 4 集及之后直接优先走 App 取源（保留失败后官网兜底，正片与下集预取均跳过 6–10 秒无效官网探测）；`officialAddresses` 复用 180 秒 DoH 缓存并按调用方剩余预算收敛超时；`publicAddresses` 仅对 RFC 2544 Fake-IP（`198.18.0.0/15`）启用 DoH 自动兜底，维持回环与内网严格拦截。
+- 手机 / TV WebView **0.13.14 / code 137**（标签 `v0.13.14`）与原生电视 **tvNative 0.1.45 / code 46**（标签 `v0.1.45`）已于 2026-12-03 同源正式发布（冻结提交 `0d0b773`，8 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 与字节数核对一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 全部切至新版本带 `abis` 字段，全量离线单测与静音模拟器实测 1080P 秒级出画面通过）；发行记录见 `docs/android-release-2026-12-03-0.13.14.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。
