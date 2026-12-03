@@ -228,12 +228,13 @@ final class PlaybackSources {
         requireIdentity(sid,vid);
         if (requestedQuality.equals("480p")||requestedQuality.equals("360p"))return resolvePlayback(sid,vid,requestedQuality,defaultPlaybackCeiling(requestedQuality),false,false,lookup);
         if (!requestedQuality.equals("auto")) return register(bindSeries(resolveApp(sid,vid,requestedQuality,true,0,lookup),sid),vid,true);
-        if (webFailureActive(sid,vid)) {
-            EpisodeResolver.trace("DIAG webPenaltyActive sid="+sid+" vid="+vid+" quality="+requestedQuality);
+        boolean noWebRoute = EpisodeResolver.hasKnownNoWebRoute(sid, vid);
+        if (noWebRoute || webFailureActive(sid,vid)) {
+            EpisodeResolver.trace("DIAG "+(noWebRoute?"webSkippedNoToken":"webPenaltyActive")+" sid="+sid+" vid="+vid+" quality="+requestedQuality);
             try { return register(bindSeries(resolveApp(sid,vid,requestedQuality,true,0,lookup),sid),vid,true); }
             catch (Exception appError) {
                 if (cancelled(appError)) throw appError;
-                // Like the desktop, the penalty changes priority, not permanent availability.
+                // Like the desktop, priority skips dead web probes first without permanently disabling fallback.
                 try { return resolveWeb(sid,vid); }
                 catch (Exception webError) {
                     EpisodeResolver.trace("DIAG webAfterAppFailed sid="+sid+" vid="+vid+" "+webError.getClass().getName()+": "+webError.getMessage());

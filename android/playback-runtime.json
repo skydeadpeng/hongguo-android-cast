@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "updatedAt": "2026-12-03T05:40:00Z",
+  "playback": {
+    "channel": "auto",
+    "order": [
+      "player_v1_device",
+      "preload_device",
+      "preload_primary",
+      "preload_backup",
+      "video_tab",
+      "video_tab_alt"
+    ],
+    "medusaMode": "auto",
+    "medusaFlags": "zero",
+    "versionCode": 74532,
+    "versionName": "7.4.5.32",
+    "field21": 312,
+    "deviceField21": 369,
+    "preloadDeviceLevel": 4,
+    "playerDeviceLevel": 1,
+    "videoTabDeviceLevel": 1,
+    "sdkFallback": true
+  }
+}

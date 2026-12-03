@@ -13,6 +13,9 @@ public final class HongguoApplication extends Application {
         // The registered playback identity survives process restarts on disk, like the
         // working TV clients' device store; a served identity keeps being served.
         RegisteredPlaybackModel.identityStore(new java.io.File(getFilesDir(), "registered-identity.json"));
+        // Remote hot-switch for playback channel order, version profile and Medusa mode
+        // (android/playback-runtime.json); loads cached policy synchronously and refreshes async.
+        PlaybackRuntimeConfig.install(new java.io.File(getFilesDir(), "playback-runtime-cache.json"));
         // The official episode page previews only its accessible episodes since 2026-11-27; the
         // complete numeric list comes from the signed App detail on the same registered identity.
         SiteCatalog.completer(AppEpisodeList::load);

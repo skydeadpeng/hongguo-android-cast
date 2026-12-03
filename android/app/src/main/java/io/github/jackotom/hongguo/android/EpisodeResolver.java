@@ -64,6 +64,23 @@ final class EpisodeResolver {
             return null;
         }
     }
+    /** True when this series' loaded official page used obfuscated v1_ tokens for its accessible
+     *  leading episodes and the requested vid is a known episode beyond those tokens (no numeric
+     *  official page exists since 2026-11-27). Used to prioritize App lookup without disabling fallback. */
+    static boolean hasKnownNoWebRoute(String seriesId, String vid) {
+        if (seriesId == null || vid == null) return false;
+        synchronized (WEB_IDS) {
+            Object[] entry = WEB_IDS.get(seriesId);
+            if (entry == null) return false;
+            if (System.nanoTime() >= (Long) entry[0]) { WEB_IDS.remove(seriesId); return false; }
+            String[] vids = (String[]) entry[1], ids = (String[]) entry[2];
+            if (ids.length == 0 || !WEB_TOKEN.matcher(ids[0]).matches()) return false;
+            for (int i = 0; i < vids.length; i++) {
+                if (vids[i].equals(vid)) return i >= ids.length;
+            }
+            return false;
+        }
+    }
     /** Short first budget: a hung CDN edge must not consume the whole wait alone. */
     private static final int FIRST_BUDGET_MS = 2000, HEDGE_BUDGET_MS = 6000;
     /** Returns a lexically checked URL; the player's transport must run NetworkGuard.media before use. */

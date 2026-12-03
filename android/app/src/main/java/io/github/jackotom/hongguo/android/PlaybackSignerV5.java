@@ -11,6 +11,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Playback v5 (Android 04.10.03) Medusa/Helios/Khronos signing for the
@@ -56,10 +57,27 @@ final class PlaybackSignerV5 {
     static final String PLAYER_V1_UA = "com.phoenix.read/73932 (Linux; U; Android 12; zh_CN_#Hans; PGT-AN10; Build/V417IR;tt-ok/3.12.13.20)";
     static final String CURRENT_APP_UA = "okhttp/4.12.0";
     static final String VIDEO_TAB_UA = "com.phoenix.read/73932 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)";
+    /** Real-device Cronet User-Agent for V5 player/v1 real-device Medusa routes. */
+    static String cronetUserAgent(int versionCode) {
+        return "com.phoenix.read/" + versionCode
+            + " (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:8d40f833 2026-03-03 QuicVersion:21ac1950 2025-11-18)";
+    }
     private static final SecureRandom RANDOM = new SecureRandom();
     /** The official medusa plaintext embeds a per-process nonce and start time; one pair per cold start. */
     private static final String PROCESS_NONCE = base64Url(random(18));
     private static final long PROCESS_STARTED = System.currentTimeMillis();
+    /** Real-device Medusa signature counter (message field 15.1), monotonically increasing per process. */
+    private static final AtomicLong MEDUSA_COUNTER = new AtomicLong(20 + (Math.abs(RANDOM.nextInt()) % 100));
+    /** Verified 2026-12-02: server requires field 10 == outer flags; 00 and 08 serve full models, 04 05 is currently hollowed. */
+    static final String FLAGS_ZERO = "zero", FLAGS_08 = "08", FLAGS_0405 = "0405";
+    private static final byte[] ZERO_FLAGS = {0, 0, 0, 0, 0, 0, 0, 0};
+    private static final byte[] EMU_08_FLAGS = {0x08, 0, 0, 0, 0, 0, 0, 0};
+    private static final byte[] DEV_0405_FLAGS = {0x04, 0x05, 0, 0, 0, 0, 0, 0};
+    private static final long MEDUSA_INSTALL_ANCHOR_MS = 1795440816000L;
+    private static final String DEVICE_ENV_JSON =
+        "{\"cmr\":16777216,\"cmr2\":16777216,\"un_h\":2398682137,\"vpn\":0,\"sts\":27,\"kd\":0,\"fkd\":1963693275,\"pd\":1442983616,"
+        + "\"lp\":\"2|520830913092|521433182354|2078052786776|1081701896\","
+        + "\"fl\":\"0|0|2523408538|2586339478|997724116|0|0|0|0|606600138\",\"dyn\":\"\",\"do\":0,\"tk\":true}";
 
     static final class Request {
         final String url; final Map<String, String> headers; final byte[] body;
@@ -88,6 +106,9 @@ final class PlaybackSignerV5 {
     private static byte[] md5(byte[] value) {
         try { return MessageDigest.getInstance("MD5").digest(value); } catch (Exception impossible) { throw new IllegalStateException(impossible); }
     }
+    private static byte[] sha256(byte[] value) {
+        try { return MessageDigest.getInstance("SHA-256").digest(value); } catch (Exception impossible) { throw new IllegalStateException(impossible); }
+    }
 
     // ===== protobuf =====
     private static byte[] varint(long value) {
@@ -99,8 +120,15 @@ final class PlaybackSignerV5 {
     private static byte[] field(int tag, byte[] payload) {
         return concat(varint(((long) tag << 3) | 2), varint(payload.length), payload);
     }
+    private static byte[] emptyField(int tag) {
+        return concat(varint(((long) tag << 3) | 2), new byte[]{0});
+    }
     private static byte[] sint(int tag, long value) { return concat(varint((long) tag << 3), varint(zigzag(value))); }
+    private static byte[] protoFloat(int tag, float value) {
+        return concat(varint(((long) tag << 3) | 5), le32(Float.floatToRawIntBits(value)));
+    }
     private static byte[] str(int tag, String value) {
+        if (value == null) return new byte[0];
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         return bytes.length == 0 ? new byte[0] : field(tag, bytes);
     }
@@ -381,30 +409,30 @@ final class PlaybackSignerV5 {
         return base64(output.toByteArray());
     }
 
-    /** Medusa field 21 of the v5 player profile; the 7.4.5.32 profile (video_detail/v1, upstream 8.5) signs 312. */
-    static final int DEFAULT_FIELD21 = 377, DETAIL_FIELD21 = 312;
+    /**
+     * Medusa field 21 values:
+     * - DEFAULT_FIELD21 (377): legacy emulator/v5 value
+     * - DETAIL_FIELD21  (312): 7.4.5.32 video_detail/v1 & preload/v1 profile
+     * - DEVICE_FIELD21  (369): real-device v04.10.03 SDK status (captured from 7.4.5.32 real phone)
+     */
+    static final int DEFAULT_FIELD21 = 377, DETAIL_FIELD21 = 312, DEVICE_FIELD21 = 369;
     /** who carries the same registered identity the query string carries; the server cross-checks both. */
     static String medusa(String url, byte[] body, long ts, Map<String, String> who) {
-        return medusa(url, body, ts, who, DEFAULT_FIELD21);
+        return medusa(url, body, ts, who, DEFAULT_FIELD21, false, FLAGS_ZERO);
     }
     static String medusa(String url, byte[] body, long ts, Map<String, String> who, int field21) {
+        return medusa(url, body, ts, who, field21, false, FLAGS_ZERO);
+    }
+    static String medusa(String url, byte[] body, long ts, Map<String, String> who, int field21, boolean realDevice) {
+        return medusa(url, body, ts, who, field21, realDevice, FLAGS_ZERO);
+    }
+    static String medusa(String url, byte[] body, long ts, Map<String, String> who, int field21, boolean realDevice, String flagsMode) {
         String query = url.substring(url.indexOf('?') + 1);
         byte[] bodyMd5 = body != null ? md5(body) : new byte[16];
         byte[] querySm3 = DanmakuSigner.sm3(query.getBytes(StandardCharsets.UTF_8));
         byte[] f13 = hashF13(querySm3, bodyMd5, ts);
-        byte[] flags = new byte[8];
-        byte[] deviceInfo = concat(
-            sint(1, 1), sint(2, 2), str(3, "8662"), str(4, who.get("device_id")), str(5, PROCESS_NONCE),
-            str(6, "!noperm!"), str(12, "Asia/Shanghai,8"), str(13, "zh_CN"), str(22, who.get("os_version")),
-            sint(25, PROCESS_STARTED), str(30, who.get("device_type")), str(31, "HONOR"), str(32, who.get("device_type")), str(34, "HONOR"));
-        byte[] env = concat(str(6, "v04.10.03.04-bugfix"), str(8, who.get("channel")), field(12, deviceInfo), str(14, who.get("version_name")));
-        byte[] message = concat(
-            field(1, MAGIC), sint(2, 5), sint(3, unsigned(rand())), str(4, "8662"), str(5, who.get("device_id")),
-            str(6, LICENSE), str(7, who.get("version_name")), str(8, "v04.10.03-ml-android"), sint(9, 0x040a0300),
-            field(10, flags), sint(12, ts), field(13, f13), field(14, copyOf(querySm3, 6)),
-            field(15, concat(sint(1, 1), sint(2, 1), sint(3, 1), sint(5, 1))),
-            sint(17, ts), str(20, "none"), sint(21, field21), field(23, env),
-            str(24, "{\"cmr\":16777216,\"cmr2\":16777216,\"un_h\":11,\"vpn\":0,\"kd\":0,\"dyn\":\"\",\"do\":1,\"tk\":true}"));
+        byte[] flags = flagsFor(flagsMode);
+        byte[] message = medusaPlaintext(querySm3, f13, ts, who, field21, realDevice, flags, unsigned(rand()));
         int nonce = rand();
         byte[] hash = DanmakuSigner.sm3(concat(SIGN_KEY, le32(unsigned(nonce)), SIGN_KEY));
         byte[] seed = le32(unsigned(seedOf(nonce)));
@@ -419,6 +447,95 @@ final class PlaybackSignerV5 {
         byte[] tsLe = le32(ts);
         for (int i = 0; i < prefix.length; i++) prefix[i] = (byte) (prefix[i] ^ tsLe[i & 3]);
         return base64(concat(prefix, new byte[]{(byte) nonce, (byte) (nonce >>> 8), 0, 1}, encrypted));
+    }
+    private static byte[] flagsFor(String mode) {
+        if (FLAGS_08.equals(mode)) return EMU_08_FLAGS.clone();
+        if (FLAGS_0405.equals(mode)) return DEV_0405_FLAGS.clone();
+        return ZERO_FLAGS.clone();
+    }
+    /** Package-visible for offline Medusa layout tests; builds the inner protobuf before sealing. */
+    static byte[] medusaPlaintext(String url, byte[] body, long ts, Map<String, String> who, int field21, boolean realDevice) {
+        return medusaPlaintext(url, body, ts, who, field21, realDevice, FLAGS_ZERO);
+    }
+    static byte[] medusaPlaintext(String url, byte[] body, long ts, Map<String, String> who, int field21, boolean realDevice, String flagsMode) {
+        String query = url.substring(url.indexOf('?') + 1);
+        byte[] bodyMd5 = body != null ? md5(body) : new byte[16];
+        byte[] querySm3 = DanmakuSigner.sm3(query.getBytes(StandardCharsets.UTF_8));
+        byte[] f13 = hashF13(querySm3, bodyMd5, ts);
+        byte[] flags = flagsFor(flagsMode);
+        return medusaPlaintext(querySm3, f13, ts, who, field21, realDevice, flags, unsigned(rand()));
+    }
+    private static byte[] medusaPlaintext(byte[] querySm3, byte[] f13, long ts, Map<String, String> who,
+                                          int field21, boolean realDevice, byte[] flags, long msgRand) {
+        String did = nonEmpty(who, "device_id", "");
+        String appVersion = nonEmpty(who, "version_name", "!notset!");
+        String channel = nonEmpty(who, "channel", "update_64");
+        String osVersion = nonEmpty(who, "os_version", "!notset!");
+        String deviceType = nonEmpty(who, "device_type", "!notset!");
+        String deviceBrand = nonEmpty(who, "device_brand", "HONOR");
+        if (!realDevice) {
+            byte[] deviceInfo = concat(
+                sint(1, 1), sint(2, 2), str(3, "8662"), str(4, did), str(5, PROCESS_NONCE),
+                str(6, "!noperm!"), str(12, "Asia/Shanghai,8"), str(13, "zh_CN"), str(22, osVersion),
+                sint(25, PROCESS_STARTED), str(30, deviceType), str(31, "HONOR"), str(32, deviceType), str(34, "HONOR"));
+            byte[] env = concat(str(6, "v04.10.03.04-bugfix"), str(8, channel), field(12, deviceInfo), str(14, appVersion));
+            return concat(
+                field(1, MAGIC), sint(2, 5), sint(3, msgRand), str(4, "8662"), str(5, did),
+                str(6, LICENSE), str(7, appVersion), str(8, "v04.10.03-ml-android"), sint(9, 0x040a0300),
+                field(10, flags), sint(12, ts), field(13, f13), field(14, copyOf(querySm3, 6)),
+                field(15, concat(sint(1, 1), sint(2, 1), sint(3, 1), sint(5, 1))),
+                sint(17, ts), str(20, "none"), sint(21, field21), field(23, env),
+                str(24, "{\"cmr\":16777216,\"cmr2\":16777216,\"un_h\":11,\"vpn\":0,\"kd\":0,\"dyn\":\"\",\"do\":1,\"tk\":true}"));
+        }
+        // Real-device Medusa layout (ported from openhongguo medusa_v5.go + medusa_device.go):
+        // deterministic per-device storage/memory/install timestamps derived from SHA-256("medusa-device\0"+did).
+        byte[] h = sha256(("medusa-device\0" + did).getBytes(StandardCharsets.UTF_8));
+        float[] storageChoices = {106.83f, 108.57f, 229.36f, 233.91f, 487.62f};
+        float[] memoryChoices = {5.37f, 7.42f, 11.18f, 15.07f};
+        float storageGb = storageChoices[pick(h, 0, storageChoices.length)] + pick(h, 1, 400) / 1000f;
+        float storageFreeGb = storageGb * (0.25f + pick(h, 5, 500) / 1000f);
+        float memoryGb = memoryChoices[pick(h, 2, memoryChoices.length)] + pick(h, 3, 90) / 1000f;
+        float memoryFreeGb = 0.35f + pick(h, 6, 900) / 1000f;
+        long anchorMs = Math.max(MEDUSA_INSTALL_ANCHOR_MS, PROCESS_STARTED);
+        long dayMs = 24L * 60L * 60L * 1000L;
+        long installMs = anchorMs - dayMs - (long) pick(h, 4, 20 * 86400) * 1000L;
+        long nowMillis = ts * 1000L + (msgRand % 1000L);
+        long uptime = Math.max(1L, ts - (PROCESS_STARTED / 1000L));
+        int noPermInt = -888888;
+        byte[] deviceBlock = concat(
+            sint(1, 1), str(3, "8662"), str(4, did), str(5, "!notset!"), str(6, "!noperm!"),
+            sint(7, noPermInt), sint(8, noPermInt), sint(9, 2), sint(10, noPermInt),
+            str(11, "!notset!"), str(12, "Asia/Shanghai,8"), str(13, "zh_CN"), sint(14, 8),
+            protoFloat(16, storageGb), protoFloat(17, storageFreeGb),
+            protoFloat(18, memoryGb), protoFloat(19, memoryFreeGb),
+            protoFloat(20, storageGb * 2f), protoFloat(21, storageFreeGb * 2f),
+            str(22, osVersion), sint(23, 60), sint(24, 10),
+            sint(25, installMs), sint(26, PROCESS_STARTED + 540L), sint(27, installMs),
+            sint(28, nowMillis), sint(29, 1),
+            str(30, deviceType), str(31, deviceBrand),
+            str(32, "!notset!"), str(33, "!notset!"), str(34, "!notset!"),
+            str(35, deviceBrand), str(36, "!notset!"), sint(38, 3), sint(40, PROCESS_STARTED));
+        byte[] env = concat(
+            sint(1, uptime), str(6, "v04.10.03.04-bugfix"), sint(7, 4321), str(8, channel),
+            field(12, deviceBlock), emptyField(13), str(14, appVersion), sint(15, 1234),
+            sint(18, ts + 766353820L), sint(19, ts + 16L), sint(20, ts - 1072050540L));
+        long count = MEDUSA_COUNTER.incrementAndGet();
+        byte[] counters = concat(sint(1, count), sint(2, 5), sint(3, 694367), sint(5, 694367));
+        return concat(
+            field(1, MAGIC), sint(2, 5), sint(3, msgRand), str(4, "8662"), str(5, did),
+            str(6, LICENSE), str(7, appVersion), str(8, "v04.10.03-ml-android"), sint(9, 0x040a0300),
+            field(10, flags), sint(12, ts), field(13, f13), field(14, copyOf(querySm3, 6)),
+            field(15, counters), sint(17, ts), str(20, "none"), sint(21, field21),
+            field(23, env), str(24, DEVICE_ENV_JSON));
+    }
+    private static String nonEmpty(Map<String, String> map, String key, String fallback) {
+        if (map == null) return fallback;
+        String value = map.get(key);
+        return value == null || value.isEmpty() ? fallback : value;
+    }
+    private static int pick(byte[] hash, int wordIndex, int bound) {
+        int raw = ByteBuffer.wrap(hash, wordIndex * 4, 4).order(ByteOrder.LITTLE_ENDIAN).getInt();
+        return (int) ((raw & 0xffffffffL) % bound);
     }
     private static byte[] copyOf(byte[] source, int length) { byte[] out = new byte[length]; System.arraycopy(source, 0, out, 0, length); return out; }
     private static byte[] copyOf(byte[] source, int offset, int length) { byte[] out = new byte[length]; System.arraycopy(source, offset, out, 0, length); return out; }
@@ -450,9 +567,15 @@ final class PlaybackSignerV5 {
      * on class 12; emits only x-khronos/x-helios/x-medusa (+Content-Type/x-ss-stub for bodies).
      */
     static Request signPlayback(String base, Map<String, String> values, byte[] body, long now) {
-        return signPlayback(base, values, body, now, DEFAULT_FIELD21);
+        return signPlayback(base, values, body, now, DEFAULT_FIELD21, false, FLAGS_ZERO);
     }
     static Request signPlayback(String base, Map<String, String> values, byte[] body, long now, int field21) {
+        return signPlayback(base, values, body, now, field21, false, FLAGS_ZERO);
+    }
+    static Request signPlayback(String base, Map<String, String> values, byte[] body, long now, int field21, boolean realDevice) {
+        return signPlayback(base, values, body, now, field21, realDevice, FLAGS_ZERO);
+    }
+    static Request signPlayback(String base, Map<String, String> values, byte[] body, long now, int field21, boolean realDevice, String flagsMode) {
         long ts = now / 1000;
         Map<String, String> query = new LinkedHashMap<>(values);
         for (int offset = 0; offset < 1024; offset++) {
@@ -463,7 +586,7 @@ final class PlaybackSignerV5 {
                 Map<String, String> headers = new LinkedHashMap<>();
                 headers.put("x-khronos", Long.toString(ts));
                 headers.put("x-helios", helios(ts));
-                headers.put("x-medusa", medusa(url, body, ts, values, field21));
+                headers.put("x-medusa", medusa(url, body, ts, values, field21, realDevice, flagsMode));
                 if (body != null) {
                     headers.put("Content-Type", "application/json; charset=utf-8");
                     headers.put("x-ss-stub", hexText(md5(body)).toUpperCase());

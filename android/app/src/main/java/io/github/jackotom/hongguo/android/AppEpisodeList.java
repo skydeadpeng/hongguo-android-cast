@@ -32,11 +32,14 @@ final class AppEpisodeList {
         Request(String url, Map<String, String> headers, byte[] body) { this.url = url; this.headers = headers; this.body = body; }
     }
 
-    /** The 7.4.5.32 profile upstream signs video_detail/v1 with; field 21 = 312 like its preload request. */
+    /** The 7.4.5.32 profile upstream signs video_detail/v1 with; version/field21 hot-configurable via PlaybackRuntimeConfig. */
     static Request request(String did, String iid, String cdid, String seriesId, long now) throws Exception {
+        PlaybackRuntimeConfig.Policy policy = PlaybackRuntimeConfig.current();
+        String versionCode = Integer.toString(policy.detailVersionCode);
+        String versionName = policy.detailVersionName;
         Map<String, String> query = new LinkedHashMap<>();
-        String[][] fields = {{"aid", "8662"}, {"app_name", "novelread"}, {"version_code", "74532"}, {"version_name", "7.4.5.32"},
-            {"update_version_code", "74532"}, {"manifest_version_code", "74532"}, {"os", "android"}, {"ssmix", "a"}, {"channel", "update_64"},
+        String[][] fields = {{"aid", "8662"}, {"app_name", "novelread"}, {"version_code", versionCode}, {"version_name", versionName},
+            {"update_version_code", versionCode}, {"manifest_version_code", versionCode}, {"os", "android"}, {"ssmix", "a"}, {"channel", "update_64"},
             {"device_platform", "android"}, {"device_type", "25053RT47C"}, {"device_brand", "Redmi"}, {"os_version", "16"}, {"os_api", "36"},
             {"ac", "wifi"}, {"language", "zh"}, {"host_abi", "arm64-v8a"}, {"iid", iid}, {"cdid", cdid}, {"device_id", did}};
         for (String[] row : fields) query.put(row[0], row[1]);
@@ -44,9 +47,12 @@ final class AppEpisodeList {
             .put("caller_scene", "single_col").put("detail_page_version", 0).put("from_video_id", "")
             .put("need_all_video_definition", false).put("need_mp4_align", false).put("source", 4).put("video_id_type", 1));
         byte[] body = gzip(payload.toString().getBytes(StandardCharsets.UTF_8));
-        PlaybackSignerV5.Request signed = PlaybackSignerV5.signPlayback(PlaybackSignerV5.VIDEO_DETAIL_API, query, body, now, PlaybackSignerV5.DETAIL_FIELD21);
+        boolean realDevice = policy.detailRealDeviceMedusa();
+        PlaybackSignerV5.Request signed = PlaybackSignerV5.signPlayback(
+            PlaybackSignerV5.VIDEO_DETAIL_API, query, body, now, policy.detailField21, realDevice, policy.medusaFlags);
         Map<String, String> headers = new LinkedHashMap<>(signed.headers);
-        headers.put("User-Agent", "okhttp/4.12.0"); headers.put("Accept", "application/json");
+        headers.put("User-Agent", realDevice ? PlaybackSignerV5.cronetUserAgent(policy.detailVersionCode) : "okhttp/4.12.0");
+        headers.put("Accept", "application/json");
         headers.put("Content-Type", "application/json; charset=utf-8"); headers.put("Content-Encoding", "gzip");
         return new Request(signed.url, headers, signed.body);
     }

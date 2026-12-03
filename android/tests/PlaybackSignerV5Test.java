@@ -103,6 +103,41 @@ public final class PlaybackSignerV5Test {
             Map<String, String> other = new LinkedHashMap<>(values); other.put("device_id", "789");
             check(!medusa.equals(PlaybackSignerV5.medusa(request.url, body, ts, other)), "x-medusa binds identity ts=" + ts);
         }
-        System.out.println("PlaybackSignerV5Test PASS checks=" + checks + " vectors=f13-full20:32+carrier:4+kotlin-tickets:32 rotations=32");
+        // Real-device Medusa layout (field21=369, flags={0x04,0x05,0..}, full device block & JSON)
+        Map<String, String> devValues = new LinkedHashMap<>(values);
+        devValues.put("version_name", "7.4.5.32");
+        devValues.put("device_brand", "Redmi");
+        devValues.put("device_type", "25053RT47C");
+        devValues.put("os_version", "16");
+        devValues.put("channel", "update_64");
+        PlaybackSignerV5.Request devReq = PlaybackSignerV5.signPlayback(
+            "https://example.test/model", devValues, body, 1800000000000L, PlaybackSignerV5.DEVICE_FIELD21, true);
+        String devQuery = devReq.url.substring(devReq.url.indexOf('?') + 1);
+        check(PlaybackSignerV5.branchClass(devQuery, body, 1800000000L) == 12, "real-device signPlayback lands on class 12");
+        check(devReq.headers.get("x-medusa") != null && !devReq.headers.get("x-medusa").isEmpty(), "real-device x-medusa emitted");
+        check("8311EA30C1C81ED466F1C2D5BB128C5F".equals(devReq.headers.get("x-ss-stub")), "real-device x-ss-stub binds gzip body");
+        byte[] classicPlain = PlaybackSignerV5.medusaPlaintext(devReq.url, body, 1800000000L, devValues, PlaybackSignerV5.DETAIL_FIELD21, false);
+        byte[] devPlain1 = PlaybackSignerV5.medusaPlaintext(devReq.url, body, 1800000000L, devValues, PlaybackSignerV5.DEVICE_FIELD21, true);
+        byte[] devPlain2 = PlaybackSignerV5.medusaPlaintext(devReq.url, body, 1800000000L, devValues, PlaybackSignerV5.DEVICE_FIELD21, true);
+        String classicText = new String(classicPlain, java.nio.charset.StandardCharsets.ISO_8859_1);
+        String devText1 = new String(devPlain1, java.nio.charset.StandardCharsets.ISO_8859_1);
+        check(devPlain1.length > classicPlain.length + 100, "real-device Medusa plaintext carries full device block and env JSON");
+        check(devText1.contains("\"sts\":27") && devText1.contains("\"fkd\":1963693275") && devText1.contains("Redmi"), "real-device Medusa JSON and brand present");
+        check(!classicText.contains("\"sts\":27"), "classic Medusa layout unchanged");
+        // Verify flags modes: default zero, 08, and 0405 (tag 10 wire type 2 => 0x52 0x08 <8 bytes>)
+        String devHex1 = PlaybackSignerV5.hexText(devPlain1);
+        String devHex2 = PlaybackSignerV5.hexText(devPlain2);
+        String devHex08 = PlaybackSignerV5.hexText(PlaybackSignerV5.medusaPlaintext(devReq.url, body, 1800000000L, devValues, PlaybackSignerV5.DEVICE_FIELD21, true, PlaybackSignerV5.FLAGS_08));
+        String devHex0405 = PlaybackSignerV5.hexText(PlaybackSignerV5.medusaPlaintext(devReq.url, body, 1800000000L, devValues, PlaybackSignerV5.DEVICE_FIELD21, true, PlaybackSignerV5.FLAGS_0405));
+        check(devHex1.contains("52080000000000000000"), "default real-device Medusa field 10 carries zero flags");
+        check(devHex08.contains("52080800000000000000"), "08 mode carries 08 flags");
+        check(devHex0405.contains("52080405000000000000"), "0405 mode carries 04 05 flags");
+        // Verify field 21 = 369 (tag 21 varint => 0xa8 0x01; zigzag(369)=738 => 0xe2 0x05)
+        check(devHex1.contains("a801e205"), "real-device Medusa field 21 encodes 369");
+        // Verify classic field 21 = 312 (zigzag(312)=624 => 0xf0 0x04)
+        check(PlaybackSignerV5.hexText(classicPlain).contains("a801f004"), "classic Medusa field 21 encodes 312");
+        // Monotonic counter + random msgRand makes consecutive calls distinct
+        check(!devHex1.equals(devHex2), "real-device Medusa counter advances across calls");
+        System.out.println("PlaybackSignerV5Test PASS checks=" + checks + " vectors=f13-full20:32+carrier:4+kotlin-tickets:32+realDeviceMedusa rotations=32");
     }
 }

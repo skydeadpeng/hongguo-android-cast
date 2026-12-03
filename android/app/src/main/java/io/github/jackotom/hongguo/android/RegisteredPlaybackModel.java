@@ -151,16 +151,26 @@ final class RegisteredPlaybackModel implements AutoCloseable {
                 throw new ModelError("App片源设备登记未完成", "APP_INVALID_RESPONSE");
             // 2026-12-02: the platform began answering 7.4.3.32 player/v1 and Medusa field 21 = 377
             // with hollow 200s (including the 7.4.3.32 SDK route). The 7.4.5.32 + field 21 = 312 V5
-            // ladder leads (preload/v1 primary + backup -> player/v1 -> video_tab primary + alt);
-            // when every shape answers hollow on a foreground fetch, rotate the identity once (30s
+            // ladder leads alongside the real-device Medusa (field 21 = 369) player/v1 route,
+            // controllable via PlaybackRuntimeConfig (android/playback-runtime.json).
+            // When every shape answers hollow on a foreground fetch, rotate the identity once (30s
             // quota) and walk the ladder again, then fall back to SdkPlaybackClient if armed.
             // A degraded identity answers business denials (code!=0): those rotate once, bounded by
             // a process allowance. HTTP, format failures, service backoff and trial markers stay
             // terminal; speculative prefetch never spends a registration.
+            PlaybackRuntimeConfig.Policy policy = PlaybackRuntimeConfig.current();
+            if (policy.sdkFirst()) {
+                JSONObject sdkFirstModel = sdkModel(vid, speculative);
+                check();
+                if (sdkFirstModel != null) {
+                    HOLLOW_STREAK.set(0); DENIAL_ROTATIONS.set(0);
+                    return new JSONObject().put("vid", vid).put("video_model", sdkFirstModel);
+                }
+            }
             String[] used = identity;
             JSONObject projected;
             try {
-                projected = resolve(did, iid, cdid, vid, cookies);
+                projected = resolve(did, iid, cdid, vid, cookies, policy);
             } catch (ModelError denialFailure) {
                 if (!"BUSINESS_DENIED".equals(denialFailure.code) || speculative
                     || !denialAutoRotateAllowed() || !mayRotateForeground()) throw denialFailure;
@@ -170,7 +180,7 @@ final class RegisteredPlaybackModel implements AutoCloseable {
                 String rCdid = rotated.length > 2 && rotated[2] != null && !rotated[2].isEmpty() ? rotated[2] : PlaybackSignerV5.newCdid();
                 String rCookies = rotated.length > 3 && rotated[3] != null ? rotated[3] : "";
                 traceV5("denial-rotated did=" + rotated[0]);
-                projected = resolve(rotated[0], rotated[1], rCdid, vid, rCookies);
+                projected = resolve(rotated[0], rotated[1], rCdid, vid, rCookies, policy);
                 used = rotated;
             }
             if (projected == null) {
@@ -180,17 +190,20 @@ final class RegisteredPlaybackModel implements AutoCloseable {
                         String rCdid = rotated.length > 2 && rotated[2] != null && !rotated[2].isEmpty() ? rotated[2] : PlaybackSignerV5.newCdid();
                         String rCookies = rotated.length > 3 && rotated[3] != null ? rotated[3] : "";
                         traceV5("rotated did=" + rotated[0]);
-                        projected = resolve(rotated[0], rotated[1], rCdid, vid, rCookies);
+                        projected = resolve(rotated[0], rotated[1], rCdid, vid, rCookies, policy);
                         used = rotated;
                     }
                 }
                 if (projected == null) {
-                    JSONObject sdkModel = sdkModel(vid, speculative);
-                    check();
-                    if (sdkModel != null) {
-                        HOLLOW_STREAK.set(0); DENIAL_ROTATIONS.set(0);
-                        return new JSONObject().put("vid", vid).put("video_model", sdkModel);
+                    if (!policy.sdkFirst() && policy.sdkFallback) {
+                        JSONObject sdkModel = sdkModel(vid, speculative);
+                        check();
+                        if (sdkModel != null) {
+                            HOLLOW_STREAK.set(0); DENIAL_ROTATIONS.set(0);
+                            return new JSONObject().put("vid", vid).put("video_model", sdkModel);
+                        }
                     }
+                    PlaybackRuntimeConfig.refreshOnHollowAsync();
                     throw new ModelError("App接口未返回有效数据", "APP_EMPTY_RESPONSE");
                 }
             }
@@ -293,25 +306,23 @@ final class RegisteredPlaybackModel implements AutoCloseable {
     }
     @FunctionalInterface private interface RouteAttempt { JSONObject run() throws Exception; }
     /**
-     * Playback model ladder (2026-12-02): V5-signed 7.4.5.32 + Medusa field 21 = 312 leads across
-     * preload/v1 (reading.snssdk.com -> sinfonlineb), player/v1 (sinfonlinea), and bodyless
-     * video_tab (sinfonlineb -> hl). preload/v1 (device_level=4) and player/v1 (device_level=1)
-     * return all five 360p-1080p rungs in bytevc1 (avoiding bytevc2-only lower rungs on video_tab).
+     * Playback model ladder (2026-12-03): real-device Medusa (field 21 = 369 + Cronet UA) leads on
+     * player/v1 (sinfonlinea) and preload/v1 (reading.snssdk.com) so persisted identities hit on the
+     * first request without wasting empty-200 probes, followed by classic 7.4.5.32 field 21 = 312
+     * preload/v1 (reading -> sinfonlineb) and bodyless video_tab (sinfonlineb -> hl).
+     * Route order, version, Medusa mode and field21 can be hot-switched via PlaybackRuntimeConfig.
      * Explicit service backoff, trial-only refusals and business denials stop the identity immediately;
      * empty 200s and per-host transient failures fall through to alternate hosts/endpoints, rethrowing
      * the first non-empty typed/transport failure if every shape fails without a hollow-only outcome.
      */
-    private JSONObject resolve(String did, String iid, String cdid, String vid, String cookies) throws Exception {
-        RouteAttempt[] ladder = {
-            () -> preloadV1(did, iid, cdid, vid, PlaybackSignerV5.PRELOAD_V1_API),
-            () -> preloadV1(did, iid, cdid, vid, PlaybackSignerV5.PRELOAD_V1_BACKUP_API),
-            () -> playerV1(did, iid, cdid, vid),
-            () -> videoTabV5(did, iid, cdid, vid, VIDEO_TAB_API),
-            () -> videoTabV5(did, iid, cdid, vid, PlaybackSignerV5.VIDEO_TAB_ALT_API),
-        };
+    private JSONObject resolve(String did, String iid, String cdid, String vid, String cookies,
+                               PlaybackRuntimeConfig.Policy policy) throws Exception {
+        List<String> routes = policy.effectiveOrder();
         Exception nonEmptyFailure = null;
-        for (RouteAttempt attempt : ladder) {
+        for (String route : routes) {
             check();
+            RouteAttempt attempt = routeAttempt(route, did, iid, cdid, vid, policy);
+            if (attempt == null) continue;
             try {
                 return attempt.run();
             } catch (ModelError failure) {
@@ -332,12 +343,33 @@ final class RegisteredPlaybackModel implements AutoCloseable {
         if (nonEmptyFailure != null) throw nonEmptyFailure;
         return null;
     }
-    /** Current-app 7.4.5.32 profile shared across preload/v1, player/v1 and video_tab (verified 2026-12-02). */
-    private static Map<String, String> v5Query(String did, String iid, String cdid) {
+    private RouteAttempt routeAttempt(String route, String did, String iid, String cdid, String vid,
+                                      PlaybackRuntimeConfig.Policy policy) {
+        switch (route) {
+            case PlaybackRuntimeConfig.ROUTE_PRELOAD_PRIMARY:
+            case PlaybackRuntimeConfig.ROUTE_PRELOAD_DEVICE:
+                return () -> preloadV1(did, iid, cdid, vid, PlaybackSignerV5.PRELOAD_V1_API, policy, route);
+            case PlaybackRuntimeConfig.ROUTE_PRELOAD_BACKUP:
+                return () -> preloadV1(did, iid, cdid, vid, PlaybackSignerV5.PRELOAD_V1_BACKUP_API, policy, route);
+            case PlaybackRuntimeConfig.ROUTE_PLAYER_V1:
+            case PlaybackRuntimeConfig.ROUTE_PLAYER_V1_DEVICE:
+                return () -> playerV1(did, iid, cdid, vid, policy, route);
+            case PlaybackRuntimeConfig.ROUTE_VIDEO_TAB:
+            case PlaybackRuntimeConfig.ROUTE_VIDEO_TAB_DEVICE:
+                return () -> videoTabV5(did, iid, cdid, vid, VIDEO_TAB_API, policy, route);
+            case PlaybackRuntimeConfig.ROUTE_VIDEO_TAB_ALT:
+                return () -> videoTabV5(did, iid, cdid, vid, PlaybackSignerV5.VIDEO_TAB_ALT_API, policy, route);
+            default:
+                return null;
+        }
+    }
+    /** Current-app V5 profile shared across preload/v1, player/v1 and video_tab; version hot-configurable via PlaybackRuntimeConfig. */
+    private static Map<String, String> v5Query(String did, String iid, String cdid, PlaybackRuntimeConfig.Policy policy) {
+        String versionCode = Integer.toString(policy.versionCode);
         Map<String, String> query = new LinkedHashMap<>();
         query.put("aid", "8662"); query.put("app_name", "novelread");
-        query.put("version_code", "74532"); query.put("version_name", "7.4.5.32");
-        query.put("update_version_code", "74532"); query.put("manifest_version_code", "74532");
+        query.put("version_code", versionCode); query.put("version_name", policy.versionName);
+        query.put("update_version_code", versionCode); query.put("manifest_version_code", versionCode);
         query.put("os", "android"); query.put("ssmix", "a");
         query.put("channel", "update_64"); query.put("device_platform", "android");
         query.put("device_type", "25053RT47C"); query.put("device_brand", "Redmi");
@@ -352,21 +384,25 @@ final class RegisteredPlaybackModel implements AutoCloseable {
     private static String hostOf(String url) {
         try { return new URI(url).getHost(); } catch (Exception ignored) { return url; }
     }
-    /** Leading shape since 2026-12-02: V5-signed 7.4.5.32 preload/v1 (Medusa field 21 = 312, device_level = 4). */
-    private JSONObject preloadV1(String did, String iid, String cdid, String vid, String endpoint) throws Exception {
+    /** Leading shape since 2026-12-02: V5-signed preload/v1 (default 7.4.5.32, Medusa field 21 = 312, device_level = 4). */
+    private JSONObject preloadV1(String did, String iid, String cdid, String vid, String endpoint,
+                                 PlaybackRuntimeConfig.Policy policy, String route) throws Exception {
         check();
-        Map<String, String> query = v5Query(did, iid, cdid);
+        Map<String, String> query = v5Query(did, iid, cdid, policy);
         JSONObject payload = new JSONObject()
-            .put("biz_param", new JSONObject().put("detail_page_version", 0).put("device_level", 4).put("disable_digg_stat", false)
+            .put("biz_param", new JSONObject().put("detail_page_version", 0).put("device_level", policy.preloadDeviceLevel).put("disable_digg_stat", false)
                 .put("disable_video_relate_book", false).put("need_all_video_definition", true).put("need_mp4_align", false)
                 .put("use_os_player", false).put("use_server_dns", false).put("video_platform", 1024))
             .put("mixed_video_id_map", new JSONObject().put("1004", new JSONArray().put(vid)))
             .put("dr_scene", "preload");
         byte[] body = gzip(payload.toString().getBytes(StandardCharsets.UTF_8));
-        PlaybackSignerV5.Request signed = PlaybackSignerV5.signPlayback(endpoint, query, body, System.currentTimeMillis(), PlaybackSignerV5.DETAIL_FIELD21);
+        boolean realDevice = policy.useRealDeviceMedusa(route);
+        int field21 = policy.field21For(route);
+        PlaybackSignerV5.Request signed = PlaybackSignerV5.signPlayback(endpoint, query, body, System.currentTimeMillis(), field21, realDevice, policy.medusaFlags);
         Map<String, String> headers = new LinkedHashMap<>(signed.headers);
-        headers.put("User-Agent", PlaybackSignerV5.CURRENT_APP_UA);
-        headers.put("Accept", "application/json");
+        headers.put("User-Agent", realDevice ? PlaybackSignerV5.cronetUserAgent(policy.versionCode) : PlaybackSignerV5.CURRENT_APP_UA);
+        headers.put("Accept", realDevice ? "application/json; charset=utf-8,application/x-protobuf" : "application/json");
+        if (realDevice) headers.put("x-xs-from-web", "0");
         headers.put("Content-Encoding", "gzip");
         headers.put("Connection", "close");
         check();
@@ -377,22 +413,25 @@ final class RegisteredPlaybackModel implements AutoCloseable {
             throw new ModelError("App片源连接暂未建立，请重试", "ECONNREFUSED");
         }
         check();
-        traceV5("preload/v1 host=" + hostOf(endpoint) + " vid=" + vid + " http=" + response.status + " bytes=" + response.body.length);
+        traceV5("preload/v1 host=" + hostOf(endpoint) + " f21=" + field21 + (realDevice ? " dev" : "") + " vid=" + vid + " http=" + response.status + " bytes=" + response.body.length);
         if (response.body.length == 0) noteHollowFetch(); else HOLLOW_STREAK.set(0);
         return adopt(response, vid, deadline);
     }
-    /** V5-signed bodyless video_tab GET (7.4.5.32, Medusa field 21 = 312); primary sinfonlineb + backup hl. */
-    private JSONObject videoTabV5(String did, String iid, String cdid, String vid, String endpoint) throws Exception {
+    /** V5-signed bodyless video_tab GET; primary sinfonlineb + backup hl + optional real-device Medusa mode. */
+    private JSONObject videoTabV5(String did, String iid, String cdid, String vid, String endpoint,
+                                  PlaybackRuntimeConfig.Policy policy, String route) throws Exception {
         check();
-        Map<String, String> query = v5Query(did, iid, cdid);
-        query.put("video_id", vid); query.put("video_id_type", "0"); query.put("device_level", "1");
+        Map<String, String> query = v5Query(did, iid, cdid, policy);
+        query.put("video_id", vid); query.put("video_id_type", "0"); query.put("device_level", Integer.toString(policy.videoTabDeviceLevel));
         query.put("need_all_video_definition", "1"); query.put("need_mp4_align", "0"); query.put("use_os_player", "0");
         query.put("video_platform", "1024"); query.put("source", "0"); query.put("from_video_id", "");
-        PlaybackSignerV5.Request signed = PlaybackSignerV5.signPlayback(endpoint, query, new byte[0], System.currentTimeMillis(), PlaybackSignerV5.DETAIL_FIELD21);
+        boolean realDevice = policy.useRealDeviceMedusa(route);
+        int field21 = policy.field21For(route);
+        PlaybackSignerV5.Request signed = PlaybackSignerV5.signPlayback(endpoint, query, new byte[0], System.currentTimeMillis(), field21, realDevice, policy.medusaFlags);
         Map<String, String> headers = new LinkedHashMap<>(signed.headers);
         headers.remove("x-ss-stub");
         headers.remove("Content-Type");
-        headers.put("User-Agent", PlaybackSignerV5.VIDEO_TAB_UA);
+        headers.put("User-Agent", realDevice ? PlaybackSignerV5.cronetUserAgent(policy.versionCode) : PlaybackSignerV5.VIDEO_TAB_UA);
         headers.put("Accept", "application/json; charset=utf-8");
         headers.put("Accept-Language", "zh-CN,zh;q=0.9");
         check();
@@ -403,24 +442,28 @@ final class RegisteredPlaybackModel implements AutoCloseable {
             throw new ModelError("App片源连接暂未建立，请重试", "ECONNREFUSED");
         }
         check();
-        traceV5("video_tab/v5 host=" + hostOf(endpoint) + " vid=" + vid + " http=" + response.status + " bytes=" + response.body.length);
+        traceV5("video_tab/v5 host=" + hostOf(endpoint) + " f21=" + field21 + (realDevice ? " dev" : "") + " vid=" + vid + " http=" + response.status + " bytes=" + response.body.length);
         if (response.body.length == 0) noteHollowFetch(); else HOLLOW_STREAK.set(0);
         return adopt(response, vid, deadline);
     }
-    /** V5 player/v1 POST (7.4.5.32, Medusa field 21 = 312, device_level = 1): gzip JSON and no account/registration cookies. */
-    private JSONObject playerV1(String did, String iid, String cdid, String vid) throws Exception {
-        Map<String, String> query = v5Query(did, iid, cdid);
+    /** V5 player/v1 POST: supports both classic field21=312 and real-device Medusa field21=369 + Cronet UA. */
+    private JSONObject playerV1(String did, String iid, String cdid, String vid,
+                                PlaybackRuntimeConfig.Policy policy, String route) throws Exception {
+        Map<String, String> query = v5Query(did, iid, cdid, policy);
         JSONObject payload = new JSONObject()
-            .put("biz_param", new JSONObject().put("detail_page_version", 0).put("device_level", 1).put("disable_digg_stat", false)
+            .put("biz_param", new JSONObject().put("detail_page_version", 0).put("device_level", policy.playerDeviceLevel).put("disable_digg_stat", false)
                 .put("disable_video_relate_book", false).put("need_all_video_definition", true).put("need_mp4_align", false)
                 .put("use_os_player", false).put("use_server_dns", false).put("video_platform", 1024))
             .put("mixed_video_id_map", new JSONObject().put("1004", new JSONArray().put(vid)))
             .put("dr_scene", "player");
         byte[] body = gzip(payload.toString().getBytes(StandardCharsets.UTF_8));
-        PlaybackSignerV5.Request signed = PlaybackSignerV5.signPlayback(PlaybackSignerV5.PLAYER_V1_API, query, body, System.currentTimeMillis(), PlaybackSignerV5.DETAIL_FIELD21);
+        boolean realDevice = policy.useRealDeviceMedusa(route);
+        int field21 = policy.field21For(route);
+        PlaybackSignerV5.Request signed = PlaybackSignerV5.signPlayback(PlaybackSignerV5.PLAYER_V1_API, query, body, System.currentTimeMillis(), field21, realDevice, policy.medusaFlags);
         Map<String, String> headers = new LinkedHashMap<>(signed.headers);
-        headers.put("User-Agent", PlaybackSignerV5.CURRENT_APP_UA);
-        headers.put("Accept", "application/json");
+        headers.put("User-Agent", realDevice ? PlaybackSignerV5.cronetUserAgent(policy.versionCode) : PlaybackSignerV5.CURRENT_APP_UA);
+        headers.put("Accept", realDevice ? "application/json; charset=utf-8,application/x-protobuf" : "application/json");
+        if (realDevice) headers.put("x-xs-from-web", "0");
         headers.put("Content-Encoding", "gzip");
         headers.put("Connection", "close");
         check();
@@ -431,7 +474,7 @@ final class RegisteredPlaybackModel implements AutoCloseable {
             throw new ModelError("App片源连接暂未建立，请重试", "ECONNREFUSED");
         }
         check();
-        traceV5("player/v1 vid=" + vid + " http=" + response.status + " bytes=" + response.body.length);
+        traceV5("player/v1 f21=" + field21 + (realDevice ? " dev" : "") + " vid=" + vid + " http=" + response.status + " bytes=" + response.body.length);
         // Per-attempt hollow bookkeeping (a deadline-killed fetch must still arm the
         // fast-fail): every empty v5 answer counts, every served one clears it.
         if (response.body.length == 0) noteHollowFetch(); else HOLLOW_STREAK.set(0);

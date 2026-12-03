@@ -161,18 +161,7 @@ final class NetworkGuard {
         if (!OFFICIAL.contains(hostname) && !hostname.endsWith(".hongguoduanju.com")) return publicAddresses(uri, deadline);
         String host = uri.getHost();
         Callable<InetAddress[]> system = () -> InetAddress.getAllByName(host);
-        Callable<InetAddress[]> trusted = () -> {
-            IOException last = null;
-            for (String endpoint : DOH_ENDPOINTS) {
-                if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("网络请求已取消");
-                try {
-                    InetAddress[] answer = dohProbe != null ? dohProbe.apply(host) : dohHttp(String.format(endpoint, URLEncoder.encode(host, "UTF-8")));
-                    if (answer != null && answer.length > 0) return answer;
-                } catch (IOException error) { last = error; }
-                catch (Exception invalid) { last = new IOException("可信解析不可用", invalid); }
-            }
-            throw last == null ? new UnknownHostException("可信解析无结果") : last;
-        };
+        Callable<InetAddress[]> trusted = () -> resolveViaDoh(host, hostname, deadline);
         try { return racePublic(DNS, system, trusted, deadline); }
         catch (RejectedExecutionException error) { return publicAddresses(uri, deadline); }
     }
@@ -227,7 +216,7 @@ final class NetworkGuard {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("网络请求已取消");
             if (System.nanoTime() >= deadline) throw new SocketTimeoutException("网络请求超时");
             try {
-                InetAddress[] answer = dohProbe != null ? dohProbe.apply(rawHost) : dohHttp(String.format(endpoint, URLEncoder.encode(rawHost, "UTF-8")));
+                InetAddress[] answer = dohProbe != null ? dohProbe.apply(rawHost) : dohHttp(String.format(endpoint, URLEncoder.encode(rawHost, "UTF-8")), deadline);
                 if (answer != null && answer.length > 0) {
                     for (InetAddress address : answer) if (address == null || !publicAddress(address)) throw new IOException("域名解析到非公网地址");
                     if (dohProbe == null) {
@@ -286,13 +275,14 @@ final class NetworkGuard {
         }
     }
     /** One DoH JSON query over TLS pinned to the resolver's own IP; bounded body, short timeout. */
-    private static InetAddress[] dohHttp(String endpoint) throws Exception {
+    private static InetAddress[] dohHttp(String endpoint, long deadline) throws Exception {
+        int timeoutMs = remaining(deadline, 2000);
         HttpURLConnection connection = null;
         try {
             URL url = new URL(endpoint);
             connection = (HttpURLConnection) url.openConnection();
-            connection.setConnectTimeout(2000);
-            connection.setReadTimeout(2000);
+            connection.setConnectTimeout(timeoutMs);
+            connection.setReadTimeout(timeoutMs);
             connection.setRequestProperty("Accept", "application/dns-json");
             connection.setRequestProperty("User-Agent", UA);
             if (connection.getResponseCode() != 200) throw new IOException("DoH 响应 HTTP " + connection.getResponseCode());
@@ -313,9 +303,35 @@ final class NetworkGuard {
             }
         } finally { if (connection != null) connection.disconnect(); }
     }
+    static boolean isFakeIpAddress(InetAddress address) {
+        if (address == null) return false;
+        byte[] b = address.getAddress();
+        return b.length == 4 && (b[0] & 255) == 198 && ((b[1] & 255) == 18 || (b[1] & 255) == 19);
+    }
+    static boolean allFakeIp(InetAddress[] addresses) {
+        if (addresses == null || addresses.length == 0) return false;
+        for (InetAddress address : addresses) if (!isFakeIpAddress(address)) return false;
+        return true;
+    }
     /** Orders two futures by completion; used to race the resolver lanes. */
     static InetAddress[] publicAddresses(URI uri, long deadline) throws IOException {
-        return resolvePublic(() -> InetAddress.getAllByName(uri.getHost()), deadline);
+        final InetAddress[][] observed = new InetAddress[1][];
+        try {
+            return resolvePublic(() -> {
+                InetAddress[] raw = InetAddress.getAllByName(uri.getHost());
+                observed[0] = raw;
+                return raw;
+            }, deadline);
+        } catch (IOException systemError) {
+            // Under router/VPN Fake-IP DNS (RFC 2544 198.18.0.0/15 only), fall back to trusted
+            // public DoH (still strictly SSRF-checked via publicAddress) so Hongguo catalog,
+            // search and media downloads keep working without relaxing LAN/loopback blocking.
+            if (dohProbe == null && "域名解析到非公网地址".equals(systemError.getMessage()) && allFakeIp(observed[0])) {
+                try { return resolveViaDoh(uri.getHost(), uri.getHost().toLowerCase(Locale.ROOT), deadline); }
+                catch (IOException ignored) { }
+            }
+            throw systemError;
+        }
     }
     /** Deadline includes DNS; cancelling the wait never creates an unbounded resolver backlog. */
     static InetAddress[] resolvePublic(Callable<InetAddress[]> resolver, long deadline) throws IOException {
