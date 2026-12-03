@@ -60,6 +60,7 @@ export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/s
 [[ -d node_modules ]] || { echo '请先运行 npm ci。' >&2; exit 1; }
 
 npm run build:android:ui
+node scripts/build-android-source-modules.cjs
 GRADLE_ARGS=(--no-daemon assemblePhoneDebug assembleTvDebug assembleTvNativeDebug)
 if [[ "$MODE" == --tv-release-compatible ]]; then
   GRADLE_ARGS=(--no-daemon assembleTvRelease -PhongguoReleaseSigning=compatible)

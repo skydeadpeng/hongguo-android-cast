@@ -94,6 +94,18 @@ if (apk) {
     if (!manifest) manifest = run(aapt, ['dump', 'xmltree', apk, 'AndroidManifest.xml']);
     assert(!/android:debuggable[^\n]*(?:0xffffffff|true)/i.test(manifest) && !badging.includes('application-debuggable'), 'release APK is debuggable');
   });
+  check('actual APK bundles all verified source-modules assets', () => {
+    const entries = new Set(run(aapt, ['list', apk]).split(/\r?\n/).map(line => line.trim()).filter(Boolean));
+    const index = JSON.parse(read('vendor/source-modules/index.json'));
+    assert(Array.isArray(index.modules) && index.modules.length > 0, 'vendor source-modules index empty');
+    assert(entries.has('assets/source-modules/index.json'), 'APK missing assets/source-modules/index.json');
+    for (const mod of index.modules) {
+      for (const file of ['manifest.json', 'main.js', 'runtime.js']) {
+        const asset = `assets/source-modules/${mod.id}/${file}`;
+        assert(entries.has(asset), `APK missing ${asset}`);
+      }
+    }
+  });
   if (compatibleWith) check('compatible APK preserves the previous install certificate', () => {
     const previous = run(apksigner, ['verify', '--print-certs', compatibleWith]);
     const digest = value => value.match(/Signer #1 certificate SHA-256 digest: ([a-f0-9]{64})/i)?.[1].toLowerCase();
