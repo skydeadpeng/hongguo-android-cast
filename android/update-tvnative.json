@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 46,
-  "versionName": "0.1.45",
+  "versionCode": 47,
+  "versionName": "0.1.46",
   "minSdk": 23,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.45/HongguoNative-0.1.45-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 48451615,
-  "sha256": "1c6a3fe19c434ede29bec5803c089fdb7044638059dde6524e1920d4016f195d",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.46/HongguoNative-0.1.46-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 48209128,
+  "sha256": "ce3388e2a38f305e163043c4c1183a91a40dae2ef0bb9b6b43c6b90e01f9621e",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.45/HongguoNative-0.1.45-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 48451615,
-      "sha256": "1c6a3fe19c434ede29bec5803c089fdb7044638059dde6524e1920d4016f195d"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.46/HongguoNative-0.1.46-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 48209128,
+      "sha256": "ce3388e2a38f305e163043c4c1183a91a40dae2ef0bb9b6b43c6b90e01f9621e"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.45/HongguoNative-0.1.45-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 44691073,
-      "sha256": "9dcc539744b4525c87be44b25ba0c086cb33f3b2f5872c6aca793bdd0c648a28"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.46/HongguoNative-0.1.46-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 44448587,
+      "sha256": "44974db676a9f08c6b488088ae8e0f5f7be59849a6a653979f95398b121752d9"
     }
   },
-  "notes": "红果原生电视版 0.1.45\n\n- **真实设备 Medusa 块 + `field21 = 369` 领衔取源**：新增 `player_v1_device` 与独立域名备份 `preload_device` 置于六级梯子首位，解决持久化旧 `device_id` 在 `field21 = 312` 上返回空体的问题，单次请求约 250ms 命中 1080P 全档位并保持 `minSdk 23`（Android 6.0+）与内置 libVLC 软解零新增依赖。\n- **接入远端热切换配置（`android/playback-runtime.json`）**：冷启通过国内镜像梯子后台拉取并本地缓存，支持无需重装 APK 远程热切换路线顺序、版本号与 `field21` 参数（严格白名单校验）。\n- **第 4 集及之后起播提速约 10 倍**：跳过已知无官网令牌的分集无效数字页探测，正文起播与下集预取直接首跳命中，点击到出画面由 12 秒+ 降至约 1–2 秒；官网 DoH 解析复用 180 秒缓存，并补齐路由器 Fake-IP（`198.18.0.0/15`）自动 DoH 兜底。\n- **兼容性**：同包名同兼容证书（`minSdk 23`，`arm64-v8a` / `armeabi-v7a`）分架构覆盖升级，观看记录与下载数据不迁移不清理。\n",
-  "publishedAt": "2026-12-03T06:15:22.059Z"
+  "notes": "红果原生电视版 0.1.46\n\n- **修复红果上游停用 `field21 = 312` 导致的点剧报错（Code 110001）**：内置默认全线切换为真机 Medusa 模式 + `field21 = 369`（5 条不重复线路），冷启无缓存首点即可正常获取完整分集与 1080P 片源。\n- **报错当场自动热刷新并原地重试**：分集详情遇到 `110001` / 空响应或播放取源全空时，自动并发竞速拉取最新远程配置并当次原地重试，不再受 2 小时缓存等待影响；缓存 TTL 缩短至 30 分钟并扩充至 8 路并发镜像。\n- **应用内一键更新线路配置**：「设置 → 播放线路配置 → 远程线路热配置」新增「立即更新」按钮，遥控器一键即可拉取并即时生效最新远程配置，无需重装应用。\n- **兼容性**：保持 `minSdk 23`（Android 6.0+）与内置 libVLC 软解，同包名同兼容证书分架构（`arm64-v8a` / `armeabi-v7a`）覆盖升级，数据不迁移不清理。\n",
+  "publishedAt": "2026-12-03T12:02:37.454Z"
 }

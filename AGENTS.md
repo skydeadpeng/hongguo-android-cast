@@ -181,6 +181,13 @@
 - 全部 29 省 / 55 份省源直连本仓库并并发提速（`IptvDefaults`、`IptvStore`、`IptvHttp`、`IptvPage.jsx`）：内置 `PROVINCE_SOURCES` 全面切换至 `skydeadpeng/hongguo-android-cast/main/iptv/isp/<code>-<isp>.m3u`；新增 `fastly.jsdelivr.net` / `gcore.jsdelivr.net` 节点，`fetchTextWithMirrors` 升级为 4 路并发竞速 + 优先线路 1.5s 对冲 + HTML/非 JSON 代理拦截页过滤，文本订阅启用透明 gzip 压缩；`autoConfig.provinceIsps` 驱动前端选省自动选中可用运营商并标注同省兜底与未收录省份。
 - 手机 / TV WebView **0.13.16 / code 139** 已于 2026-12-03 正式发布（冻结提交 `4a90129`，标签 `v0.13.16`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.16` 带 `abis` 字段，`IptvTest` 323/323、`npm run check:android` 62/62 + `iptv_bridge_parity`、`lintVital*` 全绿并完成静音 `phone36` 模拟器真实 UI 点击验收；`tvNative` 维持 `0.1.45` 且 `android/update-tvnative.json` 不变）；发行记录见 `docs/android-release-2026-12-03-0.13.16.md`。
 
+## 默认 f21=369、报错自动热刷新、应用内一键更新配置与 0.13.17 / tvNative 0.1.46 三端发行（2026-12-03）
+
+- 2026-12-03 约 18:25 起红果上游停用 V5 `field21 = 312`（`video_detail/v1/` 统一返回 `StatusCode: 110001`，classic `312` 播放路线全空）。已先推送 `android/playback-runtime.json`（提交 `020b1cb`）热切至 `medusaMode = "device"` + `field21/deviceField21/detailField21 = 369`；本版将 `PlaybackRuntimeConfig.Policy.DEFAULT` 内置默认值同步切为真机 `f21 = 369` + 5 条不重复线路（`player_v1_device` → `preload_device` → `preload_backup` → `video_tab_device` → `video_tab_alt`），桌面端 `src/native/app-source.js` 同步切至 `369`。
+- 远程热切自愈升级（`PlaybackRuntimeConfig`、`AppEpisodeList`、`RegisteredPlaybackModel`）：缓存 TTL 缩至 30 分钟、报错刷新冷却缩至 2 分钟、镜像扩至 8 路（增 `gcore.jsdelivr.net`）并采用 4 路并发竞速与 `Cache-Control: no-cache`（纯 Java 兼容 `minSdk 23`）；分集详情遇 `BUSINESS_REJECTED`（`110001`）/ `EMPTY_RESPONSE` 及前台播放遇全空 / `BUSINESS_DENIED` 时，当场同步热刷并在规则变动后原地重新签名重试，不再卡 2 小时缓存。
+- 应用内一键手动更新线路配置（`NativeBridge`、`src/android/bridge.mjs`、`src/android/App.jsx`、`TvNativeActivity`、`scripts/check-android-project.cjs`）：新增 `getPlaybackConfig` / `refreshPlaybackConfig` 独立线程桥接及主桥接 JS↔Java 一致性静态校验；手机 / TV WebView「关于」页与原生电视 `tvNative`「设置」页均新增「播放线路配置」卡片与一键「更新线路配置 / 立即更新」按钮，随时可绕过缓存即时生效。
+- 手机 / TV WebView **0.13.17 / code 140**（标签 `v0.13.17`）与原生电视 **tvNative 0.1.46 / code 47**（标签 `v0.1.46`）已于 2026-12-03 同源正式发布（冻结提交 `3f4a3dc`，纯净构建不含工作区未提交的 IPTV 在研改动，8 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 全部切至新版本带 `abis` 字段，全量离线单测、`lintVital*` 与实网 `110001` 自动热刷原地恢复验收通过）；发行记录见 `docs/android-release-2026-12-03-0.13.17.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。
