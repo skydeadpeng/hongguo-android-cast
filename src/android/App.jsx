@@ -968,6 +968,50 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
     catch (error) { if (mounted.current) notify(errorText(error)); }
     finally { if (mounted.current) setResettingIdentity(false); }
   };
+  const [runtimeConfig, setRuntimeConfig] = useState({ busy: true });
+  const [refreshingConfig, setRefreshingConfig] = useState(false);
+  const loadRuntimeConfig = useCallback(async () => {
+    try {
+      const result = await nativeCall('getPlaybackConfig');
+      if (mounted.current) setRuntimeConfig({ ...result, busy: false, error: '' });
+    } catch (error) {
+      if (mounted.current) setRuntimeConfig((previous) => ({ ...previous, busy: false, error: errorText(error) }));
+    }
+  }, []);
+  useEffect(() => {
+    loadRuntimeConfig();
+    window.addEventListener('androidresume', loadRuntimeConfig);
+    return () => window.removeEventListener('androidresume', loadRuntimeConfig);
+  }, [loadRuntimeConfig]);
+  const refreshRuntimeConfig = async () => {
+    setRefreshingConfig(true);
+    setRuntimeConfig((previous) => ({ ...previous, error: '' }));
+    try {
+      const result = await nativeCall('refreshPlaybackConfig', {}, 15000);
+      if (mounted.current) {
+        setRuntimeConfig({ ...result, busy: false, error: '' });
+        notify(result?.message || '播放线路配置已更新。');
+      }
+    } catch (error) {
+      const msg = errorText(error);
+      if (mounted.current) {
+        setRuntimeConfig((previous) => ({ ...previous, busy: false, error: msg }));
+        notify(msg);
+      }
+    } finally {
+      if (mounted.current) setRefreshingConfig(false);
+    }
+  };
+  const runtimeConfigDetail = (() => {
+    if (runtimeConfig.busy) return '读取中…';
+    const summary = runtimeConfig.summary || '内置默认';
+    const sourceText = runtimeConfig.source === 'remote'
+      ? `远程热切${runtimeConfig.route ? `（${runtimeConfig.route}）` : ''}`
+      : '内置默认';
+    const parts = [summary, sourceText];
+    if (runtimeConfig.updatedAt) parts.push(`规则 ${runtimeConfig.updatedAt.replace('T', ' ').replace('Z', ' UTC')}`);
+    return parts.join(' · ');
+  })();
   const external = async (url) => { try { await nativeCall('openExternal', { url }); } catch (error) { notify(errorText(error)); } };
   return <>
     <header className="page-heading"><h1>关于</h1></header>
@@ -992,6 +1036,15 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
     <AnnouncementSettings announcementsRef={announcementsRef} notify={notify} />
     {juguoSettings && <JuguoSettings config={juguoSettings} />}
     <section className="about-section"><h2>应用信息</h2><dl><div><dt>版本</dt><dd>{info.version || '读取中'}</dd></div><div><dt>设备</dt><dd>{info.isTv ? 'Android TV' : 'Android 手机 / 平板'}</dd></div></dl></section>
+    <section className="about-section" aria-label="播放线路配置">
+      <h2>播放线路配置</h2>
+      <p className="cache-status" role="status">{runtimeConfigDetail}</p>
+      <p className="cache-note">红果上游接口变动时，可一键拉取最新线路与签名配置，无需重装应用；点剧或播放报错也会自动触发更新。</p>
+      <div className="about-links">
+        <button type="button" className="button" disabled={refreshingConfig} onClick={refreshRuntimeConfig}><RefreshCw size={16} />{refreshingConfig ? '更新中…' : '更新线路配置'}</button>
+        {runtimeConfig.error && <p className="text-error" role="alert">{runtimeConfig.error}</p>}
+      </div>
+    </section>
     <section className="about-section"><h2>播放缓存</h2><p className="cache-status" role="status">{cache.busy ? '读取中…' : typeof cache.files === 'number' ? `${cache.files} 个文件 · ${byteText(cache.bytes)}` : '暂未读取'}</p><div className="about-links"><button className="button" disabled={cache.busy || clearing} onClick={clearCache}>{clearing ? '清理中…' : '清理播放缓存'}</button>{cache.error && <p className="text-error" role="alert">{cache.error}</p>}</div></section>
     <section className="about-section"><h2>播放身份</h2><p className="cache-note">取源异常时可重置匿名身份。</p><div className="about-links"><button className="button" disabled={resettingIdentity} onClick={resetIdentity}>{resettingIdentity ? '重置中…' : '重置播放身份'}</button></div></section>
     <section className="about-section"><h2>开源与许可</h2><div className="about-links"><button className="button" onClick={() => external('https://github.com/jackotom/hongguo-drama')}><ExternalLink />上游项目</button><button className="button" onClick={() => external('https://www.gnu.org/licenses/gpl-3.0.html')}><ExternalLink />GPL-3.0 许可</button></div><details className="license-details"><summary tabIndex={0}>许可全文</summary><pre className="license-text" tabIndex={0} aria-label="GPL-3.0 许可全文，可滚动阅读">{gplLicense}</pre></details></section>

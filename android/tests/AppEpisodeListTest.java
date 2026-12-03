@@ -77,9 +77,9 @@ public final class AppEpisodeListTest {
         check(PlaybackSignerV5.branchClass(uri.getRawQuery(), request.body, ts) == 12, "digest class 12");
         check(new ArrayList<>(request.headers.keySet()).equals(Arrays.asList("x-khronos", "x-helios", "x-medusa", "Content-Type", "x-ss-stub",
             "User-Agent", "Accept", "Content-Encoding")), "v5 three headers plus the body headers, nothing else");
-        check("okhttp/4.12.0".equals(request.headers.get("User-Agent")) && "application/json".equals(request.headers.get("Accept"))
+        check(PlaybackSignerV5.cronetUserAgent(74532).equals(request.headers.get("User-Agent")) && "application/json".equals(request.headers.get("Accept"))
             && "application/json; charset=utf-8".equals(request.headers.get("Content-Type")) && "gzip".equals(request.headers.get("Content-Encoding")),
-            "upstream's plain transport headers");
+            "real-device Cronet transport headers under default device medusaMode");
         String plain;
         try (GZIPInputStream in = new GZIPInputStream(new ByteArrayInputStream(request.body))) { plain = new String(in.readAllBytes(), StandardCharsets.UTF_8); }
         // Key order is the JSON library's (insertion order on Android); the signature binds the bytes actually sent.
@@ -167,7 +167,7 @@ public final class AppEpisodeListTest {
             sends.incrementAndGet();
             deadlines.add(request.deadlineNanos);
             check("POST".equals(request.method) && "/novel/player/video_detail/v1/".equals(new URI(request.url).getPath())
-                && "okhttp/4.12.0".equals(request.headers.get("User-Agent")) && request.headers.containsKey("x-medusa")
+                && PlaybackSignerV5.cronetUserAgent(74532).equals(request.headers.get("User-Agent")) && request.headers.containsKey("x-medusa")
                 && request.headers.containsKey("x-ss-stub") && request.body.length > 0 && request.body[0] == 0x1f, "one signed gzip detail POST per attempt");
             String step = script.poll();
             if ("ssl".equals(step)) throw new javax.net.ssl.SSLHandshakeException("Remote host terminated the handshake");
@@ -223,11 +223,43 @@ public final class AppEpisodeListTest {
         finally { Thread.interrupted(); }
         AppEpisodeList.seams(RegisteredPlaybackModel::cachedBootstrap, AppEpisodeList::modelTransport);
     }
+    /** Detail BUSINESS_REJECTED (110001) or EMPTY_RESPONSE auto-refreshes remote config and retries in-place. */
+    static void hotSwitchRecovery() throws Exception {
+        PlaybackRuntimeConfig.resetForTest();
+        try {
+            for (String failKind : new String[]{"110001", "empty"}) {
+                PlaybackRuntimeConfig.resetForTest();
+                PlaybackRuntimeConfig.setForTest(PlaybackRuntimeConfig.parse(
+                    "{\"schema\":1,\"playback\":{\"medusaMode\":\"classic\",\"field21\":312,\"detailField21\":312}}"));
+                PlaybackRuntimeConfig.setLiveTransportForTest(url ->
+                    "{\"schema\":1,\"updatedAt\":\"2026-12-03T11:20:00Z\",\"playback\":{\"medusaMode\":\"device\",\"field21\":369,\"deviceField21\":369,\"detailField21\":369}}", null);
+                List<String> uas = new ArrayList<>();
+                AppEpisodeList.seams(() -> new String[]{ "9007199254740993", "9007199254741993", "" }, request -> {
+                    uas.add(request.headers.get("User-Agent"));
+                    if (uas.size() == 1) {
+                        return "110001".equals(failKind)
+                            ? response(200, "", utf8("{\"Code\":110001,\"BaseResp\":{\"StatusCode\":110001}}"), "")
+                            : response(200, "", new byte[0], "");
+                    }
+                    return response(200, "gzip", gzip(utf8(reply(row(1), row(2)))), "");
+                });
+                JSONObject recovered = AppEpisodeList.load(SID, System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15));
+                check(recovered.getJSONArray("episodes").length() == 2 && uas.size() == 2,
+                    "detail recovers in-place after " + failKind + " hot-switch");
+                check("okhttp/4.12.0".equals(uas.get(0)) && PlaybackSignerV5.cronetUserAgent(74532).equals(uas.get(1)),
+                    "detail re-signed with freshly fetched real-device policy after " + failKind);
+            }
+        } finally {
+            PlaybackRuntimeConfig.resetForTest();
+            AppEpisodeList.seams(RegisteredPlaybackModel::cachedBootstrap, AppEpisodeList::modelTransport);
+        }
+    }
     public static void main(String[] unused) throws Exception {
         shape();
         answers();
         projection();
         loading();
+        hotSwitchRecovery();
         System.out.println("APP_EPISODE_LIST_OK checks=" + checks + " networkRequests=0");
     }
 }

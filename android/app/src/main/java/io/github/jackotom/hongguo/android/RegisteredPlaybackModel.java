@@ -168,20 +168,52 @@ final class RegisteredPlaybackModel implements AutoCloseable {
                 }
             }
             String[] used = identity;
+            String usedCdid = cdid, usedCookies = cookies;
             JSONObject projected;
             try {
                 projected = resolve(did, iid, cdid, vid, cookies, policy);
             } catch (ModelError denialFailure) {
-                if (!"BUSINESS_DENIED".equals(denialFailure.code) || speculative
-                    || !denialAutoRotateAllowed() || !mayRotateForeground()) throw denialFailure;
-                noteDenialRotation();
-                String[] rotated = reRegister();
-                if (rotated == null) throw denialFailure;
-                String rCdid = rotated.length > 2 && rotated[2] != null && !rotated[2].isEmpty() ? rotated[2] : PlaybackSignerV5.newCdid();
-                String rCookies = rotated.length > 3 && rotated[3] != null ? rotated[3] : "";
-                traceV5("denial-rotated did=" + rotated[0]);
-                projected = resolve(rotated[0], rotated[1], rCdid, vid, rCookies, policy);
-                used = rotated;
+                boolean canRotate = "BUSINESS_DENIED".equals(denialFailure.code) && !speculative
+                    && denialAutoRotateAllowed() && mayRotateForeground();
+                if (!canRotate) {
+                    if ("BUSINESS_DENIED".equals(denialFailure.code) && !speculative) {
+                        long remainMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+                        if (remainMs >= 3500L && PlaybackRuntimeConfig.refreshOnFailureBlocking(Math.min(4000L, remainMs - 1500L))) {
+                            check();
+                            policy = PlaybackRuntimeConfig.current();
+                            projected = resolve(did, iid, cdid, vid, cookies, policy);
+                        } else {
+                            throw denialFailure;
+                        }
+                    } else {
+                        throw denialFailure;
+                    }
+                } else {
+                    noteDenialRotation();
+                    String[] rotated = reRegister();
+                    if (rotated == null) throw denialFailure;
+                    String rCdid = rotated.length > 2 && rotated[2] != null && !rotated[2].isEmpty() ? rotated[2] : PlaybackSignerV5.newCdid();
+                    String rCookies = rotated.length > 3 && rotated[3] != null ? rotated[3] : "";
+                    traceV5("denial-rotated did=" + rotated[0]);
+                    try {
+                        projected = resolve(rotated[0], rotated[1], rCdid, vid, rCookies, policy);
+                        used = rotated; usedCdid = rCdid; usedCookies = rCookies;
+                    } catch (ModelError secondDenial) {
+                        if ("BUSINESS_DENIED".equals(secondDenial.code)) {
+                            long remainMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+                            if (remainMs >= 3500L && PlaybackRuntimeConfig.refreshOnFailureBlocking(Math.min(4000L, remainMs - 1500L))) {
+                                check();
+                                policy = PlaybackRuntimeConfig.current();
+                                projected = resolve(rotated[0], rotated[1], rCdid, vid, rCookies, policy);
+                                used = rotated; usedCdid = rCdid; usedCookies = rCookies;
+                            } else {
+                                throw secondDenial;
+                            }
+                        } else {
+                            throw secondDenial;
+                        }
+                    }
+                }
             }
             if (projected == null) {
                 if (!speculative && mayRotateForeground()) {
@@ -191,7 +223,15 @@ final class RegisteredPlaybackModel implements AutoCloseable {
                         String rCookies = rotated.length > 3 && rotated[3] != null ? rotated[3] : "";
                         traceV5("rotated did=" + rotated[0]);
                         projected = resolve(rotated[0], rotated[1], rCdid, vid, rCookies, policy);
-                        used = rotated;
+                        used = rotated; usedCdid = rCdid; usedCookies = rCookies;
+                    }
+                }
+                if (projected == null && !speculative) {
+                    long remainMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+                    if (remainMs >= 3500L && PlaybackRuntimeConfig.refreshOnFailureBlocking(Math.min(4000L, remainMs - 1500L))) {
+                        check();
+                        policy = PlaybackRuntimeConfig.current();
+                        projected = resolve(used[0], used[1], usedCdid, vid, usedCookies, policy);
                     }
                 }
                 if (projected == null) {

@@ -44,7 +44,7 @@ public class TvNativeActivity extends Activity {
     private BaseAdapter adapter;
     private ScrollView pageScroll;
     private Button more, retry, continueWatching;
-    private TextView status, pageSummary, updateStatus, cacheStatus;
+    private TextView status, pageSummary, updateStatus, cacheStatus, runtimeConfigStatus;
     private ProgressBar busyIndicator;
     private Button updateDownload, updateInstall, updateCancel, updateShortcut, automaticChecks, checkUpdate;
     private TextView lastChecked;
@@ -525,6 +525,10 @@ public class TvNativeActivity extends Activity {
                 .setMessage("清理临时播放缓存；手动下载的视频、收藏和观看历史会保留。")
                 .setNegativeButton("取消", null).setPositiveButton("确认清除", (dialog, which) -> clearCache(clear)).show());
             readCache();
+            section("播放线路配置");
+            runtimeConfigStatus = note(formatRuntimeConfig(PlaybackRuntimeConfig.statusJson()));
+            Button refreshConfig = settingRow("远程线路热配置", "立即更新");
+            refreshConfig.setOnClickListener(view -> refreshRuntimeConfig(refreshConfig));
             section("应用更新");
             updateSection = pagePanel.getChildAt(pagePanel.getChildCount() - 1);
             note("启动时与前台定期检查，发现新版后确认下载和安装。");
@@ -617,6 +621,45 @@ public class TvNativeActivity extends Activity {
                 runOnUiThread(() -> { if (alive(ticket)) { button.setEnabled(true); state("已清理 " + result.optInt("removed") + " 个临时文件；手动下载保持不变。", false, null); readCache(); } });
             } catch (Exception error) { runOnUiThread(() -> { if (alive(ticket)) { button.setEnabled(true); state(TvUi.message(error), false, () -> clearCache(button)); } }); }
         }); } catch (RejectedExecutionException rejected) { button.setEnabled(true); state("缓存操作正忙，请重试。", false, () -> clearCache(button)); }
+    }
+    private String formatRuntimeConfig(JSONObject info) {
+        String summary = info.optString("summary", "内置默认");
+        String source = "remote".equals(info.optString("source"))
+            ? ("远程热切" + (info.optString("route").isEmpty() ? "" : "（" + info.optString("route") + "）"))
+            : "内置默认";
+        String updatedAt = info.optString("updatedAt", "");
+        StringBuilder sb = new StringBuilder(summary).append(" · ").append(source);
+        if (!updatedAt.isEmpty()) sb.append(" · 规则 ").append(updatedAt.replace('T', ' ').replace("Z", " UTC"));
+        return sb.toString();
+    }
+    private void refreshRuntimeConfig(Button button) {
+        final int ticket = generation;
+        button.setEnabled(false);
+        button.setText("更新中…");
+        state("正在拉取最新播放线路配置…", true, null);
+        Thread t = new Thread(() -> {
+            try {
+                JSONObject result = PlaybackRuntimeConfig.refreshManual();
+                runOnUiThread(() -> {
+                    if (alive(ticket)) {
+                        button.setEnabled(true);
+                        button.setText("立即更新");
+                        if (runtimeConfigStatus != null) runtimeConfigStatus.setText(formatRuntimeConfig(result));
+                        state(result.optString("message", "播放线路配置已更新"), false, null);
+                    }
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (alive(ticket)) {
+                        button.setEnabled(true);
+                        button.setText("立即更新");
+                        state(TvUi.message(error), false, () -> refreshRuntimeConfig(button));
+                    }
+                });
+            }
+        }, "hongguo-tv-runtime-refresh");
+        t.setDaemon(true);
+        t.start();
     }
     private void openUpdateSettings() {
         if (!mode.equals("settings")) select("settings", category);
@@ -717,7 +760,10 @@ public class TvNativeActivity extends Activity {
             }
             loadLibrary();
         } else if (mode.equals("downloads") && !loading) loadDownloads(true);
-        else if (mode.equals("settings")) refreshUpdateStatus();
+        else if (mode.equals("settings")) {
+            refreshUpdateStatus();
+            if (runtimeConfigStatus != null) runtimeConfigStatus.setText(formatRuntimeConfig(PlaybackRuntimeConfig.statusJson()));
+        }
         else if (mode.equals("catalog") && !loading) refreshRecentHistory();
         hasResumed = true;
     }

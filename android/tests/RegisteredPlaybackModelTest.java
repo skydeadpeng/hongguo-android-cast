@@ -60,8 +60,8 @@ public final class RegisteredPlaybackModelTest {
   group("compatibility ConnectException falls through hosts and stays typed when all fail",()->{
    AtomicInteger requests=new AtomicInteger();Exception error=reject(()->operation(r->registration(),r->{requests.incrementAndGet();throw new ConnectException("synthetic connection refusal");}).fetch(VID));
    String code=error instanceof RegisteredPlaybackModel.ModelError?((RegisteredPlaybackModel.ModelError)error).code:error.getClass().getSimpleName();
-   System.out.println("TAB_CONNECT_CLASSIFICATION actual="+code+" requests="+requests.get()+" expected=ECONNREFUSED expectedRequests=6 networkRequests=0");
-   check(error instanceof RegisteredPlaybackModel.ModelError&&code.equals("ECONNREFUSED")&&requests.get()==6,"all six ladder routes tried once; typed connection refusal without identity rotation");
+   System.out.println("TAB_CONNECT_CLASSIFICATION actual="+code+" requests="+requests.get()+" expected=ECONNREFUSED expectedRequests=5 networkRequests=0");
+   check(error instanceof RegisteredPlaybackModel.ModelError&&code.equals("ECONNREFUSED")&&requests.get()==5,"all five ladder routes tried once; typed connection refusal without identity rotation");
   });
   group("connection classification preserves cancellation deadline and per-host fallback recovery",()->{
    AtomicInteger calls=new AtomicInteger();Exception canceled=reject(()->operation(r->registration(),r->{calls.incrementAndGet();Thread.currentThread().interrupt();throw new ConnectException("synthetic canceled connect");}).fetch(VID));
@@ -108,7 +108,7 @@ public final class RegisteredPlaybackModelTest {
     try{JSONObject out=op.fetch(VID,name.equals("speculative"));outcome=out.has("video_model")?"MODEL":"MISSING";}
     catch(Exception failure){outcome=failure instanceof RegisteredPlaybackModel.ModelError?((RegisteredPlaybackModel.ModelError)failure).code:failure.getClass().getSimpleName();}
     String expected=name.equals("recover")?"MODEL":(name.equals("backoff")||name.equals("tab-backoff"))?"APP_SERVICE_BACKOFF":name.equals("unknown-encoding")?"APP_INVALID_RESPONSE":name.equals("malformed")?"ZipException":name.equals("truncated")?"EOFException":"APP_EMPTY_RESPONSE";
-    int expectedRequests=name.equals("backoff")?1:name.equals("recover")||name.equals("tab-backoff")?5:name.equals("double-empty")?12:6;
+    int expectedRequests=name.equals("backoff")?1:name.equals("recover")||name.equals("tab-backoff")?4:name.equals("double-empty")?10:5;
     System.out.println("ZERO_GZIP_CASE name="+name+" outcome="+outcome+" requests="+calls.get()+" expected="+expected+" expectedRequests="+expectedRequests);
     if(!outcome.equals(expected)||calls.get()!=expectedRequests)mismatches.add(name);
    }
@@ -137,60 +137,60 @@ public final class RegisteredPlaybackModelTest {
    check("player".equals(bodyObj.getString("dr_scene"))&&bodyObj.getJSONObject("biz_param").getInt("device_level")==1&&bodyObj.getJSONObject("mixed_video_id_map").getJSONArray("1004").getString(0).equals(VID),"player_v1_device JSON carries dr_scene=player, device_level=1 and episode vid");
    check(!out.toString().contains("fixture-register")&&!out.toString().contains(DID),"no identity or cookie in result");
   });
-  group("preload_device and classic preload/v1 serve in order after hollow leading player_v1_device",()->{
+  group("preload_device and preload_backup serve in order after hollow leading player_v1_device",()->{
    List<OfficialApiClient.Request> requests=new ArrayList<>();AtomicInteger bootCalls=new AtomicInteger();
    RegisteredPlaybackModel op=operation(r->{bootCalls.incrementAndGet();return registration();},r->{
     requests.add(r);check(bootCalls.get()==1,"register exactly once before model");
     if(requests.size()<3)return response(200,"");
-    check(new URI(r.url).getHost().equals("reading.snssdk.com")&&new URI(r.url).getPath().equals("/novel/player/multi_video_model/preload/v1")&&r.method.equals("POST")&&r.body.length>0,"third route is classic 7.4.5.32 preload/v1 POST");
+    check(new URI(r.url).getHost().equals("api5-normal-sinfonlineb.fqnovel.com")&&new URI(r.url).getPath().equals("/novel/player/multi_video_model/preload/v1")&&r.method.equals("POST")&&r.body.length>0,"third route is real-device 7.4.5.32 preload/v1 backup POST");
     Map<String,String> q=query(r.url);check(DID.equals(q.get("device_id"))&&IID.equals(q.get("iid"))&&q.get("cdid").equals(CDID),"only registered response identity signs model");
     check(q.get("version_code").equals("74532")&&q.get("version_name").equals("7.4.5.32")&&q.get("aid").equals("8662")&&!q.containsKey("ts")&&q.containsKey("_rticket"),"preload/v1 uses 7.4.5.32 profile");
     for(String header:new String[]{"x-khronos","x-helios","x-medusa","x-ss-stub"})check(r.headers.get(header)!=null&&!r.headers.get(header).isEmpty(),"v5 signing header "+header);
     for(String retired:new String[]{"X-Ladon","X-Argus","X-SS-Req-Ticket","X-Gorgon","Cookie","X-Tt-Token"})check(!r.headers.containsKey(retired),"retired/sensitive header absent: "+retired);
     check(r.headers.get("x-ss-stub").equalsIgnoreCase(DanmakuSigner.hex(DanmakuSigner.md5(r.body))),"preload/v1 signature hashes actual gzip body");
-    check(PlaybackSignerV5.CURRENT_APP_UA.equals(header(r,"User-Agent"))&&header(r,"x-xs-from-web").isEmpty(),"classic preload/v1 uses okhttp UA");
+    check(PlaybackSignerV5.cronetUserAgent(74532).equals(header(r,"User-Agent"))&&"0".equals(header(r,"x-xs-from-web")),"preload_backup uses real-device Cronet UA and x-xs-from-web=0 under default device mode");
     return response(200,envelope(model()));});
-   JSONObject result=op.fetch(VID);check(requests.size()==3&&result.length()==2&&result.getString("vid").equals(VID),"player_v1_device then preload_device then classic preload_primary");
+   JSONObject result=op.fetch(VID);check(requests.size()==3&&result.length()==2&&result.getString("vid").equals(VID),"player_v1_device then preload_device then preload_backup");
    check(new URI(requests.get(0).url).getHost().equals("api5-normal-sinfonlinea.fqnovel.com")&&new URI(requests.get(1).url).getHost().equals("reading.snssdk.com"),"real-device tries sinfonlinea player/v1 then reading.snssdk.com preload/v1");
    check(PlaybackSignerV5.cronetUserAgent(74532).equals(header(requests.get(1),"User-Agent"))&&"0".equals(header(requests.get(1),"x-xs-from-web")),"step 2 preload_device uses real-device Cronet UA and x-xs-from-web=0");
    check(reject(()->op.fetch(VID)) instanceof IOException,"one lookup instance cannot reuse consumed identity");
   });
   group("bodyless V5 7.4.5.32 video_tab GET serves on primary and hl backup after hollow POSTs",()->{
-   for(int serveAt:new int[]{5,6}){
+   for(int serveAt:new int[]{4,5}){
     List<OfficialApiClient.Request> requests=new ArrayList<>();
     JSONObject out=operation(r->registration(),r->{requests.add(r);return requests.size()==serveAt?response(200,tabEnvelope(VID,model())):response(200,"");}).fetch(VID);
     check(out.getJSONObject("video_model").getJSONArray("video_list").length()==1,"video_tab recovers at step "+serveAt);
     check(requests.size()==serveAt,"stops as soon as video_tab serves");
     OfficialApiClient.Request tab=requests.get(serveAt-1);Map<String,String>tq=query(tab.url);
-    String expectedPrefix=serveAt==5?RegisteredPlaybackModel.VIDEO_TAB_API+"?":PlaybackSignerV5.VIDEO_TAB_ALT_API+"?";
+    String expectedPrefix=serveAt==4?RegisteredPlaybackModel.VIDEO_TAB_API+"?":PlaybackSignerV5.VIDEO_TAB_ALT_API+"?";
     check(tab.method.equals("GET")&&tab.url.startsWith(expectedPrefix)&&tab.body.length==0,"exact video_tab GET host at step "+serveAt);
     check(tq.get("version_code").equals("74532")&&tq.get("video_id").equals(VID)&&tq.get("device_id").equals(DID)&&tq.get("iid").equals(IID)&&tq.get("cdid").equals(CDID),"video_tab uses 7.4.5.32 profile");
     for(String name:new String[]{"x-khronos","x-helios","x-medusa"})check(!header(tab,name).isEmpty(),"tab V5 header "+name);
     check(header(tab,"x-ss-stub").isEmpty()&&header(tab,"Content-Type").isEmpty(),"bodyless GET omits POST headers x-ss-stub and Content-Type");
     long khronos=Long.parseLong(header(tab,"x-khronos")),ticket=Long.parseLong(tq.get("_rticket"));
     check(ticket>=khronos*1000&&ticket<khronos*1000+1024&&PlaybackSignerV5.branchClass(new URI(tab.url).getRawQuery(),new byte[0],khronos)==12,"tab ticket lands on branch 12");
-    check(PlaybackSignerV5.VIDEO_TAB_UA.equals(header(tab,"User-Agent")),"tab GET uses 73932/Android16 UA");
+    check(PlaybackSignerV5.cronetUserAgent(74532).equals(header(tab,"User-Agent")),"tab GET uses real-device Cronet UA under default device mode");
    }
   });
-  group("six-shape ladder walks device player+preload classic preloadx2 and video_tabx2 before one rotation",()->{
+  group("five-shape real-device ladder walks distinct endpoints before one rotation",()->{
    RegisteredPlaybackModel.resetRotationQuotaForTest();AtomicInteger registrations=new AtomicInteger();List<String> wire=new ArrayList<>();List<OfficialApiClient.Request> rawReqs=new ArrayList<>();
    Exception empty=reject(()->operation(r->{registrations.incrementAndGet();return registration();},r->{rawReqs.add(r);wire.add(r.method+" "+new URI(r.url).getHost()+new URI(r.url).getPath());return response(200," ");}).fetch(VID));
-   check(empty instanceof RegisteredPlaybackModel.ModelError&&((RegisteredPlaybackModel.ModelError)empty).code.equals("APP_EMPTY_RESPONSE"),"six hollow shapes surface the rotation signal");
-   check(registrations.get()==2&&wire.size()==12,"one rotation only: two identities walk the same six shapes; requests="+wire.size());
+   check(empty instanceof RegisteredPlaybackModel.ModelError&&((RegisteredPlaybackModel.ModelError)empty).code.equals("APP_EMPTY_RESPONSE"),"five hollow shapes surface the rotation signal");
+   check(registrations.get()==2&&wire.size()==10,"one rotation only: two identities walk the same five shapes; requests="+wire.size());
    List<String> expectedPass=Arrays.asList(
     "POST api5-normal-sinfonlinea.fqnovel.com/novel/player/multi_video_model/player/v1",
-    "POST reading.snssdk.com/novel/player/multi_video_model/preload/v1",
     "POST reading.snssdk.com/novel/player/multi_video_model/preload/v1",
     "POST api5-normal-sinfonlineb.fqnovel.com/novel/player/multi_video_model/preload/v1",
     "GET api5-normal-sinfonlineb.fqnovel.com/reading/bookapi/video_tab/multi_video_model/v1/",
     "GET api5-normal-hl.fqnovel.com/reading/bookapi/video_tab/multi_video_model/v1/");
    List<String> expected=new ArrayList<>(expectedPass);expected.addAll(expectedPass);
    check(wire.equals(expected),"ladder order per identity exact; actual="+wire);
-   // Steps 1-2 use real-device Medusa (Cronet UA + x-xs-from-web=0); steps 3-4 use classic okhttp UA
-   OfficialApiClient.Request devicePlayer=rawReqs.get(0), devicePreload=rawReqs.get(1), classicPreload=rawReqs.get(2);
-   check(PlaybackSignerV5.cronetUserAgent(74532).equals(header(devicePlayer,"User-Agent"))&&"0".equals(header(devicePlayer,"x-xs-from-web")),"step 1 uses real-device Cronet UA and x-xs-from-web=0");
-   check(PlaybackSignerV5.cronetUserAgent(74532).equals(header(devicePreload,"User-Agent"))&&"0".equals(header(devicePreload,"x-xs-from-web")),"step 2 uses real-device Cronet UA and x-xs-from-web=0");
-   check(PlaybackSignerV5.CURRENT_APP_UA.equals(header(classicPreload,"User-Agent"))&&header(classicPreload,"x-xs-from-web").isEmpty(),"step 3 uses classic okhttp UA");
+   for(int i=0;i<3;i++){
+    check(PlaybackSignerV5.cronetUserAgent(74532).equals(header(rawReqs.get(i),"User-Agent"))&&"0".equals(header(rawReqs.get(i),"x-xs-from-web")),"POST step "+(i+1)+" uses real-device Cronet UA and x-xs-from-web=0");
+   }
+   for(int i=3;i<5;i++){
+    check(PlaybackSignerV5.cronetUserAgent(74532).equals(header(rawReqs.get(i),"User-Agent")),"GET step "+(i+1)+" uses real-device Cronet UA");
+   }
   });
   group("speculative hollowed paths surface without an identity rotation",()->{
    AtomicInteger registrations=new AtomicInteger();List<OfficialApiClient.Request> requests=new ArrayList<>();
@@ -200,16 +200,16 @@ public final class RegisteredPlaybackModelTest {
    catch (Exception failure) {
      check(failure instanceof RegisteredPlaybackModel.ModelError && "APP_EMPTY_RESPONSE".equals(((RegisteredPlaybackModel.ModelError)failure).code),"hollow error surfaced");
    }
-   check(registrations.get()==1&&requests.size()==7,"register plus six V5 shapes, no rotation");
+   check(registrations.get()==1&&requests.size()==6,"register plus five V5 shapes, no rotation");
   });
   group("same identity recovers on the retry (UI-level)",()->{
    AtomicInteger models=new AtomicInteger(),registrations=new AtomicInteger();
    RegisteredPlaybackModel.resetRotationQuotaForTest();
-   // First fetch hollows all six shapes and spends the rotation (12 calls); second fetch on the SAME identity succeeds (UI retry)
-   OfficialApiClient.Transport model=r->{int call=models.incrementAndGet();return response(200,call<=12?" ":envelope(model()));};
+   // First fetch hollows all five shapes and spends the rotation (10 calls); second fetch on the SAME identity succeeds (UI retry)
+   OfficialApiClient.Transport model=r->{int call=models.incrementAndGet();return response(200,call<=10?" ":envelope(model()));};
    try { operation(r->{registrations.incrementAndGet();return registration();},model).fetch(VID); } catch (Exception expected) { }
    JSONObject result=operation(r->{registrations.incrementAndGet();return registration();},model).fetch(VID);
-   check(result.getJSONObject("video_model").getJSONArray("video_list").length()==1&&models.get()==13,"second fetch on same identity succeeds after hollow ladder and one rotated attempt");
+   check(result.getJSONObject("video_model").getJSONArray("video_list").length()==1&&models.get()==11,"second fetch on same identity succeeds after hollow ladder and one rotated attempt");
   });
   group("foreground gzip empties recover on alternate route and full hollow rotates once",()->{
    RegisteredPlaybackModel.resetRotationQuotaForTest();
@@ -218,11 +218,11 @@ public final class RegisteredPlaybackModelTest {
     AtomicInteger calls=new AtomicInteger();RegisteredPlaybackModel op=operation(r->registration(),r->{
      calls.incrementAndGet();if(r.method.equals("GET"))return response(200,tabEnvelope(VID,model()));
      return packed?new OfficialApiClient.Response(200,Collections.singletonMap("Content-Encoding",Arrays.asList("gzip")),gzip(" \n ".getBytes(StandardCharsets.UTF_8))):response(200,"");});
-    check(op.fetch(VID).has("video_model")&&calls.get()==5,"hollow POSTs fall through to leading video_tab GET");
+    check(op.fetch(VID).has("video_model")&&calls.get()==4,"hollow POSTs fall through to leading video_tab GET");
    }
    RegisteredPlaybackModel.resetRotationQuotaForTest();
    AtomicInteger calls=new AtomicInteger();Exception empty=reject(()->operation(r->registration(),r->{calls.incrementAndGet();return response(200," ");}).fetch(VID));
-   check(empty instanceof RegisteredPlaybackModel.ModelError&&((RegisteredPlaybackModel.ModelError)empty).code.equals("APP_EMPTY_RESPONSE")&&calls.get()==12,"six hollow shapes rotate once (12 total requests)");
+   check(empty instanceof RegisteredPlaybackModel.ModelError&&((RegisteredPlaybackModel.ModelError)empty).code.equals("APP_EMPTY_RESPONSE")&&calls.get()==10,"five hollow shapes rotate once (10 total requests)");
   });
   group("Retry-After whitespace plain and gzip answers stay terminal",()->{
    for(boolean packed:new boolean[]{false,true})for(String spelling:new String[]{"Retry-After","rEtRy-AfTeR"}){
@@ -232,22 +232,22 @@ public final class RegisteredPlaybackModelTest {
     check(busy instanceof RegisteredPlaybackModel.ModelError&&((RegisteredPlaybackModel.ModelError)busy).code.equals("APP_SERVICE_BACKOFF")&&calls.get()==1,"service backoff stays terminal on the first request");
    }
    AtomicInteger calls=new AtomicInteger();Map<String,List<String>>blank=Collections.singletonMap("Retry-After",Arrays.asList(" \t "));
-   check(operation(r->registration(),r->{calls.incrementAndGet();return r.method.equals("POST")?new OfficialApiClient.Response(200,blank,new byte[0]):response(200,tabEnvelope(VID,model()));}).fetch(VID).has("video_model")&&calls.get()==5,"blank Retry-After is treated as hollow and falls through to video_tab");
+   check(operation(r->registration(),r->{calls.incrementAndGet();return r.method.equals("POST")?new OfficialApiClient.Response(200,blank,new byte[0]):response(200,tabEnvelope(VID,model()));}).fetch(VID).has("video_model")&&calls.get()==4,"blank Retry-After is treated as hollow and falls through to video_tab");
    calls.set(0);check(operation(r->registration(),r->{calls.incrementAndGet();return new OfficialApiClient.Response(200,Collections.singletonMap("Retry-After",Arrays.asList("30")),envelope(model()).getBytes(StandardCharsets.UTF_8));}).fetch(VID).has("video_model")&&calls.get()==1,"healthy model is not discarded merely because a backoff header exists");
   });
   group("compatibility response cannot substitute another episode or ignore refusal",()->{
    for(String body:new String[]{tabEnvelope("123",model()),"{bad}",tabEnvelope(VID,model().put("item_id","123"))}){
     AtomicInteger calls=new AtomicInteger();Exception bad=reject(()->operation(r->registration(),r->{calls.incrementAndGet();return response(200,body);}).fetch(VID));
-    check(bad instanceof RegisteredPlaybackModel.ModelError&&calls.get()==6,"wrong identity or invalid JSON across all hosts stays typed without rotation");
+    check(bad instanceof RegisteredPlaybackModel.ModelError&&calls.get()==5,"wrong identity or invalid JSON across all hosts stays typed without rotation");
    }
    AtomicInteger trialCalls=new AtomicInteger();Exception trial=reject(()->operation(r->registration(),r->{trialCalls.incrementAndGet();return response(200,new JSONObject(envelope(model())).put("is_trial_video",true).toString());}).fetch(VID));
    check(trial instanceof RegisteredPlaybackModel.ModelError&&"BUSINESS_REJECTED".equals(((RegisteredPlaybackModel.ModelError)trial).code)&&trialCalls.get()==1,"trial refusal stops immediately on first hit");
    for(int code:new int[]{302,403,429,500}){
     AtomicInteger calls=new AtomicInteger();Exception bad=reject(()->operation(r->registration(),r->{calls.incrementAndGet();return response(code,tabEnvelope(VID,model()));}).fetch(VID));
-    check(bad instanceof RegisteredPlaybackModel.ModelError&&((RegisteredPlaybackModel.ModelError)bad).code.equals("HTTP_ERROR")&&calls.get()==6,"all-host HTTP failure stays typed without rotation");
+    check(bad instanceof RegisteredPlaybackModel.ModelError&&((RegisteredPlaybackModel.ModelError)bad).code.equals("HTTP_ERROR")&&calls.get()==5,"all-host HTTP failure stays typed without rotation");
    }
    AtomicInteger calls=new AtomicInteger();Exception busy=reject(()->operation(r->registration(),r->{calls.incrementAndGet();return r.method.equals("GET")?new OfficialApiClient.Response(200,Collections.singletonMap("Retry-After",Arrays.asList("30")),new byte[0]):response(200,"");}).fetch(VID));
-   check(busy instanceof RegisteredPlaybackModel.ModelError&&((RegisteredPlaybackModel.ModelError)busy).code.equals("APP_SERVICE_BACKOFF")&&calls.get()==5,"service backoff on fallback route is terminal too");
+   check(busy instanceof RegisteredPlaybackModel.ModelError&&((RegisteredPlaybackModel.ModelError)busy).code.equals("APP_SERVICE_BACKOFF")&&calls.get()==4,"service backoff on fallback route is terminal too");
   });
   group("degraded-identity business denial rotates once then stays terminal",()->{
    RegisteredPlaybackModel.resetRotationQuotaForTest();RegisteredPlaybackModel.resetDenialAllowanceForTest();
@@ -284,7 +284,7 @@ public final class RegisteredPlaybackModelTest {
    AtomicInteger both=new AtomicInteger();
    Exception failure=reject(()->operation(r->registration(),r->{both.incrementAndGet();return response(404,"");}).fetch(VID));
    check(failure instanceof RegisteredPlaybackModel.ModelError&&((RegisteredPlaybackModel.ModelError)failure).code.equals("HTTP_ERROR"),"refusal stays typed");
-   check(both.get()==6,"all six ladder routes checked once without identity rotation");
+   check(both.get()==5,"all five ladder routes checked once without identity rotation");
   });
 group("only media projection reaches RPC and source objects are deeply isolated",()->{
    JSONObject source=model();source.put("device_id",DID).put("token","private-token").put("cookies",new JSONObject().put("sessionid","private-session"));JSONObject row=source.getJSONArray("video_list").getJSONObject(0);row.put("install_id",IID);row.getJSONObject("video_meta").put("session","private-meta");row.getJSONObject("encrypt_info").put("token","private-encryption-token");
@@ -324,7 +324,7 @@ group("only media projection reaches RPC and source objects are deeply isolated"
     AtomicInteger registrations=new AtomicInteger(),requests=new AtomicInteger();RegisteredPlaybackModel op=operation(r->{registrations.incrementAndGet();return registration();},r->{requests.incrementAndGet();return response(200,trialBody.toString());});
     if(Boolean.FALSE.equals(flag)){check(op.fetch(VID).has("video_model"),"explicit non-trial marker succeeds at "+location);}
     else {Exception failure=reject(()->op.fetch(VID));check(failure instanceof RegisteredPlaybackModel.ModelError&&((RegisteredPlaybackModel.ModelError)failure).code.equals(Boolean.TRUE.equals(flag)?"BUSINESS_REJECTED":"APP_INVALID_RESPONSE"),"trial or malformed marker never publishes model at "+location+": "+flag);}
-    check(registrations.get()==1&&requests.get()==(Boolean.FALSE.equals(flag)||Boolean.TRUE.equals(flag)?1:6),"trial handling stops immediately on explicit trial or succeeds on non-trial; malformed checks ladder without rotation");
+    check(registrations.get()==1&&requests.get()==(Boolean.FALSE.equals(flag)||Boolean.TRUE.equals(flag)?1:5),"trial handling stops immediately on explicit trial or succeeds on non-trial; malformed checks ladder without rotation");
    }
   });
   group("string JSON and object-keyed quality models normalize without fallback network",()->{for(boolean text:new boolean[]{false,true}){JSONObject m=model();if(!text)m.put("video_list",new JSONObject().put("video_1",m.getJSONArray("video_list").get(0)));Object value=text?m.toString():m;String body=new JSONObject().put("code","0").put("data",new JSONObject().put(VID,new JSONObject().put("video_model",value))).toString();JSONObject result=operation(r->registration(),r->response(200,body)).fetch(VID);check(result.getJSONObject("video_model").getJSONArray("video_list").length()==1,"either upstream quality shape supported");}});
@@ -335,7 +335,7 @@ group("only media projection reaches RPC and source objects are deeply isolated"
    List<String> bad=new ArrayList<>(Arrays.asList("{}","[]","{bad}","{\"code\":1,\"data\":{}}","{\"code\":false,\"data\":{}}","{\"code\":0,\"error_code\":1,\"data\":{}}","{\"code\":0,\"data\":{\"error_code\":1}}"));
    for(String key:new String[]{"item_id","episode_id"}){bad.add(new JSONObject().put("code",0).put(key,"123").put("data",new JSONObject().put("video_model",model())).toString());bad.add(envelope(model().put(key,"123")));}
    for(String body:bad)check(reject(()->operation(r->registration(),r->response(200,body)).fetch(VID)) instanceof RegisteredPlaybackModel.ModelError,"invalid response cannot appear successful");
-   for(int status:new int[]{301,302,307,403,500}){AtomicInteger calls=new AtomicInteger();check(reject(()->operation(r->registration(),r->{calls.incrementAndGet();return response(status,envelope(model()));}).fetch(VID)) instanceof RegisteredPlaybackModel.ModelError,"non200 refused");check(calls.get()==6,"all six ladder routes tried once for an HTTP refusal");}
+   for(int status:new int[]{301,302,307,403,500}){AtomicInteger calls=new AtomicInteger();check(reject(()->operation(r->registration(),r->{calls.incrementAndGet();return response(status,envelope(model()));}).fetch(VID)) instanceof RegisteredPlaybackModel.ModelError,"non200 refused");check(calls.get()==5,"all five ladder routes tried once for an HTTP refusal");}
   });
   group("empty and oversized raw or gzip model bodies have precise bounded failures",()->{
    Exception empty=reject(()->operation(r->registration(),r->response(200,"  ")).fetch(VID));check(empty instanceof RegisteredPlaybackModel.ModelError&&((RegisteredPlaybackModel.ModelError)empty).code.equals("APP_EMPTY_RESPONSE"),"empty model typed not success");
@@ -414,6 +414,19 @@ group("only media projection reaches RPC and source objects are deeply isolated"
     Map<String,String> dq=query(detailReq.url);
     check("74832".equals(dq.get("version_code"))&&"7.4.8.32".equals(dq.get("version_name")),"AppEpisodeList applies runtime detailVersion override");
     check(PlaybackSignerV5.cronetUserAgent(74832).equals(detailReq.headers.get("User-Agent")),"AppEpisodeList switches to Cronet UA under medusaMode=device");
+
+    // 4. All-hollow foreground fetch auto-refreshes remote config and recovers in-place
+    PlaybackRuntimeConfig.resetForTest();
+    RegisteredPlaybackModel.resetRotationQuotaForTest();
+    PlaybackRuntimeConfig.setForTest(PlaybackRuntimeConfig.parse("{\"schema\":1,\"playback\":{\"channel\":\"auto\",\"order\":[\"preload_primary\"],\"medusaMode\":\"classic\",\"field21\":312,\"sdkFallback\":false}}"));
+    PlaybackRuntimeConfig.setLiveTransportForTest(url->"{\"schema\":1,\"updatedAt\":\"2026-12-03T11:20:00Z\",\"playback\":{\"channel\":\"auto\",\"order\":[\"player_v1_device\"],\"medusaMode\":\"device\",\"field21\":369,\"deviceField21\":369,\"sdkFallback\":false}}",null);
+    List<String> recoveryUas=new ArrayList<>();
+    JSONObject recovered=operation(r->registration(),r->{
+     recoveryUas.add(header(r,"User-Agent"));
+     return PlaybackSignerV5.cronetUserAgent(74532).equals(header(r,"User-Agent"))?response(200,envelope(model())):response(200,"");
+    }).fetch(VID);
+    check(recovered.has("video_model")&&recoveryUas.size()==3,"hollow classic route rotates once then hot-refreshes to device route and recovers in-place");
+    check(PlaybackSignerV5.CURRENT_APP_UA.equals(recoveryUas.get(0))&&PlaybackSignerV5.cronetUserAgent(74532).equals(recoveryUas.get(2)),"recovered attempt uses refreshed real-device Cronet policy");
    }finally{
     PlaybackRuntimeConfig.resetForTest();
    }

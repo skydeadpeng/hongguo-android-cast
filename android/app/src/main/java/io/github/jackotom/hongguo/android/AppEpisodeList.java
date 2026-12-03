@@ -94,9 +94,34 @@ final class AppEpisodeList {
         OfficialApiClient.Request first = new OfficialApiClient.Request(request.url, "POST", request.headers, request.body,
             Math.min(deadline, System.nanoTime() + FIRST_ATTEMPT_NANOS));
         OfficialApiClient.Request retry = new OfficialApiClient.Request(request.url, "POST", request.headers, request.body, deadline);
+        boolean configRefreshed = false;
         for (int attempt = 0; ; attempt++) {
             try { return adopt(transport.send(attempt == 0 ? first : retry), seriesId, deadline); }
-            catch (ListError | JSONException refused) { throw refused; }
+            catch (ListError refused) {
+                // When upstream rotates detail field21/version (e.g. Code 110001 BUSINESS_REJECTED
+                // or empty 200), refresh PlaybackRuntimeConfig immediately and retry once in-place
+                // so users recover on the same click without waiting for the cache TTL.
+                if (!configRefreshed
+                    && ("BUSINESS_REJECTED".equals(refused.code) || "EMPTY_RESPONSE".equals(refused.code))
+                    && !Thread.currentThread().isInterrupted()) {
+                    configRefreshed = true;
+                    long remainMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+                    if (remainMs >= 3000L) {
+                        if (PlaybackRuntimeConfig.refreshOnFailureBlocking(Math.min(4000L, remainMs - 1500L))
+                            && !Thread.currentThread().isInterrupted()
+                            && deadline - System.nanoTime() >= RETRY_NANOS) {
+                            request = request(registered[0], registered[1], cdid, seriesId, System.currentTimeMillis());
+                            retry = new OfficialApiClient.Request(request.url, "POST", request.headers, request.body, deadline);
+                            attempt = 0; // next iteration uses attempt == 1 (retry), single hot-switch retry only
+                            continue;
+                        }
+                    } else {
+                        PlaybackRuntimeConfig.refreshOnHollowAsync();
+                    }
+                }
+                throw refused;
+            }
+            catch (JSONException refused) { throw refused; }
             catch (InterruptedIOException cancelled) {
                 // A stalled node times out as SocketTimeoutException; anything else is cancellation.
                 if (!(cancelled instanceof SocketTimeoutException)) throw cancelled;

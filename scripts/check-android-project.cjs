@@ -57,6 +57,23 @@ try {
     assert.ok(names.size > 0, `${label} METHODS empty`);
     return names;
   };
+  const jsMainMethods = extractSetLiterals(
+    read('src/android/bridge.mjs'),
+    /const\s+METHODS\s*=\s*new\s+Set\(\[([\s\S]*?)\]\)/,
+    'bridge.mjs'
+  );
+  const javaMainMethods = extractSetLiterals(
+    read(java + 'NativeBridge.java'),
+    /Set<String>\s+METHODS\s*=\s*new\s+HashSet<>\(Arrays\.asList\(([\s\S]*?)\)\)/,
+    'NativeBridge.java'
+  );
+  for (const m of javaMainMethods) {
+    assert.ok(jsMainMethods.has(m), `bridge.mjs missing Java NativeBridge method: ${m}`);
+  }
+  for (const m of jsMainMethods) {
+    assert.ok(javaMainMethods.has(m), `NativeBridge.java missing JS bridge method: ${m}`);
+  }
+
   const jsIptvMethods = extractSetLiterals(
     read('src/android/iptv-bridge.mjs'),
     /const\s+METHODS\s*=\s*new\s+Set\(\[([\s\S]*?)\]\)/,

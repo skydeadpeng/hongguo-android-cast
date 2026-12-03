@@ -35,7 +35,7 @@ final class NativeBridge {
     private final ThreadPoolExecutor searchWorker = new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
     // Login/cloud control never occupies source or media request workers.
     private final ThreadPoolExecutor accountWorker = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
-    private static final Set<String> METHODS = new HashSet<>(Arrays.asList("getInfo", "httpGet", "cancelHttp", "appRequest", "appDeviceIdentity", "appEpisodeList", "appRegisteredModel", "appResolveResult", "getLibrary", "getSeriesHistory", "removeHistory", "clearHistory", "toggleFavorite", "play", "download", "getDownloads", "deleteDownload", "playDownload", "getPlaybackCache", "clearPlaybackCache", "getPlaybackOptions", "setPlaybackOptions", "getSearchHistory", "addSearchHistory", "removeSearchHistory", "clearSearchHistory", "searchQuery", "openExternal", "resetPlaybackIdentity", "getAccount", "officialSendCode", "officialLoginSMS", "officialVerifyMFA", "officialCancelLogin", "officialLogout", "officialSync", "officialImportGuest", "officialWebQrcode", "officialWebPoll", "officialWebLogout", "officialWebCancel", "getAnnouncements", "getDramaRadar", "searchNewReleases", "homeFeed", "mergeDownloads", "getMergedVideos", "deleteMergedVideo", "playMergedVideo", "sourceService"));
+    private static final Set<String> METHODS = new HashSet<>(Arrays.asList("getInfo", "httpGet", "cancelHttp", "appRequest", "appDeviceIdentity", "appEpisodeList", "appRegisteredModel", "appResolveResult", "getLibrary", "getSeriesHistory", "removeHistory", "clearHistory", "toggleFavorite", "play", "download", "getDownloads", "deleteDownload", "playDownload", "getPlaybackCache", "clearPlaybackCache", "getPlaybackConfig", "refreshPlaybackConfig", "getPlaybackOptions", "setPlaybackOptions", "getSearchHistory", "addSearchHistory", "removeSearchHistory", "clearSearchHistory", "searchQuery", "openExternal", "resetPlaybackIdentity", "getAccount", "officialSendCode", "officialLoginSMS", "officialVerifyMFA", "officialCancelLogin", "officialLogout", "officialSync", "officialImportGuest", "officialWebQrcode", "officialWebPoll", "officialWebLogout", "officialWebCancel", "getAnnouncements", "getDramaRadar", "searchNewReleases", "homeFeed", "mergeDownloads", "getMergedVideos", "deleteMergedVideo", "playMergedVideo", "sourceService"));
     NativeBridge(MainActivity activity) {
         this.activity = activity;
         store = new LibraryStore(activity);
@@ -65,6 +65,23 @@ final class NativeBridge {
             if (method.equals("getDramaRadar")) {
                 boolean force = params.optBoolean("force", false);
                 DramaRadarRequests.fetch(activity, force, result -> respond(id, result, null));
+                return;
+            }
+            if (method.equals("getPlaybackConfig")) {
+                respond(id, PlaybackRuntimeConfig.statusJson(), null);
+                return;
+            }
+            if (method.equals("refreshPlaybackConfig")) {
+                Thread t = new Thread(() -> {
+                    if (closed) return;
+                    try {
+                        respond(id, PlaybackRuntimeConfig.refreshManual(), null);
+                    } catch (Exception error) {
+                        respond(id, null, error.getMessage() == null ? "线路配置更新失败，请稍后重试" : error.getMessage());
+                    }
+                }, "hongguo-runtime-manual");
+                t.setDaemon(true);
+                t.start();
                 return;
             }
             // Control callbacks never enter a network queue; only registered page IDs are cancellable.

@@ -590,7 +590,7 @@ function parseAppPlayModel(info, vid, options, inline, requireEncryptionMetadata
 }
 
 const VIDEO_DETAIL_API = 'https://api5-normal-sinfonlineb.fqnovel.com/novel/player/video_detail/v1/';
-/** Signed series detail on the playback identity; the 7.4.5.32 profile signs Medusa field 21 with 312 (upstream 8.5, issue #217). */
+/** Signed series detail on the playback identity; 7.4.5.32 profile uses Medusa field 21 = 369 (312 returns 110001 since 2026-12-03). */
 function videoDetailRequest(identity, seriesId) {
     const payload = JSON.stringify({
         series_id: String(seriesId),
@@ -603,7 +603,7 @@ function videoDetailRequest(identity, seriesId) {
         channel: 'update_64', device_platform: 'android', device_type: '25053RT47C', device_brand: 'Redmi',
         os_version: '16', os_api: '36', ac: 'wifi', language: 'zh', host_abi: 'arm64-v8a',
         iid: identity.iid, cdid: identity.cdid, device_id: identity.device_id,
-    }, body, Date.now(), 312);
+    }, body, Date.now(), 369);
     return { url: signed.url, body, method: 'POST', headers: { ...signed.headers, 'User-Agent': 'okhttp/4.12.0', Accept: 'application/json',
         'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip' } };
 }

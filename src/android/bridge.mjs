@@ -5,7 +5,7 @@ const METHODS = new Set([
   'officialWebQrcode', 'officialWebPoll', 'officialWebLogout', 'officialWebCancel', 'getAnnouncements', 'getDramaRadar', 'searchNewReleases', 'homeFeed', 'mergeDownloads',
   'getMergedVideos', 'deleteMergedVideo', 'playMergedVideo',
   'download', 'getDownloads', 'playDownload', 'deleteDownload', 'openExternal',
-  'getPlaybackCache', 'clearPlaybackCache',
+  'getPlaybackCache', 'clearPlaybackCache', 'getPlaybackConfig', 'refreshPlaybackConfig',
   'appRequest', 'appDeviceIdentity', 'appEpisodeList', 'appRegisteredModel', 'appResolveResult', 'getPlaybackOptions', 'setPlaybackOptions',
   'getSearchHistory', 'addSearchHistory', 'removeSearchHistory', 'clearSearchHistory', 'searchQuery',
   'resetPlaybackIdentity',
