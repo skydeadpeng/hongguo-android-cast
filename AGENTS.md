@@ -175,6 +175,12 @@
 - 新增 `loadProvinceDirect` 免测速一键直连加载（剔除组播/中继、赞助广告假分组、占位死链及纯 IPv4 下的 IPv6 地址，按清晰度与 `央视 → 卫视 → 4K/高清 → 本省地方` 排序，主页刷新键支持直接重拉），同时保留「仅测速本省源」；订阅管理页将省/运营商选择器置顶，开启纯省源时自动隐藏下方 4 个公开源清单。
 - 手机 / TV WebView **0.13.15 / code 138** 已于 2026-12-03 正式发布（冻结提交 `dc3b939`，标签 `v0.13.15`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.15` 带 `abis` 字段，`IptvTest` 215/215、`npm run check:android` 62/62、`lintVital*` 全绿；`tvNative` 无 IPTV 直播界面维持 `0.1.45` 且 `android/update-tvnative.json` 不变）；发行记录见 `docs/android-release-2026-12-03-0.13.15.md`。
 
+## IPTV 省源直连修复、29 省仓库直链并发竞速与 0.13.16 发行（2026-12-03）
+
+- 修复 `0.13.15` 省级 IPTV 点击「直接加载」立即报 `直播操作无效` 的根因（`src/android/iptv-bridge.mjs` 的 `METHODS` 漏加 `'loadProvinceDirect'`），并在 `scripts/check-android-project.cjs` 新增 `iptv_bridge_parity` 自动校验强制保证 JS 桥接、`IptvBridge.java` 与 `IptvPage.jsx` 双向方法一致。
+- 全部 29 省 / 55 份省源直连本仓库并并发提速（`IptvDefaults`、`IptvStore`、`IptvHttp`、`IptvPage.jsx`）：内置 `PROVINCE_SOURCES` 全面切换至 `skydeadpeng/hongguo-android-cast/main/iptv/isp/<code>-<isp>.m3u`；新增 `fastly.jsdelivr.net` / `gcore.jsdelivr.net` 节点，`fetchTextWithMirrors` 升级为 4 路并发竞速 + 优先线路 1.5s 对冲 + HTML/非 JSON 代理拦截页过滤，文本订阅启用透明 gzip 压缩；`autoConfig.provinceIsps` 驱动前端选省自动选中可用运营商并标注同省兜底与未收录省份。
+- 手机 / TV WebView **0.13.16 / code 139** 已于 2026-12-03 正式发布（冻结提交 `4a90129`，标签 `v0.13.16`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.16` 带 `abis` 字段，`IptvTest` 323/323、`npm run check:android` 62/62 + `iptv_bridge_parity`、`lintVital*` 全绿并完成静音 `phone36` 模拟器真实 UI 点击验收；`tvNative` 维持 `0.1.45` 且 `android/update-tvnative.json` 不变）；发行记录见 `docs/android-release-2026-12-03-0.13.16.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。
