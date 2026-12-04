@@ -30,7 +30,7 @@ final class IptvBridge {
     private static final Set<String> METHODS = new HashSet<>(Arrays.asList(
         "getState", "addUrl", "addText", "pickFile", "refresh", "rename", "remove",
         "selectSource", "toggleFavorite", "playChannel",
-        "hideChannels", "restoreChannels", "saveEpgConfig",
+        "hideChannels", "restoreChannels", "saveEpgConfig", "savePlaybackPrefs",
         "seedDefault", "startAutoFetch", "cancelAutoFetch",
         "saveAutoSources", "resetAutoSources", "saveGeoOverride", "loadProvinceDirect"
     ));
@@ -160,6 +160,8 @@ final class IptvBridge {
                     params.optBoolean("enabled", true),
                     params.optString("url", "")
                 );
+            case "savePlaybackPrefs":
+                return store.savePlaybackPrefs(params.optBoolean("autoPlayLast", false));
             case "seedDefault":
                 return store.seedStarterDefault(params.optBoolean("force", false));
             case "startAutoFetch": {

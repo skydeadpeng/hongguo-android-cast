@@ -4,6 +4,7 @@ import { hasAndroidIptv, iptvCall, subscribeAutoProgress } from './iptv-bridge.m
 import './iptv.css';
 
 const PAGE_STEP = 120;
+let iptvAutoPlayDoneInSession = false;
 const PALETTE = ['#d9534f', '#2f7ed8', '#2a9d8f', '#d97706', '#7c5cbf', '#0f766e', '#c2410c', '#3b82f6'];
 const ISP_OPTIONS = [
   { value: '', label: '自动识别' },
@@ -97,6 +98,7 @@ export default function IptvPage({ isTv, notify }) {
   const [provinceOnlyDraft, setProvinceOnlyDraft] = useState(true);
   const [epgEnabledDraft, setEpgEnabledDraft] = useState(true);
   const [epgUrlDraft, setEpgUrlDraft] = useState('');
+  const [autoPlayLastDraft, setAutoPlayLastDraft] = useState(false);
   const [provinceLoading, setProvinceLoading] = useState(false);
   const [manageMode, setManageMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -148,6 +150,17 @@ export default function IptvPage({ isTv, notify }) {
       if (!hasSubs && !next?.bootstrapped && !autoSeedAttempted.current) {
         autoSeedAttempted.current = true;
         runStarterSeed(false);
+      } else if (!silent && next?.autoPlayLast && !iptvAutoPlayDoneInSession && next?.lastWatched?.sourceId && next?.lastWatched?.channelId) {
+        const subExists = hasSubs && next.subscriptions.some(s => s.id === next.lastWatched.sourceId);
+        if (subExists) {
+          iptvAutoPlayDoneInSession = true;
+          iptvCall('playChannel', {
+            sourceId: next.lastWatched.sourceId,
+            channelId: next.lastWatched.channelId,
+            group: next.lastWatched.group || '__all__',
+            lineIndex: Number.isFinite(Number(next.lastWatched.lineIndex)) ? Number(next.lastWatched.lineIndex) : -1,
+          }, 10000).catch(() => {});
+        }
       }
     } catch (err) {
       if (mounted.current) setError(err?.message || '直播数据读取失败');
@@ -636,7 +649,24 @@ export default function IptvPage({ isTv, notify }) {
   useEffect(() => {
     setEpgEnabledDraft(state?.epgEnabled !== false);
     setEpgUrlDraft(state?.epgUrl || '');
-  }, [state?.epgEnabled, state?.epgUrl]);
+    setAutoPlayLastDraft(state?.autoPlayLast === true);
+  }, [state?.epgEnabled, state?.epgUrl, state?.autoPlayLast]);
+
+  const handleSavePlaybackPrefs = async (nextAutoPlay) => {
+    if (working) return;
+    setWorking(true);
+    try {
+      const next = await iptvCall('savePlaybackPrefs', { autoPlayLast: !!nextAutoPlay }, 10000);
+      if (mounted.current) {
+        setState(next);
+        notify(nextAutoPlay ? '已开启：进直播自动续播上次频道' : '已关闭：进直播自动续播上次频道');
+      }
+    } catch (err) {
+      notify(err?.message || '直播偏好保存失败');
+    } finally {
+      if (mounted.current) setWorking(false);
+    }
+  };
 
   const handleSaveEpg = async (nextEnabled = epgEnabledDraft, nextUrl = epgUrlDraft) => {
     if (working) return;
@@ -888,11 +918,29 @@ export default function IptvPage({ isTv, notify }) {
           </>}
         </section>
 
-        <section className="iptv-import-box" aria-label="电子节目单 EPG 设置">
-          <div className="playback-setting" style={{ paddingTop: 0, borderBottom: 0 }}>
+        <section className="iptv-import-box" aria-label="直播播放与电子节目单 EPG 设置">
+          <div className="playback-setting" style={{ paddingTop: 0 }}>
             <div>
-              <h2 style={{ fontSize: '0.98rem' }}>电子节目单（EPG）</h2>
-              <p>播台时自动显示正在播出与今日节目单；留空则优先使用订阅自带或内置 DIYP 节目单。</p>
+              <h2 style={{ fontSize: '0.98rem' }}>进直播自动续播上次频道</h2>
+              <p>每次启动应用首次进入「直播」页时，自动全屏直达上次观看的频道（适合电视端开机看直播）。</p>
+            </div>
+            <button
+              type="button"
+              className="setting-switch"
+              role="switch"
+              aria-checked={!!autoPlayLastDraft}
+              disabled={working}
+              onClick={() => {
+                const nextVal = !autoPlayLastDraft;
+                setAutoPlayLastDraft(nextVal);
+                handleSavePlaybackPrefs(nextVal);
+              }}
+            >{autoPlayLastDraft ? '开启' : '关闭'}</button>
+          </div>
+          <div className="playback-setting" style={{ borderBottom: 0 }}>
+            <div>
+              <h2 style={{ fontSize: '0.98rem' }}>电子节目单（EPG）与回看</h2>
+              <p>播台时自动显示正在播出与今日节目单；支持标准 M3U 回看标签的频道可直接点击已播节目回看。</p>
             </div>
             <button
               type="button"

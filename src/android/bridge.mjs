@@ -4,7 +4,7 @@ const METHODS = new Set([
   'getAccount', 'officialSendCode', 'officialLoginSMS', 'officialVerifyMFA', 'officialCancelLogin', 'officialLogout', 'officialSync', 'officialImportGuest',
   'officialWebQrcode', 'officialWebPoll', 'officialWebLogout', 'officialWebCancel', 'getAnnouncements', 'getDramaRadar', 'searchNewReleases', 'homeFeed', 'mergeDownloads',
   'getMergedVideos', 'deleteMergedVideo', 'playMergedVideo',
-  'download', 'getDownloads', 'playDownload', 'deleteDownload', 'openExternal',
+  'download', 'downloadBatch', 'getBatchDownloadStatus', 'cancelBatchDownload', 'getDownloads', 'playDownload', 'deleteDownload', 'openExternal',
   'getPlaybackCache', 'clearPlaybackCache', 'getPlaybackConfig', 'refreshPlaybackConfig',
   'appRequest', 'appDeviceIdentity', 'appEpisodeList', 'appRegisteredModel', 'appResolveResult', 'getPlaybackOptions', 'setPlaybackOptions',
   'getSearchHistory', 'addSearchHistory', 'removeSearchHistory', 'clearSearchHistory', 'searchQuery',
@@ -95,6 +95,11 @@ if (typeof window !== 'undefined') {
   window.__androidAccountChanged = metadata => {
     const owner = metadata && typeof metadata.owner === 'string' && /^(guest|official:[a-f0-9]{64})$/.test(metadata.owner) ? metadata.owner : undefined;
     window.dispatchEvent(new CustomEvent('androidaccountchanged', { detail: { owner } }));
+  };
+  window.__androidBatchDownloadChanged = status => {
+    if (status && typeof status === 'object') {
+      window.dispatchEvent(new CustomEvent('androidbatchdownloadchanged', { detail: status }));
+    }
   };
   // Electron 壳（contextIsolation）：原生响应经 contextBridge 回调进入页面。
   // 安卓 JavascriptInterface 没有这些注册函数，可选链直接跳过。

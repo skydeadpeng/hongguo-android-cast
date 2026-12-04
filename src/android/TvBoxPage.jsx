@@ -115,6 +115,10 @@ export default function TvBoxPage({ isTv, notify }) {
   const [panDraft, setPanDraft] = useState({});
   const [uaInput, setUaInput] = useState('');
   const [danmakuApiInput, setDanmakuApiInput] = useState('');
+  const [wdUrl, setWdUrl] = useState('');
+  const [wdUser, setWdUser] = useState('');
+  const [wdPass, setWdPass] = useState('');
+  const [wdBusy, setWdBusy] = useState(false);
   const [jarConfirmOpen, setJarConfirmOpen] = useState(false);
 
   const mounted = useRef(true);
@@ -135,6 +139,10 @@ export default function TvBoxPage({ isTv, notify }) {
       setState(s);
       setUaInput(s.configUa || 'okhttp/3.15');
       setDanmakuApiInput(s.danmakuApi || '');
+      if (s?.webdav) {
+        setWdUrl(s.webdav.url || '');
+        setWdUser(s.webdav.username || '');
+      }
       return s;
     } catch (err) {
       if (mounted.current) setError(err?.message || '读取 TVBox 状态失败');
@@ -490,6 +498,108 @@ export default function TvBoxPage({ isTv, notify }) {
       if (mounted.current) notify?.(err?.message || '站源测速失败');
     } finally {
       if (mounted.current) setProbeBusy(false);
+    }
+  };
+
+  const runSearchRef = useRef(runSearch);
+  runSearchRef.current = runSearch;
+
+  useEffect(() => {
+    const consumePending = () => {
+      const pending = window.__pendingTvBoxSearch;
+      if (pending && pending.keyword && Date.now() - (pending.ts || 0) < 30000) {
+        delete window.__pendingTvBoxSearch;
+        runSearchRef.current('all', String(pending.keyword));
+      }
+    };
+    consumePending();
+    const onPush = (ev) => {
+      const kw = ev?.detail?.keyword;
+      if (kw) {
+        delete window.__pendingTvBoxSearch;
+        runSearchRef.current('all', String(kw));
+      }
+    };
+    window.addEventListener('tvboxpushsearch', onPush);
+    return () => window.removeEventListener('tvboxpushsearch', onPush);
+  }, []);
+
+  const saveWebDav = async (clearPassword = false) => {
+    if (wdBusy) return;
+    setWdBusy(true);
+    try {
+      const next = await tvboxCall('saveWebDavConfig', {
+        url: wdUrl.trim(),
+        username: wdUser.trim(),
+        password: clearPassword ? '' : wdPass,
+        clearPassword: !!clearPassword,
+      }, 15000);
+      if (mounted.current) {
+        setState(next);
+        setWdPass('');
+        notify?.(clearPassword ? '已清除 WebDAV 密码' : 'WebDAV 配置已加密保存');
+      }
+    } catch (err) {
+      notify?.(err?.message || 'WebDAV 配置保存失败');
+    } finally {
+      if (mounted.current) setWdBusy(false);
+    }
+  };
+
+  const testWebDav = async () => {
+    if (wdBusy) return;
+    setWdBusy(true);
+    try {
+      const res = await tvboxCall('testWebDav', {
+        url: wdUrl.trim(),
+        username: wdUser.trim(),
+        password: wdPass,
+      }, 20000);
+      if (mounted.current) notify?.(res?.message || 'WebDAV 连接正常');
+    } catch (err) {
+      notify?.(err?.message || 'WebDAV 连接测试失败');
+    } finally {
+      if (mounted.current) setWdBusy(false);
+    }
+  };
+
+  const uploadWebDav = async () => {
+    if (wdBusy) return;
+    setWdBusy(true);
+    try {
+      if (wdUrl.trim() !== (state?.webdav?.url || '') || wdUser.trim() !== (state?.webdav?.username || '') || wdPass) {
+        await tvboxCall('saveWebDavConfig', { url: wdUrl.trim(), username: wdUser.trim(), password: wdPass, clearPassword: false }, 15000);
+      }
+      const res = await tvboxCall('webDavUpload', {}, 35000);
+      if (mounted.current) {
+        if (res?.state) setState(res.state);
+        setWdPass('');
+        notify?.(`云端备份上传成功（${Math.max(1, Math.round((res?.bytes || 0) / 1024))} KB）`);
+      }
+    } catch (err) {
+      notify?.(err?.message || 'WebDAV 上传备份失败');
+    } finally {
+      if (mounted.current) setWdBusy(false);
+    }
+  };
+
+  const restoreWebDav = async () => {
+    if (wdBusy) return;
+    setWdBusy(true);
+    try {
+      if (wdUrl.trim() !== (state?.webdav?.url || '') || wdUser.trim() !== (state?.webdav?.username || '') || wdPass) {
+        await tvboxCall('saveWebDavConfig', { url: wdUrl.trim(), username: wdUser.trim(), password: wdPass, clearPassword: false }, 15000);
+      }
+      const res = await tvboxCall('webDavRestore', {}, 45000);
+      if (mounted.current) {
+        if (res?.state) setState(res.state);
+        setWdPass('');
+        notify?.(res?.summary ? `WebDAV 还原完成：${res.summary}` : '已从 WebDAV 还原配置');
+      }
+    } catch (err) {
+      notify?.(err?.message || 'WebDAV 还原备份失败');
+    } finally {
+      if (mounted.current) setWdBusy(false);
     }
   };
 
@@ -876,7 +986,7 @@ export default function TvBoxPage({ isTv, notify }) {
 
           {configTab === 'lan' && (
             <div className="tvbox-list-stack">
-              <p className="tvbox-subtle">同一 Wi-Fi 下手机/电脑扫码或打开链接，可推送 TVBox 仓、IPTV 直播源、网盘凭证，或一键备份／还原整机配置。</p>
+              <p className="tvbox-subtle">同一 Wi-Fi 下手机/电脑扫码或打开链接，可推送搜索词（免电视遥控器输入）、TVBox 仓、IPTV 直播源、网盘凭证，或一键备份／还原整机配置。</p>
               {lanStatus.running ? (
                 <div className="tvbox-qr-box">
                   {lanStatus.qrDataUrl && <img src={lanStatus.qrDataUrl} alt="扫码推送配置" />}
@@ -889,6 +999,50 @@ export default function TvBoxPage({ isTv, notify }) {
               ) : (
                 <button type="button" className="button primary" onClick={startLanPush}>启动扫码推送</button>
               )}
+
+              <div className="tvbox-config-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10, marginTop: 10 }}>
+                <div className="tvbox-config-info">
+                  <strong>WebDAV 跨端云备份同步（坚果云 / Alist / Nextcloud）</strong>
+                  <span>
+                    密码经系统 Keystore 加密存储；备份仅含仓库、IPTV 订阅、收藏与播放偏好，绝不上传网盘与账号凭据。
+                    {state?.webdav?.lastSyncAt > 0 && ` 上次：${state.webdav.lastAction || '已同步'} · ${new Date(state.webdav.lastSyncAt).toLocaleString('zh-CN', { hour12: false })}`}
+                  </span>
+                </div>
+                <div className="tvbox-form">
+                  <input
+                    type="url"
+                    value={wdUrl}
+                    onChange={e => setWdUrl(e.target.value)}
+                    placeholder="HTTPS 目录地址，例如 https://dav.jianguoyun.com/dav/hongguo/"
+                    disabled={wdBusy}
+                  />
+                  <input
+                    type="text"
+                    value={wdUser}
+                    onChange={e => setWdUser(e.target.value)}
+                    placeholder="用户名 / 邮箱（可选）"
+                    disabled={wdBusy}
+                  />
+                  <input
+                    type="password"
+                    value={wdPass}
+                    onChange={e => setWdPass(e.target.value)}
+                    placeholder={state?.webdav?.hasPassword ? '已保存应用密码（留空保持不变）' : '应用密码 / Token'}
+                    disabled={wdBusy}
+                  />
+                  <div className="tvbox-header-actions" style={{ flexWrap: 'wrap' }}>
+                    <button type="button" className="button" disabled={wdBusy} onClick={() => saveWebDav(false)}>保存配置</button>
+                    <button type="button" className="button" disabled={wdBusy || !wdUrl.trim()} onClick={testWebDav}>测试连接</button>
+                    <button type="button" className="button primary" disabled={wdBusy || !wdUrl.trim()} onClick={uploadWebDav}>
+                      {wdBusy ? '同步中…' : '上传备份到云端'}
+                    </button>
+                    <button type="button" className="button" disabled={wdBusy || !wdUrl.trim()} onClick={restoreWebDav}>从云端拉取还原</button>
+                    {state?.webdav?.hasPassword && (
+                      <button type="button" className="button" disabled={wdBusy} onClick={() => saveWebDav(true)}>清除密码</button>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 

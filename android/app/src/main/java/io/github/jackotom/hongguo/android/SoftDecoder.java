@@ -18,14 +18,26 @@ final class SoftDecoder {
         void onSoftFailed(String message);                   // software decode could not play either
     }
     private SoftDecoder() {}
-    static boolean available() {
-        try { Class.forName("io.github.jackotom.hongguo.android.VlcSoftLayer"); return true; }
-        catch (Throwable missing) { return false; }
+    private static Class<?> resolveLayerClass() {
+        try { return Class.forName("io.github.jackotom.hongguo.android.VlcSoftLayer"); }
+        catch (Throwable ignored) {}
+        try { return Class.forName("io.github.jackotom.hongguo.android.Media3VodLayer"); }
+        catch (Throwable ignored) {}
+        return null;
     }
-    /** Builds and shows the overlay. Returns the layer handle, or null when libVLC failed to start. */
+    static boolean available() {
+        return resolveLayerClass() != null;
+    }
+    static String label() {
+        Class<?> cls = resolveLayerClass();
+        if (cls != null && cls.getSimpleName().startsWith("Media3")) return "Media3 兼容解码";
+        return "内置软解";
+    }
+    /** Builds and shows the overlay. Returns the layer handle, or null when the layer failed to start. */
     static Object start(Host host, Activity activity, Uri uri, String userAgent, String referer, long startAtMs, String title) {
         try {
-            Class<?> type = Class.forName("io.github.jackotom.hongguo.android.VlcSoftLayer");
+            Class<?> type = resolveLayerClass();
+            if (type == null) return null;
             Object layer = type.getDeclaredConstructor().newInstance();
             boolean shown = (Boolean) type.getMethod("start", SoftDecoder.Host.class, Activity.class, Uri.class, String.class, String.class, long.class, String.class)
                 .invoke(layer, host, activity, uri, userAgent, referer, startAtMs, title);

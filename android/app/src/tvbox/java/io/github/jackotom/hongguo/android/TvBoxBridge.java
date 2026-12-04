@@ -31,6 +31,7 @@ final class TvBoxBridge {
         "syncLivesToIptv", "savePanCredentials", "openPanLogin", "clearCaches",
         "toggleFavorite", "recordHistory", "removeHistory", "clearHistory",
         "startLanPush", "stopLanPush", "getLanPushStatus", "probeSites",
+        "saveWebDavConfig", "testWebDav", "webDavUpload", "webDavRestore",
         "home", "category", "detail", "search", "searchAll", "play", "siteAction", "openPlayer"
     ));
 
@@ -101,39 +102,55 @@ final class TvBoxBridge {
                 return "弹幕已推送到正在播放的影片";
             }
             @Override public JSONObject onExportBackup() throws Exception {
-                JSONObject backup = new JSONObject();
-                backup.put("schemaVersion", 1);
-                backup.put("exportedAt", System.currentTimeMillis());
-                backup.put("appVersion", BuildConfig.VERSION_NAME);
-                backup.put("tvbox", store.exportBackup());
-                backup.put("iptv", IptvStore.shared(activity).exportBackup());
-                try { backup.put("playerOptions", PlayerOptions.read(activity)); } catch (Exception ignored) {}
-                return backup;
+                return buildFullBackup();
             }
             @Override public String onImportBackup(JSONObject backup) throws Exception {
-                if (backup == null) throw new IOException("备份数据无效");
-                java.util.List<String> parts = new java.util.ArrayList<>();
-                JSONObject tvb = backup.optJSONObject("tvbox");
-                if (tvb != null) {
-                    String s = store.importBackup(tvb);
-                    if (!s.isEmpty()) parts.add(s);
-                    engine.resetRuntimes();
-                    emitEvent("state", store.getState());
-                }
-                JSONObject iptv = backup.optJSONObject("iptv");
-                if (iptv != null) {
-                    String s = IptvStore.shared(activity).importBackup(iptv);
-                    if (!s.isEmpty()) parts.add(s);
-                }
-                JSONObject opts = backup.optJSONObject("playerOptions");
-                if (opts != null) {
-                    try { PlayerOptions.update(activity, opts); parts.add("播放偏好"); } catch (Exception ignored) {}
-                }
-                String summary = parts.isEmpty() ? "配置已校验（无新增项）" : String.join("，", parts);
-                emitEvent("notice", new JSONObject().put("text", "已还原局域网备份：" + summary));
-                return summary;
+                return applyFullBackup(backup, "局域网备份");
+            }
+            @Override public void onPushSearch(String target, String keyword) throws Exception {
+                JSONObject payload = new JSONObject()
+                    .put("target", target)
+                    .put("keyword", keyword);
+                String js = "window.__androidSearchPush && window.__androidSearchPush(" + JSONObject.quote(payload.toString()) + ")";
+                activity.runOnUiThread(() -> { if (!closed) activity.script(js); });
+                emitEvent("notice", new JSONObject().put("text", "已接收手机推送搜索：" + keyword));
             }
         });
+    }
+
+    private JSONObject buildFullBackup() throws Exception {
+        JSONObject backup = new JSONObject();
+        backup.put("schemaVersion", 1);
+        backup.put("exportedAt", System.currentTimeMillis());
+        backup.put("appVersion", BuildConfig.VERSION_NAME);
+        backup.put("tvbox", store.exportBackup());
+        backup.put("iptv", IptvStore.shared(activity).exportBackup());
+        try { backup.put("playerOptions", PlayerOptions.read(activity)); } catch (Exception ignored) {}
+        return backup;
+    }
+
+    private String applyFullBackup(JSONObject backup, String sourceLabel) throws Exception {
+        if (backup == null) throw new IOException("备份数据无效");
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        JSONObject tvb = backup.optJSONObject("tvbox");
+        if (tvb != null) {
+            String s = store.importBackup(tvb);
+            if (!s.isEmpty()) parts.add(s);
+            engine.resetRuntimes();
+            emitEvent("state", store.getState());
+        }
+        JSONObject iptv = backup.optJSONObject("iptv");
+        if (iptv != null) {
+            String s = IptvStore.shared(activity).importBackup(iptv);
+            if (!s.isEmpty()) parts.add(s);
+        }
+        JSONObject opts = backup.optJSONObject("playerOptions");
+        if (opts != null) {
+            try { PlayerOptions.update(activity, opts); parts.add("播放偏好"); } catch (Exception ignored) {}
+        }
+        String summary = parts.isEmpty() ? "配置已校验（无新增项）" : String.join("，", parts);
+        emitEvent("notice", new JSONObject().put("text", "已还原" + sourceLabel + "：" + summary));
+        return summary;
     }
 
     @JavascriptInterface public void postMessage(String message) {
@@ -298,6 +315,43 @@ final class TvBoxBridge {
                 return lanPush.statusJson();
             case "probeSites":
                 return engine.probeActiveSites();
+            case "saveWebDavConfig":
+                return store.saveWebDavConfig(
+                    params.optString("url", ""),
+                    params.optString("username", ""),
+                    params.optString("password", ""),
+                    params.optBoolean("clearPassword", false)
+                );
+            case "testWebDav": {
+                String[] saved = store.getWebDavCredentials();
+                String url = params.optString("url", "").trim();
+                String user = params.optString("username", "").trim();
+                String pass = params.optString("password", "");
+                if (url.isEmpty()) url = saved[0];
+                if (user.isEmpty() && url.equals(saved[0])) user = saved[1];
+                if (pass.isEmpty()) pass = saved[2];
+                return WebDavSyncClient.testConnection(url, user, pass);
+            }
+            case "webDavUpload": {
+                String[] saved = store.getWebDavCredentials();
+                if (saved[0].isEmpty()) throw new IOException("请先填写并保存 WebDAV 地址与凭据");
+                JSONObject backup = buildFullBackup();
+                JSONObject res = WebDavSyncClient.uploadBackup(saved[0], saved[1], saved[2], backup.toString(2));
+                store.markWebDavSynced("已上传备份");
+                res.put("state", store.getState());
+                return res;
+            }
+            case "webDavRestore": {
+                String[] saved = store.getWebDavCredentials();
+                if (saved[0].isEmpty()) throw new IOException("请先填写并保存 WebDAV 地址与凭据");
+                JSONObject backup = WebDavSyncClient.downloadBackup(saved[0], saved[1], saved[2]);
+                String summary = applyFullBackup(backup, "WebDAV 云端备份");
+                store.markWebDavSynced("已从云端还原");
+                return new JSONObject()
+                    .put("ok", true)
+                    .put("summary", summary)
+                    .put("state", store.getState());
+            }
             case "home":
                 return engine.home(params.optString("siteKey", ""));
             case "category":

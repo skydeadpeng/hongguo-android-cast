@@ -1338,7 +1338,7 @@ public final class PlayerActivity extends Activity {
         view.setOnErrorListener((player, what, extra) -> {
             if (token == generation && !destroyed && video == view) {
                 String reason = "当前片源或设备解码暂不可用（" + what + "/" + extra + "）";
-                if ((what == -38 || what == MediaPlayer.MEDIA_ERROR_UNSUPPORTED || extra == MediaPlayer.MEDIA_ERROR_UNSUPPORTED) && !"hw".equals(decoderMode()) && launchSoftDecoder(token, adoptedMedia)) return true;
+                if ((what == -38 || what == MediaPlayer.MEDIA_ERROR_UNSUPPORTED || extra == MediaPlayer.MEDIA_ERROR_UNSUPPORTED || extra == MediaPlayer.MEDIA_ERROR_MALFORMED) && !"hw".equals(decoderMode()) && launchSoftDecoder(token, adoptedMedia)) return true;
                 failCurrentMedia(token, reason, what == MediaPlayer.MEDIA_ERROR_UNSUPPORTED || extra == MediaPlayer.MEDIA_ERROR_UNSUPPORTED);
             }
             return true;
@@ -1740,7 +1740,7 @@ public final class PlayerActivity extends Activity {
             .setNegativeButton("返回", (dialog, which) -> exitPlayer())
             .setOnCancelListener(dialog -> exitPlayer());
         if (SoftDecoder.available()) {
-            errorDialog.setNeutralButton("内置软解", (dialog, which) -> launchSoftDecoder(token, adoptedMedia));
+            errorDialog.setNeutralButton(SoftDecoder.label(), (dialog, which) -> launchSoftDecoder(token, adoptedMedia));
         }
         showPlayerDialog(errorDialog.create());
     }
@@ -1758,7 +1758,7 @@ public final class PlayerActivity extends Activity {
         softLayer = layer; softActive = true; softToken = token; adoptedMedia = media;
         try { video.stopPlayback(); } catch (RuntimeException ignored) { }
         releaseCurrent(); mediaPlayer = null; decoderPreparing = false; cancelPlaybackWatchdogs();
-        currentKind = "内置软解播放中"; renderStatus(); showControls(); updateButtons();
+        currentKind = SoftDecoder.label() + "播放中"; renderStatus(); showControls(); updateButtons();
         return true;
     }
     private String decoderMode() {

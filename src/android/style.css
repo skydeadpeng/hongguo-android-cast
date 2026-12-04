@@ -197,7 +197,7 @@
 .season-list{scrollbar-width:thin;-webkit-overflow-scrolling:touch}
 .playback-setting select{border-radius:8px}
 .episode-browser select{border-radius:8px}
-.about-links .button{background:var(--surface)}
+.about-links .button:not(.primary){background:var(--surface)}
 
 /* Account controls share the existing About surface on phone and TV. */
 .account-section{scroll-margin-block:24px}
@@ -830,8 +830,8 @@
 /* 关于页：干净 1px 分组卡，无重阴影。 */
 .about-section{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-top:12px;box-shadow:none}
 .about-section h2{font-size:15.5px}
-.about-links .button{background:var(--inset);border-color:var(--border)}
-.about-links .button:hover:not(:disabled){background:var(--border)}
+.about-links .button:not(.primary){background:var(--inset);border-color:var(--border)}
+.about-links .button:not(.primary):hover:not(:disabled){background:var(--border)}
 .state-panel>svg{opacity:.65}
 /* TV 端输入框：浏览聚焦态（主色框）与编辑输入态（琥珀色框）清晰区分。 */
 .tv-layout input[data-tv-guard="1"],.tv-layout textarea[data-tv-guard="1"]{cursor:pointer}

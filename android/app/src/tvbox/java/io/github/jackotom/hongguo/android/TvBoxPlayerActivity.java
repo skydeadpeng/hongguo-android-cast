@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -28,6 +29,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.OpenableColumns;
 import android.text.TextUtils;
 import android.view.DisplayCutout;
 import android.view.Gravity;
@@ -64,14 +66,20 @@ import androidx.media3.common.VideoSize;
 import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -100,6 +108,10 @@ public final class TvBoxPlayerActivity extends Activity {
     private static final float[] SUBTITLE_SIZES_PHONE = {13f, 16f, 20f, 24f};
     private static final float[] SUBTITLE_SIZES_TV = {18f, 22f, 27f, 32f};
     private static final String[] SUBTITLE_SIZE_LABELS = {"小", "中", "大", "超大"};
+    private static final int[] SUBTITLE_POS_DP = {36, 76, 118, 164};
+    private static final String[] SUBTITLE_POS_LABELS = {"偏低", "标准", "偏高", "高位"};
+    private static final int REQUEST_LOCAL_SUBTITLE = 9102;
+    private static final int MAX_LOCAL_SUBTITLE_BYTES = 2 * 1024 * 1024;
     private static final float[] DANMAKU_SIZES_PHONE = {15f, 18f, 22f};
     private static final float[] DANMAKU_SIZES_TV = {20f, 24f, 28f};
     private static final String[] DANMAKU_SIZE_LABELS = {"小", "中", "大"};
@@ -212,7 +224,13 @@ public final class TvBoxPlayerActivity extends Activity {
     private int speedIndex = 2; // 1.0x
     private boolean boostActive = false;
     private int ratioMode = 0;
-    private int subtitleSizeIndex = 1; // 中
+    private int subtitleSizeIndex = 1;
+    private int subtitlePosIndex = 1;
+    private long subtitleOffsetMs = 0L;
+    private String localSubtitleRaw = "";
+    private String localSubtitleFormat = "srt";
+    private String localSubtitleName = "";
+    private Runnable pendingCueTask; // 中
     private int videoWidth = 0;
     private int videoHeight = 0;
     private float videoPixelRatio = 1f;
@@ -291,6 +309,8 @@ public final class TvBoxPlayerActivity extends Activity {
         ratioMode = (savedRatio >= 0 && savedRatio < RATIO_LABELS.length) ? savedRatio : 0;
         int savedSub = prefs.getInt("subtitleSizeIndex", 1);
         subtitleSizeIndex = (savedSub >= 0 && savedSub < SUBTITLE_SIZE_LABELS.length) ? savedSub : 1;
+        int savedSubPos = prefs.getInt("subtitlePosIndex", 1);
+        subtitlePosIndex = (savedSubPos >= 0 && savedSubPos < SUBTITLE_POS_LABELS.length) ? savedSubPos : 1;
         danmakuEnabled = prefs.getBoolean("danmakuEnabled", true);
         int savedDmSize = prefs.getInt("danmakuSizeIndex", 1);
         danmakuSizeIndex = (savedDmSize >= 0 && savedDmSize < DANMAKU_SIZE_LABELS.length) ? savedDmSize : 1;
@@ -436,7 +456,7 @@ public final class TvBoxPlayerActivity extends Activity {
         subtitleView.setVisibility(View.GONE);
         FrameLayout.LayoutParams subLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         subLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        subLp.bottomMargin = dp(92);
+        subLp.bottomMargin = dp(SUBTITLE_POS_DP[subtitlePosIndex]);
         subLp.leftMargin = dp(24);
         subLp.rightMargin = dp(24);
         rootLayout.addView(subtitleView, subLp);
@@ -771,8 +791,9 @@ public final class TvBoxPlayerActivity extends Activity {
             .build();
         OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(TvBoxHttp.playerHttpClient())
             .setUserAgent(TvBoxHttp.BROWSER_UA);
+        DefaultDataSource.Factory dataSourceFactory = new DefaultDataSource.Factory(this, httpFactory);
         DefaultMediaSourceFactory msFactory = new DefaultMediaSourceFactory(this)
-            .setDataSourceFactory(httpFactory);
+            .setDataSourceFactory(dataSourceFactory);
         player = new ExoPlayer.Builder(this, renderers)
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
@@ -836,22 +857,35 @@ public final class TvBoxPlayerActivity extends Activity {
             }
 
             @Override public void onCues(CueGroup cueGroup) {
-                if (cueGroup == null || cueGroup.cues.isEmpty()) {
-                    subtitleView.setVisibility(View.GONE);
-                    return;
+                if (pendingCueTask != null) {
+                    main.removeCallbacks(pendingCueTask);
+                    pendingCueTask = null;
                 }
-                StringBuilder sb = new StringBuilder();
-                for (Cue c : cueGroup.cues) {
-                    if (c.text != null && c.text.length() > 0) {
-                        if (sb.length() > 0) sb.append('\n');
-                        sb.append(c.text);
+                final StringBuilder sb = new StringBuilder();
+                if (cueGroup != null && !cueGroup.cues.isEmpty()) {
+                    for (Cue c : cueGroup.cues) {
+                        if (c.text != null && c.text.length() > 0) {
+                            if (sb.length() > 0) sb.append('\n');
+                            sb.append(c.text);
+                        }
                     }
                 }
-                if (sb.length() == 0) {
-                    subtitleView.setVisibility(View.GONE);
+                final String cueText = sb.toString();
+                Runnable applyCue = () -> {
+                    if (destroyed || subtitleView == null) return;
+                    if (cueText.isEmpty()) {
+                        subtitleView.setVisibility(View.GONE);
+                    } else {
+                        subtitleView.setText(cueText);
+                        subtitleView.setVisibility(View.VISIBLE);
+                    }
+                };
+                // Local external subtitles already bake subtitleOffsetMs into shifted timestamps.
+                if (localSubtitleRaw.isEmpty() && subtitleOffsetMs > 0L && !cueText.isEmpty()) {
+                    pendingCueTask = applyCue;
+                    main.postDelayed(applyCue, subtitleOffsetMs);
                 } else {
-                    subtitleView.setText(sb.toString());
-                    subtitleView.setVisibility(View.VISIBLE);
+                    applyCue.run();
                 }
             }
 
@@ -888,6 +922,14 @@ public final class TvBoxPlayerActivity extends Activity {
         String epUrl = ep.optString("url", "");
         outroTriggeredForCurrent = false;
         currentStream = null;
+        localSubtitleRaw = "";
+        localSubtitleName = "";
+        subtitleOffsetMs = 0L;
+        if (pendingCueTask != null) {
+            main.removeCallbacks(pendingCueTask);
+            pendingCueTask = null;
+        }
+        if (subtitleView != null) subtitleView.setVisibility(View.GONE);
         videoWidth = 0;
         videoHeight = 0;
         videoPixelRatio = 1f;
@@ -943,17 +985,31 @@ public final class TvBoxPlayerActivity extends Activity {
         } else if (lowerUrl.endsWith(".mpd")) {
             mb.setMimeType(MimeTypes.APPLICATION_MPD);
         }
+        List<MediaItem.SubtitleConfiguration> subs = new ArrayList<>();
+        if (localSubtitleRaw != null && !localSubtitleRaw.isEmpty()) {
+            File localFile = writeShiftedLocalSubtitle();
+            if (localFile != null) {
+                String mime = guessSubtitleMime(localFile.getName(), localSubtitleFormat);
+                subs.add(new MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(localFile))
+                    .setMimeType(mime)
+                    .setLanguage("zh")
+                    .setLabel(localSubtitleName.isEmpty() ? "本地外挂字幕" : ("本地：" + localSubtitleName))
+                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT | C.SELECTION_FLAG_FORCED)
+                    .build());
+            }
+        }
         if (resolved.subtitles != null && !resolved.subtitles.isEmpty()) {
-            List<MediaItem.SubtitleConfiguration> subs = new ArrayList<>();
             for (TvBoxParserResolver.SubtitleTrack t : resolved.subtitles) {
                 String mime = guessSubtitleMime(t.url, t.format);
                 subs.add(new MediaItem.SubtitleConfiguration.Builder(Uri.parse(t.url))
                     .setMimeType(mime)
                     .setLanguage(t.lang)
                     .setLabel(t.name)
-                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                    .setSelectionFlags(localSubtitleRaw.isEmpty() ? C.SELECTION_FLAG_DEFAULT : 0)
                     .build());
             }
+        }
+        if (!subs.isEmpty()) {
             mb.setSubtitleConfigurations(subs);
         }
         player.setMediaItem(mb.build());
@@ -1465,9 +1521,21 @@ public final class TvBoxPlayerActivity extends Activity {
         actions.add(() -> {
             subtitleSizeIndex = nextSubIdx;
             getSharedPreferences(PREFS_FILE, MODE_PRIVATE).edit().putInt("subtitleSizeIndex", subtitleSizeIndex).apply();
-            if (subtitleView != null) subtitleView.setTextSize(currentSubtitleTextSizeSp());
+            applySubtitleStyle();
             showOsd("字幕字号：" + SUBTITLE_SIZE_LABELS[subtitleSizeIndex]);
         });
+        int nextPosIdx = (subtitlePosIndex + 1) % SUBTITLE_POS_LABELS.length;
+        labels.add("字幕位置：" + SUBTITLE_POS_LABELS[subtitlePosIndex] + "（点击切换为 " + SUBTITLE_POS_LABELS[nextPosIdx] + "）");
+        actions.add(() -> {
+            subtitlePosIndex = nextPosIdx;
+            getSharedPreferences(PREFS_FILE, MODE_PRIVATE).edit().putInt("subtitlePosIndex", subtitlePosIndex).apply();
+            applySubtitleStyle();
+            showOsd("字幕位置：" + SUBTITLE_POS_LABELS[subtitlePosIndex]);
+        });
+        labels.add("字幕时间偏移：" + TvBoxSubtitleHelper.formatOffsetLabel(subtitleOffsetMs));
+        actions.add(this::showSubtitleOffsetDialog);
+        labels.add(localSubtitleRaw.isEmpty() ? "加载本地外挂字幕 (.srt / .vtt / .ass)" : ("更换本地字幕（当前：" + localSubtitleName + "）"));
+        actions.add(this::pickLocalSubtitleFile);
 
         cancelHudHide();
         new AlertDialog.Builder(this)
@@ -1478,6 +1546,126 @@ public final class TvBoxPlayerActivity extends Activity {
             })
             .setOnDismissListener(d -> scheduleHudHide())
             .show();
+    }
+
+    private void applySubtitleStyle() {
+        if (subtitleView == null) return;
+        subtitleView.setTextSize(currentSubtitleTextSizeSp());
+        ViewGroup.LayoutParams rawLp = subtitleView.getLayoutParams();
+        if (rawLp instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rawLp;
+            lp.bottomMargin = dp(SUBTITLE_POS_DP[Math.max(0, Math.min(SUBTITLE_POS_DP.length - 1, subtitlePosIndex))]);
+            subtitleView.setLayoutParams(lp);
+        }
+    }
+
+    private void showSubtitleOffsetDialog() {
+        String[] opts = {
+            "提前 1.0 秒 (-1.0s)",
+            "提前 0.5 秒 (-0.5s)",
+            "延迟 0.5 秒 (+0.5s)",
+            "延迟 1.0 秒 (+1.0s)",
+            "恢复同步 (0.0s)"
+        };
+        long[] deltas = {-1000L, -500L, 500L, 1000L, 0L};
+        cancelHudHide();
+        new AlertDialog.Builder(this)
+            .setTitle("字幕时间偏移（当前：" + TvBoxSubtitleHelper.formatOffsetLabel(subtitleOffsetMs) + "）")
+            .setItems(opts, (d, which) -> {
+                long next = (which == 4) ? 0L : Math.max(-10_000L, Math.min(10_000L, subtitleOffsetMs + deltas[which]));
+                if (localSubtitleRaw.isEmpty() && next < 0L) {
+                    Toast.makeText(this, "内封字幕仅支持延迟显示；如需提前请加载本地外挂字幕", Toast.LENGTH_SHORT).show();
+                    scheduleHudHide();
+                    return;
+                }
+                subtitleOffsetMs = next;
+                showOsd("字幕时间偏移：" + TvBoxSubtitleHelper.formatOffsetLabel(subtitleOffsetMs));
+                if (!localSubtitleRaw.isEmpty() && currentStream != null && player != null) {
+                    long keepPos = Math.max(0L, player.getCurrentPosition());
+                    startExoMedia(currentStream, keepPos);
+                }
+                scheduleHudHide();
+            })
+            .setOnDismissListener(d -> scheduleHudHide())
+            .show();
+    }
+
+    private void pickLocalSubtitleFile() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        try {
+            startActivityForResult(intent, REQUEST_LOCAL_SUBTITLE);
+        } catch (Exception err) {
+            Toast.makeText(this, "当前设备未找到可用的系统文件选择器", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private File writeShiftedLocalSubtitle() {
+        if (localSubtitleRaw == null || localSubtitleRaw.isEmpty()) return null;
+        try {
+            File dir = new File(getCacheDir(), "tvbox-sub");
+            if (!dir.exists()) dir.mkdirs();
+            String ext = localSubtitleFormat == null || localSubtitleFormat.isEmpty() ? "srt" : localSubtitleFormat;
+            File out = new File(dir, "local_sub_" + openGeneration + "_" + subtitleOffsetMs + "." + ext);
+            String body = TvBoxSubtitleHelper.shiftSubtitleTimestamps(localSubtitleRaw, ext, subtitleOffsetMs);
+            try (FileOutputStream fos = new FileOutputStream(out)) {
+                fos.write(body.getBytes(StandardCharsets.UTF_8));
+            }
+            return out;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_LOCAL_SUBTITLE || resultCode != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        Uri uri = data.getData();
+        String name = "外挂字幕";
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) {
+                name = c.getString(0).trim();
+            }
+        } catch (Exception ignored) {}
+        final String displayName = name;
+        resolverPool.execute(() -> {
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new java.io.IOException("无法读取字幕文件");
+                ByteArrayOutputStream out = new ByteArrayOutputStream(16384);
+                byte[] buf = new byte[8192];
+                int total = 0, n;
+                while ((n = in.read(buf)) != -1) {
+                    total += n;
+                    if (total > MAX_LOCAL_SUBTITLE_BYTES) throw new java.io.IOException("字幕文件超过 2 MB 上限");
+                    out.write(buf, 0, n);
+                }
+                String text = new String(out.toByteArray(), StandardCharsets.UTF_8);
+                if (!text.isEmpty() && text.charAt(0) == '\uFEFF') text = text.substring(1);
+                String ext = TvBoxSubtitleHelper.detectExtension(displayName, text);
+                final String finalText = text;
+                main.post(() -> {
+                    if (destroyed) return;
+                    localSubtitleRaw = finalText;
+                    localSubtitleFormat = ext;
+                    localSubtitleName = displayName;
+                    showOsd("已加载本地字幕：" + displayName);
+                    if (currentStream != null && player != null) {
+                        long keepPos = Math.max(0L, player.getCurrentPosition());
+                        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                            .build());
+                        startExoMedia(currentStream, keepPos);
+                    }
+                });
+            } catch (Exception err) {
+                main.post(() -> {
+                    if (!destroyed) Toast.makeText(this, "加载字幕失败：" + (err.getMessage() == null ? "格式不支持" : err.getMessage()), Toast.LENGTH_SHORT).show();
+                });
+            }
+        });
     }
 
     private void showSkipDialog() {

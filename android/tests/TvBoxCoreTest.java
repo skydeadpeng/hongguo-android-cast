@@ -46,6 +46,7 @@ public final class TvBoxCoreTest {
         testPlayerHttpClientAndCastRelaySsrf();
         testChineseUrlsGithubUnwrapAndXyqRuleAndDefaultPicker();
         testPanQrAuthAndVirtualFileServing();
+        testStage3VaultSubtitleAndWebDav();
         System.out.println("TVBOX_CORE_TESTS_OK passed=" + passed);
     }
 
@@ -219,7 +220,14 @@ public final class TvBoxCoreTest {
 
             store.savePanCredentials(new JSONObject().put("quark", "kps=1234567890abcdef; sign=xyz"));
             File quarkFile = new File(store.panDir(), "quark_cookie.txt");
-            check("quark cookie mirrored to isolated pan/quark_cookie.txt", quarkFile.isFile() && Files.readString(quarkFile.toPath()).contains("kps=1234567890abcdef"));
+            File panJson = new File(tmpDir, "pan.json");
+            String rawPanOnDisk = Files.readString(panJson.toPath());
+            check("pan.json seals cookie with v1:gcm: ciphertext and writes no plaintext pan/*.txt",
+                !quarkFile.exists()
+                    && rawPanOnDisk.contains(TvBoxPanVault.PREFIX)
+                    && !rawPanOnDisk.contains("1234567890abcdef")
+                    && "kps=1234567890abcdef; sign=xyz".equals(store.getPanCredential("quark"))
+                    && "kps=1234567890abcdef; sign=xyz".equals(TvBoxProxyServer.resolvePanVirtualFile("/file/quark_cookie.txt", store.getPanCredentials())));
             JSONObject state = store.getState();
             check("pan state masks cookie preview", state.getJSONObject("pan").getJSONObject("quark").getBoolean("configured")
                 && !state.getJSONObject("pan").getJSONObject("quark").getString("preview").contains("1234567890abcdef"));
@@ -842,6 +850,196 @@ public final class TvBoxCoreTest {
             }
         } finally {
             deleteRec(healthTmp);
+        }
+    }
+
+    private static void testStage3VaultSubtitleAndWebDav() throws Exception {
+        // 1. TvBoxPanVault AES-GCM seal/open, AAD scope binding, tamper rejection, and legacy plaintext migration
+        byte[] keyBytes = new byte[32];
+        for (int i = 0; i < 32; i++) keyBytes[i] = (byte) (i * 7 + 13);
+        TvBoxPanVault.testKeyOverride = new SecretKeySpec(keyBytes, "AES");
+        try {
+            String sealed = TvBoxPanVault.seal("secret-cookie-value", "pan:quark");
+            check("TvBoxPanVault produces v1:gcm: ciphertext distinct from plaintext",
+                TvBoxPanVault.isSealed(sealed) && !sealed.contains("secret-cookie-value"));
+            check("TvBoxPanVault round-trips with matching AAD scope",
+                "secret-cookie-value".equals(TvBoxPanVault.open(sealed, "pan:quark")));
+            boolean aadRejected = false;
+            try { TvBoxPanVault.open(sealed, "pan:uc"); }
+            catch (Exception expected) { aadRejected = true; }
+            check("TvBoxPanVault rejects mismatched AAD scope", aadRejected);
+
+            boolean tamperRejected = false;
+            try {
+                char last = sealed.charAt(sealed.length() - 1);
+                String tampered = sealed.substring(0, sealed.length() - 1) + (last == 'A' ? 'B' : 'A');
+                TvBoxPanVault.open(tampered, "pan:quark");
+            } catch (Exception expected) { tamperRejected = true; }
+            check("TvBoxPanVault rejects tampered GCM ciphertext", tamperRejected);
+            check("TvBoxPanVault transparently reads legacy plaintext",
+                "old_plain_token".equals(TvBoxPanVault.open("old_plain_token", "pan:ali")));
+
+            // Legacy plaintext pan.json + pan/quark_cookie.txt auto-migrates on read
+            File migTmp = Files.createTempDirectory("tvbox-pan-mig-").toFile();
+            try {
+                File panDir = new File(migTmp, "pan");
+                panDir.mkdirs();
+                File legacyTxt = new File(panDir, "quark_cookie.txt");
+                Files.writeString(legacyTxt.toPath(), "legacy_cookie_999");
+                File legacyJson = new File(migTmp, "pan.json");
+                Files.writeString(legacyJson.toPath(), "{\"quark\":\"legacy_cookie_999\"}");
+                TvBoxStore migStore = new TvBoxStore(migTmp);
+                String readVal = migStore.getPanCredential("quark");
+                String afterOnDisk = Files.readString(legacyJson.toPath());
+                check("TvBoxStore auto-migrates legacy plaintext pan.json to AES-GCM and wipes pan/*.txt",
+                    "legacy_cookie_999".equals(readVal)
+                        && afterOnDisk.contains(TvBoxPanVault.PREFIX)
+                        && !afterOnDisk.contains("legacy_cookie_999")
+                        && !legacyTxt.exists());
+
+                // WebDAV config & encrypted password persistence (never leaked in exportBackup)
+                migStore.saveWebDavConfig("https://dav.jianguoyun.com/dav/hongguo/", "demo@user.com", "APP_PASS_7788", false);
+                String panRawAfterWd = Files.readString(legacyJson.toPath());
+                JSONObject stWd = migStore.getState();
+                String backupDump = migStore.exportBackup().toString();
+                String[] wdCreds = migStore.getWebDavCredentials();
+                check("TvBoxStore encrypts WebDAV password in vault and never leaks it in state or backup",
+                    !panRawAfterWd.contains("APP_PASS_7788")
+                        && !stWd.toString().contains("APP_PASS_7788")
+                        && !backupDump.contains("APP_PASS_7788")
+                        && stWd.getJSONObject("webdav").getBoolean("hasPassword")
+                        && "APP_PASS_7788".equals(wdCreds[2]));
+                migStore.saveWebDavConfig("https://dav.jianguoyun.com/dav/hongguo/", "demo@user.com", "", true);
+                check("TvBoxStore clears WebDAV password when requested",
+                    migStore.getWebDavCredentials()[2].isEmpty() && !migStore.getState().getJSONObject("webdav").getBoolean("hasPassword"));
+            } finally {
+                deleteRec(migTmp);
+            }
+        } finally {
+            TvBoxPanVault.testKeyOverride = null;
+        }
+
+        // 2. TvBoxSubtitleHelper SRT / WebVTT / ASS timestamp shifting
+        String srt = "1\n00:00:01,000 --> 00:00:03,500\n第一行字幕\n\n2\n00:00:04,000 --> 00:00:06,000\n第二行\n";
+        String srtPlus = TvBoxSubtitleHelper.shiftSubtitleTimestamps(srt, "srt", 1500L);
+        check("TvBoxSubtitleHelper shifts SRT forward by +1.5s",
+            srtPlus.contains("00:00:02,500 --> 00:00:05,000") && srtPlus.contains("00:00:05,500 --> 00:00:07,500"));
+        String srtMinus = TvBoxSubtitleHelper.shiftSubtitleTimestamps(srt, "srt", -2000L);
+        check("TvBoxSubtitleHelper shifts SRT backward and clamps negative timestamps to 00:00:00,000",
+            srtMinus.contains("00:00:00,000 --> 00:00:01,500") && srtMinus.contains("00:00:02,000 --> 00:00:04,000"));
+
+        String vtt = "WEBVTT\n\n00:05.200 --> 00:08.400 align:center\nHello VTT\n";
+        String vttShifted = TvBoxSubtitleHelper.shiftSubtitleTimestamps(vtt, "vtt", 500L);
+        check("TvBoxSubtitleHelper shifts short WebVTT cues while keeping cue settings",
+            vttShifted.contains("00:00:05.700 --> 00:00:08.900 align:center"));
+
+        String ass = "[Events]\nDialogue: 0,0:00:05.50,0:00:08.00,Default,,0,0,0,,测试ASS字幕\n";
+        String assShifted = TvBoxSubtitleHelper.shiftSubtitleTimestamps(ass, "ass", -500L);
+        check("TvBoxSubtitleHelper shifts ASS dialogue timestamps accurately",
+            assShifted.contains("Dialogue: 0,0:00:05.00,0:00:07.50,Default,,0,0,0,,测试ASS字幕"));
+
+        // 3. WebDavSyncClient URL policy, auth header, and mock WebDAV PROPFIND/MKCOL/PUT/GET round-trip
+        URI u1 = WebDavSyncClient.resolveBackupUri("https://dav.jianguoyun.com/dav/hongguo");
+        URI u2 = WebDavSyncClient.resolveBackupUri("https://dav.jianguoyun.com/dav/custom.json");
+        check("WebDavSyncClient resolves default hongguo-backup.json and preserves explicit .json",
+            "https://dav.jianguoyun.com/dav/hongguo/hongguo-backup.json".equals(u1.toASCIIString())
+                && "https://dav.jianguoyun.com/dav/custom.json".equals(u2.toASCIIString()));
+        boolean httpRejected = false;
+        try { WebDavSyncClient.resolveBackupUri("http://dav.example.com/dav/"); }
+        catch (Exception expected) { httpRejected = true; }
+        boolean loopRejected = false;
+        try { WebDavSyncClient.resolveBackupUri("https://127.0.0.1:8443/dav/"); }
+        catch (Exception expected) { loopRejected = true; }
+        check("WebDavSyncClient enforces HTTPS and blocks loopback SSRF", httpRejected && loopRejected);
+        check("WebDavSyncClient encodes Basic Auth header properly",
+            "Basic dXNlcjpwYXNz".equals(WebDavSyncClient.basicAuthHeader("user", "pass")));
+
+        // Live mock WebDAV ServerSocket on loopback (using allowLoopbackForTest=true)
+        final String expectedAuth = WebDavSyncClient.basicAuthHeader("alice", "pw123");
+        final java.util.concurrent.atomic.AtomicBoolean dirCreated = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final java.util.concurrent.atomic.AtomicReference<String> storedJson = new java.util.concurrent.atomic.AtomicReference<>("");
+        try (ServerSocket ss = new ServerSocket(0, 8, java.net.InetAddress.getByName("127.0.0.1"))) {
+            int port = ss.getLocalPort();
+            Thread srv = new Thread(() -> {
+                while (!ss.isClosed()) {
+                    try (java.net.Socket s = ss.accept()) {
+                        s.setSoTimeout(3000);
+                        java.io.BufferedInputStream in = new java.io.BufferedInputStream(s.getInputStream());
+                        StringBuilder hdr = new StringBuilder();
+                        int prev = 0, b;
+                        while ((b = in.read()) != -1) {
+                            hdr.append((char) b);
+                            int len = hdr.length();
+                            if (len >= 4 && hdr.charAt(len - 4) == '\r' && hdr.charAt(len - 3) == '\n'
+                                && hdr.charAt(len - 2) == '\r' && hdr.charAt(len - 1) == '\n') break;
+                        }
+                        String headerText = hdr.toString();
+                        String[] lines = headerText.split("\r\n");
+                        if (lines.length == 0) continue;
+                        String[] reqParts = lines[0].split(" ");
+                        String method = reqParts[0];
+                        String authHdr = "";
+                        int contentLen = 0;
+                        for (int i = 1; i < lines.length; i++) {
+                            int c = lines[i].indexOf(':');
+                            if (c <= 0) continue;
+                            String k = lines[i].substring(0, c).trim().toLowerCase(java.util.Locale.ROOT);
+                            String v = lines[i].substring(c + 1).trim();
+                            if ("authorization".equals(k)) authHdr = v;
+                            else if ("content-length".equals(k)) contentLen = Integer.parseInt(v);
+                        }
+                        byte[] bodyBytes = new byte[Math.max(0, contentLen)];
+                        int off = 0;
+                        while (off < bodyBytes.length) {
+                            int n = in.read(bodyBytes, off, bodyBytes.length - off);
+                            if (n < 0) break;
+                            off += n;
+                        }
+                        java.io.OutputStream out = s.getOutputStream();
+                        if (!expectedAuth.equals(authHdr)) {
+                            out.write("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+                        } else if ("PROPFIND".equals(method)) {
+                            out.write("HTTP/1.1 207 Multi-Status\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+                        } else if ("MKCOL".equals(method)) {
+                            dirCreated.set(true);
+                            out.write("HTTP/1.1 201 Created\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+                        } else if ("PUT".equals(method)) {
+                            if (!dirCreated.get()) {
+                                out.write("HTTP/1.1 409 Conflict\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+                            } else {
+                                storedJson.set(new String(bodyBytes, StandardCharsets.UTF_8));
+                                out.write("HTTP/1.1 201 Created\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+                            }
+                        } else if ("GET".equals(method)) {
+                            byte[] resp = storedJson.get().getBytes(StandardCharsets.UTF_8);
+                            String rh = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + resp.length + "\r\nConnection: close\r\n\r\n";
+                            out.write(rh.getBytes(StandardCharsets.ISO_8859_1));
+                            out.write(resp);
+                        }
+                        out.flush();
+                    } catch (Exception ignored) {}
+                }
+            }, "mock-webdav");
+            srv.setDaemon(true);
+            srv.start();
+
+            String base = "http://127.0.0.1:" + port + "/dav/hongguo/";
+            JSONObject testOk = WebDavSyncClient.testConnection(base, "alice", "pw123", true);
+            check("WebDavSyncClient.testConnection succeeds on PROPFIND 207", testOk.getBoolean("ok"));
+
+            boolean authFailed = false;
+            try { WebDavSyncClient.testConnection(base, "alice", "wrong", true); }
+            catch (Exception expected) { authFailed = expected.getMessage().contains("401"); }
+            check("WebDavSyncClient rejects 401 bad credentials", authFailed);
+
+            String sampleBackup = "{\"schemaVersion\":1,\"tvbox\":{\"favorites\":[]}}";
+            JSONObject upOk = WebDavSyncClient.uploadBackup(base, "alice", "pw123", sampleBackup, true);
+            check("WebDavSyncClient.uploadBackup auto-runs MKCOL after 409 and succeeds on retry PUT",
+                upOk.getBoolean("ok") && dirCreated.get() && storedJson.get().contains("\"schemaVersion\":1"));
+
+            JSONObject dlObj = WebDavSyncClient.downloadBackup(base, "alice", "pw123", true);
+            check("WebDavSyncClient.downloadBackup round-trips uploaded backup JSON",
+                dlObj.getInt("schemaVersion") == 1 && dlObj.has("tvbox"));
         }
     }
 

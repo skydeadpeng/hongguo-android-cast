@@ -35,13 +35,15 @@ final class NativeBridge {
     private final ThreadPoolExecutor searchWorker = new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
     // Login/cloud control never occupies source or media request workers.
     private final ThreadPoolExecutor accountWorker = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
-    private static final Set<String> METHODS = new HashSet<>(Arrays.asList("getInfo", "httpGet", "cancelHttp", "appRequest", "appDeviceIdentity", "appEpisodeList", "appRegisteredModel", "appResolveResult", "getLibrary", "getSeriesHistory", "removeHistory", "clearHistory", "toggleFavorite", "play", "download", "getDownloads", "deleteDownload", "playDownload", "getPlaybackCache", "clearPlaybackCache", "getPlaybackConfig", "refreshPlaybackConfig", "getPlaybackOptions", "setPlaybackOptions", "getSearchHistory", "addSearchHistory", "removeSearchHistory", "clearSearchHistory", "searchQuery", "openExternal", "resetPlaybackIdentity", "getAccount", "officialSendCode", "officialLoginSMS", "officialVerifyMFA", "officialCancelLogin", "officialLogout", "officialSync", "officialImportGuest", "officialWebQrcode", "officialWebPoll", "officialWebLogout", "officialWebCancel", "getAnnouncements", "getDramaRadar", "searchNewReleases", "homeFeed", "mergeDownloads", "getMergedVideos", "deleteMergedVideo", "playMergedVideo", "sourceService"));
+    private static final Set<String> METHODS = new HashSet<>(Arrays.asList("getInfo", "httpGet", "cancelHttp", "appRequest", "appDeviceIdentity", "appEpisodeList", "appRegisteredModel", "appResolveResult", "getLibrary", "getSeriesHistory", "removeHistory", "clearHistory", "toggleFavorite", "play", "download", "downloadBatch", "getBatchDownloadStatus", "cancelBatchDownload", "getDownloads", "deleteDownload", "playDownload", "getPlaybackCache", "clearPlaybackCache", "getPlaybackConfig", "refreshPlaybackConfig", "getPlaybackOptions", "setPlaybackOptions", "getSearchHistory", "addSearchHistory", "removeSearchHistory", "clearSearchHistory", "searchQuery", "openExternal", "resetPlaybackIdentity", "getAccount", "officialSendCode", "officialLoginSMS", "officialVerifyMFA", "officialCancelLogin", "officialLogout", "officialSync", "officialImportGuest", "officialWebQrcode", "officialWebPoll", "officialWebLogout", "officialWebCancel", "getAnnouncements", "getDramaRadar", "searchNewReleases", "homeFeed", "mergeDownloads", "getMergedVideos", "deleteMergedVideo", "playMergedVideo", "sourceService"));
+    private final BatchDownloadQueue.Listener batchListener = this::emitBatchDownloadStatus;
     NativeBridge(MainActivity activity) {
         this.activity = activity;
         store = new LibraryStore(activity);
         downloads = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
         sources = SourceService.shared(activity);
         PlaybackSources.share(sources);
+        BatchDownloadQueue.shared(activity).attachListener(batchListener);
     }
     @JavascriptInterface public void postMessage(String message) {
         if (message == null || message.length() > 256 * 1024 || message.getBytes(StandardCharsets.UTF_8).length > 256 * 1024) return;
@@ -689,6 +691,20 @@ final class NativeBridge {
                 try { store.addManagedDownload(downloadId, series, episode, downloadFilename); } catch (Exception error) { downloads.remove(downloadId); throw error; }
                 respond(id, new JSONObject().put("id", downloadId), null); break;
             }
+            case "downloadBatch": {
+                JSONObject mediaOptions = PlayerOptions.read(activity);
+                String quality = params.optString("quality", mediaOptions.optString("quality", "auto"));
+                JSONObject status = BatchDownloadQueue.shared(activity).start(
+                    params.getJSONObject("series"),
+                    params.getJSONArray("episodes"),
+                    quality
+                );
+                respond(id, status, null); break;
+            }
+            case "getBatchDownloadStatus":
+                respond(id, BatchDownloadQueue.shared(activity).status(), null); break;
+            case "cancelBatchDownload":
+                respond(id, BatchDownloadQueue.shared(activity).cancel(), null); break;
             case "playDownload": {
                 long downloadId = params.optLong("id", -1); JSONObject row = store.download(downloadId);
                 if (row == null) throw new Exception("下载记录不存在");
@@ -858,5 +874,12 @@ final class NativeBridge {
         });
     }
 
-    void close() { closed = true; SourceMediaProxy.shutdownIfIdle(); closeRegisteredModels(); closeHttp(); worker.shutdownNow(); downloadWorker.shutdownNow(); searchWorker.shutdownNow(); accountWorker.shutdownNow(); try { AccountSync.get().cancelLogin(); } catch (Exception ignored) { } }
+    private void emitBatchDownloadStatus(JSONObject snapshot) {
+        if (closed || snapshot == null) return;
+        String script = "window.__androidBatchDownloadChanged && window.__androidBatchDownloadChanged("
+            + snapshot.toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029") + ")";
+        activity.runOnUiThread(() -> { if (!closed) activity.script(script); });
+    }
+
+    void close() { closed = true; BatchDownloadQueue.shared(activity).detachListener(batchListener); SourceMediaProxy.shutdownIfIdle(); closeRegisteredModels(); closeHttp(); worker.shutdownNow(); downloadWorker.shutdownNow(); searchWorker.shutdownNow(); accountWorker.shutdownNow(); try { AccountSync.get().cancelLogin(); } catch (Exception ignored) { } }
 }

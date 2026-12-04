@@ -54,6 +54,7 @@ public final class IptvTest {
         testManualChannelHideRestoreAndRefreshPersistence();
         testPreferredLineMemoryBackupAndSleepTimer();
         testEpgEngineAndPersistence();
+        testCatchupAndAutoPlayPrefs();
         System.out.println("PASS IptvTest checks=" + checks);
     }
 
@@ -1423,6 +1424,77 @@ public final class IptvTest {
             restored.importBackup(backup);
             check(restored.epgEnabled() && restored.customEpgUrl().contains("{name}"),
                 "importBackup restores epgEnabled and epgUrl");
+        } finally {
+            deleteTree(dir);
+            deleteTree(restoreDir);
+        }
+    }
+
+    private static void testCatchupAndAutoPlayPrefs() throws Exception {
+        String m3u = "#EXTM3U\n"
+            + "#EXTINF:-1 tvg-id=\"cctv1\" group-title=\"央视\" catchup=\"append\" catchup-source=\"?playseek=${(b)yyyyMMddHHmmss}-${(e)yyyyMMddHHmmss}\" catchup-days=\"5\",CCTV-1\n"
+            + "http://203.0.113.10/live/cctv1.m3u8?token=abc\n"
+            + "#EXTINF:-1 group-title=\"卫视\" catchup=\"default\" catchup-source=\"https://vod.example.com/shift/{utc}/{utcend}/{Y}{m}{d}.m3u8\",湖南卫视\n"
+            + "http://203.0.113.10/live/hn.m3u8\n"
+            + "#EXTINF:-1 group-title=\"安全\" catchup=\"default\" catchup-source=\"javascript:alert(1)\",非法源\n"
+            + "http://203.0.113.10/live/bad.m3u8\n";
+        IptvParser.Playlist pl = IptvParser.parse(m3u);
+        check(pl.channels.size() == 3, "catchup M3U parses 3 channels");
+        IptvParser.Channel c0 = pl.channels.get(0);
+        check("append".equals(c0.catchup) && c0.catchupSource.contains("playseek=") && c0.catchupDays == 5,
+            "parser extracts catchup, catchup-source, catchup-days");
+        IptvParser.Channel c1 = pl.channels.get(1);
+        check("default".equals(c1.catchup) && c1.catchupDays == 7,
+            "parser defaults catchup-days to 7 when catchup enabled");
+        IptvParser.Channel c2 = pl.channels.get(2);
+        check(c2.catchupSource.isEmpty(), "parser strips dangerous javascript: catchup-source");
+
+        long startMs = IptvEpgEngine.parseXmltvTime("20261204190000 +0800");
+        long endMs = IptvEpgEngine.parseXmltvTime("20261204193000 +0800");
+        long nowAfter = IptvEpgEngine.parseXmltvTime("20261204200000 +0800");
+        long nowDuring = IptvEpgEngine.parseXmltvTime("20261204191500 +0800");
+        long nowTooLate = startMs + 6L * 86_400_000L;
+        IptvEpgEngine.Programme prog = new IptvEpgEngine.Programme("新闻联播", startMs, endMs);
+
+        IptvStore.ChannelRecord rec0 = new IptvStore.ChannelRecord(c0.id, c0.name, c0.group, c0.logo, c0.tvgId, c0.lines, c0.catchup, c0.catchupSource, c0.catchupDays);
+        check(IptvEpgEngine.canCatchup(rec0, prog, nowAfter), "canCatchup allows finished programme within 5 days");
+        check(!IptvEpgEngine.canCatchup(rec0, prog, nowDuring), "canCatchup rejects currently airing programme");
+        check(!IptvEpgEngine.canCatchup(rec0, prog, nowTooLate), "canCatchup rejects programme older than catchup-days");
+
+        String url0 = IptvEpgEngine.buildCatchupUrl(c0.lines.get(0), c0.catchup, c0.catchupSource, prog, nowAfter);
+        check("http://203.0.113.10/live/cctv1.m3u8?token=abc&playseek=20261204190000-20261204193000".equals(url0),
+            "append catchup normalizes ? to & when live URL already has query");
+
+        String url1 = IptvEpgEngine.buildCatchupUrl(c1.lines.get(0), c1.catchup, c1.catchupSource, prog, nowAfter);
+        check(url1 != null && url1.equals("https://vod.example.com/shift/" + (startMs / 1000L) + "/" + (endMs / 1000L) + "/20261204.m3u8"),
+            "default absolute catchup expands {utc}, {utcend}, {Y}{m}{d}");
+
+        String urlFallback = IptvEpgEngine.buildCatchupUrl(c1.lines.get(0), "default", "", prog, nowAfter);
+        check("http://203.0.113.10/live/hn.m3u8?playseek=20261204190000-20261204193000".equals(urlFallback),
+            "default catchup without source falls back to ?playseek=...");
+
+        String ssrfBlocked = IptvEpgEngine.buildCatchupUrl(c1.lines.get(0), "default", "http://127.0.0.1:9978/shift/{utc}", prog, nowAfter);
+        check(ssrfBlocked == null, "buildCatchupUrl blocks loopback SSRF");
+
+        File dir = Files.createTempDirectory("iptv-catchup-store").toFile();
+        File restoreDir = Files.createTempDirectory("iptv-catchup-restore").toFile();
+        try {
+            IptvStore store = new IptvStore(dir);
+            JSONObject st = store.addText("回看源", m3u, "text");
+            check(!st.getBoolean("autoPlayLast"), "autoPlayLast defaults to false");
+            check(st.getJSONArray("channels").getJSONObject(0).optBoolean("hasCatchup", false),
+                "channel summary exposes hasCatchup=true");
+            IptvStore.ChannelRecord loaded = store.loadCatalog(st.getString("activeSourceId")).channels.get(0);
+            check("append".equals(loaded.catchup) && loaded.catchupDays == 5, "ChannelRecord persists catchup fields");
+
+            JSONObject updated = store.savePlaybackPrefs(true);
+            check(updated.getBoolean("autoPlayLast") && store.autoPlayLast(), "savePlaybackPrefs persists autoPlayLast=true");
+            JSONObject backup = store.exportBackup();
+            check(backup.getBoolean("autoPlayLast"), "exportBackup includes autoPlayLast");
+
+            IptvStore restored = new IptvStore(restoreDir);
+            restored.importBackup(backup);
+            check(restored.autoPlayLast(), "importBackup restores autoPlayLast");
         } finally {
             deleteTree(dir);
             deleteTree(restoreDir);

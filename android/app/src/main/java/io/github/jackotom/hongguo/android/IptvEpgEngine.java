@@ -47,6 +47,8 @@ final class IptvEpgEngine {
     private static final Pattern XML_TITLE = Pattern.compile("<title\\b[^>]*>(.*?)</title>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     private static final Pattern XML_ATTR = Pattern.compile("([a-zA-Z0-9_-]+)\\s*=\\s*[\"']([^\"']*)[\"']");
     private static final Pattern CCTV_NUM = Pattern.compile("^cctv[-_\\s]*0*([0-9]{1,2})(\\+)?.*$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CATCHUP_FMT = Pattern.compile("\\$\\{\\(([be])\\)([^}|]+)(?:\\|([^}]+))?\\}");
+    private static final TimeZone UTC_TZ = TimeZone.getTimeZone("UTC");
 
     private static volatile IptvEpgEngine instance;
 
@@ -484,6 +486,133 @@ final class IptvEpgEngine {
             return ((h * 60L + m) * 60L + sec) * 1000L;
         } catch (Exception ignored) {
             return -1L;
+        }
+    }
+
+    /** Whether a finished programme is within the channel's catch-up window and has catch-up metadata. */
+    static boolean canCatchup(IptvStore.ChannelRecord ch, Programme prog, long nowMs) {
+        if (ch == null || prog == null) return false;
+        if (ch.catchup.isEmpty() && ch.catchupSource.isEmpty()) return false;
+        if (prog.endMs > nowMs) return false;
+        int days = ch.catchupDays > 0 ? ch.catchupDays : 7;
+        long oldestMs = nowMs - (long) days * 24L * 60L * 60L * 1000L;
+        return prog.startMs >= oldestMs;
+    }
+
+    /** Build and SSRF-validate a standard IPTV catch-up URL from M3U catchup / catchup-source tags. */
+    static String buildCatchupUrl(IptvParser.Line liveLine, String catchupMode, String catchupSource, Programme prog) {
+        return buildCatchupUrl(liveLine, catchupMode, catchupSource, prog, System.currentTimeMillis());
+    }
+
+    static String buildCatchupUrl(IptvParser.Line liveLine, String catchupMode, String catchupSource, Programme prog, long nowMs) {
+        if (liveLine == null || liveLine.url == null || liveLine.url.isEmpty() || prog == null) return null;
+        String mode = catchupMode == null ? "" : catchupMode.trim().toLowerCase(Locale.ROOT);
+        String src = catchupSource == null ? "" : catchupSource.trim();
+        if (mode.isEmpty() && src.isEmpty()) return null;
+
+        String liveUrl = liveLine.url.trim();
+        String expanded = src.isEmpty() ? "" : expandCatchupTemplate(src, prog.startMs, prog.endMs, nowMs);
+        String candidate;
+        if (!expanded.isEmpty()) {
+            boolean isAbs = expanded.regionMatches(true, 0, "http://", 0, 7)
+                || expanded.regionMatches(true, 0, "https://", 0, 8);
+            if ("append".equals(mode) && !isAbs) {
+                candidate = appendQueryOrSuffix(liveUrl, expanded);
+            } else if (isAbs) {
+                candidate = expanded;
+            } else if (expanded.startsWith("?") || expanded.startsWith("&")) {
+                candidate = appendQueryOrSuffix(liveUrl, expanded);
+            } else if (expanded.startsWith("/")) {
+                URI base = IptvParser.validateStreamUri(liveUrl);
+                if (base == null) return null;
+                String port = base.getPort() > 0 ? (":" + base.getPort()) : "";
+                candidate = base.getScheme() + "://" + base.getHost() + port + expanded;
+            } else {
+                candidate = appendQueryOrSuffix(liveUrl, expanded);
+            }
+        } else {
+            // Default Chinese ISP / TiviMate playseek fallback when only catchup="default"/"shift"/"append" is set
+            String defQuery = expandCatchupTemplate("?playseek=${(b)yyyyMMddHHmmss}-${(e)yyyyMMddHHmmss}", prog.startMs, prog.endMs, nowMs);
+            candidate = appendQueryOrSuffix(liveUrl, defQuery);
+        }
+        URI valid = IptvParser.validateStreamUri(candidate);
+        return valid == null ? null : valid.toASCIIString();
+    }
+
+    private static String appendQueryOrSuffix(String baseUrl, String suffix) {
+        if (suffix.isEmpty()) return baseUrl;
+        if (suffix.startsWith("?")) {
+            return baseUrl.contains("?") ? (baseUrl + "&" + suffix.substring(1)) : (baseUrl + suffix);
+        }
+        if (suffix.startsWith("&")) {
+            return baseUrl.contains("?") ? (baseUrl + suffix) : (baseUrl + "?" + suffix.substring(1));
+        }
+        if (suffix.contains("=") && !suffix.contains("://") && !suffix.startsWith("/")) {
+            return baseUrl + (baseUrl.contains("?") ? "&" : "?") + suffix;
+        }
+        return baseUrl + suffix;
+    }
+
+    static String expandCatchupTemplate(String tpl, long startMs, long endMs, long nowMs) {
+        if (tpl == null || tpl.isEmpty()) return "";
+        Matcher m = CATCHUP_FMT.matcher(tpl);
+        StringBuffer sb = new StringBuffer(tpl.length() + 32);
+        while (m.find()) {
+            boolean isEnd = "e".equals(m.group(1));
+            String pattern = m.group(2);
+            String modifier = m.group(3);
+            TimeZone tz = (modifier != null && modifier.toLowerCase(Locale.ROOT).contains("utc")) ? UTC_TZ : CN_TZ;
+            String formatted = formatCatchupPattern(pattern, isEnd ? endMs : startMs, tz);
+            m.appendReplacement(sb, Matcher.quoteReplacement(formatted));
+        }
+        m.appendTail(sb);
+        String out = sb.toString();
+
+        long startSec = startMs / 1000L;
+        long endSec = endMs / 1000L;
+        long durationSec = Math.max(1L, endSec - startSec);
+        long offsetSec = Math.max(0L, (nowMs - startMs) / 1000L);
+
+        out = out.replace("{utc}", String.valueOf(startSec))
+            .replace("{utcend}", String.valueOf(endSec))
+            .replace("{start}", String.valueOf(startSec))
+            .replace("{end}", String.valueOf(endSec))
+            .replace("{duration}", String.valueOf(durationSec))
+            .replace("{offset}", String.valueOf(offsetSec));
+
+        if (out.indexOf('{') >= 0) {
+            Calendar startCal = Calendar.getInstance(CN_TZ, Locale.ROOT);
+            startCal.setTimeInMillis(startMs);
+            Calendar endCal = Calendar.getInstance(CN_TZ, Locale.ROOT);
+            endCal.setTimeInMillis(endMs);
+            out = out.replace("{Y}", String.format(Locale.ROOT, "%04d", startCal.get(Calendar.YEAR)))
+                .replace("{m}", String.format(Locale.ROOT, "%02d", startCal.get(Calendar.MONTH) + 1))
+                .replace("{d}", String.format(Locale.ROOT, "%02d", startCal.get(Calendar.DAY_OF_MONTH)))
+                .replace("{H}", String.format(Locale.ROOT, "%02d", startCal.get(Calendar.HOUR_OF_DAY)))
+                .replace("{M}", String.format(Locale.ROOT, "%02d", startCal.get(Calendar.MINUTE)))
+                .replace("{S}", String.format(Locale.ROOT, "%02d", startCal.get(Calendar.SECOND)))
+                .replace("{endY}", String.format(Locale.ROOT, "%04d", endCal.get(Calendar.YEAR)))
+                .replace("{endm}", String.format(Locale.ROOT, "%02d", endCal.get(Calendar.MONTH) + 1))
+                .replace("{endd}", String.format(Locale.ROOT, "%02d", endCal.get(Calendar.DAY_OF_MONTH)))
+                .replace("{endH}", String.format(Locale.ROOT, "%02d", endCal.get(Calendar.HOUR_OF_DAY)))
+                .replace("{endM}", String.format(Locale.ROOT, "%02d", endCal.get(Calendar.MINUTE)))
+                .replace("{endS}", String.format(Locale.ROOT, "%02d", endCal.get(Calendar.SECOND)));
+        }
+        return out;
+    }
+
+    private static String formatCatchupPattern(String pattern, long timeMs, TimeZone tz) {
+        if ("timestamp".equalsIgnoreCase(pattern) || "utc".equalsIgnoreCase(pattern)) {
+            return String.valueOf(timeMs / 1000L);
+        }
+        try {
+            SimpleDateFormat fmt = new SimpleDateFormat(pattern, Locale.ROOT);
+            fmt.setTimeZone(tz == null ? CN_TZ : tz);
+            return fmt.format(new Date(timeMs));
+        } catch (IllegalArgumentException ignored) {
+            SimpleDateFormat fallback = new SimpleDateFormat("yyyyMMddHHmmss", Locale.ROOT);
+            fallback.setTimeZone(tz == null ? CN_TZ : tz);
+            return fallback.format(new Date(timeMs));
         }
     }
 

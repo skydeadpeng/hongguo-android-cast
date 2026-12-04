@@ -145,18 +145,33 @@ final class IptvStore {
         final String logo;
         final String tvgId;
         final List<IptvParser.Line> lines;
+        final String catchup;
+        final String catchupSource;
+        final int catchupDays;
 
         ChannelRecord(String id, String name, String group, String logo, List<IptvParser.Line> lines) {
-            this(id, name, group, logo, "", lines);
+            this(id, name, group, logo, "", lines, "", "", 0);
         }
 
         ChannelRecord(String id, String name, String group, String logo, String tvgId, List<IptvParser.Line> lines) {
+            this(id, name, group, logo, tvgId, lines, "", "", 0);
+        }
+
+        ChannelRecord(String id, String name, String group, String logo, String tvgId, List<IptvParser.Line> lines,
+                      String catchup, String catchupSource, int catchupDays) {
             this.id = id;
             this.name = name;
             this.group = group;
             this.logo = logo;
             this.tvgId = tvgId == null ? "" : tvgId;
             this.lines = lines;
+            this.catchup = catchup == null ? "" : catchup;
+            this.catchupSource = catchupSource == null ? "" : catchupSource;
+            this.catchupDays = Math.max(0, Math.min(30, catchupDays));
+        }
+
+        boolean hasCatchup() {
+            return !catchup.isEmpty() || !catchupSource.isEmpty();
         }
 
         JSONObject toJson() throws JSONException {
@@ -176,16 +191,21 @@ final class IptvStore {
                 .put("lineCount", lines.size())
                 .put("lines", lineArr);
             if (!tvgId.isEmpty()) obj.put("tvgId", tvgId);
+            if (!catchup.isEmpty()) obj.put("catchup", catchup);
+            if (!catchupSource.isEmpty()) obj.put("catchupSource", catchupSource);
+            if (catchupDays > 0) obj.put("catchupDays", catchupDays);
             return obj;
         }
 
         JSONObject toSummaryJson() throws JSONException {
-            return new JSONObject()
+            JSONObject obj = new JSONObject()
                 .put("id", id)
                 .put("name", name)
                 .put("group", group)
                 .put("logo", logo)
                 .put("lineCount", lines.size());
+            if (hasCatchup()) obj.put("hasCatchup", true);
+            return obj;
         }
 
         static ChannelRecord fromJson(JSONObject obj) {
@@ -195,6 +215,9 @@ final class IptvStore {
             String group = obj.optString("group", IptvParser.DEFAULT_GROUP);
             String logo = obj.optString("logo", "");
             String tvgId = obj.optString("tvgId", "");
+            String catchup = obj.optString("catchup", "");
+            String catchupSource = obj.optString("catchupSource", "");
+            int catchupDays = obj.optInt("catchupDays", 0);
             JSONArray arr = obj.optJSONArray("lines");
             List<IptvParser.Line> lines = new ArrayList<>();
             if (arr != null) {
@@ -208,7 +231,7 @@ final class IptvStore {
                 }
             }
             if (id.isEmpty() || name.isEmpty() || lines.isEmpty()) return null;
-            return new ChannelRecord(id, name, group, logo, tvgId, lines);
+            return new ChannelRecord(id, name, group, logo, tvgId, lines, catchup, catchupSource, catchupDays);
         }
     }
 
@@ -287,6 +310,7 @@ final class IptvStore {
                 .put("bootstrapped", index.optBoolean("bootstrapped", false))
                 .put("epgEnabled", index.optBoolean("epgEnabled", true))
                 .put("epgUrl", index.optString("epgUrl", ""))
+                .put("autoPlayLast", index.optBoolean("autoPlayLast", false))
                 .put("autoConfig", buildAutoConfigJsonLocked(index))
                 .put("autoJob", autoEngine.snapshotJson());
         }
@@ -933,6 +957,21 @@ final class IptvStore {
         return getState();
     }
 
+    boolean autoPlayLast() {
+        synchronized (lock) {
+            return readIndexLocked().optBoolean("autoPlayLast", false);
+        }
+    }
+
+    JSONObject savePlaybackPrefs(boolean autoPlayLast) throws JSONException {
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            index.put("autoPlayLast", autoPlayLast);
+            writeIndexLocked(index);
+        }
+        return getState();
+    }
+
     /** Export non-secret IPTV subscriptions, favorites, hidden channels, and geo preferences. */
     JSONObject exportBackup() throws JSONException {
         synchronized (lock) {
@@ -963,6 +1002,7 @@ final class IptvStore {
             out.put("subscriptions", outSubs);
             out.put("epgEnabled", index.optBoolean("epgEnabled", true));
             out.put("epgUrl", index.optString("epgUrl", ""));
+            out.put("autoPlayLast", index.optBoolean("autoPlayLast", false));
             JSONArray favs = index.optJSONArray("favorites");
             out.put("favorites", favs != null ? new JSONArray(favs.toString()) : new JSONArray());
             JSONObject hidden = index.optJSONObject("hiddenBySource");
@@ -992,6 +1032,7 @@ final class IptvStore {
         synchronized (lock) {
             JSONObject index = readIndexLocked();
             if (data.has("epgEnabled")) index.put("epgEnabled", data.optBoolean("epgEnabled", true));
+            if (data.has("autoPlayLast")) index.put("autoPlayLast", data.optBoolean("autoPlayLast", false));
             String inEpgUrl = data.optString("epgUrl", "").trim();
             String epgProbe = inEpgUrl.replace("{name}", "CCTV1").replace("{ch}", "CCTV1").replace("{date}", "2026-12-04");
             if (!inEpgUrl.isEmpty() && IptvParser.validateStreamUri(epgProbe) != null) {
@@ -1368,7 +1409,8 @@ final class IptvStore {
         for (String g : parsed.groups) groupsArr.put(g);
         JSONArray channelsArr = new JSONArray();
         for (IptvParser.Channel ch : parsed.channels) {
-            ChannelRecord record = new ChannelRecord(ch.id, ch.name, ch.group, ch.logo, ch.tvgId, ch.lines);
+            ChannelRecord record = new ChannelRecord(ch.id, ch.name, ch.group, ch.logo, ch.tvgId, ch.lines,
+                ch.catchup, ch.catchupSource, ch.catchupDays);
             channelsArr.put(record.toJson());
         }
         JSONObject payload = new JSONObject()

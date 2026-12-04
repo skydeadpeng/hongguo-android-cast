@@ -52,14 +52,25 @@ final class IptvParser {
         final String logo;
         final String tvgId;
         final List<Line> lines;
+        final String catchup;
+        final String catchupSource;
+        final int catchupDays;
 
         Channel(String id, String name, String group, String logo, String tvgId, List<Line> lines) {
+            this(id, name, group, logo, tvgId, lines, "", "", 0);
+        }
+
+        Channel(String id, String name, String group, String logo, String tvgId, List<Line> lines,
+                String catchup, String catchupSource, int catchupDays) {
             this.id = id;
             this.name = name;
             this.group = group;
             this.logo = logo;
             this.tvgId = tvgId;
             this.lines = Collections.unmodifiableList(lines);
+            this.catchup = catchup == null ? "" : catchup;
+            this.catchupSource = catchupSource == null ? "" : catchupSource;
+            this.catchupDays = Math.max(0, Math.min(30, catchupDays));
         }
     }
 
@@ -85,15 +96,22 @@ final class IptvParser {
         final String group;
         String logo;
         String tvgId;
+        String catchup;
+        String catchupSource;
+        int catchupDays;
         final List<Line> lines = new ArrayList<>();
         final Set<String> seenUrls = new LinkedHashSet<>();
 
-        MutableChannel(String id, String name, String group, String logo, String tvgId) {
+        MutableChannel(String id, String name, String group, String logo, String tvgId,
+                       String catchup, String catchupSource, int catchupDays) {
             this.id = id;
             this.name = name;
             this.group = group;
             this.logo = logo;
             this.tvgId = tvgId;
+            this.catchup = catchup == null ? "" : catchup;
+            this.catchupSource = catchupSource == null ? "" : catchupSource;
+            this.catchupDays = Math.max(0, Math.min(30, catchupDays));
         }
     }
 
@@ -121,7 +139,8 @@ final class IptvParser {
         List<Channel> channels = new ArrayList<>(byKey.size());
         for (MutableChannel item : byKey.values()) {
             if (!item.lines.isEmpty()) {
-                channels.add(new Channel(item.id, item.name, item.group, item.logo, item.tvgId, new ArrayList<>(item.lines)));
+                channels.add(new Channel(item.id, item.name, item.group, item.logo, item.tvgId,
+                    new ArrayList<>(item.lines), item.catchup, item.catchupSource, item.catchupDays));
             }
         }
         return new Playlist(new ArrayList<>(groups), channels, epgHolder[0]);
@@ -140,6 +159,9 @@ final class IptvParser {
         String pendingTvgId = "";
         String pendingUa = "";
         String pendingReferer = "";
+        String pendingCatchup = "";
+        String pendingCatchupSource = "";
+        int pendingCatchupDays = 0;
         boolean hasExtinf = false;
 
         int len = text.length();
@@ -176,6 +198,9 @@ final class IptvParser {
                     pendingTvgId = "";
                     pendingUa = "";
                     pendingReferer = "";
+                    pendingCatchup = "";
+                    pendingCatchupSource = "";
+                    pendingCatchupDays = 0;
 
                     int comma = findExtinfComma(line);
                     String meta = comma >= 0 ? line.substring(0, comma) : line;
@@ -185,7 +210,8 @@ final class IptvParser {
                     String tvgName = "";
                     while (matcher.find()) {
                         String key = matcher.group(1).toLowerCase(Locale.ROOT);
-                        String val = cleanText(matcher.group(2), 512);
+                        String rawVal = matcher.group(2);
+                        String val = cleanText(rawVal, 1024);
                         switch (key) {
                             case "group-title":
                                 if (!val.isEmpty()) pendingGroup = cleanText(val, 64);
@@ -207,9 +233,22 @@ final class IptvParser {
                             case "http-referrer":
                                 pendingReferer = cleanHeader(val);
                                 break;
+                            case "catchup":
+                                pendingCatchup = sanitizeCatchupMode(val);
+                                break;
+                            case "catchup-source":
+                                pendingCatchupSource = sanitizeCatchupSource(rawVal);
+                                break;
+                            case "catchup-days":
+                            case "timeshift":
+                                pendingCatchupDays = parseCatchupDays(val);
+                                break;
                             default:
                                 break;
                         }
+                    }
+                    if ((!pendingCatchup.isEmpty() || !pendingCatchupSource.isEmpty()) && pendingCatchupDays <= 0) {
+                        pendingCatchupDays = 7;
                     }
                     pendingName = cleanText(display.isEmpty() ? tvgName : display, 120);
                 } else if (line.startsWith("#EXTGRP:")) {
@@ -233,7 +272,8 @@ final class IptvParser {
             if (parsed != null) {
                 String name = pendingName.isEmpty() ? fallbackChannelName(parsed.url) : pendingName;
                 String group = pendingGroup.isEmpty() ? DEFAULT_GROUP : pendingGroup;
-                addChannelLine(byKey, groups, group, name, pendingLogo, pendingTvgId, parsed);
+                addChannelLine(byKey, groups, group, name, pendingLogo, pendingTvgId,
+                    pendingCatchup, pendingCatchupSource, pendingCatchupDays, parsed);
             }
             hasExtinf = false;
             pendingName = "";
@@ -242,6 +282,9 @@ final class IptvParser {
             pendingTvgId = "";
             pendingUa = "";
             pendingReferer = "";
+            pendingCatchup = "";
+            pendingCatchupSource = "";
+            pendingCatchupDays = 0;
         }
     }
 
@@ -271,7 +314,7 @@ final class IptvParser {
             for (String candidate : candidates) {
                 ParsedUrl parsed = parseStreamUrl(candidate, "", "");
                 if (parsed != null) {
-                    addChannelLine(byKey, groups, currentGroup, left, "", "", parsed);
+                    addChannelLine(byKey, groups, currentGroup, left, "", "", "", "", 0, parsed);
                 }
             }
         }
@@ -296,17 +339,21 @@ final class IptvParser {
     }
 
     private static void addChannelLine(Map<String, MutableChannel> byKey, Set<String> groups,
-                                       String group, String name, String logo, String tvgId, ParsedUrl parsed) {
+                                       String group, String name, String logo, String tvgId,
+                                       String catchup, String catchupSource, int catchupDays, ParsedUrl parsed) {
         String key = channelKey(group, name);
         MutableChannel entry = byKey.get(key);
         if (entry == null) {
             if (byKey.size() >= MAX_CHANNELS) return;
-            entry = new MutableChannel(channelId(key), name, group, logo, tvgId);
+            entry = new MutableChannel(channelId(key), name, group, logo, tvgId, catchup, catchupSource, catchupDays);
             byKey.put(key, entry);
             groups.add(group);
         } else {
             if (entry.logo.isEmpty() && !logo.isEmpty()) entry.logo = logo;
             if (entry.tvgId.isEmpty() && !tvgId.isEmpty()) entry.tvgId = tvgId;
+            if (entry.catchup.isEmpty() && catchup != null && !catchup.isEmpty()) entry.catchup = catchup;
+            if (entry.catchupSource.isEmpty() && catchupSource != null && !catchupSource.isEmpty()) entry.catchupSource = catchupSource;
+            if (entry.catchupDays <= 0 && catchupDays > 0) entry.catchupDays = catchupDays;
         }
         if (entry.lines.size() >= MAX_LINES_PER_CHANNEL) return;
         String dedupKey = parsed.url + "\0" + parsed.userAgent + "\0" + parsed.referer;
@@ -507,6 +554,33 @@ final class IptvParser {
         if (value == null) return "";
         String clean = value.replaceAll("[\\p{Cc}\\p{Cf}]", " ").trim();
         return clean.length() > max ? clean.substring(0, max) : clean;
+    }
+
+    static String sanitizeCatchupMode(String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        String clean = raw.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "");
+        return clean.length() > 24 ? clean.substring(0, 24) : clean;
+    }
+
+    static String sanitizeCatchupSource(String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        String clean = raw.replaceAll("[\\r\\n\\p{Cc}]", "").trim();
+        if (clean.isEmpty() || clean.length() > 1024) return "";
+        String lower = clean.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("javascript:") || lower.startsWith("file:") || lower.startsWith("data:") || lower.startsWith("content:")) {
+            return "";
+        }
+        return clean;
+    }
+
+    static int parseCatchupDays(String raw) {
+        if (raw == null || raw.isEmpty()) return 0;
+        try {
+            int days = Integer.parseInt(raw.trim().replaceAll("[^0-9]", ""));
+            return Math.max(0, Math.min(30, days));
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
     }
 
     private static String cleanHeader(String value) {

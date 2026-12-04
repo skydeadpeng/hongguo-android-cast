@@ -590,6 +590,27 @@ function SearchPage({ onOpen, isTv = false }) {
     setKeyword(value); setQuery(value); setPage(1); setReload((n) => n + 1);
     updateHistory('addSearchHistory', value);
   };
+  const runSearchRef = useRef(runSearch);
+  runSearchRef.current = runSearch;
+  useEffect(() => {
+    const consumePending = () => {
+      const pending = window.__pendingHongguoSearch;
+      if (pending && pending.keyword && Date.now() - (pending.ts || 0) < 30000) {
+        delete window.__pendingHongguoSearch;
+        runSearchRef.current(String(pending.keyword));
+      }
+    };
+    consumePending();
+    const onPush = (ev) => {
+      const kw = ev?.detail?.keyword;
+      if (kw) {
+        delete window.__pendingHongguoSearch;
+        runSearchRef.current(String(kw));
+      }
+    };
+    window.addEventListener('hongguopushsearch', onPush);
+    return () => window.removeEventListener('hongguopushsearch', onPush);
+  }, []);
   const visiblePage = state.page || 1;
   const loadPage = (nextPage, refresh = false) => {
     if (fetching.current || nextPage < 1) return;
@@ -671,6 +692,7 @@ function Library({ library, error, busy, onRetry, onOpen, onAccount, onLibrary, 
 
 function Downloads({ notify }) {
   const [state, setState] = useState({ busy: true, items: [], merged: [] });
+  const [batchJob, setBatchJob] = useState(null);
   const [opening, setOpening] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [deleting, setDeleting] = useState(null);
@@ -712,14 +734,24 @@ function Downloads({ notify }) {
   useEffect(() => {
     alive.current = true;
     refresh();
+    nativeCall('getBatchDownloadStatus').then(st => { if (alive.current && st?.total > 0) setBatchJob(st); }).catch(() => {});
+    const onBatch = ev => {
+      const st = ev?.detail;
+      if (!alive.current || !st) return;
+      setBatchJob(st);
+      if (st.done > 0) refresh(true);
+    };
     const interval = setInterval(() => { if (loaded.current) refresh(); }, 2500);
     const onVisible = () => { if (document.visibilityState !== 'hidden') refresh(); };
     const onResume = () => refresh();
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('androidresume', onResume);
+    window.addEventListener('androidbatchdownloadchanged', onBatch);
     return () => {
       alive.current = false; readEpoch.current++; queuedRefresh.current = false;
-      clearInterval(interval); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('androidresume', onResume);
+      clearInterval(interval); document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('androidresume', onResume);
+      window.removeEventListener('androidbatchdownloadchanged', onBatch);
     };
   }, [refresh]);
 
@@ -897,6 +929,11 @@ function Downloads({ notify }) {
   const mergedOf = seriesId => (state.merged || []).filter(entry => entry.seriesId === seriesId);
   return <>
     <header className="page-heading heading-actions"><div><h1>下载</h1><p>系统下载任务与设备上的离线视频。</p></div><button ref={refreshButton} className="button" onClick={() => refresh(true)} disabled={state.busy || locked} aria-label="刷新下载列表"><RefreshCw /><span>刷新</span></button></header>
+    {batchJob?.running && <div className="batch-panel" role="status" aria-label="后台批量下载队列" style={{ marginBottom: 12 }}>
+      <p>后台批量入队中：{batchJob.title || '短剧'}（第 {batchJob.start}–{batchJob.end} 集） · {batchJob.done} / {batchJob.total}{batchJob.failed?.length ? ` · 失败 ${batchJob.failed.length}` : ''}</p>
+      <progress value={batchJob.done} max={Math.max(1, batchJob.total)} aria-label="后台批量下载进度" />
+      <div className="about-links"><button type="button" className="button" onClick={() => nativeCall('cancelBatchDownload').catch(() => {})}>停止后续取源</button></div>
+    </div>}
     {confirm && <div className="download-confirm" role="group" aria-label="确认删除下载">
       {confirm.kind === 'episode' && <>
         <h2>{activeDownload(confirm) ? '取消并删除这个下载？' : '删除这个下载？'}</h2>
@@ -1276,13 +1313,32 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
   const favoritePending = useRef(false);
   const [preferences, setPreferences] = useState(getPlaybackPreferences);
   const [mediaOptions, setMediaOptions] = useState({ quality: 'auto', speed: 1 });
-  // Batch download: one serial JS queue, page-local by design — the system download
-  // queue keeps everything already enqueued, the page only drives the remaining items.
+  // Batch download: driven by process-scoped native BatchDownloadQueue so leaving the
+  // detail page never interrupts remaining episode resolution & enqueueing.
   const [batch, setBatch] = useState(null);
   const [batchPanel, setBatchPanel] = useState(false);
   const [batchStart, setBatchStart] = useState('1');
   const [batchEnd, setBatchEnd] = useState('1');
-  const batchStop = useRef(false);
+  const batchRunningRef = useRef(false);
+  useEffect(() => {
+    let active = true;
+    const syncStatus = (st) => {
+      if (!active || !st || !st.total) return;
+      const wasRunning = batchRunningRef.current;
+      batchRunningRef.current = !!st.running;
+      setBatch(st);
+      if (st.running && String(st.seriesId) === String(seed.seriesId)) setBatchPanel(true);
+      if (wasRunning && !st.running && String(st.seriesId) === String(seed.seriesId)) {
+        const failCount = Array.isArray(st.failed) ? st.failed.length : 0;
+        if (st.stopped) notify(`批量下载已停止：已入队 ${st.succeeded || 0} 集`);
+        else notify(failCount ? `批量下载完成：${st.succeeded || 0} 集入队，${failCount} 集失败` : `批量下载完成：${st.succeeded || st.total} 集已全部入队`);
+      }
+    };
+    nativeCall('getBatchDownloadStatus').then(syncStatus).catch(() => {});
+    const onBatch = ev => syncStatus(ev?.detail);
+    window.addEventListener('androidbatchdownloadchanged', onBatch);
+    return () => { active = false; window.removeEventListener('androidbatchdownloadchanged', onBatch); };
+  }, [seed.seriesId, notify]);
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaError, setMediaError] = useState('');
   const [episodeGroup, setEpisodeGroup] = useState(0);
@@ -1385,8 +1441,8 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
   const episodes = state.item?.episodes || [];
   // Batch range derives from the loaded directory; the inputs reset when it changes.
   const batchCount = Math.max(0, Math.min(Number(batchEnd) || 0, episodes.length) - Math.max(1, Number(batchStart) || 1) + 1);
-  const batchRangeValid = batchCount > 0 && Number(batchStart) >= 1 && Number(batchEnd) <= episodes.length;
-  useEffect(() => { if (!batch?.running) { setBatchStart('1'); setBatchEnd(String(episodes.length || 1)); } }, [episodes.length]);
+  const batchRangeValid = batchCount > 0 && batchCount <= 200 && Number(batchStart) >= 1 && Number(batchEnd) <= episodes.length;
+  useEffect(() => { if (!batch?.running) { setBatchStart('1'); setBatchEnd(String(Math.min(episodes.length || 1, 200))); } }, [episodes.length]);
   const selectedPosition = episodes.findIndex((entry) => String(entry.vid) === String(selectedVid));
   const grouped = episodes.length > 30;
   const groupCount = Math.ceil(episodes.length / 30);
@@ -1422,26 +1478,24 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
     if (batch?.running || !isSeasonCurrent() || mediaBusy) return;
     const list = episodes.filter(entry => entry.index >= start && entry.index <= end);
     if (!list.length) { notify('这个范围内没有剧集'); return; }
-    batchStop.current = false;
-    setBatch({ running: true, total: list.length, done: 0, failed: [], start, end });
-    let failed = [];
-    for (const target of list) {
-      if (batchStop.current || !mounted.current || !isSeasonCurrent()) { setBatch(previous => previous && { ...previous, running: false, stopped: true }); return; }
-      try {
-        const options = await nativeCall('getPlaybackOptions');
-        if (batchStop.current || !mounted.current) { setBatch(previous => previous && { ...previous, running: false, stopped: true }); return; }
-        const video = await source.playback(item.seriesId, target.vid, { quality: options.quality });
-        if (batchStop.current || !mounted.current) { setBatch(previous => previous && { ...previous, running: false, stopped: true }); return; }
-        const playInfo = { ...video, contentKey: video.contentKey ?? null, source: video.source || 'web', codec: video.codec || '', userAgent: video.userAgent || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36', referer: video.referer ?? (['app', 'api'].includes(video.source) ? '' : 'https://hongguoduanju.com/'), vid: target.vid };
-        await nativeCall('download', { series: compactSeries(item), episode: compactEpisode(target), quality: options.quality, speed: options.speed, url: playInfo.url, playInfo }, 90000);
-        setBatch(previous => previous && { ...previous, done: previous.done + 1 });
-      } catch (error) {
-        failed = [...failed, { index: target.index, reason: errorText(error) }];
-        setBatch(previous => previous && { ...previous, done: previous.done + 1, failed });
+    try {
+      const options = await nativeCall('getPlaybackOptions');
+      const status = await nativeCall('downloadBatch', {
+        series: compactSeries(item),
+        episodes: list.map(compactEpisode),
+        quality: options?.quality || 'auto',
+      });
+      if (mounted.current && status) {
+        batchRunningRef.current = !!status.running;
+        setBatch(status);
+        notify(`已启动后台批量下载（${list.length} 集），可随时返回浏览`);
       }
+    } catch (error) {
+      if (mounted.current) notify(errorText(error));
     }
-    setBatch(previous => previous && { ...previous, running: false });
-    notify(failed.length ? `批量下载完成：${list.length - failed.length} 集入队，${failed.length} 集失败` : `批量下载完成：${list.length} 集已全部入队`);
+  };
+  const stopBatch = () => {
+    nativeCall('cancelBatchDownload').then(st => { if (mounted.current && st) setBatch(st); }).catch(() => {});
   };
   const run = async (action, target = episode) => {
     if (!isSeasonCurrent() || !target || mediaBusy || dispatchedPlay.current || activeOperation.current?.action === 'download') return;
@@ -1532,12 +1586,12 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
           <label htmlFor="batch-start">起始集<input id="batch-start" type="number" min={1} max={episodes.length} value={batchStart} onChange={(event) => setBatchStart(event.target.value)} /></label>
           <label htmlFor="batch-end">结束集<input id="batch-end" type="number" min={1} max={episodes.length} value={batchEnd} onChange={(event) => setBatchEnd(event.target.value)} /></label>
         </div>
-        <p className="account-note">按所选清晰度缓存，失败的集数会跳过。离开本页将停止添加任务，已加入的下载继续进行。</p>
+        <p className="account-note">按所选清晰度后台队列缓存（单次最多 200 集），失败集数会自动跳过。离开本页或切去「下载」页查看进度不受影响。</p>
         {batch?.running ? <div className="batch-progress" role="status">
-          <p>批量下载中：已完成 {batch.done} / {batch.total}{batch.failed.length ? ` · 失败 ${batch.failed.length}` : ''}</p>
-          <progress value={batch.done} max={batch.total} aria-label="批量下载进度" />
-          <div className="about-links"><button type="button" className="button" onClick={() => { batchStop.current = true; }}>停止后续取源</button></div>
-          {!!batch.failed.length && <p className="text-error">{batch.failed.map(failure => `第 ${failure.index} 集：${failure.reason}`).join('；')}</p>}
+          <p>后台批量下载中{batch.title && String(batch.seriesId) !== String(item.seriesId) ? `（${batch.title}）` : ''}：已完成 {batch.done} / {batch.total}{batch.failed?.length ? ` · 失败 ${batch.failed.length}` : ''}</p>
+          <progress value={batch.done} max={Math.max(1, batch.total)} aria-label="批量下载进度" />
+          <div className="about-links"><button type="button" className="button" onClick={stopBatch}>停止后续取源</button></div>
+          {!!batch.failed?.length && <p className="text-error">{batch.failed.map(failure => `第 ${failure.index} 集：${failure.reason}`).join('；')}</p>}
         </div> : <div className="about-links"><button type="button" className="button primary" disabled={!batchRangeValid} onClick={() => startBatch(Number(batchStart), Number(batchEnd))}>开始下载 {batchCount} 集</button></div>}
       </div>}
       <div className="episode-browser" hidden={!grouped}>{isTv ? <div className="filter-chips episode-group-chips" role="group" aria-label="分集范围">{Array.from({ length: groupCount }, (_, group) => <button key={group} type="button" aria-pressed={episodeGroup === group} onClick={() => setEpisodeGroup(group)}>{group * 30 + 1}–{Math.min((group + 1) * 30, episodes.length)} 集</button>)}</div> : <label htmlFor="episode-range"><select id="episode-range" aria-label="分集范围" value={episodeGroup} onChange={(event) => setEpisodeGroup(Number(event.target.value))}>{Array.from({ length: groupCount }, (_, group) => <option key={group} value={group}>第 {group * 30 + 1}–{Math.min((group + 1) * 30, episodes.length)} 集</option>)}</select></label>}<button className="button" type="button" disabled={!episode} onClick={locateEpisode}>定位第 {episode?.index || '—'} 集</button></div><div ref={episodeGrid} className="episode-grid" role="group" aria-label="选择剧集">{visibleEpisodes.map((entry) => <button key={`${entry.index}-${entry.vid}`} disabled={operation === 'download' || mediaBusy || playDispatched} title={`播放第 ${entry.index} 集`} aria-label={`播放第 ${entry.index} 集`} aria-pressed={String(entry.vid) === String(selectedVid)} onClick={() => playEpisode(entry)}><span>{entry.index}</span></button>)}</div>{!state.item?.episodes?.length && <p className="empty-episodes">当前没有剧集。</p>}</section>
@@ -1932,6 +1986,24 @@ export default function App() {
     window.__androidBack = back;
     // A share link resolves to a series id natively; only an exact numeric id may open a detail.
     window.__androidOpenSeries = (seriesId) => { const id = String(seriesId || ''); if (/^\d{1,30}$/.test(id)) openDetail({ seriesId: id, title: '' }); };
+    window.__androidSearchPush = (raw) => {
+      let msg = raw;
+      if (typeof raw === 'string') { try { msg = JSON.parse(raw); } catch { return; } }
+      const kw = String(msg?.keyword || '').trim().slice(0, 100);
+      if (!kw) return;
+      const target = msg?.target === 'hongguo' ? 'hongguo' : 'tvbox';
+      setDetail(null);
+      if (target === 'tvbox' && tvboxSupported) {
+        if (!tvboxEntryEnabled) toggleTvboxEntry(true);
+        window.__pendingTvBoxSearch = { keyword: kw, ts: Date.now() };
+        setTab('tvbox');
+        window.dispatchEvent(new CustomEvent('tvboxpushsearch', { detail: { keyword: kw } }));
+      } else {
+        window.__pendingHongguoSearch = { keyword: kw, ts: Date.now() };
+        setTab('search');
+        window.dispatchEvent(new CustomEvent('hongguopushsearch', { detail: { keyword: kw } }));
+      }
+    };
     const keydown = (event) => {
       if (event.key !== 'Escape' && event.key !== 'Backspace') return;
       if (event.target?.matches('input,textarea') && (!info.isTv || isTvEditing(event.target))) return;
@@ -1942,8 +2014,9 @@ export default function App() {
       document.removeEventListener('keydown', keydown);
       if (window.__androidBack === back) delete window.__androidBack;
       if (window.__androidOpenSeries) delete window.__androidOpenSeries;
+      if (window.__androidSearchPush) delete window.__androidSearchPush;
     };
-  }, [detail, tab, closeDetail, closeSources, androidSourcesApi, info.isTv, notify]);
+  }, [detail, tab, closeDetail, closeSources, androidSourcesApi, info.isTv, notify, tvboxSupported, tvboxEntryEnabled, toggleTvboxEntry]);
   const phoneHideBottomSearch = !info.isTv && tvboxSupported && tvboxEntryEnabled;
   const navBase = phoneHideBottomSearch ? NAV.filter(item => item.id !== 'search') : NAV;
   const navWithTvbox = (tvboxSupported && tvboxEntryEnabled) ? [...navBase.slice(0, 2), { id: 'tvbox', label: 'TVBox', shortLabel: 'TVBox', Icon: Radio }, ...navBase.slice(2)] : navBase;

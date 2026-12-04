@@ -126,10 +126,14 @@ public final class IptvPlayerActivity extends Activity {
     private IptvPlayerSurface playerSurface;
     private LinearLayout topBar, bottomBar;
     private TextView titleView, liveBadge, statusView, osdView, digitOsdView, gestureBadge;
-    private Button backBtn, lineBtn, audioTrackBtn, ratioBtn, pipBtn, rotateBtn, castBtn;
+    private Button backBtn, backToLiveBtn, lineBtn, audioTrackBtn, ratioBtn, pipBtn, rotateBtn, castBtn;
     private Button prevBtn, reloadBtn, nextBtn, drawerBtn, epgBtn, favBtn, sleepBtn, lockBtn, deleteBtn, unlockBtn;
     private volatile IptvEpgEngine.EpgSnapshot currentEpg;
     private Future<?> pendingEpg;
+    private boolean playingCatchup;
+    private String catchupTitle = "";
+    private String catchupTimeRange = "";
+    private IptvParser.Line catchupLine;
     private PlayerHud hud;
     private int hudDialogs;
     private Runnable hideOsdTask, hideGestureBadgeTask, hideUnlockTask, sleepTickTask;
@@ -392,6 +396,11 @@ public final class IptvPlayerActivity extends Activity {
 
             @Override public void onEnded() {
                 if (destroyed || casting()) return;
+                if (playingCatchup) {
+                    Toast.makeText(IptvPlayerActivity.this, "回看节目播放结束，返回直播", Toast.LENGTH_SHORT).show();
+                    returnToLive();
+                    return;
+                }
                 // Live stream ended unexpectedly — reconnect or fail over.
                 onStreamFailure("直播流已中断");
             }
@@ -439,6 +448,10 @@ public final class IptvPlayerActivity extends Activity {
         titleLp.setMarginStart(dp(8));
         titleLp.setMarginEnd(dp(8));
         topBar.addView(titleBox, titleLp);
+
+        backToLiveBtn = makePillButton("返回直播", true, v -> returnToLive());
+        backToLiveBtn.setVisibility(View.GONE);
+        topBar.addView(backToLiveBtn, marginStartLp(dp(6)));
 
         lineBtn = makePillButton("线路 1/1", false, v -> showLinePicker());
         topBar.addView(lineBtn, marginStartLp(dp(6)));
@@ -790,6 +803,10 @@ public final class IptvPlayerActivity extends Activity {
         closeActiveProxy();
         prepared = false;
         firstFrameRendered = false;
+        playingCatchup = false;
+        catchupTitle = "";
+        catchupTimeRange = "";
+        catchupLine = null;
         videoWidth = 0;
         videoHeight = 0;
 
@@ -803,6 +820,10 @@ public final class IptvPlayerActivity extends Activity {
         if (showZapperOsd) showOsd(String.format("%03d  %s\n%s", currentIndex + 1, ch.name, channelSubText(ch)));
         loadEpgForCurrent(token, ch, showZapperOsd);
 
+        openStreamLine(token, line);
+    }
+
+    private void openStreamLine(int token, IptvParser.Line line) {
         try { playerSurface.stop(); } catch (Exception ignored) {}
         videoWidth = 0;
         videoHeight = 0;
@@ -828,6 +849,45 @@ public final class IptvPlayerActivity extends Activity {
                 });
             }
         });
+    }
+
+    private void playCatchup(IptvStore.ChannelRecord ch, IptvEpgEngine.Programme prog) {
+        if (ch == null || prog == null || ch.lines.isEmpty()) return;
+        if (casting()) {
+            Toast.makeText(this, "投屏中暂不支持切换回看，请先停止投屏", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int lineIdx = Math.max(0, Math.min(ch.lines.size() - 1, currentLine));
+        IptvParser.Line liveLine = ch.lines.get(lineIdx);
+        String url = IptvEpgEngine.buildCatchupUrl(liveLine, ch.catchup, ch.catchupSource, prog);
+        if (url == null || url.isEmpty()) {
+            Toast.makeText(this, "该频道回看地址不可用", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        cancelAllStreamTimers();
+        if (pendingOpen != null) { pendingOpen.cancel(true); pendingOpen = null; }
+        closeActiveProxy();
+        prepared = false;
+        firstFrameRendered = false;
+        playingCatchup = true;
+        catchupTitle = prog.title;
+        catchupTimeRange = prog.timeRange(null);
+        catchupLine = new IptvParser.Line(url, liveLine.userAgent, liveLine.referer, "回看");
+
+        final int token = ++generation;
+        titleView.setText(ch.name + " · 回看");
+        statusView.setText("正在加载回看：" + catchupTitle + " (" + catchupTimeRange + ")…");
+        updateHudButtons();
+        updateHudEligibility();
+        showOsd(ch.name + " · 回看\n" + catchupTimeRange + "  " + catchupTitle);
+        openStreamLine(token, catchupLine);
+    }
+
+    private void returnToLive() {
+        if (!playingCatchup) return;
+        triedLines = 0;
+        singleLineRetries = 0;
+        playCurrent(true);
     }
 
     private void armPrepareTimeout(int token) {
@@ -898,6 +958,13 @@ public final class IptvPlayerActivity extends Activity {
         firstFrameRendered = false;
         IptvStore.ChannelRecord ch = currentChannel();
         if (ch == null) return;
+        if (playingCatchup) {
+            statusView.setText("回看加载失败：" + reason + " · 点「返回直播」或重连");
+            updateHudButtons();
+            updateHudEligibility();
+            hud.interact();
+            return;
+        }
         triedLines++;
         if (ch.lines.size() > 1 && triedLines < ch.lines.size()) {
             int failedLine = currentLine + 1;
@@ -934,6 +1001,17 @@ public final class IptvPlayerActivity extends Activity {
         if (casting()) {
             if (browserSelected && browserService != null && castSnapshot != null) browserService.select(castSnapshot.targetCurrent);
             else if (dlnaService != null && castSnapshot != null) dlnaService.select(castSnapshot.targetCurrent);
+            return;
+        }
+        if (playingCatchup && catchupLine != null) {
+            cancelAllStreamTimers();
+            if (pendingOpen != null) { pendingOpen.cancel(true); pendingOpen = null; }
+            closeActiveProxy();
+            prepared = false;
+            firstFrameRendered = false;
+            int token = ++generation;
+            statusView.setText("正在重连回看：" + catchupTitle + "…");
+            openStreamLine(token, catchupLine);
             return;
         }
         playCurrent(true);
@@ -1262,19 +1340,38 @@ public final class IptvPlayerActivity extends Activity {
         long now = System.currentTimeMillis();
         String[] rows = new String[snap.schedule.size()];
         int activePos = 0;
+        boolean channelHasCatchup = ch.hasCatchup();
         for (int i = 0; i < snap.schedule.size(); i++) {
             IptvEpgEngine.Programme p = snap.schedule.get(i);
             boolean isLive = now >= p.startMs && now < p.endMs;
             if (isLive) activePos = i;
-            String prefix = isLive ? "▶ " : "   ";
+            boolean catchable = !isLive && IptvEpgEngine.canCatchup(ch, p, now);
+            String prefix = isLive ? "▶ " : (catchable ? "[回看] " : "   ");
             String pct = isLive ? (" (" + snap.progressPercent(now) + "%)") : "";
             rows[i] = prefix + p.timeRange(null) + "  " + p.title + pct;
         }
-        AlertDialog dialog = new AlertDialog.Builder(this)
-            .setTitle(ch.name + " · 今日节目单")
-            .setItems(rows, null)
-            .setNegativeButton("关闭", null)
-            .create();
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+            .setTitle(ch.name + (channelHasCatchup ? " · 节目单（点击已播节目可回看）" : " · 今日节目单"))
+            .setItems(rows, (d, which) -> {
+                if (which < 0 || which >= snap.schedule.size()) return;
+                IptvEpgEngine.Programme picked = snap.schedule.get(which);
+                long clickNow = System.currentTimeMillis();
+                if (clickNow >= picked.startMs && clickNow < picked.endMs) {
+                    if (playingCatchup) returnToLive();
+                    else Toast.makeText(this, "当前正在直播该节目", Toast.LENGTH_SHORT).show();
+                } else if (IptvEpgEngine.canCatchup(ch, picked, clickNow)) {
+                    playCatchup(ch, picked);
+                } else if (picked.startMs > clickNow) {
+                    Toast.makeText(this, "该节目尚未播出", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "当前频道未配置回看源", Toast.LENGTH_SHORT).show();
+                }
+            })
+            .setNegativeButton("关闭", null);
+        if (playingCatchup) {
+            builder.setPositiveButton("返回直播", (d, w) -> returnToLive());
+        }
+        AlertDialog dialog = builder.create();
         final int scrollTo = Math.max(0, activePos - 1);
         dialog.setOnShowListener(d -> {
             if (dialog.getListView() != null) dialog.getListView().setSelection(scrollTo);
@@ -1283,6 +1380,16 @@ public final class IptvPlayerActivity extends Activity {
     }
 
     private String channelSubText(IptvStore.ChannelRecord ch) {
+        if (playingCatchup) {
+            StringBuilder cb = new StringBuilder();
+            cb.append("回看");
+            if (!catchupTimeRange.isEmpty()) cb.append(" ").append(catchupTimeRange);
+            if (!catchupTitle.isEmpty()) cb.append(" · ").append(catchupTitle);
+            if (videoWidth > 0 && videoHeight > 0) {
+                cb.append(" · ").append(videoWidth).append('×').append(videoHeight);
+            }
+            return cb.toString();
+        }
         String grp = ch.group.isEmpty() ? "直播" : ch.group;
         StringBuilder base = new StringBuilder();
         base.append(grp).append(" · 线路 ").append(currentLine + 1).append("/").append(Math.max(1, ch.lines.size()));
@@ -1299,11 +1406,21 @@ public final class IptvPlayerActivity extends Activity {
     private void updateHudButtons() {
         IptvStore.ChannelRecord ch = currentChannel();
         if (ch != null) {
-            titleView.setText(ch.name);
+            titleView.setText(playingCatchup ? (ch.name + " · 回看") : ch.name);
             lineBtn.setText("线路 " + (currentLine + 1) + "/" + Math.max(1, ch.lines.size()));
-            lineBtn.setEnabled(ch.lines.size() > 1);
+            lineBtn.setEnabled(!playingCatchup && ch.lines.size() > 1);
             boolean fav = store.isFavorite(ch.name);
             favBtn.setText(fav ? "★ 已收藏" : "☆ 收藏");
+        }
+        if (liveBadge != null) {
+            liveBadge.setText(playingCatchup ? "回看" : "LIVE");
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(playingCatchup ? 0xFFD97706 : 0xFFE8503A);
+            bg.setCornerRadius(dp(4));
+            liveBadge.setBackground(bg);
+        }
+        if (backToLiveBtn != null) {
+            backToLiveBtn.setVisibility(playingCatchup ? View.VISIBLE : View.GONE);
         }
         ratioBtn.setText(RATIO_LABELS[ratioMode]);
         if (audioTrackBtn != null) {

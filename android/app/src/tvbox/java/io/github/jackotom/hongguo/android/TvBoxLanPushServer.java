@@ -39,6 +39,7 @@ final class TvBoxLanPushServer {
         default String onPushDanmaku(String url, String rawContent) throws Exception { throw new IOException("当前版本不支持弹幕推送"); }
         default JSONObject onExportBackup() throws Exception { throw new IOException("当前版本不支持配置导出"); }
         default String onImportBackup(JSONObject backup) throws Exception { throw new IOException("当前版本不支持配置导入"); }
+        default void onPushSearch(String target, String keyword) throws Exception { throw new IOException("当前版本不支持搜索推送"); }
     }
 
     private static final int MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -245,6 +246,13 @@ final class TvBoxLanPushServer {
                         if (backup == null) throw new IOException("请提供有效的备份 JSON 内容");
                         String summary = listener.onImportBackup(backup);
                         writeJson(out, 200, new JSONObject().put("ok", true).put("message", summary == null || summary.isEmpty() ? "配置已还原" : ("还原完成：" + summary)));
+                    } else if ("search_push".equals(action)) {
+                        String kw = req.optString("keyword", "").trim();
+                        if (kw.isEmpty()) throw new IOException("请输入要搜索的关键词");
+                        if (kw.length() > 100) kw = kw.substring(0, 100);
+                        String tgt = "hongguo".equals(req.optString("target", "")) ? "hongguo" : "tvbox";
+                        listener.onPushSearch(tgt, kw);
+                        writeJson(out, 200, new JSONObject().put("ok", true).put("message", "已推送搜索词「" + kw + "」到设备"));
                     } else {
                         writeJson(out, 400, new JSONObject().put("ok", false).put("error", "不支持的推送动作"));
                     }
@@ -375,7 +383,13 @@ final class TvBoxLanPushServer {
             + "button:disabled{opacity:.6;}#msg{position:fixed;left:16px;right:16px;bottom:16px;max-width:528px;margin:0 auto;padding:12px 14px;border-radius:10px;font-size:14px;display:none;}"
             + ".ok{background:#1c5f3b;color:#e8fff2;}.err{background:#7c2424;color:#ffecec;}"
             + "</style></head><body><div class='wrap'>"
-            + "<h1>红果局域网伴侣与推送</h1><p class='sub'>手机直接向电视/当前设备推送 TVBox 仓、IPTV 直播源、网盘凭证、直链播放，或一键备份还原配置</p>"
+            + "<h1>红果局域网伴侣与推送</h1><p class='sub'>手机直接向电视/当前设备推送搜索词、TVBox 仓、IPTV 直播源、网盘凭证、直链播放，或一键备份还原配置</p>"
+            + "<div class='card'><h2>0. 手机打字推送搜索词（免电视遥控器输入）</h2>"
+            + "<label>剧名 / 电影 / 演员关键词</label><input id='searchKw' placeholder='例如：庆余年 / 霸总 / 凡人修仙传'/>"
+            + "<div style='display:flex;gap:8px'>"
+            + "<button style='flex:1' onclick=\"send('search_push',{target:'tvbox',keyword:v('searchKw')},this)\">搜 TVBox 全站</button>"
+            + "<button style='flex:1;background:#2f6fed' onclick=\"send('search_push',{target:'hongguo',keyword:v('searchKw')},this)\">搜红果短剧</button>"
+            + "</div></div>"
             + "<div class='card'><h2>1. 推送单仓 / 多仓接口地址</h2>"
             + "<label>配置名称（可选）</label><input id='cfgName' placeholder='例如：常用多仓'/>"
             + "<label>接口 URL（支持单仓 / 多仓 / 加密配置）</label><input id='cfgUrl' placeholder='https://...'/>"

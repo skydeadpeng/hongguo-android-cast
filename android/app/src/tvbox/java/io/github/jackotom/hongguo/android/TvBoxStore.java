@@ -230,6 +230,7 @@ final class TvBoxStore {
                 .put("favorites", wrapPosterField(idx.optJSONArray("favorites")))
                 .put("history", wrapPosterField(idx.optJSONArray("history")))
                 .put("pan", getPanMaskedSummaryLocked())
+                .put("webdav", getWebDavSummaryLocked(idx))
                 .put("presets", TvBoxPresets.listJson());
         }
     }
@@ -961,76 +962,185 @@ final class TvBoxStore {
         return getState();
     }
 
-    // ---- Cloud-drive (Pan) Credentials ----
+    // ---- Cloud-drive (Pan) Credentials (Keystore AES-256-GCM sealed at rest) ----
 
     Map<String, String> getPanCredentials() {
         synchronized (lock) {
-            JSONObject pan = readPanLocked();
-            Map<String, String> out = new LinkedHashMap<>();
-            Iterator<String> keys = pan.keys();
-            while (keys.hasNext()) {
-                String k = keys.next();
-                String v = pan.optString(k, "").trim();
-                if (!v.isEmpty()) out.put(k, v);
-            }
-            return out;
+            return readPanDecryptedLocked();
         }
     }
 
     String getPanCredential(String provider) {
+        if (provider == null || provider.isEmpty()) return "";
         synchronized (lock) {
-            return readPanLocked().optString(provider, "").trim();
+            String val = readPanDecryptedLocked().get(provider);
+            return val == null ? "" : val;
         }
     }
 
     JSONObject savePanCredentials(JSONObject updates) throws JSONException {
         if (updates == null) return getState();
         synchronized (lock) {
-            JSONObject pan = readPanLocked();
+            JSONObject rawPan = readPanLocked();
             String[] allowed = {"quark", "uc", "ali", "baidu", "pan115", "pikpak", "tianyi", "yidong"};
             for (String key : allowed) {
                 if (!updates.has(key)) continue;
                 String val = updates.optString(key, "").trim();
-                if (val.isEmpty()) pan.remove(key);
-                else pan.put(key, val);
-                syncPanFileLocked(key, val);
+                if (val.isEmpty()) {
+                    rawPan.remove(key);
+                } else {
+                    rawPan.put(key, sealPanValue(key, val));
+                }
             }
-            writeJsonFile(panFile, pan);
+            writeJsonFile(panFile, rawPan);
+            wipeLegacyPlaintextPanFilesLocked();
         }
         return getState();
     }
 
-    private void syncPanFileLocked(String key, String value) {
-        panDir.mkdirs();
-        String fileName;
-        switch (key) {
-            case "quark": fileName = "quark_cookie.txt"; break;
-            case "uc": fileName = "uc_cookie.txt"; break;
-            case "ali": fileName = "alitoken.txt"; break;
-            case "baidu": fileName = "baidu_cookie.txt"; break;
-            case "pan115": fileName = "115_cookie.txt"; break;
-            case "pikpak": fileName = "pikpak_token.txt"; break;
-            default: fileName = key + "_token.txt"; break;
+    private String sealPanValue(String key, String plaintext) {
+        try {
+            return TvBoxPanVault.seal(plaintext, "pan:" + key);
+        } catch (Exception err) {
+            throw new IllegalStateException("网盘凭证加密失败：" + err.getMessage(), err);
         }
-        File f = new File(panDir, fileName);
-        if (value == null || value.isEmpty()) {
-            if (f.exists()) f.delete();
-        } else {
-            writeTextFile(f, value);
+    }
+
+    private Map<String, String> readPanDecryptedLocked() {
+        JSONObject rawPan = readPanLocked();
+        Map<String, String> out = new LinkedHashMap<>();
+        boolean migrated = false;
+        Iterator<String> keys = rawPan.keys();
+        List<String> keyList = new ArrayList<>();
+        while (keys.hasNext()) keyList.add(keys.next());
+        for (String k : keyList) {
+            if ("__webdav_pass__".equals(k)) continue;
+            String stored = rawPan.optString(k, "").trim();
+            if (stored.isEmpty()) continue;
+            if (TvBoxPanVault.isSealed(stored)) {
+                try {
+                    String plain = TvBoxPanVault.open(stored, "pan:" + k).trim();
+                    if (!plain.isEmpty()) out.put(k, plain);
+                } catch (Exception ignored) {
+                    // Keystore rotated or restored across devices: skip corrupted ciphertext cleanly
+                }
+            } else {
+                // Auto-migrate legacy plaintext entry to Keystore AES-GCM
+                out.put(k, stored);
+                try {
+                    rawPan.put(k, TvBoxPanVault.seal(stored, "pan:" + k));
+                    migrated = true;
+                } catch (Exception ignored) {}
+            }
+        }
+        if (migrated) {
+            writeJsonFile(panFile, rawPan);
+        }
+        wipeLegacyPlaintextPanFilesLocked();
+        return out;
+    }
+
+    /** Remove any legacy plaintext pan/*.txt files; Jar spiders read pan tokens in-memory via TvBoxProxyServer /file/. */
+    private void wipeLegacyPlaintextPanFilesLocked() {
+        if (!panDir.isDirectory()) return;
+        File[] files = panDir.listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            if (f.isFile() && f.getName().endsWith(".txt")) {
+                f.delete();
+            }
         }
     }
 
     private JSONObject getPanMaskedSummaryLocked() throws JSONException {
-        JSONObject pan = readPanLocked();
+        Map<String, String> pan = readPanDecryptedLocked();
         JSONObject summary = new JSONObject();
         String[] providers = {"quark", "uc", "ali", "baidu", "pan115", "pikpak", "tianyi", "yidong"};
         for (String p : providers) {
-            String v = pan.optString(p, "").trim();
+            String v = pan.getOrDefault(p, "");
             summary.put(p, new JSONObject()
                 .put("configured", !v.isEmpty())
                 .put("preview", maskSecret(v)));
         }
         return summary;
+    }
+
+    // ---- WebDAV Cross-Device Backup Config (password sealed in Keystore, never exported) ----
+
+    JSONObject saveWebDavConfig(String rawUrl, String rawUser, String rawPass, boolean clearPassword) throws Exception {
+        String cleanUrl = rawUrl == null ? "" : rawUrl.trim();
+        if (!cleanUrl.isEmpty()) {
+            WebDavSyncClient.resolveBackupUri(cleanUrl);
+        }
+        String cleanUser = rawUser == null ? "" : rawUser.trim();
+        String cleanPass = rawPass == null ? "" : rawPass;
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONObject wd = idx.optJSONObject("webdav");
+            if (wd == null) wd = new JSONObject();
+            wd.put("url", cleanUrl);
+            wd.put("username", cleanUser);
+            idx.put("webdav", wd);
+            writeIndexLocked(idx);
+
+            if (clearPassword) {
+                JSONObject rawPan = readPanLocked();
+                rawPan.remove("__webdav_pass__");
+                writeJsonFile(panFile, rawPan);
+            } else if (!cleanPass.isEmpty()) {
+                JSONObject rawPan = readPanLocked();
+                rawPan.put("__webdav_pass__", sealPanValue("__webdav_pass__", cleanPass));
+                writeJsonFile(panFile, rawPan);
+            }
+        }
+        return getState();
+    }
+
+    String[] getWebDavCredentials() {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONObject wd = idx.optJSONObject("webdav");
+            String url = wd == null ? "" : wd.optString("url", "").trim();
+            String user = wd == null ? "" : wd.optString("username", "").trim();
+            String pass = readWebDavPasswordLocked();
+            return new String[]{url, user, pass};
+        }
+    }
+
+    void markWebDavSynced(String actionLabel) {
+        synchronized (lock) {
+            try {
+                JSONObject idx = readIndexLocked();
+                JSONObject wd = idx.optJSONObject("webdav");
+                if (wd == null) wd = new JSONObject();
+                wd.put("lastSyncAt", System.currentTimeMillis());
+                wd.put("lastAction", actionLabel == null ? "" : actionLabel);
+                idx.put("webdav", wd);
+                writeIndexLocked(idx);
+            } catch (JSONException ignored) {}
+        }
+    }
+
+    private String readWebDavPasswordLocked() {
+        JSONObject rawPan = readPanLocked();
+        String stored = rawPan.optString("__webdav_pass__", "").trim();
+        if (stored.isEmpty()) return "";
+        try {
+            return TvBoxPanVault.open(stored, "pan:__webdav_pass__");
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private JSONObject getWebDavSummaryLocked(JSONObject idx) throws JSONException {
+        JSONObject wd = idx == null ? null : idx.optJSONObject("webdav");
+        boolean hasPass = !readWebDavPasswordLocked().isEmpty();
+        return new JSONObject()
+            .put("url", wd == null ? "" : wd.optString("url", ""))
+            .put("username", wd == null ? "" : wd.optString("username", ""))
+            .put("hasPassword", hasPass)
+            .put("lastSyncAt", wd == null ? 0L : wd.optLong("lastSyncAt", 0L))
+            .put("lastAction", wd == null ? "" : wd.optString("lastAction", ""));
     }
 
     private static String maskSecret(String v) {
