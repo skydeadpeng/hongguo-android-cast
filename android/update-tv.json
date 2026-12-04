@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 143,
-  "versionName": "0.13.20",
+  "versionCode": 144,
+  "versionName": "0.13.21",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.20/Hongguo-0.13.20-tv-release-compatible.apk",
-  "size": 8637240,
-  "sha256": "abd8f5e785776e99bde57bcdb7bbd47ef2eba5711b05082f85993dfa316afd52",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.21/Hongguo-0.13.21-tv-release-compatible.apk",
+  "size": 8662416,
+  "sha256": "d78be4df79e2131e1a24b7706f2f160fb1365e44b9fbc03cc4bcaf722a4757d1",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.20/Hongguo-0.13.20-tv-release-compatible-arm64-v8a.apk",
-      "size": 6725168,
-      "sha256": "d999af1d8666c2371952920b0d2a3e39a86bfd474dba22f0ba0214aab9b15f21"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.21/Hongguo-0.13.21-tv-release-compatible-arm64-v8a.apk",
+      "size": 6750344,
+      "sha256": "2b9707f943c0e46e29fc43f78aa445bfaa3d52cef58411cb823557c17cdc8888"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.20/Hongguo-0.13.20-tv-release-compatible-armeabi-v7a.apk",
-      "size": 6864189,
-      "sha256": "dc88f03a48783ce116619e2a1f914afa216607c2011d17181e3f4f3b3dc6ced3"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.21/Hongguo-0.13.21-tv-release-compatible-armeabi-v7a.apk",
+      "size": 6889365,
+      "sha256": "c097d61042dbf5b85d09dd29226308b6ceb04fedad832d7c56616c3787ae38aa"
     }
   },
-  "notes": "## Android 0.13.20（手机版 / TV WebView 版 · code 143）\n\n- **红果与 21 源接入 Media3 兼容解码层**：手机与 TV WebView 复用现有 Media3 ExoPlayer，系统 `MediaPlayer` 遇格式不兼容或异常时支持自动/手动切至「Media3 兼容解码」（倍速、画面比例、遥控器与自动连播完整衔接，零增 APK 体积且原生电视版 `tvNative` 零依赖不变）。\n- **IPTV 标准回看与进直播自动续播**：解析并持久化 M3U `catchup` / `catchup-source` / `catchup-days` 回看标签，节目单弹窗支持点击已播节目直接回看与一键「返回直播」；订阅管理新增「进直播自动续播上次频道」开关。\n- **TVBox 网盘 Keystore 加密存储与字幕进阶调节**：网盘 Cookie/Token 升级为 `AndroidKeyStore` AES-256-GCM 绑定 AAD 加密落盘，自动迁移旧明文并清理磁盘 `pan/*.txt`；播放器「音轨与字幕」新增 4 档字幕高度位置、时间偏移调节（支持 SRT/WebVTT/ASS 时间轴重写）与本地外挂字幕加载。\n- **局域网扫码推搜词与 WebDAV 跨端云同步**：手机扫码伴侣页顶部新增推搜词卡片（直搜 TVBox 全站或红果短剧，免电视遥控器打字）；新增 HTTPS WebDAV 跨端备份与还原（密码经 Keystore 加密存储，绝不上传网盘与账号凭据）。\n- **红果批量下载下沉原生后台队列**：批量下载改由进程级原生队列驱动，离开详情页后仍持续解析并排入系统下载，支持在「下载」页实时查看进度与随时停止，并修复批量下载主按钮配色与 200 集默认上限。\n",
-  "publishedAt": "2026-12-04T05:45:54.497Z"
+  "notes": "## 红果短剧 Android 手机 / TV WebView 版 `0.13.21`（code 144）\n\n### 核心升级\n- **IPTV 免费 HTTPS EPG 智能多源、频道列表/抽屉节目单与回看进度条**：\n  - 替换失效默认源，内置实测可用的国内直连免费 HTTPS EPG 体系（`112114` / `老张 51zmt` Gitee `.xml.gz` 压缩包 + `epg.51zmt.top:8001` / `epg.112114.xyz` HTTPS DIYP 兜底 + `范明明 XMLTV`），并在订阅设置页提供 **6 个内置免费 EPG 源一键切换**。\n  - 修复默认「免费智能多源」被订阅自带明文 HTTP 旧源阻塞的问题，优化中文频道名 + `4K/HD` 归一化（如 `东方卫视4K`），开箱即在手机与 TV 频道网格及播放器左侧 2 行频道抽屉展示「正在播 + 播放进度条」。\n  - 直播回看（Catch-up）新增独立进度条、暂停/继续、已播/总时长与 TV 遥控器左右键 ±15 秒快进/退回。\n- **TVBox 流式全站并发搜索**：\n  - 全站搜改为边搜边出（`searchAllStream`），实时递增合并同名片源并展示进度与站源数，支持随时点击「停止搜索」或返回键取消。\n- **红果手机息屏听剧、公开热门短评与 Media3 优先偏好**：\n  - 手机播放器新增「听剧」模式（`BackgroundAudioService` 前台 `mediaPlayback` 服务 + 锁屏/蓝牙上一集、暂停/播放、下一集、停止控制 + 定时关闭联动），切后台或锁屏持续播放。\n  - 剧集详情与红果播放器内新增只读官网「评分与热门短评」（含 `/detail` → `/player` 自动兜底）。\n  - 详情页「播放设置」新增「播放解码引擎」选项，支持直接首选 Media3（支持 0.5×–3.0× 倍速与强兼容解码）。\n- **WebDAV 全量备份升级（`schemaVersion: 2`）与启动更新检测**：\n  - WebDAV 备份纳入 21 个外部影视来源观看历史（严禁明文泄露网盘 Cookie/Token 或 WebDAV 密码），新增「启动自动检查」远程更新提醒横幅。\n- **Fake-IP 环境下红果官方国内 DoH 优先**：\n  - 路由器 Fake-IP 回落 DoH 时，对红果官方国内域名优先使用国内 DoH（`223.5.5.5` / `1.12.12.12`），21 个外部源保持原 DoH 顺序不变。\n\n### 安装包选择（分架构兼容签名版）\n- **64 位手机 / 电视（推荐）**：下载 `*-arm64-v8a.apk`\n- **32 位老旧电视 / 盒子**：下载 `*-armeabi-v7a.apk`（内置 32 位 64 位内核子进程 SDK 取源）\n- **双架构通用包**：不确定设备架构时下载不带 ABI 后缀的通用包\n",
+  "publishedAt": "2026-12-04T11:56:44.725Z"
 }

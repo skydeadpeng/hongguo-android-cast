@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 47,
-  "versionName": "0.1.46",
+  "versionCode": 48,
+  "versionName": "0.1.47",
   "minSdk": 23,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.46/HongguoNative-0.1.46-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 48209128,
-  "sha256": "ce3388e2a38f305e163043c4c1183a91a40dae2ef0bb9b6b43c6b90e01f9621e",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.47/HongguoNative-0.1.47-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 47155521,
+  "sha256": "fe9b4018e83f1a3fcad38445dd09b951b455501ac7694f95e587e04553458ffb",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.46/HongguoNative-0.1.46-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 48209128,
-      "sha256": "ce3388e2a38f305e163043c4c1183a91a40dae2ef0bb9b6b43c6b90e01f9621e"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.47/HongguoNative-0.1.47-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 47155521,
+      "sha256": "fe9b4018e83f1a3fcad38445dd09b951b455501ac7694f95e587e04553458ffb"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.46/HongguoNative-0.1.46-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 44448587,
-      "sha256": "44974db676a9f08c6b488088ae8e0f5f7be59849a6a653979f95398b121752d9"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.47/HongguoNative-0.1.47-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 43394972,
+      "sha256": "fbb7217535a5f9167080e0a93d8a528460dfd787dadeff756d45c23ce2ac6d32"
     }
   },
-  "notes": "红果原生电视版 0.1.46\n\n- **修复红果上游停用 `field21 = 312` 导致的点剧报错（Code 110001）**：内置默认全线切换为真机 Medusa 模式 + `field21 = 369`（5 条不重复线路），冷启无缓存首点即可正常获取完整分集与 1080P 片源。\n- **报错当场自动热刷新并原地重试**：分集详情遇到 `110001` / 空响应或播放取源全空时，自动并发竞速拉取最新远程配置并当次原地重试，不再受 2 小时缓存等待影响；缓存 TTL 缩短至 30 分钟并扩充至 8 路并发镜像。\n- **应用内一键更新线路配置**：「设置 → 播放线路配置 → 远程线路热配置」新增「立即更新」按钮，遥控器一键即可拉取并即时生效最新远程配置，无需重装应用。\n- **兼容性**：保持 `minSdk 23`（Android 6.0+）与内置 libVLC 软解，同包名同兼容证书分架构（`arm64-v8a` / `armeabi-v7a`）覆盖升级，数据不迁移不清理。\n",
-  "publishedAt": "2026-12-03T12:02:37.454Z"
+  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.47`（code 48）\n\n### 核心升级\n- **无冗余依赖与资源彻底瘦身（单包缩减 >1.05 MB）**：\n  - 彻底移除 `tvNative` 不使用的多源运行时、Rhino 与 Jsoup 运行期依赖（runtime classpath 零 Rhino / Jsoup / Media3 / QuickJS / ZXing / Gson），并自动清理构建产物中未使用的 WebView/多源/投屏静态资源（`unused_assets=0`）。\n- **发现页全面对齐红果最新热播榜与题材筛选**：\n  - 新增「热播榜（综合热播 / 真人榜 / 漫剧榜 / AI榜）· 真人剧 · 漫剧 · AI剧 · 近7天新剧」5 个频道标签，热播卡片展示金/银/铜名次角标（`#1`/`#2`/`#3`）与实时热度。\n  - 分类页新增「最热 / 最新」排序切换与动态题材筛选标签。\n- **遥控器 30 集分组选集与公开热门短评**：\n  - 剧集详情页新增按 30 集分段芯片（`1–30 集 / 31–60 集 / ...`），彻底告别百集短剧遥控器长滚动。\n  - 详情页「更多」菜单新增只读官网「热门短评」查看（支持评分与评论数展示及路由兜底）。\n- **Fake-IP 环境下红果官方国内 DoH 优先**：\n  - 路由器开启 Fake-IP 时优先走国内 DoH 解析红果官方接口，显著提升电视端首次加载速度与稳定性。\n\n### 安装包选择（分架构兼容签名版）\n- **64 位 Android TV / 盒子（推荐）**：`HongguoNative-0.1.47-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子**：`HongguoNative-0.1.47-tvNative-release-compatible-armeabi-v7a.apk`\n",
+  "publishedAt": "2026-12-04T11:56:45.751Z"
 }
