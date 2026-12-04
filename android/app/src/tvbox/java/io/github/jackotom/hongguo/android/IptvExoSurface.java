@@ -204,6 +204,22 @@ final class IptvExoSurface implements IptvPlayerSurface {
         return !released && player.getPlayWhenReady() && player.getPlaybackState() == Player.STATE_READY;
     }
 
+    @Override public long currentPositionMs() {
+        if (released) return 0L;
+        return Math.max(0L, player.getCurrentPosition());
+    }
+
+    @Override public long durationMs() {
+        if (released) return 0L;
+        long d = player.getDuration();
+        return d == C.TIME_UNSET || d < 0L ? 0L : d;
+    }
+
+    @Override public void seekTo(long positionMs) {
+        if (released) return;
+        player.seekTo(Math.max(0L, positionMs));
+    }
+
     @Override public List<AudioTrackOption> audioTracks() {
         if (released) return Collections.emptyList();
         Tracks tracks = player.getCurrentTracks();

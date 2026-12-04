@@ -44,6 +44,13 @@ public final class PlayerOptionsTest {
         for(Object bad:new Object[]{"true",1,JSONObject.NULL}) { rejects(()->PlayerOptions.update(app,new JSONObject().put("danmaku",bad)),"invalid danmaku accepted");check(savedDanmaku.equals(PlayerOptions.read(app).toString()),"invalid danmaku update remains atomic"); }
         PlayerOptions.update(app,new JSONObject().put("danmaku",false));
         check(!PlayerOptions.read(app).getBoolean("danmaku"),"disable danmaku");
+        for (String dec : new String[]{"auto","hw","sw","media3"}) {
+            JSONObject value=PlayerOptions.update(app,new JSONObject().put("decoder",dec));
+            check(dec.equals(value.getString("decoder")), "decoder mode returned after commit");
+            check(dec.equals(PlayerOptions.read(new MemoryContext(prefs)).getString("decoder")), "decoder mode survives new context");
+        }
+        check("auto".equals(PlayerOptions.decoder("unknown")), "unknown decoder normalizes to auto");
+        PlayerOptions.update(app,new JSONObject().put("decoder","auto"));
         for (String q : new String[]{"auto","720p","1080p"}) {
             JSONObject value=PlayerOptions.update(app,new JSONObject().put("quality",q));
             check(q.equals(value.getString("quality")), "quality returned only after commit");

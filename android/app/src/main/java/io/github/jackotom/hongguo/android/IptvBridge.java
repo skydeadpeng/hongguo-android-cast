@@ -31,6 +31,7 @@ final class IptvBridge {
         "getState", "addUrl", "addText", "pickFile", "refresh", "rename", "remove",
         "selectSource", "toggleFavorite", "playChannel",
         "hideChannels", "restoreChannels", "saveEpgConfig", "savePlaybackPrefs",
+        "getChannelEpgBatch",
         "seedDefault", "startAutoFetch", "cancelAutoFetch",
         "saveAutoSources", "resetAutoSources", "saveGeoOverride", "loadProvinceDirect"
     ));
@@ -162,6 +163,19 @@ final class IptvBridge {
                 );
             case "savePlaybackPrefs":
                 return store.savePlaybackPrefs(params.optBoolean("autoPlayLast", false));
+            case "getChannelEpgBatch": {
+                if (!store.epgEnabled()) return new JSONObject().put("items", new JSONObject());
+                String sid = params.optString("sourceId", "");
+                String sourceEpg = sid.isEmpty() ? "" : store.subscriptionEpgUrl(sid);
+                JSONObject items = IptvEpgEngine.shared().lookupBatchSummary(
+                    params.optJSONArray("channels"),
+                    sourceEpg,
+                    store.customEpgUrl(),
+                    true,
+                    System.currentTimeMillis()
+                );
+                return new JSONObject().put("items", items);
+            }
             case "seedDefault":
                 return store.seedStarterDefault(params.optBoolean("force", false));
             case "startAutoFetch": {

@@ -31,10 +31,40 @@ import org.json.JSONObject;
 /** Lightweight, zero-extra-dependency IPTV EPG engine supporting both DIYP JSON APIs
  *  and standard XMLTV (.xml / .xml.gz) guides with fuzzy channel-name matching and bounded caching. */
 final class IptvEpgEngine {
-    static final String[] DEFAULT_DIYP_ENDPOINTS = {
-        "https://diyp.112114.xyz/",
-        "https://epg.erw.cc/api/diyp/"
+    /** Verified live free HTTPS XMLTV (.xml.gz) guides hosted on fast domestic Gitee mirrors.
+     *  Downloaded once per 4 hours (~106-220 KB) so all 300+ channels resolve in <1ms from RAM. */
+    static final String[] DEFAULT_XMLTV_ENDPOINTS = {
+        "https://gitee.com/taksssss/tv/raw/main/epg/112114.xml.gz",
+        "https://gitee.com/taksssss/tv/raw/main/epg/51zmt.xml.gz"
     };
+    /** Verified live free HTTPS DIYP JSON endpoints used as per-channel fallback. */
+    static final String[] DEFAULT_DIYP_ENDPOINTS = {
+        "https://epg.51zmt.top:8001/api/diyp/",
+        "https://epg.112114.xyz/"
+    };
+
+    /** Built-in curated free HTTPS EPG presets exposed to the IPTV settings UI. */
+    static JSONArray freePresetsJson() {
+        String[][] rows = {
+            {"auto", "免费智能多源（推荐）", "", "优先国内直连 112114 / 51zmt XMLTV，缺台自动回落 HTTPS DIYP"},
+            {"112114_gitee", "112114 全频道（国内直连）", "https://gitee.com/taksssss/tv/raw/main/epg/112114.xml.gz", "约 220 KB 压缩包，央视/卫视/地方台全覆盖，一次拉取全天秒查"},
+            {"51zmt_gitee", "老张 51zmt（国内直连 · 极速）", "https://gitee.com/taksssss/tv/raw/main/epg/51zmt.xml.gz", "约 106 KB 压缩包，国内 Gitee 极速直连，央卫与数字频道稳定"},
+            {"51zmt_diyp", "老张 51zmt（HTTPS DIYP）", "https://epg.51zmt.top:8001/api/diyp/", "实时按频道查今日节目单，响应快"},
+            {"112114_diyp", "112114（HTTPS DIYP）", "https://epg.112114.xyz/", "官方 HTTPS DIYP 实时节目接口"},
+            {"fanmingming", "范明明免费源（XMLTV）", "https://live.fanmingming.com/e.xml", "老牌开源免费完整 XMLTV 节目单"}
+        };
+        JSONArray arr = new JSONArray();
+        for (String[] r : rows) {
+            try {
+                arr.put(new JSONObject()
+                    .put("id", r[0])
+                    .put("name", r[1])
+                    .put("url", r[2])
+                    .put("note", r[3]));
+            } catch (Exception ignored) { }
+        }
+        return arr;
+    }
     private static final int MAX_CHANNEL_CACHE = 128;
     private static final int MAX_XMLTV_BYTES = 24 * 1024 * 1024;
     private static final int MAX_DIYP_BYTES = 512 * 1024;
@@ -135,6 +165,7 @@ final class IptvEpgEngine {
     }
 
     private final Object lock = new Object();
+    private final Object xmltvFetchLock = new Object();
     private final LinkedHashMap<String, CachedList> channelCache = new LinkedHashMap<String, CachedList>(32, 0.75f, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<String, CachedList> eldest) {
             return size() > MAX_CHANNEL_CACHE;
@@ -149,8 +180,8 @@ final class IptvEpgEngine {
         if (s.isEmpty()) return "";
         // Strip bracketed annotations like [高清], (备), 【4K】
         s = s.replaceAll("[\\[\\(（【][^\\]\\)）】]{0,24}[\\]\\)）】]", "");
-        // Strip common quality / format suffixes
-        s = s.replaceAll("(?i)\\b(uhd|fhd|hd|sd|4k|8k|1080p|720p|50fps|hevc|h265|ipv6|ipv4)\\b", "");
+        // Strip common quality / format suffixes (explicit ASCII boundaries for Android ICU compatibility)
+        s = s.replaceAll("(?i)(?<![a-z0-9])(uhd|fhd|hd|sd|4k|8k|1080p|720p|50fps|hevc|h265|ipv6|ipv4)(?![a-z0-9])", "");
         s = s.replaceAll("(超高清|超清|高清|标清|蓝光|原画|测试|备用|频道)", "");
         s = s.replaceAll("[\\s\\-_·•.]+", "");
         String lower = s.toLowerCase(Locale.ROOT);
@@ -184,6 +215,15 @@ final class IptvEpgEngine {
         return path.endsWith(".xml") || path.endsWith(".xml.gz") || path.endsWith(".gz");
     }
 
+    static boolean isFastHttpsGzipXmltv(String url) {
+        if (url == null || url.isEmpty()) return false;
+        String lower = url.toLowerCase(Locale.ROOT);
+        if (!lower.startsWith("https://")) return false;
+        int q = lower.indexOf('?');
+        String path = q >= 0 ? lower.substring(0, q) : lower;
+        return path.endsWith(".xml.gz") || path.endsWith(".gz");
+    }
+
     /** Lookup today's EPG schedule and active/upcoming programmes for a channel. Safe to call on a background thread. */
     EpgSnapshot lookup(String channelName, String tvgId, String sourceEpgUrl, String customEpgUrl,
                        boolean enabled, long nowMs) {
@@ -193,12 +233,13 @@ final class IptvEpgEngine {
         if (normName.isEmpty() && normTvg.isEmpty()) return null;
 
         String dayKey = formatDay(nowMs, CN_TZ);
-        String effectiveUrl = (customEpgUrl != null && !customEpgUrl.trim().isEmpty())
-            ? customEpgUrl.trim()
-            : (sourceEpgUrl != null ? sourceEpgUrl.trim() : "");
+        String trimmedCustom = customEpgUrl == null ? "" : customEpgUrl.trim();
+        String trimmedSource = sourceEpgUrl == null ? "" : sourceEpgUrl.trim();
+        boolean hasCustom = !trimmedCustom.isEmpty();
+        String effectiveUrl = hasCustom ? trimmedCustom : trimmedSource;
         if ("off".equalsIgnoreCase(effectiveUrl) || "none".equalsIgnoreCase(effectiveUrl)) return null;
 
-        String cacheKey = dayKey + "|" + effectiveUrl + "|" + normName + "|" + normTvg;
+        String cacheKey = dayKey + "|" + (hasCustom ? trimmedCustom : "auto") + "|" + normName + "|" + normTvg;
         synchronized (lock) {
             CachedList cached = channelCache.get(cacheKey);
             if (cached != null && nowMs - cached.fetchedAt < CACHE_TTL_MS) {
@@ -207,17 +248,34 @@ final class IptvEpgEngine {
         }
 
         List<Programme> list = Collections.emptyList();
-        if (!effectiveUrl.isEmpty()) {
-            if (looksXmltvUrl(effectiveUrl)) {
-                list = lookupFromXmltv(effectiveUrl, dayKey, normName, normTvg, nowMs);
+        if (hasCustom) {
+            if (looksXmltvUrl(trimmedCustom)) {
+                list = lookupFromXmltv(trimmedCustom, dayKey, normName, normTvg, nowMs);
             } else {
-                list = lookupFromDiyp(effectiveUrl, channelName, tvgId, dayKey);
+                list = lookupFromDiyp(trimmedCustom, channelName, tvgId, dayKey);
             }
-        }
-        if (list.isEmpty() && (customEpgUrl == null || customEpgUrl.trim().isEmpty())) {
-            for (String endpoint : DEFAULT_DIYP_ENDPOINTS) {
-                list = lookupFromDiyp(endpoint, channelName, tvgId, dayKey);
-                if (!list.isEmpty()) break;
+        } else {
+            // Auto mode: prefer fast domestic HTTPS gzip XMLTV (~106-220 KB) before legacy plain-HTTP/huge M3U x-tvg-url.
+            boolean triedSourceFirst = false;
+            if (isFastHttpsGzipXmltv(trimmedSource)) {
+                triedSourceFirst = true;
+                list = lookupFromXmltv(trimmedSource, dayKey, normName, normTvg, nowMs);
+            }
+            if (list.isEmpty()) {
+                list = lookupFromDefaultXmltv(dayKey, normName, normTvg, nowMs);
+            }
+            if (list.isEmpty() && !trimmedSource.isEmpty() && !triedSourceFirst) {
+                if (looksXmltvUrl(trimmedSource)) {
+                    list = lookupFromXmltv(trimmedSource, dayKey, normName, normTvg, nowMs);
+                } else {
+                    list = lookupFromDiyp(trimmedSource, channelName, tvgId, dayKey);
+                }
+            }
+            if (list.isEmpty()) {
+                for (String endpoint : DEFAULT_DIYP_ENDPOINTS) {
+                    list = lookupFromDiyp(endpoint, channelName, tvgId, dayKey);
+                    if (!list.isEmpty()) break;
+                }
             }
         }
 
@@ -225,6 +283,150 @@ final class IptvEpgEngine {
             channelCache.put(cacheKey, new CachedList(list, nowMs));
         }
         return list.isEmpty() ? null : buildSnapshot(channelName, list, nowMs);
+    }
+
+    /** Instant non-blocking lookup from in-memory cache (channel cache or loaded XMLTV map). */
+    EpgSnapshot peekCached(String channelName, String tvgId, String sourceEpgUrl, String customEpgUrl,
+                           boolean enabled, long nowMs) {
+        if (!enabled || channelName == null || channelName.trim().isEmpty()) return null;
+        String normName = normalizeChannelKey(channelName);
+        String normTvg = normalizeChannelKey(tvgId);
+        if (normName.isEmpty() && normTvg.isEmpty()) return null;
+        String dayKey = formatDay(nowMs, CN_TZ);
+        String trimmedCustom = customEpgUrl == null ? "" : customEpgUrl.trim();
+        String trimmedSource = sourceEpgUrl == null ? "" : sourceEpgUrl.trim();
+        boolean hasCustom = !trimmedCustom.isEmpty();
+        String effectiveUrl = hasCustom ? trimmedCustom : trimmedSource;
+        if ("off".equalsIgnoreCase(effectiveUrl) || "none".equalsIgnoreCase(effectiveUrl)) return null;
+        String cacheKey = dayKey + "|" + (hasCustom ? trimmedCustom : "auto") + "|" + normName + "|" + normTvg;
+        synchronized (lock) {
+            CachedList cached = channelCache.get(cacheKey);
+            if (cached != null && nowMs - cached.fetchedAt < CACHE_TTL_MS) {
+                return cached.list.isEmpty() ? null : buildSnapshot(channelName, cached.list, nowMs);
+            }
+            if (xmltvCache != null && xmltvCache.dayKey.equals(dayKey)
+                    && nowMs - xmltvCache.fetchedAt < CACHE_TTL_MS
+                    && (!hasCustom || xmltvCache.url.equals(trimmedCustom))) {
+                List<Programme> list = !normTvg.isEmpty() ? xmltvCache.byNormalizedKey.get(normTvg) : null;
+                if (list == null || list.isEmpty()) list = xmltvCache.byNormalizedKey.get(normName);
+                if (list != null && !list.isEmpty()) return buildSnapshot(channelName, list, nowMs);
+            }
+        }
+        return null;
+    }
+
+    /** Bounded batch EPG summary lookup for channel lists (up to 60 channels, capped to ~4.5s for DIYP misses). */
+    JSONObject lookupBatchSummary(JSONArray channels, String sourceEpgUrl, String customEpgUrl,
+                                  boolean enabled, long nowMs) {
+        JSONObject out = new JSONObject();
+        if (!enabled || channels == null || channels.length() == 0) return out;
+        String trimmedCustom = customEpgUrl == null ? "" : customEpgUrl.trim();
+        String trimmedSource = sourceEpgUrl == null ? "" : sourceEpgUrl.trim();
+        boolean hasCustom = !trimmedCustom.isEmpty();
+        if ("off".equalsIgnoreCase(hasCustom ? trimmedCustom : trimmedSource)
+                || "none".equalsIgnoreCase(hasCustom ? trimmedCustom : trimmedSource)) return out;
+
+        int limit = Math.min(channels.length(), 60);
+        List<JSONObject> misses = new ArrayList<>();
+        for (int i = 0; i < limit; i++) {
+            JSONObject row = channels.optJSONObject(i);
+            if (row == null) continue;
+            String id = row.optString("id", "").trim();
+            String name = row.optString("name", "").trim();
+            String tvgId = row.optString("tvgId", "").trim();
+            if (id.isEmpty() || name.isEmpty()) continue;
+            EpgSnapshot cached = peekCached(name, tvgId, sourceEpgUrl, customEpgUrl, true, nowMs);
+            if (cached != null && cached.current != null) {
+                putSummary(out, id, cached, nowMs);
+            } else {
+                misses.add(row);
+            }
+        }
+        if (misses.isEmpty()) return out;
+        // Warm XMLTV cache once (106-220 KB gzip) so all visible channels resolve from RAM without spamming DIYP.
+        String dayKey = formatDay(nowMs, CN_TZ);
+        if (hasCustom) {
+            if (looksXmltvUrl(trimmedCustom)) {
+                ensureXmltvLoaded(trimmedCustom, dayKey, nowMs);
+            }
+        } else {
+            XmltvCacheEntry loaded = null;
+            if (isFastHttpsGzipXmltv(trimmedSource)) {
+                loaded = ensureXmltvLoaded(trimmedSource, dayKey, nowMs);
+            }
+            if (loaded == null || loaded.byNormalizedKey == null || loaded.byNormalizedKey.isEmpty()) {
+                warmDefaultXmltv(dayKey, nowMs);
+            }
+        }
+        List<JSONObject> stillMissing = new ArrayList<>();
+        for (JSONObject row : misses) {
+            String id = row.optString("id", "").trim();
+            String name = row.optString("name", "").trim();
+            String tvgId = row.optString("tvgId", "").trim();
+            EpgSnapshot warmed = peekCached(name, tvgId, sourceEpgUrl, customEpgUrl, true, nowMs);
+            if (warmed != null && warmed.current != null) {
+                putSummary(out, id, warmed, nowMs);
+            } else {
+                stillMissing.add(row);
+            }
+        }
+        if (stillMissing.isEmpty() || (hasCustom && looksXmltvUrl(trimmedCustom))) return out;
+        int fetchCap = Math.min(stillMissing.size(), 12);
+        long deadline = System.currentTimeMillis() + 4500L;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(
+            Math.min(4, fetchCap), r -> { Thread t = new Thread(r, "iptv-epg-batch"); t.setDaemon(true); return t; });
+        try {
+            List<java.util.concurrent.Future<JSONObject>> futures = new ArrayList<>();
+            for (int i = 0; i < fetchCap; i++) {
+                JSONObject row = stillMissing.get(i);
+                futures.add(pool.submit(() -> {
+                    if (System.currentTimeMillis() >= deadline) return null;
+                    String id = row.optString("id", "").trim();
+                    String name = row.optString("name", "").trim();
+                    String tvgId = row.optString("tvgId", "").trim();
+                    EpgSnapshot snap = lookup(name, tvgId, sourceEpgUrl, customEpgUrl, true, nowMs);
+                    if (snap == null || snap.current == null) return null;
+                    JSONObject item = summaryJson(snap, nowMs);
+                    item.put("_id", id);
+                    return item;
+                }));
+            }
+            for (java.util.concurrent.Future<JSONObject> f : futures) {
+                long left = Math.max(50L, deadline - System.currentTimeMillis());
+                try {
+                    JSONObject item = f.get(left, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    if (item != null) {
+                        String id = item.optString("_id", "");
+                        item.remove("_id");
+                        if (!id.isEmpty()) out.put(id, item);
+                    }
+                } catch (Exception ignored) {
+                    f.cancel(true);
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        return out;
+    }
+
+    private static JSONObject summaryJson(EpgSnapshot snap, long nowMs) {
+        JSONObject obj = new JSONObject();
+        try {
+            if (snap.current != null) {
+                obj.put("title", snap.current.title);
+                obj.put("timeRange", snap.current.timeRange(CN_TZ));
+                obj.put("progressPct", snap.progressPercent(nowMs));
+            }
+            if (snap.next != null && !snap.next.title.isEmpty()) {
+                obj.put("nextTitle", snap.next.title);
+            }
+        } catch (Exception ignored) { }
+        return obj;
+    }
+
+    private static void putSummary(JSONObject out, String id, EpgSnapshot snap, long nowMs) {
+        try { out.put(id, summaryJson(snap, nowMs)); } catch (Exception ignored) { }
     }
 
     void clearCache() {
@@ -304,7 +506,7 @@ final class IptvEpgEngine {
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject row = arr.optJSONObject(i);
                 if (row == null) continue;
-                String title = row.optString("title", "").trim();
+                String title = cleanProgrammeTitle(row.optString("title", ""));
                 String sStr = row.optString("start", "").trim();
                 String eStr = row.optString("end", "").trim();
                 if (title.isEmpty() || sStr.isEmpty()) continue;
@@ -322,15 +524,60 @@ final class IptvEpgEngine {
         }
     }
 
-    private List<Programme> lookupFromXmltv(String xmlUrl, String dayKey, String normName, String normTvg, long nowMs) {
-        XmltvCacheEntry entry;
-        synchronized (lock) {
-            entry = xmltvCache;
+    static String cleanProgrammeTitle(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim();
+        // Strip common free-EPG provider suffix watermarks like " --免费使用"
+        s = s.replaceAll("\\s*--\\s*免费使用\\s*$", "").trim();
+        return s;
+    }
+
+    private List<Programme> lookupFromDefaultXmltv(String dayKey, String normName, String normTvg, long nowMs) {
+        XmltvCacheEntry entry = warmDefaultXmltv(dayKey, nowMs);
+        if (entry == null || entry.byNormalizedKey == null || entry.byNormalizedKey.isEmpty()) {
+            return Collections.emptyList();
         }
-        if (entry == null || !xmlUrl.equals(entry.url) || !dayKey.equals(entry.dayKey) || nowMs - entry.fetchedAt >= CACHE_TTL_MS) {
+        List<Programme> hit = !normTvg.isEmpty() ? entry.byNormalizedKey.get(normTvg) : null;
+        if (hit == null || hit.isEmpty()) hit = entry.byNormalizedKey.get(normName);
+        return hit == null ? Collections.emptyList() : hit;
+    }
+
+    private XmltvCacheEntry warmDefaultXmltv(String dayKey, long nowMs) {
+        synchronized (lock) {
+            if (xmltvCache != null && dayKey.equals(xmltvCache.dayKey)
+                    && nowMs - xmltvCache.fetchedAt < CACHE_TTL_MS
+                    && xmltvCache.byNormalizedKey != null && !xmltvCache.byNormalizedKey.isEmpty()) {
+                for (String ep : DEFAULT_XMLTV_ENDPOINTS) {
+                    if (ep.equals(xmltvCache.url)) return xmltvCache;
+                }
+            }
+        }
+        for (String endpoint : DEFAULT_XMLTV_ENDPOINTS) {
+            XmltvCacheEntry loaded = ensureXmltvLoaded(endpoint, dayKey, nowMs);
+            if (loaded != null && loaded.byNormalizedKey != null && !loaded.byNormalizedKey.isEmpty()) {
+                return loaded;
+            }
+        }
+        return null;
+    }
+
+    private XmltvCacheEntry ensureXmltvLoaded(String xmlUrl, String dayKey, long nowMs) {
+        synchronized (lock) {
+            if (xmltvCache != null && xmlUrl.equals(xmltvCache.url) && dayKey.equals(xmltvCache.dayKey)
+                    && nowMs - xmltvCache.fetchedAt < CACHE_TTL_MS) {
+                return xmltvCache;
+            }
+        }
+        synchronized (xmltvFetchLock) {
+            synchronized (lock) {
+                if (xmltvCache != null && xmlUrl.equals(xmltvCache.url) && dayKey.equals(xmltvCache.dayKey)
+                        && nowMs - xmltvCache.fetchedAt < CACHE_TTL_MS) {
+                    return xmltvCache;
+                }
+            }
             try {
                 URI uri = IptvParser.validateStreamUri(xmlUrl);
-                if (uri == null) return Collections.emptyList();
+                if (uri == null) return null;
                 long dayStart = parseDayStartMs(dayKey, CN_TZ);
                 long windowStart = dayStart - 2 * 60 * 60_000L;
                 long windowEnd = dayStart + 26 * 60 * 60_000L;
@@ -340,14 +587,20 @@ final class IptvEpgEngine {
                         parsed = parseXmltv(reply.stream, windowStart, windowEnd);
                     }
                 }
-                entry = new XmltvCacheEntry(xmlUrl, dayKey, nowMs, parsed);
+                if (parsed.isEmpty()) return null;
+                XmltvCacheEntry entry = new XmltvCacheEntry(xmlUrl, dayKey, nowMs, parsed);
                 synchronized (lock) {
                     xmltvCache = entry;
                 }
+                return entry;
             } catch (Exception ignored) {
-                return Collections.emptyList();
+                return null;
             }
         }
+    }
+
+    private List<Programme> lookupFromXmltv(String xmlUrl, String dayKey, String normName, String normTvg, long nowMs) {
+        XmltvCacheEntry entry = ensureXmltvLoaded(xmlUrl, dayKey, nowMs);
         if (entry == null || entry.byNormalizedKey == null) return Collections.emptyList();
         List<Programme> hit = !normTvg.isEmpty() ? entry.byNormalizedKey.get(normTvg) : null;
         if (hit == null || hit.isEmpty()) hit = entry.byNormalizedKey.get(normName);

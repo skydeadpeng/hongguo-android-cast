@@ -98,6 +98,7 @@ export default function IptvPage({ isTv, notify }) {
   const [provinceOnlyDraft, setProvinceOnlyDraft] = useState(true);
   const [epgEnabledDraft, setEpgEnabledDraft] = useState(true);
   const [epgUrlDraft, setEpgUrlDraft] = useState('');
+  const [epgMap, setEpgMap] = useState({});
   const [autoPlayLastDraft, setAutoPlayLastDraft] = useState(false);
   const [provinceLoading, setProvinceLoading] = useState(false);
   const [manageMode, setManageMode] = useState(false);
@@ -300,6 +301,24 @@ export default function IptvPage({ isTv, notify }) {
 
   const favCount = useMemo(() => channels.filter(ch => favSet.has(ch.name.trim().toLowerCase())).length, [channels, favSet]);
   const visibleChannels = useMemo(() => filteredChannels.slice(0, limit), [filteredChannels, limit]);
+
+  useEffect(() => {
+    if (!hasAndroidIptv() || state?.epgEnabled === false || !activeSourceId || !visibleChannels.length) return;
+    let cancelled = false;
+    const sample = visibleChannels.slice(0, 60).map(ch => ({ id: ch.id, name: ch.name, tvgId: ch.tvgId || '' }));
+    const timer = setTimeout(() => {
+      iptvCall('getChannelEpgBatch', { sourceId: activeSourceId, channels: sample }, 15000)
+        .then(res => {
+          if (cancelled || !mounted.current) return;
+          const items = res && typeof res.items === 'object' ? res.items : null;
+          if (items && Object.keys(items).length) {
+            setEpgMap(prev => ({ ...prev, ...items }));
+          }
+        })
+        .catch(() => {});
+    }, 280);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [activeSourceId, state?.epgEnabled, state?.epgUrl, visibleChannels]);
 
   const openChannel = async (sourceId, channelId, groupName, lineIndex = -1) => {
     try {
@@ -675,6 +694,7 @@ export default function IptvPage({ isTv, notify }) {
       const next = await iptvCall('saveEpgConfig', { enabled: !!nextEnabled, url: String(nextUrl || '').trim() }, 10000);
       if (mounted.current) {
         setState(next);
+        setEpgMap({});
         notify(nextEnabled ? '电子节目单（EPG）配置已保存' : '已关闭电子节目单（EPG）');
       }
     } catch (err) {
@@ -957,18 +977,41 @@ export default function IptvPage({ isTv, notify }) {
           </div>
           {epgEnabledDraft && (
             <div className="iptv-form-grid" style={{ marginTop: 8 }}>
+              {Array.isArray(state?.epgPresets) && state.epgPresets.length > 0 && (
+                <div className="iptv-field">
+                  <span>内置免费 EPG 源（一键切换，全程 HTTPS 免费直连）</span>
+                  <div className="filter-chips" role="group" aria-label="内置免费 EPG 源" style={{ marginTop: 4, flexWrap: 'wrap' }}>
+                    {state.epgPresets.map(preset => {
+                      const active = (state?.epgUrl || '') === (preset.url || '');
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          aria-pressed={active}
+                          disabled={working}
+                          title={preset.note || preset.name}
+                          onClick={() => {
+                            setEpgUrlDraft(preset.url || '');
+                            handleSaveEpg(true, preset.url || '');
+                          }}
+                        >{preset.name}</button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <label className="iptv-field">
                 <span>自定义 EPG 地址（可选，支持 XMLTV .xml/.xml.gz 或 DIYP 接口）</span>
                 <input
                   type="url"
                   value={epgUrlDraft}
                   onChange={e => setEpgUrlDraft(e.target.value)}
-                  placeholder="留空使用默认节目单，例如 https://.../e.xml.gz"
+                  placeholder="留空自动使用免费智能多源（112114 + 老张 51zmt）"
                 />
               </label>
               <div className="iptv-form-actions">
                 <button type="button" className="button primary" disabled={working} onClick={() => handleSaveEpg(epgEnabledDraft, epgUrlDraft)}>保存 EPG 地址</button>
-                {!!epgUrlDraft && <button type="button" className="button" disabled={working} onClick={() => { setEpgUrlDraft(''); handleSaveEpg(epgEnabledDraft, ''); }}>恢复默认</button>}
+                {!!epgUrlDraft && <button type="button" className="button" disabled={working} onClick={() => { setEpgUrlDraft(''); handleSaveEpg(epgEnabledDraft, ''); }}>恢复免费默认</button>}
               </div>
             </div>
           )}
@@ -1359,6 +1402,16 @@ export default function IptvPage({ isTv, notify }) {
                       <span className="iptv-card-body">
                         <span className="iptv-card-name">{ch.name}</span>
                         <span className="iptv-card-meta">{metaText}</span>
+                        {state?.epgEnabled !== false && epgMap[ch.id]?.title && (
+                          <span className="iptv-card-epg">
+                            <span className="iptv-card-epg-text">正在播：{epgMap[ch.id].title}</span>
+                            {epgMap[ch.id].progressPct > 0 && (
+                              <span className="iptv-card-epg-track" aria-hidden="true">
+                                <span className="iptv-card-epg-fill" style={{ width: `${Math.min(100, Math.max(0, epgMap[ch.id].progressPct))}%` }} />
+                              </span>
+                            )}
+                          </span>
+                        )}
                       </span>
                       {manageMode ? (
                         <button

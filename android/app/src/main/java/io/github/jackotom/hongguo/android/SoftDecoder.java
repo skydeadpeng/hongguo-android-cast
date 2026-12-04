@@ -52,4 +52,29 @@ final class SoftDecoder {
         if (layer == null) return;
         try { layer.getClass().getMethod("stop").invoke(layer); } catch (Throwable ignored) { }
     }
+    static boolean isPlaying(Object layer) {
+        if (layer == null) return false;
+        try { return Boolean.TRUE.equals(layer.getClass().getMethod("isPlaying").invoke(layer)); }
+        catch (Throwable ignored) { return false; }
+    }
+    static void setPlaying(Object layer, boolean play) {
+        if (layer == null) return;
+        try { layer.getClass().getMethod("setPlaying", boolean.class).invoke(layer, play); }
+        catch (Throwable ignored) { }
+    }
+    static void seekTo(Object layer, long positionMs) {
+        if (layer == null) return;
+        try { layer.getClass().getMethod("seekTo", long.class).invoke(layer, positionMs); }
+        catch (Throwable ignored) { }
+    }
+    static long currentPositionMs(Object layer) {
+        if (layer == null) return 0L;
+        try { Object v = layer.getClass().getMethod("currentPositionMs").invoke(layer); return v instanceof Number ? ((Number) v).longValue() : 0L; }
+        catch (Throwable ignored) { return 0L; }
+    }
+    static long durationMs(Object layer) {
+        if (layer == null) return 0L;
+        try { Object v = layer.getClass().getMethod("durationMs").invoke(layer); return v instanceof Number ? ((Number) v).longValue() : 0L; }
+        catch (Throwable ignored) { return 0L; }
+    }
 }

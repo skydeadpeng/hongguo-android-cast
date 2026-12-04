@@ -17,6 +17,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONException;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Dedicated WebView bridge ("AndroidTvBox") for TVBox config/multi-repo management,
@@ -31,8 +32,8 @@ final class TvBoxBridge {
         "syncLivesToIptv", "savePanCredentials", "openPanLogin", "clearCaches",
         "toggleFavorite", "recordHistory", "removeHistory", "clearHistory",
         "startLanPush", "stopLanPush", "getLanPushStatus", "probeSites",
-        "saveWebDavConfig", "testWebDav", "webDavUpload", "webDavRestore",
-        "home", "category", "detail", "search", "searchAll", "play", "siteAction", "openPlayer"
+        "saveWebDavConfig", "testWebDav", "webDavUpload", "webDavRestore", "webDavCheckUpdate",
+        "home", "category", "detail", "search", "searchAll", "searchAllStream", "cancelSearchAll", "play", "siteAction", "openPlayer"
     ));
 
     private static volatile TvBoxBridge activeBridge;
@@ -41,6 +42,7 @@ final class TvBoxBridge {
     private final TvBoxEngine engine;
     private final TvBoxLanPushServer lanPush;
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(2, 6, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(32));
+    private final java.util.concurrent.atomic.AtomicReference<String> activeSearchId = new java.util.concurrent.atomic.AtomicReference<>("");
     private volatile boolean closed;
 
     TvBoxBridge(MainActivity activity) {
@@ -120,12 +122,16 @@ final class TvBoxBridge {
 
     private JSONObject buildFullBackup() throws Exception {
         JSONObject backup = new JSONObject();
-        backup.put("schemaVersion", 1);
+        backup.put("schemaVersion", 2);
         backup.put("exportedAt", System.currentTimeMillis());
         backup.put("appVersion", BuildConfig.VERSION_NAME);
         backup.put("tvbox", store.exportBackup());
         backup.put("iptv", IptvStore.shared(activity).exportBackup());
         try { backup.put("playerOptions", PlayerOptions.read(activity)); } catch (Exception ignored) {}
+        try {
+            JSONArray extHist = SourceHistoryStore.exportBackup(activity);
+            if (extHist.length() > 0) backup.put("sourceHistory", extHist);
+        } catch (Exception ignored) {}
         return backup;
     }
 
@@ -147,6 +153,13 @@ final class TvBoxBridge {
         JSONObject opts = backup.optJSONObject("playerOptions");
         if (opts != null) {
             try { PlayerOptions.update(activity, opts); parts.add("播放偏好"); } catch (Exception ignored) {}
+        }
+        JSONArray extHist = backup.optJSONArray("sourceHistory");
+        if (extHist != null && extHist.length() > 0) {
+            try {
+                int added = SourceHistoryStore.importBackup(activity, extHist);
+                if (added > 0) parts.add(added + " 条外源续播");
+            } catch (Exception ignored) {}
         }
         String summary = parts.isEmpty() ? "配置已校验（无新增项）" : String.join("，", parts);
         emitEvent("notice", new JSONObject().put("text", "已还原" + sourceLabel + "：" + summary));
@@ -320,8 +333,21 @@ final class TvBoxBridge {
                     params.optString("url", ""),
                     params.optString("username", ""),
                     params.optString("password", ""),
-                    params.optBoolean("clearPassword", false)
+                    params.optBoolean("clearPassword", false),
+                    params.has("autoSync") ? Boolean.valueOf(params.optBoolean("autoSync", false)) : null
                 );
+            case "webDavCheckUpdate": {
+                String[] saved = store.getWebDavCredentials();
+                if (saved[0].isEmpty()) {
+                    return new JSONObject().put("ok", true).put("exists", false).put("hasNewerRemote", false);
+                }
+                JSONObject info = WebDavSyncClient.probeRemoteInfo(saved[0], saved[1], saved[2]);
+                long localAt = store.getWebDavLastSyncAt();
+                long remoteAt = info.optLong("remoteModifiedMs", 0L);
+                boolean newer = info.optBoolean("exists", false) && remoteAt > 0L && (localAt <= 0L || remoteAt > localAt + 5_000L);
+                info.put("localSyncAt", localAt).put("hasNewerRemote", newer);
+                return info;
+            }
             case "testWebDav": {
                 String[] saved = store.getWebDavCredentials();
                 String url = params.optString("url", "").trim();
@@ -363,6 +389,55 @@ final class TvBoxBridge {
                 return engine.search(params.optString("siteKey", ""), params.optString("keyword", ""), params.optString("page", "1"));
             case "searchAll":
                 return engine.searchAll(params.optString("keyword", ""), params.optJSONArray("siteKeys"));
+            case "searchAllStream": {
+                final String searchId = params.optString("searchId", "").trim();
+                final String kw = params.optString("keyword", "").trim();
+                final JSONArray siteKeys = params.optJSONArray("siteKeys");
+                if (searchId.isEmpty() || kw.isEmpty()) throw new IOException("请输入搜索关键词");
+                activeSearchId.set(searchId);
+                Thread t = new Thread(() -> {
+                    try {
+                        JSONObject summary = engine.searchAllStream(
+                            kw,
+                            siteKeys,
+                            () -> closed || !searchId.equals(activeSearchId.get()),
+                            (siteStat, items, doneCount, totalCount) -> {
+                                if (closed || !searchId.equals(activeSearchId.get())) return;
+                                try {
+                                    emitEvent("searchChunk", new JSONObject()
+                                        .put("searchId", searchId)
+                                        .put("site", siteStat)
+                                        .put("items", items)
+                                        .put("doneCount", doneCount)
+                                        .put("totalCount", totalCount));
+                                } catch (Exception ignored) { }
+                            }
+                        );
+                        if (!closed && searchId.equals(activeSearchId.get())) {
+                            emitEvent("searchDone", new JSONObject()
+                                .put("searchId", searchId)
+                                .put("doneCount", summary.optInt("doneCount", 0))
+                                .put("totalCount", summary.optInt("totalCount", 0))
+                                .put("cancelled", summary.optBoolean("cancelled", false)));
+                        }
+                    } catch (Throwable err) {
+                        if (!closed && searchId.equals(activeSearchId.get())) {
+                            try {
+                                emitEvent("searchDone", new JSONObject()
+                                    .put("searchId", searchId)
+                                    .put("error", safeMessage(err, "全站搜索失败")));
+                            } catch (Exception ignored) { }
+                        }
+                    }
+                }, "tvbox-search-stream");
+                t.setDaemon(true);
+                t.start();
+                return new JSONObject().put("started", true).put("searchId", searchId);
+            }
+            case "cancelSearchAll": {
+                activeSearchId.set("");
+                return new JSONObject().put("cancelled", true);
+            }
             case "play": {
                 TvBoxParserResolver.ResolvedStream s = engine.resolvePlay(
                     params.optString("siteKey", ""), params.optString("flag", ""),
@@ -473,6 +548,7 @@ final class TvBoxBridge {
 
     void close() {
         closed = true;
+        activeSearchId.set("");
         if (activeBridge == this) activeBridge = null;
         lanPush.stop();
         worker.shutdownNow();

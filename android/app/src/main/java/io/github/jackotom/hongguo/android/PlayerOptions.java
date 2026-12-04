@@ -20,10 +20,11 @@ final class PlayerOptions {
         Context app = context.getApplicationContext();
         return (app == null ? context : app).getSharedPreferences(FILE, Context.MODE_PRIVATE);
     }
-    /** auto: hardware first, fall back to the built-in software decoder on device decode errors;
-     *  hw: never engage the software decoder; sw: software decode online sources directly. */
+    /** auto: system player first, fall back to Media3 / libVLC on decode errors;
+     *  hw: never engage fallback decoder; sw: direct software decode (tvNative);
+     *  media3: prefer Media3 ExoPlayer directly on phone/TV WebView. */
     static String decoder(String input) {
-        if ("hw".equals(input) || "sw".equals(input)) return input;
+        if ("hw".equals(input) || "sw".equals(input) || "media3".equals(input)) return input;
         return "auto";
     }
     static String quality(String input) {

@@ -13,6 +13,7 @@ import android.view.ViewGroup;
 import android.widget.*;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,13 +33,16 @@ public class TvNativeActivity extends Activity {
     private final Map<String, Button> navButtons = new LinkedHashMap<>();
     private AppUpdater updates;
     private Future<?> loadTask;
-    private String mode = "catalog", category = "real-drama", libraryView = "favorites";
+    private String mode = "catalog", category = "hot-rank", libraryView = "favorites";
+    private String rankBoard = "hot-drama", catalogSort = "hot_score", catalogTheme = "";
+    private final Map<String, JSONArray> cachedThemesByCategory = new HashMap<>();
     private int page = 1, totalPages = 1, generation;
     private boolean loading, foreground, destroyed, hasResumed, downloadError;
     private int feedOffset;
     private String feedSession = "";
     private String libraryOwnerStamp = "";
-    private LinearLayout secondary, stateRow, emptyPanel, pagePanel;
+    private LinearLayout secondary, filterRow, stateRow, emptyPanel, pagePanel;
+    private HorizontalScrollView filterScroll;
     private FrameLayout content;
     private GridView grid;
     private BaseAdapter adapter;
@@ -66,8 +70,14 @@ public class TvNativeActivity extends Activity {
         if (saved != null) {
             String savedMode = saved.getString("mode", "catalog");
             if ("library".equals(savedMode) || "downloads".equals(savedMode) || "settings".equals(savedMode)) mode = savedMode;
-            String savedCategory = saved.getString("category", "real-drama");
-            if ("comic-drama".equals(savedCategory) || "ai-drama".equals(savedCategory)) category = savedCategory;
+            String savedCategory = saved.getString("category", "hot-rank");
+            if ("hot-rank".equals(savedCategory) || "real-drama".equals(savedCategory)
+                || "comic-drama".equals(savedCategory) || "ai-drama".equals(savedCategory)
+                || "new-7d".equals(savedCategory)) category = savedCategory;
+            rankBoard = NewReleaseCatalog.normalizeBoard(saved.getString("rankBoard", "hot-drama"));
+            catalogSort = "online_time".equals(saved.getString("catalogSort", "hot_score")) ? "online_time" : "hot_score";
+            String savedTheme = saved.getString("catalogTheme", "");
+            catalogTheme = savedTheme != null && savedTheme.matches("cate_\\d{1,8}") ? savedTheme : "";
             libraryView = saved.getString("libraryView", "favorites");
         }
         LinearLayout root = new LinearLayout(this);
@@ -108,8 +118,15 @@ public class TvNativeActivity extends Activity {
         divider.setBackgroundColor(TvUi.BORDER);
         root.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
         secondary = TvUi.row(this);
-        secondary.setPadding(dp(edge), dp(12), dp(edge), dp(12));
+        secondary.setPadding(dp(edge), dp(12), dp(edge), dp(8));
         root.addView(secondary, new LinearLayout.LayoutParams(-1, -2));
+        filterScroll = new HorizontalScrollView(this);
+        filterScroll.setHorizontalScrollBarEnabled(false);
+        filterScroll.setVisibility(View.GONE);
+        filterRow = TvUi.row(this);
+        filterRow.setPadding(dp(edge), dp(2), dp(edge), dp(8));
+        filterScroll.addView(filterRow, new HorizontalScrollView.LayoutParams(-2, -2));
+        root.addView(filterScroll, new LinearLayout.LayoutParams(-1, -2));
         stateRow = TvUi.row(this);
         stateRow.setPadding(dp(edge), 0, dp(edge), dp(8));
         busyIndicator = new ProgressBar(this);
@@ -171,12 +188,14 @@ public class TvNativeActivity extends Activity {
         worker.purge();
     }
     private void select(String nextMode, String nextCategory) {
+        boolean categoryChanged = !category.equals(nextCategory);
         invalidateLoad(); mode = nextMode; category = nextCategory; page = totalPages = 1; downloadError = false;
         feedOffset = 0; feedSession = "";
+        if (categoryChanged) { catalogTheme = ""; catalogSort = "hot_score"; }
         items.clear(); adapter.notifyDataSetChanged(); more.setVisibility(View.GONE);
         pageScroll.setVisibility(View.GONE); emptyPanel.setVisibility(View.GONE); grid.setVisibility(View.VISIBLE);
         pagePanel.removeAllViews(); pageScroll.scrollTo(0, 0);
-        state("", false, null); buildSecondary();
+        state("", false, null); buildSecondary(); buildFilters();
         for (Map.Entry<String, Button> nav : navButtons.entrySet()) nav.getValue().setSelected(mode.equals(nav.getKey()));
         if (mode.equals("catalog")) loadCatalog(false);
         else if (mode.equals("library")) loadLibrary();
@@ -186,7 +205,13 @@ public class TvNativeActivity extends Activity {
     private void buildSecondary() {
         secondary.removeAllViews(); recent = null; continueWatching = null;
         if (mode.equals("catalog")) {
-            String[][] categories = { { "real-drama", "真人剧" }, { "comic-drama", "漫剧" }, { "ai-drama", "AI剧" } };
+            String[][] categories = {
+                { "hot-rank", "热播榜" },
+                { "real-drama", "真人剧" },
+                { "comic-drama", "漫剧" },
+                { "ai-drama", "AI剧" },
+                { "new-7d", "近7天新剧" }
+            };
             for (String[] entry : categories) {
                 Button button = smallButton(entry[1]); button.setTag(entry[0]); button.setSelected(category.equals(entry[0]));
                 button.setOnClickListener(view -> {
@@ -229,6 +254,101 @@ public class TvNativeActivity extends Activity {
     private void focusSecondary(String tag) {
         View destination = secondary.findViewWithTag(tag);
         if (destination != null) destination.requestFocus();
+    }
+    private void focusFilter(String tag) {
+        if (filterRow == null) return;
+        View destination = filterRow.findViewWithTag(tag);
+        if (destination != null) destination.requestFocus();
+    }
+    private void buildFilters() {
+        if (filterScroll == null || filterRow == null) return;
+        filterRow.removeAllViews();
+        if (!mode.equals("catalog") || "new-7d".equals(category)) {
+            filterScroll.setVisibility(View.GONE);
+            return;
+        }
+        if ("hot-rank".equals(category)) {
+            String[][] boards = {
+                { "hot-drama", "综合热播" },
+                { "hot-real-drama", "真人榜" },
+                { "hot-comic-drama", "漫剧榜" },
+                { "hot-ai-drama", "AI榜" }
+            };
+            for (String[] entry : boards) {
+                Button chip = chipButton(entry[1]);
+                chip.setTag("board:" + entry[0]);
+                chip.setSelected(rankBoard.equals(entry[0]));
+                chip.setOnClickListener(v -> {
+                    if (rankBoard.equals(entry[0])) return;
+                    rankBoard = entry[0];
+                    invalidateLoad(); page = totalPages = 1; feedOffset = 0; feedSession = "";
+                    items.clear(); adapter.notifyDataSetChanged(); more.setVisibility(View.GONE);
+                    buildFilters(); focusFilter("board:" + entry[0]); loadCatalog(false);
+                });
+                addFilterChip(chip);
+            }
+            filterScroll.setVisibility(View.VISIBLE);
+            return;
+        }
+        Button hotBtn = chipButton("最热");
+        hotBtn.setTag("sort:hot_score");
+        hotBtn.setSelected("hot_score".equals(catalogSort));
+        hotBtn.setOnClickListener(v -> switchSort("hot_score"));
+        addFilterChip(hotBtn);
+
+        Button newBtn = chipButton("最新");
+        newBtn.setTag("sort:online_time");
+        newBtn.setSelected("online_time".equals(catalogSort));
+        newBtn.setOnClickListener(v -> switchSort("online_time"));
+        addFilterChip(newBtn);
+
+        JSONArray themes = cachedThemesByCategory.get(category);
+        if (themes != null && themes.length() > 0) {
+            Button allBtn = chipButton("全部题材");
+            allBtn.setTag("theme:");
+            allBtn.setSelected(catalogTheme.isEmpty());
+            allBtn.setOnClickListener(v -> switchTheme(""));
+            addFilterChip(allBtn);
+            for (int i = 0; i < themes.length(); i++) {
+                JSONObject row = themes.optJSONObject(i);
+                if (row == null) continue;
+                String id = row.optString("id", "");
+                String name = row.optString("name", "");
+                if (!id.matches("cate_\\d{1,8}") || name.isEmpty()) continue;
+                Button chip = chipButton(name);
+                chip.setTag("theme:" + id);
+                chip.setSelected(id.equals(catalogTheme));
+                chip.setOnClickListener(v -> switchTheme(id));
+                addFilterChip(chip);
+            }
+        }
+        filterScroll.setVisibility(View.VISIBLE);
+    }
+    private void switchSort(String nextSort) {
+        if (catalogSort.equals(nextSort)) return;
+        catalogSort = nextSort;
+        invalidateLoad(); page = totalPages = 1; feedOffset = 0; feedSession = "";
+        items.clear(); adapter.notifyDataSetChanged(); more.setVisibility(View.GONE);
+        buildFilters(); focusFilter("sort:" + nextSort); loadCatalog(false);
+    }
+    private void switchTheme(String nextTheme) {
+        if (catalogTheme.equals(nextTheme)) return;
+        catalogTheme = nextTheme;
+        invalidateLoad(); page = totalPages = 1; feedOffset = 0; feedSession = "";
+        items.clear(); adapter.notifyDataSetChanged(); more.setVisibility(View.GONE);
+        buildFilters(); focusFilter("theme:" + nextTheme); loadCatalog(false);
+    }
+    private Button chipButton(String label) {
+        Button button = TvUi.button(this, label);
+        button.setTextSize(13);
+        button.setMinHeight(dp(34)); button.setMinimumHeight(dp(34));
+        button.setPadding(dp(11), dp(3), dp(11), dp(3));
+        return button;
+    }
+    private void addFilterChip(View view) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(36));
+        if (filterRow.getChildCount() > 0) params.leftMargin = dp(8);
+        filterRow.addView(view, params);
     }
     private Button smallButton(String label) {
         Button button = TvUi.button(this, label);
@@ -278,17 +398,25 @@ public class TvNativeActivity extends Activity {
     private static JSONObject nativeRow(JSONObject row) throws JSONException {
         String id = row.optString("series_id", "");
         if (!id.matches("[0-9]{1,30}") || row.optString("title", "").isEmpty()) return null;
-        return new JSONObject().put("seriesId", id).put("title", row.optString("title"))
+        JSONObject mapped = new JSONObject().put("seriesId", id).put("title", row.optString("title"))
             .put("coverUrl", EpisodeResolver.publicHttpsUrl(row.optString("cover", "")))
             .put("description", row.optString("description", ""))
             .put("episodeCount", row.optInt("episode_count", 0))
             .put("tags", row.optJSONArray("tags") == null ? new JSONArray() : row.optJSONArray("tags"));
+        if (row.optInt("rank", 0) > 0) mapped.put("rank", row.optInt("rank"));
+        String heat = row.optString("heat", "");
+        if (!heat.isEmpty()) mapped.put("heat", heat);
+        return mapped;
     }
     private void loadCatalog(boolean append) {
         if (!mode.equals("catalog") || loading || append && page >= totalPages) return;
         final int ticket = ++generation;
         final int target = append ? page + 1 : 1;
         final String targetCategory = category;
+        final String targetBoard = rankBoard;
+        final String targetSort = catalogSort;
+        final String targetTheme = catalogTheme;
+        final String feedMode = "hot-rank".equals(targetCategory) ? "rank" : "new-7d".equals(targetCategory) ? "new" : "category";
         final int requestOffset = append ? feedOffset : 0;
         final String requestSession = append ? feedSession : "";
         final int selection = grid.getSelectedItemPosition(), first = grid.getFirstVisiblePosition();
@@ -299,13 +427,12 @@ public class TvNativeActivity extends Activity {
         state(append ? "正在加载下一页…" : "正在读取片单…", true, null);
         submit(ticket, () -> {
             try {
-                // The same official recommendation feed that drives the WebView home:
-                // genre chips in the sidebar map onto the official selector ids.
+                // Shared official hot-ranking & recommendation feed with dynamic theme chips.
                 JSONObject result;
                 try (OfficialApiClient client = new OfficialApiClient(OfficialApiClient.newSession())) {
                     client.deadlineNanos(System.nanoTime() + 20_000_000_000L);
                     client.registerDevice();
-                    result = NewReleaseCatalog.feed(client, requestOffset, requestSession, genre(targetCategory));
+                    result = NewReleaseCatalog.feed(client, feedMode, targetBoard, genre(targetCategory), targetSort, targetTheme, requestOffset, requestSession);
                 }
                 JSONArray rows = result.getJSONArray("items");
                 JSONArray converted = new JSONArray();
@@ -313,12 +440,18 @@ public class TvNativeActivity extends Activity {
                     JSONObject row = rows.optJSONObject(i);
                     if (row != null) { JSONObject mapped = nativeRow(row); if (mapped != null) converted.put(mapped); }
                 }
+                final JSONArray themes = result.optJSONArray("themes");
                 final boolean hasMore = result.optBoolean("hasMore", false);
                 final int nextOffset = result.optInt("offset", requestOffset);
                 final String nextSession = result.optString("sessionId", requestSession);
                 runOnUiThread(() -> {
                     if (!alive(ticket) || !mode.equals("catalog") || !targetCategory.equals(category)) return;
                     loading = false; more.setEnabled(true); more.setText("加载更多");
+                    if (themes != null && themes.length() > 0 && "category".equals(feedMode)) {
+                        boolean hadThemes = cachedThemesByCategory.containsKey(targetCategory);
+                        cachedThemesByCategory.put(targetCategory, themes);
+                        if (!hadThemes) buildFilters();
+                    }
                     if (!append) { items.clear(); feedOffset = 0; feedSession = ""; }
                     Set<String> seen = new HashSet<>();
                     for (JSONObject row : items) seen.add(row.optString("seriesId"));
@@ -747,6 +880,7 @@ public class TvNativeActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle out) {
         out.putString("mode", mode); out.putString("category", category); out.putString("libraryView", libraryView);
+        out.putString("rankBoard", rankBoard); out.putString("catalogSort", catalogSort); out.putString("catalogTheme", catalogTheme);
         super.onSaveInstanceState(out);
     }
     @Override protected void onResume() {

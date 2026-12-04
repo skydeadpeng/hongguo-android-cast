@@ -76,7 +76,8 @@ public final class PlayerActivity extends Activity {
     private boolean buffering, touchingControls, controlsVisibleAtDown, videoTouchActive, videoTapHideRequested;
     private int hudDialogs, wakeKey = KeyEvent.KEYCODE_UNKNOWN;
     private SeekBar seek;
-    private Button previous, toggle, next, autoplayButton, qualityButton, speedButton, sleepButton;
+    private Button previous, toggle, next, autoplayButton, qualityButton, speedButton, sleepButton, listenButton, commentsButton;
+    private boolean listenMode;
     private Button castButton;
     private DlnaCastService castService;
     private BrowserCastService browserCastService;
@@ -275,6 +276,8 @@ public final class PlayerActivity extends Activity {
         stylePhonePill(qualityButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
         stylePhonePill(speedButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
         if (danmakuButton != null) stylePhonePill(danmakuButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
+        if (commentsButton != null) stylePhonePill(commentsButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
+        if (listenButton != null) stylePhonePill(listenButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
         if (sleepButton != null) stylePhonePill(sleepButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
         seek.setSplitTrack(false);
         seek.setPadding(dp(8), dp(4), dp(8), dp(4));
@@ -405,6 +408,10 @@ public final class PlayerActivity extends Activity {
         options.addView(speedButton, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 46 : 28), 1));
         danmakuButton = externalSource ? null : button("弹幕 关", this::toggleDanmaku);
         if (danmakuButton != null) { options.addView(danmakuButton, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 46 : 28), 1)); updateDanmakuButton(); }
+        commentsButton = externalSource ? null : button("热评", this::showReviewsDialog);
+        if (commentsButton != null) options.addView(commentsButton, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 46 : 28), 1));
+        listenButton = BuildConfig.IS_TV ? null : button("听剧", this::toggleListenMode);
+        if (listenButton != null) options.addView(listenButton, new LinearLayout.LayoutParams(0, dp(28), 1));
         sleepButton = button("定时", this::selectSleepTimer);
         options.addView(sleepButton, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 46 : 28), 1));
         if (BuildConfig.IS_TV) {
@@ -519,10 +526,12 @@ public final class PlayerActivity extends Activity {
         if (layout.optionColumns == 3) {
             LinearLayout mediaOptions = new LinearLayout(this);
             mediaOptions.setOrientation(LinearLayout.HORIZONTAL); mediaOptions.setGravity(Gravity.CENTER_VERTICAL);
-            addPhoneButton(mediaOptions, qualityButton, layout.optionHeight, layout.optionTextSize, true, danmakuButton == null ? 1.25f : 1.35f, 0);
+            addPhoneButton(mediaOptions, qualityButton, layout.optionHeight, layout.optionTextSize, true, 1.25f, 0);
             addPhoneButton(mediaOptions, speedButton, layout.optionHeight, layout.optionTextSize, true, 1f, gap);
             if (danmakuButton != null) addPhoneButton(mediaOptions, danmakuButton, layout.optionHeight, layout.optionTextSize, true, .95f, gap);
-            if (sleepButton != null) addPhoneButton(mediaOptions, sleepButton, layout.optionHeight, layout.optionTextSize, true, .85f, gap);
+            if (commentsButton != null) addPhoneButton(mediaOptions, commentsButton, layout.optionHeight, layout.optionTextSize, true, .78f, gap);
+            if (listenButton != null) addPhoneButton(mediaOptions, listenButton, layout.optionHeight, layout.optionTextSize, true, .82f, gap);
+            if (sleepButton != null) addPhoneButton(mediaOptions, sleepButton, layout.optionHeight, layout.optionTextSize, true, .78f, gap);
             phoneOptions.addView(mediaOptions, new LinearLayout.LayoutParams(-1, -2));
         } else if (layout.optionColumns == 2) {
             LinearLayout mediaOptions = new LinearLayout(this);
@@ -532,8 +541,11 @@ public final class PlayerActivity extends Activity {
             phoneOptions.addView(mediaOptions, new LinearLayout.LayoutParams(-1, -2));
             LinearLayout extraOptions = new LinearLayout(this);
             extraOptions.setOrientation(LinearLayout.HORIZONTAL); extraOptions.setGravity(Gravity.CENTER_VERTICAL);
-            if (danmakuButton != null) addPhoneButton(extraOptions, danmakuButton, layout.optionHeight, layout.optionTextSize, true, 1f, 0);
-            if (sleepButton != null) addPhoneButton(extraOptions, sleepButton, layout.optionHeight, layout.optionTextSize, true, 1f, danmakuButton != null ? gap : 0);
+            int extraCount = 0;
+            if (danmakuButton != null) { addPhoneButton(extraOptions, danmakuButton, layout.optionHeight, layout.optionTextSize, true, 1f, 0); extraCount++; }
+            if (commentsButton != null) { addPhoneButton(extraOptions, commentsButton, layout.optionHeight, layout.optionTextSize, true, .9f, extraCount > 0 ? gap : 0); extraCount++; }
+            if (listenButton != null) { addPhoneButton(extraOptions, listenButton, layout.optionHeight, layout.optionTextSize, true, .9f, extraCount > 0 ? gap : 0); extraCount++; }
+            if (sleepButton != null) { addPhoneButton(extraOptions, sleepButton, layout.optionHeight, layout.optionTextSize, true, .9f, extraCount > 0 ? gap : 0); }
             LinearLayout.LayoutParams extraLp = new LinearLayout.LayoutParams(-1, -2);
             extraLp.topMargin = gap;
             phoneOptions.addView(extraOptions, extraLp);
@@ -541,6 +553,8 @@ public final class PlayerActivity extends Activity {
             addPhoneButton(phoneOptions, qualityButton, layout.optionHeight, layout.optionTextSize, false, 0f, 0);
             addPhoneButton(phoneOptions, speedButton, layout.optionHeight, layout.optionTextSize, false, 0f, gap);
             if (danmakuButton != null) addPhoneButton(phoneOptions, danmakuButton, layout.optionHeight, layout.optionTextSize, false, 0f, gap);
+            if (commentsButton != null) addPhoneButton(phoneOptions, commentsButton, layout.optionHeight, layout.optionTextSize, false, 0f, gap);
+            if (listenButton != null) addPhoneButton(phoneOptions, listenButton, layout.optionHeight, layout.optionTextSize, false, 0f, gap);
             if (sleepButton != null) addPhoneButton(phoneOptions, sleepButton, layout.optionHeight, layout.optionTextSize, false, 0f, gap);
         }
         top.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
@@ -1244,9 +1258,10 @@ public final class PlayerActivity extends Activity {
                     currentKind = media.kind; currentManual = media.manual; currentCache = media.cached; currentWeb = false;
                     sourceShortEdge = media.plan != null && media.plan.width > 0 && media.plan.height > 0 ? Math.min(media.plan.width, media.plan.height) : 0; renderStatus();
                     VideoView targetView = video;
-                    // Software-decoder preference: skip the hardware player entirely (auto/hw keep
-                    // the hardware player and fall back to software decoding on device errors).
-                    if ("sw".equals(decoderMode()) && launchSoftDecoder(token, media)) return;
+                    // Decoder preference: "media3" (phone/tv) or "sw" (tvNative) launches the
+                    // compatibility/software layer directly; "auto" falls back only on decode errors.
+                    String decMode = decoderMode();
+                    if (("sw".equals(decMode) || "media3".equals(decMode)) && launchSoftDecoder(token, media)) return;
                     bindPlayback(targetView, token, target);
                     attachPreparedListener(targetView, token, targetSeries, target, media, playedQuality);
                     Map<String, String> headers = new HashMap<>();
@@ -1898,7 +1913,11 @@ public final class PlayerActivity extends Activity {
         if (destroyed) return;
         checkSleepTimerTick();
         updateDanmaku();
-        if (casting()) { cancelPlaybackWatchdogs(); decoderPreparing = false; renderCastControls(); main.postDelayed(this, 500); return; }
+        if (casting()) {
+            if (listenMode) stopListenMode(false);
+            cancelPlaybackWatchdogs(); decoderPreparing = false; renderCastControls(); main.postDelayed(this, 500); return;
+        }
+        if (listenMode) syncListenNotification(false);
         updateBufferingWatchdog(generation, video);
         if (prepared && !dragging) {
             int rawPos = Math.max(0, video.getCurrentPosition());
@@ -2365,15 +2384,186 @@ public final class PlayerActivity extends Activity {
             flushProgress();
             if (casting()) {
                 castCommand("pause", 0);
+            } else if (softActive && softLayer != null) {
+                userPaused = true;
+                SoftDecoder.setPlaying(softLayer, false);
             } else if (prepared && video != null) {
                 userPaused = true;
                 try { video.pause(); } catch (RuntimeException ignored) {}
             }
+            if (listenMode) syncListenNotification(false);
             currentKind = "定时时间到 · 已自动暂停";
             renderStatus(); updateButtons(); showControls();
             Toast.makeText(this, "定时时间到，已自动暂停", Toast.LENGTH_LONG).show();
         } else {
             updateSleepButton();
+        }
+    }
+    private void toggleListenMode() {
+        if (BuildConfig.IS_TV) return;
+        if (casting()) {
+            Toast.makeText(this, "投屏中无需开启息屏听剧", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (listenMode) {
+            stopListenMode(true);
+            showGestureBadge("已关闭息屏听剧", false, 1200L);
+        } else {
+            listenMode = true;
+            updateListenButton();
+            syncListenNotification(true);
+            showGestureBadge("已开启息屏听剧 · 锁屏或切后台将继续播放", false, 1800L);
+        }
+    }
+    private void stopListenMode(boolean updateUi) {
+        listenMode = false;
+        BackgroundAudioService.stopListening(this);
+        if (updateUi) updateListenButton();
+    }
+    private void updateListenButton() {
+        if (listenButton == null) return;
+        listenButton.setText(listenMode ? "听剧中" : "听剧");
+        if (!BuildConfig.IS_TV) {
+            if (listenMode) stylePhonePill(listenButton, 0xccD97706, 0xffB45309, 0x44D97706, 0x55ffffff, 0x12ffffff, 14, 0xffffffff, 0x80ffffff, true);
+            else stylePhonePill(listenButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
+        }
+    }
+    private void syncListenNotification(boolean startIfNeeded) {
+        if (BuildConfig.IS_TV || !listenMode || destroyed || casting()) return;
+        String sTitle = series == null ? "红果短剧" : series.optString("title", "红果短剧");
+        int epNum = episode == null ? current + 1 : Math.max(1, episode.optInt("index", current + 1));
+        int total = Math.max(queue.size(), epNum);
+        boolean isPlaying = softActive && softLayer != null
+            ? SoftDecoder.isPlaying(softLayer)
+            : (prepared && video != null && video.isPlaying() && !userPaused);
+        long pos = softActive && softLayer != null ? SoftDecoder.currentPositionMs(softLayer) : Math.max(0L, lastGoodPosition);
+        long dur = softActive && softLayer != null ? SoftDecoder.durationMs(softLayer) : Math.max(0L, lastKnownDuration);
+        String sub = "息屏听剧 · 第 " + epNum + "/" + total + " 集" + (isPlaying ? " · 播放中" : " · 已暂停");
+        boolean canPrev = current > 0;
+        boolean canNext = current + 1 < queue.size();
+        if (startIfNeeded || !BackgroundAudioService.isListening()) {
+            BackgroundAudioService.startListening(this, sTitle, sub, isPlaying, pos, dur, canPrev, canNext, listenController);
+        } else {
+            BackgroundAudioService.updateState(sTitle, sub, isPlaying, pos, dur, canPrev, canNext);
+        }
+    }
+    private final BackgroundAudioService.Controller listenController = new BackgroundAudioService.Controller() {
+        @Override public void onAudioPlay() {
+            main.post(() -> {
+                if (destroyed) return;
+                userPaused = false;
+                if (softActive && softLayer != null) SoftDecoder.setPlaying(softLayer, true);
+                else if (prepared && video != null) video.start();
+                updateButtons();
+                syncListenNotification(false);
+            });
+        }
+        @Override public void onAudioPause() {
+            main.post(() -> {
+                if (destroyed) return;
+                userPaused = true;
+                if (softActive && softLayer != null) SoftDecoder.setPlaying(softLayer, false);
+                else if (prepared && video != null) video.pause();
+                saveProgress();
+                updateButtons();
+                syncListenNotification(false);
+            });
+        }
+        @Override public void onAudioPrev() { main.post(() -> { if (!destroyed) move(-1); }); }
+        @Override public void onAudioNext() { main.post(() -> { if (!destroyed) move(1); }); }
+        @Override public void onAudioSeek(long posMs) {
+            main.post(() -> {
+                if (destroyed) return;
+                if (softActive && softLayer != null) SoftDecoder.seekTo(softLayer, posMs);
+                else if (prepared && video != null) {
+                    int target = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, posMs));
+                    lastGoodPosition = target;
+                    video.seekTo(target);
+                }
+                syncListenNotification(false);
+            });
+        }
+        @Override public void onAudioStop() {
+            main.post(() -> {
+                if (destroyed) return;
+                listenMode = false;
+                updateListenButton();
+                userPaused = true;
+                if (softActive && softLayer != null) SoftDecoder.setPlaying(softLayer, false);
+                else if (prepared && video != null) video.pause();
+                saveProgress();
+                updateButtons();
+            });
+        }
+    };
+    private void showReviewsDialog() {
+        if (externalSource || series == null || destroyed) return;
+        final String sid = series.optString("seriesId", "");
+        final String epWebId = episode == null ? "" : episode.optString("webId", "");
+        if (!sid.matches("[0-9]{6,30}")) {
+            Toast.makeText(this, "当前剧集暂不支持读取公开热评", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        showGestureBadge("正在读取公开热门短评…", false, 1400L);
+        cacheWorker.execute(() -> {
+            try {
+                JSONObject data = SeriesReviewsClient.load(sid, epWebId);
+                main.post(() -> {
+                    if (destroyed || isFinishing()) return;
+                    StringBuilder sb = new StringBuilder();
+                    double rating = data.optDouble("rating", 0d);
+                    long seriesTotal = data.optLong("seriesTotal", 0L);
+                    long epTotal = data.optLong("episodeTotal", 0L);
+                    if (rating > 0d) sb.append(String.format(Locale.ROOT, "★ 评分 %.1f", rating));
+                    if (seriesTotal > 0L) sb.append(sb.length() > 0 ? " · " : "").append("剧评 ").append(seriesTotal).append(" 条");
+                    if (epTotal > 0L) sb.append(sb.length() > 0 ? " · " : "").append("本集 ").append(epTotal).append(" 条");
+                    String notice = data.optString("notice", "");
+                    if (!notice.isEmpty()) sb.append(sb.length() > 0 ? "\n" : "").append(notice);
+                    JSONArray epRows = data.optJSONArray("episodeReviews");
+                    if (epRows != null && epRows.length() > 0) {
+                        sb.append("\n\n【本集公开热评】");
+                        appendReviewRows(sb, epRows, 12);
+                    }
+                    JSONArray serRows = data.optJSONArray("seriesReviews");
+                    if (serRows != null && serRows.length() > 0) {
+                        sb.append("\n\n【本剧热门短评】");
+                        appendReviewRows(sb, serRows, 15);
+                    }
+                    if ((epRows == null || epRows.length() == 0) && (serRows == null || serRows.length() == 0)) {
+                        sb.append("\n\n当前暂无可展示的公开短评。");
+                    }
+                    ScrollView scroll = new ScrollView(this);
+                    TextView tv = new TextView(this);
+                    tv.setText(sb.toString().trim());
+                    tv.setTextSize(BuildConfig.IS_TV ? 16 : 13.5f);
+                    tv.setTextColor(0xFFEDEDED);
+                    tv.setLineSpacing(dp(3), 1.0f);
+                    tv.setPadding(dp(20), dp(14), dp(20), dp(14));
+                    scroll.setBackgroundColor(0xFF1A1D23);
+                    scroll.addView(tv);
+                    showPlayerDialog(new AlertDialog.Builder(this)
+                        .setTitle(series.optString("title", "红果短剧") + " · 热门短评")
+                        .setView(scroll)
+                        .setPositiveButton("关闭", null)
+                        .create());
+                });
+            } catch (Exception err) {
+                main.post(() -> {
+                    if (!destroyed && !isFinishing()) {
+                        Toast.makeText(this, err.getMessage() == null ? "热评加载失败" : err.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        });
+    }
+    private static void appendReviewRows(StringBuilder sb, JSONArray rows, int limit) {
+        for (int i = 0; i < rows.length() && i < limit; i++) {
+            JSONObject r = rows.optJSONObject(i);
+            if (r == null) continue;
+            sb.append("\n\n").append(i + 1).append(". ").append(r.optString("author", "观众"));
+            if (r.optLong("likes", 0L) > 0L) sb.append("  👍 ").append(r.optLong("likes"));
+            if (r.optDouble("rating", 0d) > 0d) sb.append(String.format(Locale.ROOT, " · %.0f分", r.optDouble("rating")));
+            sb.append("\n").append(r.optString("content", ""));
         }
     }
     private void setScreenLocked(boolean locked) {
@@ -2456,12 +2646,13 @@ public final class PlayerActivity extends Activity {
         if (video.hasFocus() && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN)) { showControls(); toggle.requestFocus(); return true; }
         return super.onKeyDown(key, event);
     }
-    @Override protected void onPause() { active = false; cancelPlaybackWatchdogs(); cancelRichGestures(); if (danmaku != null) danmaku.suspend(); touchingControls = false; controlsVisibleAtDown = false; videoTouchActive = false; videoTapHideRequested = false; wakeKey = KeyEvent.KEYCODE_UNKNOWN; if (controlsHud != null) controlsHud.suspend(); flushProgress(); if (!casting() && !isInPipMode() && video != null && prepared) video.pause(); super.onPause(); }
-    @Override protected void onStop() { flushProgress(); if (!casting() && video != null && prepared) video.pause(); super.onStop(); }
+    @Override protected void onPause() { active = false; cancelPlaybackWatchdogs(); cancelRichGestures(); if (danmaku != null) danmaku.suspend(); touchingControls = false; controlsVisibleAtDown = false; videoTouchActive = false; videoTapHideRequested = false; wakeKey = KeyEvent.KEYCODE_UNKNOWN; if (controlsHud != null) controlsHud.suspend(); flushProgress(); if (!casting() && !isInPipMode() && !listenMode && video != null && prepared) video.pause(); if (listenMode) syncListenNotification(true); super.onPause(); }
+    @Override protected void onStop() { flushProgress(); if (!casting() && !listenMode && video != null && prepared) video.pause(); if (listenMode) syncListenNotification(false); super.onStop(); }
     @Override protected void onResume() { super.onResume(); active = true; if (decoderPreparing && !casting() && !castWasActive) armPreparationTimeout(generation, video); updateBufferingWatchdog(generation, video); if (!casting() && prepared && !completed && !userPaused) video.start(); showControls(); }
     @Override protected void onSaveInstanceState(Bundle state) { savePlaybackState(state); super.onSaveInstanceState(state); }
     @Override protected void onDestroy() {
         // Keep file deletion/update blocked until all media handles have been released.
+        stopListenMode(false);
         SoftDecoder.stop(softLayer); softLayer = null; softActive = false;
         if (danmaku != null) danmaku.close();
         detachCast();

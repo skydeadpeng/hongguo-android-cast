@@ -40,6 +40,9 @@ interface IptvPlayerSurface {
     void stop();
     void release();
     boolean isPlaying();
+    default long currentPositionMs() { return 0L; }
+    default long durationMs() { return 0L; }
+    default void seekTo(long positionMs) { }
     default List<AudioTrackOption> audioTracks() { return Collections.emptyList(); }
     default boolean selectAudioTrack(int groupIndex, int trackIndex) { return false; }
 }

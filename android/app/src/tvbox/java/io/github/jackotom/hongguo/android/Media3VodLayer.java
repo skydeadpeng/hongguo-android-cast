@@ -48,8 +48,8 @@ import okhttp3.OkHttpClient;
  *  loopback proxies (127.0.0.1) while supporting file://, content://, and HTTPS streams. */
 @UnstableApi
 public final class Media3VodLayer {
-    private static final float[] SPEEDS = {0.75f, 1.0f, 1.25f, 1.5f, 2.0f};
-    private static final String[] SPEED_LABELS = {"0.75x", "1.0x", "1.25x", "1.5x", "2.0x"};
+    private static final float[] SPEEDS = {0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f};
+    private static final String[] SPEED_LABELS = {"0.5x", "0.75x", "1.0x", "1.25x", "1.5x", "2.0x", "3.0x"};
     private static volatile OkHttpClient sharedClient;
 
     private ExoPlayer player;
@@ -73,7 +73,7 @@ public final class Media3VodLayer {
     private boolean ended;
     private boolean started;
     private boolean fillScreen;
-    private int speedIndex = 1;
+    private int speedIndex = 2;
     private int videoW;
     private int videoH;
     private float videoSar = 1f;
@@ -91,6 +91,18 @@ public final class Media3VodLayer {
         this.activity = activity;
         this.pendingSeekMs = Math.max(0L, startAtMs);
         this.lastKnownTimeMs = this.pendingSeekMs;
+        try {
+            double savedSpeed = PlayerOptions.read(activity).optDouble("speed", 1.0);
+            int bestIdx = 2;
+            double bestDiff = Double.MAX_VALUE;
+            for (int i = 0; i < SPEEDS.length; i++) {
+                double diff = Math.abs(SPEEDS[i] - savedSpeed);
+                if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
+            }
+            this.speedIndex = bestIdx;
+        } catch (Throwable ignored) {
+            this.speedIndex = 2;
+        }
 
         watchdog = () -> {
             if (!started && !ended) {
@@ -154,6 +166,9 @@ public final class Media3VodLayer {
                             long seekTarget = pendingSeekMs;
                             pendingSeekMs = 0L;
                             player.seekTo(seekTarget);
+                        }
+                        if (speedIndex >= 0 && speedIndex < SPEEDS.length && SPEEDS[speedIndex] != 1.0f) {
+                            player.setPlaybackParameters(new PlaybackParameters(SPEEDS[speedIndex]));
                         }
                         refreshUi();
                     } else if (state == Player.STATE_ENDED) {
@@ -408,6 +423,35 @@ public final class Media3VodLayer {
             player.play();
         }
         refreshToggle();
+    }
+
+    public boolean isPlaying() {
+        return player != null && !ended && player.isPlaying();
+    }
+
+    public void setPlaying(boolean play) {
+        if (player == null || ended) return;
+        if (play) player.play();
+        else { player.pause(); flushProgress(); }
+        refreshToggle();
+    }
+
+    public void seekTo(long positionMs) {
+        if (player == null || ended) return;
+        long target = Math.max(0L, length > 0 ? Math.min(length, positionMs) : positionMs);
+        pendingSeekMs = 0L;
+        lastKnownTimeMs = target;
+        player.seekTo(target);
+        refreshUi();
+    }
+
+    public long currentPositionMs() {
+        if (player == null) return lastKnownTimeMs;
+        return Math.max(0L, player.getCurrentPosition());
+    }
+
+    public long durationMs() {
+        return Math.max(0L, length);
     }
 
     private void seekBy(long deltaMs) {

@@ -142,6 +142,22 @@ final class NetworkGuard {
         "https://1.12.12.12/resolve?name=%s&type=A",
         "https://223.5.5.5/resolve?name=%s&type=A"
     };
+    private static final String[] DOMESTIC_DOH_ENDPOINTS = {
+        "https://223.5.5.5/resolve?name=%s&type=A",
+        "https://1.12.12.12/resolve?name=%s&type=A",
+        "https://1.1.1.1/dns-query?name=%s&type=A",
+        "https://1.0.0.1/dns-query?name=%s&type=A"
+    };
+    private static boolean isDomesticOfficialHost(String hostname) {
+        if (hostname == null || hostname.isEmpty()) return false;
+        return OFFICIAL.contains(hostname)
+            || hostname.endsWith(".hongguoduanju.com")
+            || "log.snssdk.com".equals(hostname)
+            || "fqnovel.com".equals(hostname)
+            || hostname.endsWith(".fqnovel.com")
+            || hostname.endsWith(".fqnovelpic.com")
+            || hostname.endsWith(".fqnovelvod.com");
+    }
     private static final long DOH_CACHE_TTL_NANOS = TimeUnit.SECONDS.toNanos(180);
     private static final ConcurrentHashMap<String, CachedDoh> DOH_CACHE = new ConcurrentHashMap<>();
     private static final class CachedDoh {
@@ -212,7 +228,8 @@ final class NetworkGuard {
             if (cached != null && System.nanoTime() < cached.expiresAt) return cached.addresses;
         }
         IOException last = null;
-        for (String endpoint : DOH_ENDPOINTS) {
+        String[] endpoints = isDomesticOfficialHost(hostname) ? DOMESTIC_DOH_ENDPOINTS : DOH_ENDPOINTS;
+        for (String endpoint : endpoints) {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("网络请求已取消");
             if (System.nanoTime() >= deadline) throw new SocketTimeoutException("网络请求超时");
             try {

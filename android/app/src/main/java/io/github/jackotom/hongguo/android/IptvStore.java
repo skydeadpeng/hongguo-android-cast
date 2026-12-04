@@ -310,6 +310,7 @@ final class IptvStore {
                 .put("bootstrapped", index.optBoolean("bootstrapped", false))
                 .put("epgEnabled", index.optBoolean("epgEnabled", true))
                 .put("epgUrl", index.optString("epgUrl", ""))
+                .put("epgPresets", IptvEpgEngine.freePresetsJson())
                 .put("autoPlayLast", index.optBoolean("autoPlayLast", false))
                 .put("autoConfig", buildAutoConfigJsonLocked(index))
                 .put("autoJob", autoEngine.snapshotJson());

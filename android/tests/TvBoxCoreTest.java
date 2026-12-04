@@ -909,9 +909,11 @@ public final class TvBoxCoreTest {
                         && !backupDump.contains("APP_PASS_7788")
                         && stWd.getJSONObject("webdav").getBoolean("hasPassword")
                         && "APP_PASS_7788".equals(wdCreds[2]));
-                migStore.saveWebDavConfig("https://dav.jianguoyun.com/dav/hongguo/", "demo@user.com", "", true);
-                check("TvBoxStore clears WebDAV password when requested",
-                    migStore.getWebDavCredentials()[2].isEmpty() && !migStore.getState().getJSONObject("webdav").getBoolean("hasPassword"));
+                migStore.saveWebDavConfig("https://dav.jianguoyun.com/dav/hongguo/", "demo@user.com", "", true, Boolean.TRUE);
+                check("TvBoxStore clears WebDAV password when requested and persists autoSync=true",
+                    migStore.getWebDavCredentials()[2].isEmpty()
+                        && !migStore.getState().getJSONObject("webdav").getBoolean("hasPassword")
+                        && migStore.getState().getJSONObject("webdav").getBoolean("autoSync"));
             } finally {
                 deleteRec(migTmp);
             }
@@ -1010,6 +1012,14 @@ public final class TvBoxCoreTest {
                                 storedJson.set(new String(bodyBytes, StandardCharsets.UTF_8));
                                 out.write("HTTP/1.1 201 Created\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
                             }
+                        } else if ("HEAD".equals(method)) {
+                            if (storedJson.get().isEmpty()) {
+                                out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+                            } else {
+                                byte[] resp = storedJson.get().getBytes(StandardCharsets.UTF_8);
+                                String rh = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nLast-Modified: Fri, 04 Dec 2026 08:30:00 GMT\r\nETag: \"v2-abc\"\r\nContent-Length: " + resp.length + "\r\nConnection: close\r\n\r\n";
+                                out.write(rh.getBytes(StandardCharsets.ISO_8859_1));
+                            }
                         } else if ("GET".equals(method)) {
                             byte[] resp = storedJson.get().getBytes(StandardCharsets.UTF_8);
                             String rh = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + resp.length + "\r\nConnection: close\r\n\r\n";
@@ -1027,19 +1037,30 @@ public final class TvBoxCoreTest {
             JSONObject testOk = WebDavSyncClient.testConnection(base, "alice", "pw123", true);
             check("WebDavSyncClient.testConnection succeeds on PROPFIND 207", testOk.getBoolean("ok"));
 
+            JSONObject missingProbe = WebDavSyncClient.probeRemoteInfo(base, "alice", "pw123", true);
+            check("WebDavSyncClient.probeRemoteInfo reports exists=false before first upload",
+                missingProbe.getBoolean("ok") && !missingProbe.getBoolean("exists"));
+
             boolean authFailed = false;
             try { WebDavSyncClient.testConnection(base, "alice", "wrong", true); }
             catch (Exception expected) { authFailed = expected.getMessage().contains("401"); }
             check("WebDavSyncClient rejects 401 bad credentials", authFailed);
 
-            String sampleBackup = "{\"schemaVersion\":1,\"tvbox\":{\"favorites\":[]}}";
+            String sampleBackup = "{\"schemaVersion\":2,\"tvbox\":{\"favorites\":[]}}";
             JSONObject upOk = WebDavSyncClient.uploadBackup(base, "alice", "pw123", sampleBackup, true);
             check("WebDavSyncClient.uploadBackup auto-runs MKCOL after 409 and succeeds on retry PUT",
-                upOk.getBoolean("ok") && dirCreated.get() && storedJson.get().contains("\"schemaVersion\":1"));
+                upOk.getBoolean("ok") && dirCreated.get() && storedJson.get().contains("\"schemaVersion\":2"));
+
+            JSONObject foundProbe = WebDavSyncClient.probeRemoteInfo(base, "alice", "pw123", true);
+            check("WebDavSyncClient.probeRemoteInfo parses Last-Modified, ETag, and Content-Length",
+                foundProbe.getBoolean("ok") && foundProbe.getBoolean("exists")
+                    && foundProbe.getLong("remoteModifiedMs") > 0L
+                    && foundProbe.getLong("bytes") == sampleBackup.getBytes(StandardCharsets.UTF_8).length
+                    && "\"v2-abc\"".equals(foundProbe.getString("etag")));
 
             JSONObject dlObj = WebDavSyncClient.downloadBackup(base, "alice", "pw123", true);
             check("WebDavSyncClient.downloadBackup round-trips uploaded backup JSON",
-                dlObj.getInt("schemaVersion") == 1 && dlObj.has("tvbox"));
+                dlObj.getInt("schemaVersion") == 2 && dlObj.has("tvbox"));
         }
     }
 

@@ -92,6 +92,8 @@ export default function TvBoxPage({ isTv, notify }) {
   const [searchMode, setSearchMode] = useState(''); // '' | 'single' | 'all'
   const [searchResults, setSearchResults] = useState([]);
   const [searchSiteStats, setSearchSiteStats] = useState([]);
+  const [searchProgress, setSearchProgress] = useState({ done: 0, total: 0 });
+  const activeSearchIdRef = useRef('');
   const [searchFilterSite, setSearchFilterSite] = useState('');
   const [searchBusy, setSearchBusy] = useState(false);
   const [mergeSearchTitles, setMergeSearchTitles] = useState(true);
@@ -118,7 +120,10 @@ export default function TvBoxPage({ isTv, notify }) {
   const [wdUrl, setWdUrl] = useState('');
   const [wdUser, setWdUser] = useState('');
   const [wdPass, setWdPass] = useState('');
+  const [wdAutoSync, setWdAutoSync] = useState(false);
   const [wdBusy, setWdBusy] = useState(false);
+  const [wdRemoteUpdate, setWdRemoteUpdate] = useState(null);
+  const wdAutoCheckedRef = useRef(false);
   const [jarConfirmOpen, setJarConfirmOpen] = useState(false);
 
   const mounted = useRef(true);
@@ -142,6 +147,7 @@ export default function TvBoxPage({ isTv, notify }) {
       if (s?.webdav) {
         setWdUrl(s.webdav.url || '');
         setWdUser(s.webdav.username || '');
+        setWdAutoSync(!!s.webdav.autoSync);
       }
       return s;
     } catch (err) {
@@ -160,6 +166,24 @@ export default function TvBoxPage({ isTv, notify }) {
         setState(ev.payload);
       } else if (ev.type === 'notice' && ev.payload?.text) {
         notify?.(ev.payload.text);
+      } else if (ev.type === 'searchChunk' && ev.payload) {
+        if (!activeSearchIdRef.current || ev.payload.searchId !== activeSearchIdRef.current) return;
+        const chunkItems = Array.isArray(ev.payload.items) ? ev.payload.items : [];
+        if (chunkItems.length) setSearchResults(prev => [...prev, ...chunkItems]);
+        if (ev.payload.site) setSearchSiteStats(prev => [...prev, ev.payload.site]);
+        setSearchProgress({
+          done: Number(ev.payload.doneCount) || 0,
+          total: Number(ev.payload.totalCount) || 0,
+        });
+      } else if (ev.type === 'searchDone' && ev.payload) {
+        if (!activeSearchIdRef.current || ev.payload.searchId !== activeSearchIdRef.current) return;
+        activeSearchIdRef.current = '';
+        setSearchBusy(false);
+        setSearchProgress(prev => ({
+          done: Number(ev.payload.doneCount) || prev.done,
+          total: Number(ev.payload.totalCount) || prev.total,
+        }));
+        if (ev.payload.error) notify?.(ev.payload.error);
       }
     });
     const onResume = () => { refreshState(); };
@@ -167,6 +191,10 @@ export default function TvBoxPage({ isTv, notify }) {
     return () => {
       unsub();
       window.removeEventListener('androidresume', onResume);
+      if (activeSearchIdRef.current) {
+        activeSearchIdRef.current = '';
+        tvboxCall('cancelSearchAll').catch(() => {});
+      }
     };
   }, [refreshState, notify]);
 
@@ -358,24 +386,35 @@ export default function TvBoxPage({ isTv, notify }) {
     setSearchBusy(true);
     setSearchResults([]);
     setSearchSiteStats([]);
+    setSearchProgress({ done: 0, total: 0 });
     try {
       if (mode === 'all') {
-        const res = await tvboxCall('searchAll', { keyword: q }, 60000);
-        if (!mounted.current) return;
-        setSearchResults(Array.isArray(res?.list) ? res.list : []);
-        setSearchSiteStats(Array.isArray(res?.sites) ? res.sites : []);
+        const sid = `s-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        activeSearchIdRef.current = sid;
+        await tvboxCall('searchAllStream', { searchId: sid, keyword: q }, 15000);
+        return;
       } else {
-        if (!activeSite?.key) { notify?.('请先选择站源'); return; }
+        activeSearchIdRef.current = '';
+        if (!activeSite?.key) { notify?.('请先选择站源'); setSearchBusy(false); return; }
         const res = await tvboxCall('search', { siteKey: activeSite.key, keyword: q, page: '1' }, 30000);
         if (!mounted.current) return;
         setSearchResults(Array.isArray(res?.list) ? res.list : []);
+        setSearchBusy(false);
       }
     } catch (err) {
-      if (mounted.current) notify?.(err?.message || '搜索失败');
-    } finally {
-      if (mounted.current) setSearchBusy(false);
+      activeSearchIdRef.current = '';
+      if (mounted.current) {
+        setSearchBusy(false);
+        notify?.(err?.message || '搜索失败');
+      }
     }
   }, [keyword, activeSite?.key, notify]);
+
+  const stopStreamingSearch = useCallback(() => {
+    activeSearchIdRef.current = '';
+    setSearchBusy(false);
+    tvboxCall('cancelSearchAll').catch(() => {});
+  }, []);
 
   // Back button hierarchical unwinding for Android & TV remote
   useEffect(() => {
@@ -385,11 +424,11 @@ export default function TvBoxPage({ isTv, notify }) {
       if (actionModal) { setActionModal(null); event.preventDefault(); return; }
       if (panel) { setPanel(''); event.preventDefault(); return; }
       if (detail) { setDetail(null); event.preventDefault(); return; }
-      if (searchMode) { setSearchMode(''); event.preventDefault(); return; }
+      if (searchMode) { stopStreamingSearch(); setSearchMode(''); event.preventDefault(); return; }
     };
     window.addEventListener('tvboxback', onBack);
     return () => window.removeEventListener('tvboxback', onBack);
-  }, [jarConfirmOpen, mergedGroupPicker, actionModal, panel, detail, searchMode]);
+  }, [jarConfirmOpen, mergedGroupPicker, actionModal, panel, detail, searchMode, stopStreamingSearch]);
 
   // Config actions
   const submitUrl = async (e) => {
@@ -524,20 +563,33 @@ export default function TvBoxPage({ isTv, notify }) {
     return () => window.removeEventListener('tvboxpushsearch', onPush);
   }, []);
 
-  const saveWebDav = async (clearPassword = false) => {
+  useEffect(() => {
+    if (wdAutoCheckedRef.current || !state?.webdav?.autoSync || !state?.webdav?.url) return;
+    wdAutoCheckedRef.current = true;
+    tvboxCall('webDavCheckUpdate', {}, 15000)
+      .then(info => {
+        if (mounted.current && info?.hasNewerRemote) setWdRemoteUpdate(info);
+      })
+      .catch(() => {});
+  }, [state?.webdav?.autoSync, state?.webdav?.url]);
+
+  const saveWebDav = async (clearPassword = false, overrideAutoSync = undefined) => {
     if (wdBusy) return;
     setWdBusy(true);
+    const nextAuto = overrideAutoSync === undefined ? wdAutoSync : !!overrideAutoSync;
     try {
       const next = await tvboxCall('saveWebDavConfig', {
         url: wdUrl.trim(),
         username: wdUser.trim(),
         password: clearPassword ? '' : wdPass,
         clearPassword: !!clearPassword,
+        autoSync: nextAuto,
       }, 15000);
       if (mounted.current) {
         setState(next);
+        setWdAutoSync(!!next?.webdav?.autoSync);
         setWdPass('');
-        notify?.(clearPassword ? '已清除 WebDAV 密码' : 'WebDAV 配置已加密保存');
+        notify?.(clearPassword ? '已清除 WebDAV 密码' : overrideAutoSync !== undefined ? (nextAuto ? '已开启启动自动检查云端备份' : '已关闭启动自动检查云端备份') : 'WebDAV 配置已加密保存');
       }
     } catch (err) {
       notify?.(err?.message || 'WebDAV 配置保存失败');
@@ -593,6 +645,7 @@ export default function TvBoxPage({ isTv, notify }) {
       const res = await tvboxCall('webDavRestore', {}, 45000);
       if (mounted.current) {
         if (res?.state) setState(res.state);
+        setWdRemoteUpdate(null);
         setWdPass('');
         notify?.(res?.summary ? `WebDAV 还原完成：${res.summary}` : '已从 WebDAV 还原配置');
       }
@@ -833,6 +886,24 @@ export default function TvBoxPage({ isTv, notify }) {
         </div>
       </header>
 
+      {/* Non-intrusive WebDAV newer remote backup banner */}
+      {wdRemoteUpdate?.hasNewerRemote && (
+        <section className="tvbox-section-box" role="status" style={{ padding: '10px 14px' }}>
+          <div className="tvbox-header">
+            <span>
+              云端 WebDAV 有更新的备份
+              {wdRemoteUpdate.remoteModifiedMs > 0 ? `（${new Date(wdRemoteUpdate.remoteModifiedMs).toLocaleString('zh-CN', { hour12: false })}）` : ''}
+            </span>
+            <div className="tvbox-header-actions">
+              <button type="button" className="button primary" disabled={wdBusy} onClick={restoreWebDav}>
+                {wdBusy ? '还原中…' : '拉取还原'}
+              </button>
+              <button type="button" className="button" onClick={() => setWdRemoteUpdate(null)}>忽略</button>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Jar security confirmation dialog */}
       {jarConfirmOpen && (
         <section className="tvbox-section-box" role="dialog" aria-label="开启远程 Jar 安全确认">
@@ -1004,7 +1075,7 @@ export default function TvBoxPage({ isTv, notify }) {
                 <div className="tvbox-config-info">
                   <strong>WebDAV 跨端云备份同步（坚果云 / Alist / Nextcloud）</strong>
                   <span>
-                    密码经系统 Keystore 加密存储；备份仅含仓库、IPTV 订阅、收藏与播放偏好，绝不上传网盘与账号凭据。
+                    密码经系统 Keystore 加密存储；备份含仓库、IPTV 订阅、收藏、外源续播与播放偏好，绝不上传网盘与账号凭据。
                     {state?.webdav?.lastSyncAt > 0 && ` 上次：${state.webdav.lastAction || '已同步'} · ${new Date(state.webdav.lastSyncAt).toLocaleString('zh-CN', { hour12: false })}`}
                   </span>
                 </div>
@@ -1037,6 +1108,14 @@ export default function TvBoxPage({ isTv, notify }) {
                       {wdBusy ? '同步中…' : '上传备份到云端'}
                     </button>
                     <button type="button" className="button" disabled={wdBusy || !wdUrl.trim()} onClick={restoreWebDav}>从云端拉取还原</button>
+                    <button
+                      type="button"
+                      className={`button${wdAutoSync ? ' primary' : ''}`}
+                      disabled={wdBusy || !wdUrl.trim()}
+                      onClick={() => saveWebDav(false, !wdAutoSync)}
+                    >
+                      {wdAutoSync ? '启动自动检查：开' : '启动自动检查：关'}
+                    </button>
                     {state?.webdav?.hasPassword && (
                       <button type="button" className="button" disabled={wdBusy} onClick={() => saveWebDav(true)}>清除密码</button>
                     )}
@@ -1413,7 +1492,7 @@ export default function TvBoxPage({ isTv, notify }) {
                 <button type="submit" className="button primary" disabled={searchBusy}>{searchBusy ? '搜索中…' : '全站搜'}</button>
               </form>
               {searchMode && (
-                <button type="button" className="button" onClick={() => setSearchMode('')}>退出搜索</button>
+                <button type="button" className="button" onClick={() => { stopStreamingSearch(); setSearchMode(''); }}>退出搜索</button>
               )}
             </div>
 
@@ -1487,11 +1566,21 @@ export default function TvBoxPage({ isTv, notify }) {
                     ))}
                   </div>
                 )}
-                {searchBusy ? (
-                  <p>正在并发搜索站点…</p>
-                ) : visibleSearchResults.length === 0 ? (
+                {searchBusy && (
+                  <div className="tvbox-header" style={{ marginBottom: 8 }}>
+                    <span>
+                      {searchMode === 'all'
+                        ? `正在流式搜索站源（${searchProgress.done}/${searchProgress.total || '…'}）· 已找到 ${searchResults.length} 条…`
+                        : '正在搜索当前站点…'}
+                    </span>
+                    {searchMode === 'all' && (
+                      <button type="button" className="tvbox-chip" onClick={stopStreamingSearch}>停止搜索</button>
+                    )}
+                  </div>
+                )}
+                {!searchBusy && visibleSearchResults.length === 0 ? (
                   <div className="tvbox-empty"><p>未找到与「{keyword}」匹配的影片，可切换配置仓或检查是否需要开启远程 Jar 开关。</p></div>
-                ) : mergedSearchGroups ? (
+                ) : visibleSearchResults.length === 0 ? null : mergedSearchGroups ? (
                   <div className="tvbox-grid">
                     {mergedSearchGroups.map((group) => {
                       const multi = group.candidates.length > 1;

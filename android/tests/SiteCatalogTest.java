@@ -146,6 +146,30 @@ public final class SiteCatalogTest {
         check(search.getJSONArray("items").getJSONObject(0).getString("title").equals("搜索剧"), "search item title");
         check(search.getJSONArray("items").getJSONObject(0).getJSONArray("tags").length() == 1, "search tags dedupe");
         rejects(() -> SiteCatalog.parseSearch(page(new JSONObject())), "missing search data");
+        // SeriesReviewsClient: series & episode public reviews parsing, dedupe, and mismatch rejection
+        JSONObject reviewLoader = new JSONObject()
+            .put("isSuccess", true)
+            .put("seriesDetail", new JSONObject().put("series_id", SID).put("series_name", "热评测试剧"))
+            .put("seriesSocialInfo", new JSONObject()
+                .put("rating", 9.4)
+                .put("rating_count", 1200)
+                .put("reviews", new JSONObject()
+                    .put("total_count", 88)
+                    .put("reviews", new JSONArray()
+                        .put(new JSONObject().put("user_name", "观众甲").put("content", "太好看了").put("digg_count", 42).put("rating", 10).put("create_time", 1760000000L))
+                        .put(new JSONObject().put("user_name", "观众甲").put("content", "太好看了").put("digg_count", 42).put("rating", 10).put("create_time", 1760000000L)))))
+            .put("episodeSocialInfo", new JSONObject()
+                .put("reviews", new JSONObject()
+                    .put("total_count", 55)
+                    .put("reviews", new JSONArray()
+                        .put(new JSONObject().put("user_name", "观众乙").put("content", "第一集反转绝了").put("digg_count", "99").put("create_time", "1760000500")))));
+        String reviewHtml = page(new JSONObject().put("player_(series_id)/(vid)/page", reviewLoader));
+        JSONObject parsedRev = SeriesReviewsClient.parsePublicReviews(reviewHtml, SID, true);
+        check(Math.abs(parsedRev.getDouble("rating") - 9.4) < 0.01 && parsedRev.getLong("seriesTotal") == 88L, "series rating & total parsed");
+        check(parsedRev.getJSONArray("seriesReviews").length() == 1, "series reviews deduped");
+        check(parsedRev.getLong("episodeTotal") == 55L && parsedRev.getJSONArray("episodeReviews").length() == 1
+            && parsedRev.getJSONArray("episodeReviews").getJSONObject(0).getLong("likes") == 99L, "episode reviews parsed");
+        rejects(() -> SeriesReviewsClient.parsePublicReviews(reviewHtml, "100001", false), "reviews reject mismatched series id");
         System.out.println("SITE_CATALOG_OK checks=" + checks + " networkRequests=0");
     }
 }

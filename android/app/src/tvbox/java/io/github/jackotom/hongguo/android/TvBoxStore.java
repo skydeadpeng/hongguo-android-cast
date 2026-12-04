@@ -1068,6 +1068,10 @@ final class TvBoxStore {
     // ---- WebDAV Cross-Device Backup Config (password sealed in Keystore, never exported) ----
 
     JSONObject saveWebDavConfig(String rawUrl, String rawUser, String rawPass, boolean clearPassword) throws Exception {
+        return saveWebDavConfig(rawUrl, rawUser, rawPass, clearPassword, null);
+    }
+
+    JSONObject saveWebDavConfig(String rawUrl, String rawUser, String rawPass, boolean clearPassword, Boolean autoSync) throws Exception {
         String cleanUrl = rawUrl == null ? "" : rawUrl.trim();
         if (!cleanUrl.isEmpty()) {
             WebDavSyncClient.resolveBackupUri(cleanUrl);
@@ -1080,6 +1084,7 @@ final class TvBoxStore {
             if (wd == null) wd = new JSONObject();
             wd.put("url", cleanUrl);
             wd.put("username", cleanUser);
+            if (autoSync != null) wd.put("autoSync", autoSync.booleanValue());
             idx.put("webdav", wd);
             writeIndexLocked(idx);
 
@@ -1132,6 +1137,14 @@ final class TvBoxStore {
         }
     }
 
+    long getWebDavLastSyncAt() {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONObject wd = idx.optJSONObject("webdav");
+            return wd == null ? 0L : wd.optLong("lastSyncAt", 0L);
+        }
+    }
+
     private JSONObject getWebDavSummaryLocked(JSONObject idx) throws JSONException {
         JSONObject wd = idx == null ? null : idx.optJSONObject("webdav");
         boolean hasPass = !readWebDavPasswordLocked().isEmpty();
@@ -1139,6 +1152,7 @@ final class TvBoxStore {
             .put("url", wd == null ? "" : wd.optString("url", ""))
             .put("username", wd == null ? "" : wd.optString("username", ""))
             .put("hasPassword", hasPass)
+            .put("autoSync", wd != null && wd.optBoolean("autoSync", false))
             .put("lastSyncAt", wd == null ? 0L : wd.optLong("lastSyncAt", 0L))
             .put("lastAction", wd == null ? "" : wd.optString("lastAction", ""));
     }

@@ -889,3 +889,11 @@
 .tv-layout .radar-brief-text{font-size:16px}
 .tv-layout .radar-rising-label,.tv-layout .radar-tag-pill{font-size:14px}
 .tv-layout .radar-subtab-hint{font-size:15px;margin:-4px 0 16px}
+.review-panel{padding:4px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.review-list{display:flex;flex-direction:column;gap:8px}
+.review-card{padding:9px 11px;border-radius:10px;background:var(--inset);border:1px solid var(--border);display:flex;flex-direction:column;gap:5px}
+.review-card header{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--faint)}
+.review-card header strong{color:var(--text);font-weight:600;font-size:13px}
+.review-card p{margin:0;font-size:13px;line-height:1.5;color:var(--muted);white-space:pre-line;word-break:break-word}
+.tv-layout .review-card header strong{font-size:17px}
+.tv-layout .review-card p{font-size:16px}

@@ -37,5 +37,6 @@ for module in com.squareup.okhttp3/okhttp com.squareup.okio/okio-jvm org.jetbrai
  [[ -f "$jar" ]] || { echo "Missing cached runtime dependency: $module" >&2; exit 1; }
  OKHTTP_CP="$OKHTTP_CP:$jar"
 done
-"$JAVA_HOME/bin/javac" -encoding UTF-8 -source 17 -target 17 -cp "$ANDROID_HOME/platforms/android-35/android.jar:$OKHTTP_CP" -d "$TMP/sdk35" "$TMP/io/github/jackotom/hongguo/android/BuildConfig.java" "$SRC/"*.java
+TVNATIVE_SRC="$ROOT/app/src/tvNative/java/io/github/jackotom/hongguo/android"
+"$JAVA_HOME/bin/javac" -encoding UTF-8 -source 17 -target 17 -cp "$ANDROID_HOME/platforms/android-35/android.jar:$OKHTTP_CP" -d "$TMP/sdk35" "$TMP/io/github/jackotom/hongguo/android/BuildConfig.java" "$TVNATIVE_SRC/TvBoxHook.java" "$TVNATIVE_SRC/SourceService.java" "$SRC/"*.java
 echo 'PASS PlayerOptions SDK35 allProductionCompile=true deviceUntouched=true'

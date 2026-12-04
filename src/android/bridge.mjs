@@ -2,7 +2,7 @@
 const METHODS = new Set([
   'getInfo', 'httpGet', 'cancelHttp', 'getLibrary', 'getSeriesHistory', 'removeHistory', 'clearHistory', 'toggleFavorite', 'play',
   'getAccount', 'officialSendCode', 'officialLoginSMS', 'officialVerifyMFA', 'officialCancelLogin', 'officialLogout', 'officialSync', 'officialImportGuest',
-  'officialWebQrcode', 'officialWebPoll', 'officialWebLogout', 'officialWebCancel', 'getAnnouncements', 'getDramaRadar', 'searchNewReleases', 'homeFeed', 'mergeDownloads',
+  'officialWebQrcode', 'officialWebPoll', 'officialWebLogout', 'officialWebCancel', 'getAnnouncements', 'getDramaRadar', 'searchNewReleases', 'homeFeed', 'seriesReviews', 'mergeDownloads',
   'getMergedVideos', 'deleteMergedVideo', 'playMergedVideo',
   'download', 'downloadBatch', 'getBatchDownloadStatus', 'cancelBatchDownload', 'getDownloads', 'playDownload', 'deleteDownload', 'openExternal',
   'getPlaybackCache', 'clearPlaybackCache', 'getPlaybackConfig', 'refreshPlaybackConfig',

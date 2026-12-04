@@ -1312,7 +1312,9 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
   const [pointError, setPointError] = useState(false), [pointBusy, setPointBusy] = useState(false);
   const favoritePending = useRef(false);
   const [preferences, setPreferences] = useState(getPlaybackPreferences);
-  const [mediaOptions, setMediaOptions] = useState({ quality: 'auto', speed: 1 });
+  const [mediaOptions, setMediaOptions] = useState({ quality: 'auto', speed: 1, decoder: 'auto' });
+  const [reviewsOpen, setReviewsOpen] = useState(false);
+  const [reviewsState, setReviewsState] = useState({ loading: false, data: null, error: '' });
   // Batch download: driven by process-scoped native BatchDownloadQueue so leaving the
   // detail page never interrupts remaining episode resolution & enqueueing.
   const [batch, setBatch] = useState(null);
@@ -1363,7 +1365,7 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
   }, [selectionGuard]);
   useEffect(() => {
     let current = true;
-    const refresh = () => { const version = mediaVersion.current; return nativeCall('getPlaybackOptions').then(value => { if (current && version === mediaVersion.current && value?.quality && Number.isFinite(Number(value.speed))) setMediaOptions({ quality: value.quality, speed: Number(value.speed) }); }).catch(error => { if (current && version === mediaVersion.current) setMediaError(errorText(error)); }); };
+    const refresh = () => { const version = mediaVersion.current; return nativeCall('getPlaybackOptions').then(value => { if (current && version === mediaVersion.current && value?.quality && Number.isFinite(Number(value.speed))) setMediaOptions({ quality: value.quality, speed: Number(value.speed), decoder: value.decoder || 'auto' }); }).catch(error => { if (current && version === mediaVersion.current) setMediaError(errorText(error)); }); };
     refresh(); window.addEventListener('androidresume', refresh);
     return () => { current = false; window.removeEventListener('androidresume', refresh); };
   }, []);
@@ -1373,9 +1375,20 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
     // an episode after a new quality/speed choice (or overwrite that choice).
     if (!dispatchedPlay.current && activeOperation.current?.action === 'play') { activeOperation.current = null; setOperation(null); }
     setMediaBusy(true); setMediaError('');
-    try { const options = await nativeCall('setPlaybackOptions', { [key]: value }); if (mounted.current && version === mediaVersion.current && options?.quality && Number.isFinite(Number(options.speed))) setMediaOptions({ quality: options.quality, speed: Number(options.speed) }); }
+    try { const options = await nativeCall('setPlaybackOptions', { [key]: value }); if (mounted.current && version === mediaVersion.current && options?.quality && Number.isFinite(Number(options.speed))) setMediaOptions({ quality: options.quality, speed: Number(options.speed), decoder: options.decoder || 'auto' }); }
     catch (error) { if (mounted.current && version === mediaVersion.current) setMediaError(errorText(error)); }
     finally { if (mounted.current && version === mediaVersion.current) setMediaBusy(false); }
+  };
+  useEffect(() => { setReviewsOpen(false); setReviewsState({ loading: false, data: null, error: '' }); }, [seed.seriesId]);
+  const loadSeriesReviews = async (seriesId, episodeWebId = '') => {
+    if (!seriesId || reviewsState.loading) return;
+    setReviewsState(prev => ({ ...prev, loading: true, error: '' }));
+    try {
+      const data = await nativeCall('seriesReviews', { seriesId: String(seriesId), episodeWebId: String(episodeWebId || '') }, 20000);
+      if (mounted.current) setReviewsState({ loading: false, data, error: '' });
+    } catch (error) {
+      if (mounted.current) setReviewsState({ loading: false, data: null, error: errorText(error) });
+    }
   };
   const mounted = useRef(true);
   const syncReturnedEpisode = useRef(false);
@@ -1599,9 +1612,66 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
       <section className="playback-settings" aria-label="清晰度与倍速">
         <div className="playback-setting"><div><h2>清晰度</h2><p>播放失败时自动尝试较低清晰度，缓存仍按所选清晰度。</p></div><select aria-label="清晰度" value={mediaOptions.quality} disabled={!!operation || mediaBusy} onChange={event => changeMediaOption('quality', event.target.value)}><option value="auto">自动</option><option value="720p">720p 及以上</option><option value="1080p">1080p 及以上</option></select></div>
         <div className="playback-setting"><div><h2>播放倍速</h2><p>仅影响播放，不改变缓存文件。</p></div><select aria-label="播放倍速" value={mediaOptions.speed} disabled={!!operation || mediaBusy} onChange={event => changeMediaOption('speed', Number(event.target.value))}>{[0.75, 1, 1.25, 1.5, 2].map(speed => <option key={speed} value={speed}>{speed}×</option>)}</select></div>
+        <div className="playback-setting"><div><h2>播放解码引擎</h2><p>默认优先系统播放、异常切 Media3；可选直接优先 Media3（支持 0.5×–3.0× 与强兼容解码）。</p></div><select aria-label="播放解码引擎" value={mediaOptions.decoder || 'auto'} disabled={!!operation || mediaBusy} onChange={event => changeMediaOption('decoder', event.target.value)}><option value="auto">自动（系统优先）</option><option value="media3">优先 Media3 播放</option><option value="hw">仅系统硬解</option></select></div>
         {mediaError && <p className="text-error" role="alert">{mediaError}</p>}
       </section>
       <section className="playback-settings" aria-label="播放设置"><div className="playback-setting"><div><h2>自动连播</h2><p>自动播放本季下一集，不跨季。</p></div><button className="setting-switch" type="button" role="switch" aria-checked={preferences.autoplay} aria-label="自动连播" disabled={!!operation} onClick={() => changePreference('autoplay')}>{preferences.autoplay ? '开启' : '关闭'}</button></div><div className="playback-setting"><div><h2>清理已看播放缓存</h2><p>保留当前集和前一集，手动下载不受影响。</p></div><button className="setting-switch" type="button" role="switch" aria-checked={preferences.cleanupPlaybackCache} aria-label="清理已看播放缓存" disabled={!!operation} onClick={() => changePreference('cleanupPlaybackCache')}>{preferences.cleanupPlaybackCache ? '开启' : '关闭'}</button></div></section>
+      </details>
+      <details
+        className="detail-settings"
+        open={reviewsOpen}
+        onToggle={event => {
+          const next = event.currentTarget.open;
+          setReviewsOpen(next);
+          if (next && !reviewsState.data && !reviewsState.loading && item?.seriesId) {
+            loadSeriesReviews(item.seriesId, episode?.webId || '');
+          }
+        }}
+      >
+        <summary>
+          评分与热门短评{reviewsState.data?.rating > 0 ? ` · ${Number(reviewsState.data.rating).toFixed(1)} 分` : ''}
+          <ChevronRight size={16} />
+        </summary>
+        <section className="review-panel" aria-label="评分与热门短评">
+          {reviewsState.loading ? <p className="account-note">正在读取官网公开热门短评…</p> : reviewsState.error ? (
+            <div className="about-links">
+              <p className="text-error">{reviewsState.error}</p>
+              <button type="button" className="button" onClick={() => loadSeriesReviews(item.seriesId, episode?.webId || '')}>重试读取</button>
+            </div>
+          ) : reviewsState.data ? (
+            (() => {
+              const sList = Array.isArray(reviewsState.data.seriesReviews) ? reviewsState.data.seriesReviews : [];
+              const eList = Array.isArray(reviewsState.data.episodeReviews) ? reviewsState.data.episodeReviews : [];
+              const shown = sList.length > 0 ? sList : eList;
+              const showingEpisodeFallback = sList.length === 0 && eList.length > 0;
+              const totalLabel = sList.length > 0
+                ? (reviewsState.data.seriesTotal > 0 ? ` · 共 ${reviewsState.data.seriesTotal} 条剧评` : '')
+                : (reviewsState.data.episodeTotal > 0 ? ` · 首集共 ${reviewsState.data.episodeTotal} 条评论` : '');
+              return (
+                <>
+                  <p className="account-note">
+                    {reviewsState.data.rating > 0 ? `公开评分 ${Number(reviewsState.data.rating).toFixed(1)}` : (showingEpisodeFallback ? '首集公开热评' : '公开热评')}
+                    {totalLabel}
+                    {reviewsState.data.notice ? ` · ${reviewsState.data.notice}` : ''}
+                  </p>
+                  {shown.length > 0 ? (
+                    <div className="review-list">
+                      {shown.slice(0, 10).map((rev, idx) => (
+                        <article key={`${rev.author}-${rev.createdAt || idx}`} className="review-card">
+                          <header>
+                            <strong>{rev.author || '红果观众'}</strong>
+                            <span>{rev.rating > 0 ? `${rev.rating}分 · ` : ''}{rev.likes > 0 ? `赞 ${rev.likes}` : ''}</span>
+                          </header>
+                          <p>{rev.content}</p>
+                        </article>
+                      ))}
+                    </div>
+                  ) : <p className="account-note">当前暂无可展示的公开短评。</p>}
+                </>
+              );
+            })()
+          ) : <p className="account-note">展开后将读取官网公开热门短评（只读）。</p>}
+        </section>
       </details>
       {opError && <div ref={operationError} className="operation-error" role="alert"><p>{opError.text}</p><button className="button" onClick={() => run(opError.action, opError.episode)}>重试{opError.action === 'play' ? '播放' : '下载'}</button></div>}
     </>}

@@ -27,8 +27,8 @@ android {
         // it must stay a plain number here rather than moving fully to flavors.
         minSdk 23
         targetSdk 35
-        versionCode 143
-        versionName '0.13.20'
+        versionCode 144
+        versionName '0.13.21'
         testInstrumentationRunner 'io.github.jackotom.hongguo.android.ProductionPlaybackInstrumentation'
     }
     flavorDimensions 'device'
@@ -41,8 +41,8 @@ android {
         tvNative {
             dimension 'device'
             applicationIdSuffix '.tvnative'
-            versionCode 47
-            versionName '0.1.46'
+            versionCode 48
+            versionName '0.1.47'
             buildConfigField 'boolean', 'IS_TV', 'true'
             buildConfigField 'boolean', 'NATIVE_UI', 'true'
         }
@@ -110,17 +110,12 @@ dependencies { tvNativeImplementation 'org.videolan.android:libvlc-all:3.6.2' }
 // h2 like the working clients. Used only by the registered model transport.
 dependencies { implementation 'com.squareup.okhttp3:okhttp:4.12.0' }
 
-// The source runtime executes the reviewed module scripts (vendor/source-modules) in a
-// sandboxed Rhino scope; only API-1 modules bundled as APK assets are ever evaluated.
-dependencies { implementation 'org.mozilla:rhino:1.8.1' }
-
-// SourceRuntimeSupport.htmlTree feeds parsed HTML to the parseHtml host function;
-// the reviewed modules consume it as JSON, never as a live DOM.
-dependencies { implementation 'org.jsoup:jsoup:1.23.2' }
-
-// Full TVBox subsystem dependencies: strictly scoped to the phone/tv WebView flavors
-// so the standalone tvNative line (minSdk 23, 0.1.42) keeps zero extra deps or APK growth.
+// Full WebView / 21-source / TVBox subsystem dependencies: strictly scoped to the phone/tv
+// WebView flavors so the standalone tvNative line (minSdk 23) stays free of Rhino, Jsoup,
+// Media3, QuickJS, Gson, and ZXing.
 def tvboxDeps = [
+    'org.mozilla:rhino:1.8.1',
+    'org.jsoup:jsoup:1.23.2',
     'androidx.media3:media3-exoplayer:1.5.1',
     'androidx.media3:media3-exoplayer-hls:1.5.1',
     'androidx.media3:media3-exoplayer-dash:1.5.1',
@@ -139,6 +134,23 @@ dependencies {
 
 android.sourceSets.phone.java.srcDir('src/tvbox/java')
 android.sourceSets.tv.java.srcDir('src/tvbox/java')
+
+// Strip unused WebView, 21-source module, and browser-cast receiver assets from tvNative
+// without changing src/main/assets paths expected by phone/tv build and verification scripts.
+tasks.configureEach { task ->
+    if (task.name ==~ /mergeTvNative(Debug|Release)Assets/) {
+        task.doLast {
+            task.outputs.files.each { outDir ->
+                if (outDir.isDirectory()) {
+                    ['web', 'source-modules', 'receiver', 'third-party'].each { sub ->
+                        def target = new File(outDir, sub)
+                        if (target.exists()) target.deleteDir()
+                    }
+                }
+            }
+        }
+    }
+}
 
 // 32-bit phone/TV systems on a 64-bit kernel (common on TVs: armv8l) cannot map the AArch64 SDK
 // image in-process. They run the same digest adapter as a static arm64 child process instead. It is

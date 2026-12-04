@@ -20,13 +20,14 @@ public class TvDetailActivity extends Activity {
     private JSONObject detail, history;
     private JSONArray episodes;
     private TextView title, meta, description, status;
+    private static final int EPISODE_GROUP_SIZE = 30;
     private Button resume, favorite, download, more, retry;
-    private LinearLayout seasons, posterSlot, chips;
-    private HorizontalScrollView seasonScroll;
+    private LinearLayout seasons, episodeGroups, posterSlot, chips;
+    private HorizontalScrollView seasonScroll, episodeGroupScroll;
     private GridView grid;
     private BaseAdapter adapter;
     private boolean favoriteOn, favoriteBusy, downloadBusy, libraryReady;
-    private int generation, selectedPosition, libraryGeneration;
+    private int generation, selectedPosition, episodeGroupIndex, libraryGeneration;
     private Future<?> detailTask, seasonTask, downloadTask;
 
     @Override protected void onCreate(Bundle state) {
@@ -74,6 +75,9 @@ public class TvDetailActivity extends Activity {
         seasonScroll = new HorizontalScrollView(this); seasonScroll.setHorizontalScrollBarEnabled(false); seasonScroll.setVisibility(View.GONE);
         seasons = TvUi.row(this); seasonScroll.addView(seasons, new HorizontalScrollView.LayoutParams(-2, -2));
         root.addView(seasonScroll, new LinearLayout.LayoutParams(-1, TvUi.dp(this, 42)));
+        episodeGroupScroll = new HorizontalScrollView(this); episodeGroupScroll.setHorizontalScrollBarEnabled(false); episodeGroupScroll.setVisibility(View.GONE);
+        episodeGroups = TvUi.row(this); episodeGroupScroll.addView(episodeGroups, new HorizontalScrollView.LayoutParams(-2, -2));
+        root.addView(episodeGroupScroll, new LinearLayout.LayoutParams(-1, TvUi.dp(this, 40)));
         status = TvUi.text(this, "正在读取选集…", 12, TvUi.MUTED); status.setSingleLine(); status.setEllipsize(TextUtils.TruncateAt.END);
         root.addView(status, new LinearLayout.LayoutParams(-1, TvUi.dp(this, 24)));
         retry = TvUi.button(this, "重新加载剧集"); retry.setVisibility(View.GONE); retry.setOnClickListener(view -> load(seriesId));
@@ -84,9 +88,9 @@ public class TvDetailActivity extends Activity {
         grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH); grid.setHorizontalSpacing(TvUi.dp(this, 8)); grid.setVerticalSpacing(TvUi.dp(this, 8));
         grid.setPadding(0, TvUi.dp(this, 2), 0, TvUi.dp(this, 4)); TvUi.configureGrid(grid);
         adapter = new EpisodeAdapter(); grid.setAdapter(adapter);
-        grid.setOnItemClickListener((parent, view, position, id) -> play(position));
+        grid.setOnItemClickListener((parent, view, position, id) -> play(groupStart() + position));
         grid.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) { selectedPosition = position; updateDownloadLabel(); }
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) { selectedPosition = groupStart() + position; updateDownloadLabel(); }
             public void onNothingSelected(AdapterView<?> parent) { }
         });
         root.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -122,9 +126,10 @@ public class TvDetailActivity extends Activity {
         if (id == null || !id.matches("[0-9]{1,30}")) { title.setText("剧集信息无效"); status.setText("请返回列表重新选择剧集。"); return; }
         if (detailTask != null) detailTask.cancel(true); if (seasonTask != null) seasonTask.cancel(true);
         final String target = id; final int ticket = ++generation; seriesId = target;
-        detail = null; episodes = null; history = null; selectedPosition = 0; favoriteBusy = false; libraryReady = false;
+        detail = null; episodes = null; history = null; selectedPosition = 0; episodeGroupIndex = 0; favoriteBusy = false; libraryReady = false;
         title.setText("读取剧集…"); meta.setText(""); description.setText("正在读取剧集详情…"); status.setText("正在读取选集…");
-        posterSlot.removeAllViews(); seasons.removeAllViews(); seasonScroll.setVisibility(View.GONE); retry.setVisibility(View.GONE);
+        posterSlot.removeAllViews(); seasons.removeAllViews(); seasonScroll.setVisibility(View.GONE);
+        episodeGroups.removeAllViews(); episodeGroupScroll.setVisibility(View.GONE); retry.setVisibility(View.GONE);
         adapter.notifyDataSetChanged(); setActions();
         detailTask = worker.submit(() -> {
             try {
@@ -136,6 +141,7 @@ public class TvDetailActivity extends Activity {
                     renderChips(episodes.length(), loaded.optJSONArray("tags"));
                     meta.setText("全 " + episodes.length() + " 集"); description.setText(loaded.optString("description", "暂无剧情简介"));
                     ImageView poster = TvUi.poster(this, loaded); posterSlot.addView(poster, new LinearLayout.LayoutParams(-1, -1));
+                    episodeGroupIndex = 0; renderEpisodeGroups();
                     status.setText("选集 · 确认播放，方向键选择下载目标"); setActions(); adapter.notifyDataSetChanged(); resume.requestFocus();
                     refreshLibrary(true); loadSeasons(target, ticket);
                 });
@@ -205,10 +211,76 @@ public class TvDetailActivity extends Activity {
             }
         });
     }
+    private int groupStart() {
+        if (episodes == null || episodes.length() <= EPISODE_GROUP_SIZE) return 0;
+        int maxGroup = Math.max(0, (episodes.length() - 1) / EPISODE_GROUP_SIZE);
+        int g = Math.max(0, Math.min(episodeGroupIndex, maxGroup));
+        return g * EPISODE_GROUP_SIZE;
+    }
+    private int groupCount() {
+        if (episodes == null) return 0;
+        if (episodes.length() <= EPISODE_GROUP_SIZE) return episodes.length();
+        return Math.max(0, Math.min(EPISODE_GROUP_SIZE, episodes.length() - groupStart()));
+    }
+    private void renderEpisodeGroups() {
+        if (episodeGroups == null || episodeGroupScroll == null) return;
+        episodeGroups.removeAllViews();
+        if (episodes == null || episodes.length() <= EPISODE_GROUP_SIZE) {
+            episodeGroupScroll.setVisibility(View.GONE);
+            episodeGroupIndex = 0;
+            return;
+        }
+        int total = episodes.length();
+        int groups = (total + EPISODE_GROUP_SIZE - 1) / EPISODE_GROUP_SIZE;
+        episodeGroupIndex = Math.max(0, Math.min(episodeGroupIndex, groups - 1));
+        for (int g = 0; g < groups; g++) {
+            int start = g * EPISODE_GROUP_SIZE + 1;
+            int end = Math.min(total, (g + 1) * EPISODE_GROUP_SIZE);
+            Button btn = TvUi.button(this, start + "–" + end + " 集");
+            btn.setTextSize(13);
+            btn.setMinHeight(TvUi.dp(this, 34)); btn.setMinimumHeight(TvUi.dp(this, 34));
+            btn.setPadding(TvUi.dp(this, 10), TvUi.dp(this, 3), TvUi.dp(this, 10), TvUi.dp(this, 3));
+            btn.setSelected(g == episodeGroupIndex);
+            final int targetGroup = g;
+            btn.setOnClickListener(v -> selectEpisodeGroup(targetGroup, true));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, TvUi.dp(this, 34));
+            lp.rightMargin = TvUi.dp(this, 8);
+            episodeGroups.addView(btn, lp);
+        }
+        episodeGroupScroll.setVisibility(View.VISIBLE);
+        final int activeGroup = episodeGroupIndex;
+        episodeGroupScroll.post(() -> {
+            if (activeGroup < episodeGroups.getChildCount()) {
+                episodeGroupScroll.smoothScrollTo(Math.max(0, episodeGroups.getChildAt(activeGroup).getLeft() - TvUi.dp(this, 16)), 0);
+            }
+        });
+    }
+    private void selectEpisodeGroup(int targetGroup, boolean focusChip) {
+        if (episodes == null || episodes.length() <= EPISODE_GROUP_SIZE) return;
+        int groups = (episodes.length() + EPISODE_GROUP_SIZE - 1) / EPISODE_GROUP_SIZE;
+        int clamped = Math.max(0, Math.min(targetGroup, groups - 1));
+        if (clamped == episodeGroupIndex) return;
+        episodeGroupIndex = clamped;
+        selectedPosition = groupStart();
+        renderEpisodeGroups();
+        adapter.notifyDataSetChanged();
+        grid.setSelection(0);
+        updateDownloadLabel();
+        if (focusChip && clamped < episodeGroups.getChildCount()) {
+            episodeGroups.getChildAt(clamped).requestFocus();
+        }
+    }
     private void updateResume(boolean locate) {
         int position = resolveResume();
         resume.setText(history == null ? "开始观看" : "继续第 " + (position + 1) + " 集"); resume.setSelected(true);
-        if (locate) { selectedPosition = position; grid.setSelection(position); }
+        if (locate) {
+            selectedPosition = position;
+            if (episodes != null && episodes.length() > EPISODE_GROUP_SIZE) {
+                episodeGroupIndex = position / EPISODE_GROUP_SIZE;
+                renderEpisodeGroups();
+            }
+            grid.setSelection(Math.max(0, position - groupStart()));
+        }
         updateDownloadLabel(); adapter.notifyDataSetChanged(); setActions();
     }
     private void updateDownloadLabel() { if (download != null) download.setText(downloadBusy ? "准备下载…" : "下载第 " + (selectedPosition + 1) + " 集"); }
@@ -277,32 +349,89 @@ public class TvDetailActivity extends Activity {
     }
     private void showMore() {
         if (detail == null || downloadBusy) return;
-        new AlertDialog.Builder(this).setTitle("剧集操作").setItems(new String[]{ "完整简介", "从第 1 集播放", "定位续看集", "外部播放器打开本集", "刷新剧集与记录" }, (dialog, which) -> {
+        new AlertDialog.Builder(this).setTitle("剧集操作").setItems(new String[]{ "完整简介", "热门短评", "从第 1 集播放", "定位续看集", "外部播放器打开本集", "刷新剧集与记录" }, (dialog, which) -> {
             if (which == 0) {
                 ScrollView scroll = new ScrollView(this); TextView text = TvUi.text(this, detail.optString("description", "暂无剧情简介"), 16, TvUi.TEXT);
                 text.setPadding(TvUi.dp(this, 24), TvUi.dp(this, 12), TvUi.dp(this, 24), TvUi.dp(this, 12)); scroll.addView(text);
                 new AlertDialog.Builder(this).setTitle("剧情简介").setView(scroll).setPositiveButton("关闭", null).show();
-            } else if (which == 1) play(0);
-            else if (which == 2) { selectedPosition = resolveResume(); grid.setSelection(selectedPosition); grid.requestFocus(); }
-            else if (which == 3) externalOpen();
+            } else if (which == 1) showReviews();
+            else if (which == 2) play(0);
+            else if (which == 3) {
+                selectedPosition = resolveResume();
+                if (episodes != null && episodes.length() > EPISODE_GROUP_SIZE) {
+                    episodeGroupIndex = selectedPosition / EPISODE_GROUP_SIZE;
+                    renderEpisodeGroups();
+                    adapter.notifyDataSetChanged();
+                }
+                grid.setSelection(Math.max(0, selectedPosition - groupStart()));
+                updateDownloadLabel();
+                grid.requestFocus();
+            }
+            else if (which == 4) externalOpen();
             else load(seriesId);
         }).show();
     }
+    private void showReviews() {
+        if (detail == null || seriesId == null) return;
+        final String targetId = seriesId;
+        final int ticket = generation;
+        status.setText("正在读取公开热门短评…");
+        worker.execute(() -> {
+            try {
+                JSONObject data = SeriesReviewsClient.load(targetId, "");
+                runOnUiThread(() -> {
+                    if (!current(ticket, targetId)) return;
+                    status.setText("选集 · 确认播放，方向键选择下载目标");
+                    StringBuilder sb = new StringBuilder();
+                    double rating = data.optDouble("rating", 0d);
+                    long seriesTotal = data.optLong("seriesTotal", 0L);
+                    if (rating > 0d) sb.append(String.format(java.util.Locale.ROOT, "评分 %.1f", rating));
+                    if (seriesTotal > 0L) sb.append(sb.length() > 0 ? " · " : "").append("共 ").append(seriesTotal).append(" 条公开剧评");
+                    String notice = data.optString("notice", "");
+                    if (!notice.isEmpty()) sb.append(sb.length() > 0 ? "\n" : "").append(notice);
+                    JSONArray rows = data.optJSONArray("seriesReviews");
+                    if (rows == null || rows.length() == 0) {
+                        sb.append("\n\n当前暂无可展示的公开短评。");
+                    } else {
+                        for (int i = 0; i < rows.length(); i++) {
+                            JSONObject r = rows.optJSONObject(i);
+                            if (r == null) continue;
+                            sb.append("\n\n").append(i + 1).append(". ").append(r.optString("author", "观众"));
+                            if (r.optLong("likes", 0L) > 0L) sb.append(" · 赞 ").append(r.optLong("likes"));
+                            sb.append("\n").append(r.optString("content", ""));
+                        }
+                    }
+                    ScrollView scroll = new ScrollView(this);
+                    TextView tv = TvUi.text(this, sb.toString().trim(), 15, TvUi.TEXT);
+                    tv.setPadding(TvUi.dp(this, 24), TvUi.dp(this, 12), TvUi.dp(this, 24), TvUi.dp(this, 12));
+                    scroll.addView(tv);
+                    new AlertDialog.Builder(this).setTitle("热门短评").setView(scroll).setPositiveButton("关闭", null).show();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (!current(ticket, targetId)) return;
+                    status.setText("选集 · 确认播放，方向键选择下载目标");
+                    TvUi.error(this, TvUi.message(error), this::showReviews);
+                });
+            }
+        });
+    }
     private final class EpisodeAdapter extends BaseAdapter {
-        @Override public int getCount() { return episodes == null ? 0 : episodes.length(); }
-        @Override public Object getItem(int position) { return episodes == null ? null : episodes.optJSONObject(position); }
-        @Override public long getItemId(int position) { return position; }
+        @Override public int getCount() { return groupCount(); }
+        @Override public Object getItem(int position) { int idx = groupStart() + position; return episodes == null || idx >= episodes.length() ? null : episodes.optJSONObject(idx); }
+        @Override public long getItemId(int position) { return groupStart() + position; }
         @Override public View getView(int position, View convert, ViewGroup parent) {
+            int globalPos = groupStart() + position;
             TextView item = convert instanceof TextView ? (TextView) convert : new TextView(TvDetailActivity.this);
             item.setGravity(Gravity.CENTER); item.setTextSize(14); item.setTextColor(TvUi.TEXT); item.setMaxLines(2);
             item.setBackground(TvUi.focusSurface(6, TvDetailActivity.this)); item.setPadding(0, TvUi.dp(TvDetailActivity.this, 6), 0, TvUi.dp(TvDetailActivity.this, 6));
             item.setLayoutParams(new AbsListView.LayoutParams(-1, TvUi.dp(TvDetailActivity.this, 52))); item.setFocusable(false); item.setClickable(false);
-            JSONObject episode = episodes.optJSONObject(position);
+            JSONObject episode = episodes != null && globalPos < episodes.length() ? episodes.optJSONObject(globalPos) : null;
             boolean viewed = history != null && episode != null && history.optString("vid").equals(episode.optString("vid"));
             boolean complete = viewed && history.optLong("durationMs") > 0 && history.optLong("positionMs") >= history.optLong("durationMs") - 5000;
             String state = viewed ? complete ? "已看" : "续看" : episode != null && !episode.optBoolean("webAvailable") ? "自动取源" : "";
-            item.setText((position + 1) + (state.isEmpty() ? "" : "\n" + state)); item.setActivated(viewed);
-            item.setContentDescription("第 " + (position + 1) + " 集" + (state.isEmpty() ? "" : "，" + state) + "，确认播放");
+            item.setText((globalPos + 1) + (state.isEmpty() ? "" : "\n" + state)); item.setActivated(viewed);
+            item.setContentDescription("第 " + (globalPos + 1) + " 集" + (state.isEmpty() ? "" : "，" + state) + "，确认播放");
             return item;
         }
     }

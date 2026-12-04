@@ -161,6 +161,74 @@ final class WebDavSyncClient {
         throw new IOException("WebDAV 服务返回异常状态（HTTP " + code + "）");
     }
 
+    static JSONObject probeRemoteInfo(String baseUrl, String username, String password) throws Exception {
+        return probeRemoteInfo(baseUrl, username, password, false);
+    }
+
+    /** Lightweight HEAD check to inspect whether a newer remote backup exists without downloading the full payload. */
+    static JSONObject probeRemoteInfo(String baseUrl, String username, String password,
+                                      boolean allowLoopbackForTest) throws Exception {
+        URI fileUri = resolveBackupUri(baseUrl, allowLoopbackForTest);
+        OkHttpClient client = allowLoopbackForTest ? TEST_CLIENT : CLIENT;
+        String auth = basicAuthHeader(username, password);
+        Request.Builder head = new Request.Builder()
+            .url(fileUri.toASCIIString())
+            .head()
+            .header("User-Agent", TvBoxHttp.BROWSER_UA);
+        if (!auth.isEmpty()) head.header("Authorization", auth);
+        try (Response resp = client.newCall(head.build()).execute()) {
+            int code = resp.code();
+            if (code == 401 || code == 403) {
+                throw new IOException("WebDAV 鉴权失败（HTTP " + code + "）");
+            }
+            if (code == 404) {
+                return new JSONObject()
+                    .put("ok", true)
+                    .put("exists", false)
+                    .put("remoteModifiedMs", 0L)
+                    .put("bytes", 0L)
+                    .put("etag", "")
+                    .put("targetUrl", fileUri.toASCIIString());
+            }
+            if (code >= 200 && code < 300) {
+                long lm = parseHttpDateMs(resp.header("Last-Modified"));
+                long len = 0L;
+                try {
+                    String cl = resp.header("Content-Length");
+                    if (cl != null && cl.trim().matches("[0-9]{1,12}")) len = Long.parseLong(cl.trim());
+                } catch (Exception ignored) { }
+                String etag = resp.header("ETag") == null ? "" : resp.header("ETag").trim();
+                return new JSONObject()
+                    .put("ok", true)
+                    .put("exists", true)
+                    .put("remoteModifiedMs", lm)
+                    .put("bytes", len)
+                    .put("etag", etag)
+                    .put("targetUrl", fileUri.toASCIIString());
+            }
+            throw new IOException("WebDAV 状态探测失败（HTTP " + code + "）");
+        }
+    }
+
+    static long parseHttpDateMs(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return 0L;
+        String s = raw.trim();
+        String[] patterns = {
+            "EEE, dd MMM yyyy HH:mm:ss zzz",
+            "EEEE, dd-MMM-yy HH:mm:ss zzz",
+            "EEE MMM d HH:mm:ss yyyy"
+        };
+        for (String p : patterns) {
+            try {
+                java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat(p, Locale.US);
+                fmt.setTimeZone(java.util.TimeZone.getTimeZone("GMT"));
+                java.util.Date d = fmt.parse(s);
+                if (d != null && d.getTime() > 0L) return d.getTime();
+            } catch (Exception ignored) { }
+        }
+        return 0L;
+    }
+
     static JSONObject uploadBackup(String baseUrl, String username, String password, String jsonBody) throws Exception {
         return uploadBackup(baseUrl, username, password, jsonBody, false);
     }

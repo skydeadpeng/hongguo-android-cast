@@ -8,6 +8,7 @@ const METHODS = new Set([
   'getState', 'addUrl', 'addText', 'pickFile', 'refresh',
   'rename', 'remove', 'selectSource', 'toggleFavorite', 'playChannel',
   'hideChannels', 'restoreChannels', 'saveEpgConfig', 'savePlaybackPrefs',
+  'getChannelEpgBatch',
   'seedDefault', 'startAutoFetch', 'cancelAutoFetch',
   'saveAutoSources', 'resetAutoSources', 'saveGeoOverride', 'loadProvinceDirect',
 ]);

@@ -124,21 +124,44 @@ final class TvUi {
     static View seriesCard(Context context, JSONObject item, View convert) {
         SeriesCard card = convert instanceof SeriesCard ? (SeriesCard) convert : new SeriesCard(context);
         card.title.setText(item.optString("title", "短剧"));
+        int rank = item.optInt("rank", 0);
+        if (rank > 0) {
+            card.rankBadge.setText("#" + rank);
+            int badgeBg = rank == 1 ? 0xffd49b27 : rank == 2 ? 0xff7f8a99 : rank == 3 ? 0xffb86d3b : 0xcc1c1a19;
+            card.rankBadge.setBackground(chipShape(context, 6, badgeBg));
+            card.rankBadge.setVisibility(View.VISIBLE);
+        } else {
+            card.rankBadge.setVisibility(View.GONE);
+        }
         String history = item.optString("historyLabel", "");
+        String heat = item.optString("heat", "");
         String label = item.optString("episodeLabel", ""); int count = item.optInt("episodeCount", 0);
-        card.meta.setText(!history.isEmpty() ? history : !label.isEmpty() ? label : count > 0 ? "全 " + count + " 集" : "查看详情");
+        String metaText = !history.isEmpty() ? history
+            : !heat.isEmpty() ? (count > 0 ? heat + " · 全" + count + "集" : heat)
+            : !label.isEmpty() ? label
+            : count > 0 ? "全 " + count + " 集" : "查看详情";
+        card.meta.setText(metaText);
         TvPosterLoader.bind(card.cover, item.optString("coverUrl", ""), item.optString("title", "短剧"));
-        card.setContentDescription(card.title.getText() + "，" + card.meta.getText());
+        card.setContentDescription((rank > 0 ? "第 " + rank + " 名，" : "") + card.title.getText() + "，" + card.meta.getText());
         return card;
     }
     private static final class SeriesCard extends LinearLayout {
-        final ImageView cover; final TextView title, meta;
+        final FrameLayout coverBox; final ImageView cover; final TextView rankBadge, title, meta;
         SeriesCard(Context context) {
             super(context); setOrientation(VERTICAL); setPadding(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 8));
             setBackground(chipShape(context, 8, SURFACE)); setFocusable(false); setClickable(false);
+            coverBox = new FrameLayout(context);
             cover = new ImageView(context); cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
             cover.setBackground(chipShape(context, 6, POSTER)); cover.setClipToOutline(true);
-            addView(cover, new LinearLayout.LayoutParams(-1, dp(context, 160)));
+            coverBox.addView(cover, new FrameLayout.LayoutParams(-1, -1));
+            rankBadge = text(context, "", 12, 0xffffffff);
+            rankBadge.setTypeface(null, Typeface.BOLD);
+            rankBadge.setPadding(dp(context, 7), dp(context, 2), dp(context, 7), dp(context, 2));
+            rankBadge.setVisibility(View.GONE);
+            FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+            badgeLp.leftMargin = dp(context, 6); badgeLp.topMargin = dp(context, 6);
+            coverBox.addView(rankBadge, badgeLp);
+            addView(coverBox, new LinearLayout.LayoutParams(-1, dp(context, 160)));
             title = text(context, "", 16, TEXT); title.setTypeface(null, Typeface.BOLD);
             title.setMaxLines(2); title.setMinLines(2); title.setEllipsize(TextUtils.TruncateAt.END);
             title.setPadding(dp(context, 8), dp(context, 8), dp(context, 8), 0);
@@ -149,8 +172,8 @@ final class TvUi {
         }
         @Override protected void onMeasure(int width, int height) {
             int w = MeasureSpec.getSize(width) - getPaddingLeft() - getPaddingRight();
-            ViewGroup.LayoutParams params = cover.getLayoutParams(); int imageHeight = Math.max(1, w * 4 / 3);
-            if (params.height != imageHeight) { params.height = imageHeight; cover.setLayoutParams(params); }
+            ViewGroup.LayoutParams params = coverBox.getLayoutParams(); int imageHeight = Math.max(1, w * 4 / 3);
+            if (params.height != imageHeight) { params.height = imageHeight; coverBox.setLayoutParams(params); }
             super.onMeasure(width, height);
         }
     }

@@ -20,6 +20,7 @@
     <application>
         <service android:name=".BrowserCastService" android:exported="false" android:foregroundServiceType="connectedDevice|mediaPlayback" />
         <service android:name=".DlnaCastService" android:exported="false" android:foregroundServiceType="connectedDevice|mediaPlayback" />
+        <service android:name=".BackgroundAudioService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <activity android:name=".MainActivity" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

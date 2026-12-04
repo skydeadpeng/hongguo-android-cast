@@ -26,7 +26,11 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -40,6 +44,7 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
@@ -124,16 +129,18 @@ public final class IptvPlayerActivity extends Activity {
     // Views
     private FrameLayout root;
     private IptvPlayerSurface playerSurface;
-    private LinearLayout topBar, bottomBar;
-    private TextView titleView, liveBadge, statusView, osdView, digitOsdView, gestureBadge;
-    private Button backBtn, backToLiveBtn, lineBtn, audioTrackBtn, ratioBtn, pipBtn, rotateBtn, castBtn;
+    private LinearLayout topBar, bottomBar, catchupSeekRow;
+    private TextView titleView, liveBadge, statusView, osdView, digitOsdView, gestureBadge, catchupPosView, catchupDurView;
+    private SeekBar catchupSeekBar;
+    private Button backBtn, backToLiveBtn, lineBtn, audioTrackBtn, ratioBtn, pipBtn, rotateBtn, castBtn, catchupToggleBtn;
     private Button prevBtn, reloadBtn, nextBtn, drawerBtn, epgBtn, favBtn, sleepBtn, lockBtn, deleteBtn, unlockBtn;
     private volatile IptvEpgEngine.EpgSnapshot currentEpg;
-    private Future<?> pendingEpg;
-    private boolean playingCatchup;
+    private Future<?> pendingEpg, drawerEpgTask;
+    private boolean playingCatchup, catchupSeeking;
     private String catchupTitle = "";
     private String catchupTimeRange = "";
     private IptvParser.Line catchupLine;
+    private Runnable catchupTickTask;
     private PlayerHud hud;
     private int hudDialogs;
     private Runnable hideOsdTask, hideGestureBadgeTask, hideUnlockTask, sleepTickTask;
@@ -477,11 +484,65 @@ public final class IptvPlayerActivity extends Activity {
 
         root.addView(topBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
-        // Bottom HUD bar
+        // Bottom HUD bar (stacked: optional catch-up seek bar + action pills)
         bottomBar = new LinearLayout(this);
-        bottomBar.setOrientation(LinearLayout.HORIZONTAL);
-        bottomBar.setGravity(Gravity.CENTER);
+        bottomBar.setOrientation(LinearLayout.VERTICAL);
+        bottomBar.setGravity(Gravity.CENTER_HORIZONTAL);
         bottomBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xD8000000, 0x00000000}));
+
+        catchupSeekRow = new LinearLayout(this);
+        catchupSeekRow.setOrientation(LinearLayout.HORIZONTAL);
+        catchupSeekRow.setGravity(Gravity.CENTER_VERTICAL);
+        catchupSeekRow.setPadding(dp(12), dp(2), dp(12), dp(6));
+        catchupSeekRow.setVisibility(View.GONE);
+
+        catchupToggleBtn = makePillButton("暂停", true, v -> toggleCatchupPlayPause());
+        catchupPosView = new TextView(this);
+        catchupPosView.setText("00:00");
+        catchupPosView.setTextColor(0xE6FFFFFF);
+        catchupPosView.setTextSize(BuildConfig.IS_TV ? 14 : 11.5f);
+        catchupPosView.setPadding(dp(8), 0, dp(6), 0);
+
+        catchupSeekBar = new SeekBar(this);
+        catchupSeekBar.setMax(1000);
+        catchupSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (!fromUser || !playingCatchup || playerSurface == null) return;
+                long dur = playerSurface.durationMs();
+                if (dur > 0L) {
+                    long target = (dur * progress) / 1000L;
+                    if (catchupPosView != null) catchupPosView.setText(formatDurationMs(target));
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {
+                catchupSeeking = true;
+                if (hud != null) hud.interact();
+            }
+            @Override public void onStopTrackingTouch(SeekBar bar) {
+                catchupSeeking = false;
+                if (playingCatchup && playerSurface != null) {
+                    long dur = playerSurface.durationMs();
+                    if (dur > 0L) {
+                        long target = (dur * bar.getProgress()) / 1000L;
+                        playerSurface.seekTo(target);
+                        showGestureBadge("回看跳转 " + formatDurationMs(target) + " / " + formatDurationMs(dur));
+                    }
+                }
+                if (hud != null) hud.interact();
+            }
+        });
+
+        catchupDurView = new TextView(this);
+        catchupDurView.setText("00:00");
+        catchupDurView.setTextColor(0xB3FFFFFF);
+        catchupDurView.setTextSize(BuildConfig.IS_TV ? 14 : 11.5f);
+        catchupDurView.setPadding(dp(6), 0, dp(4), 0);
+
+        catchupSeekRow.addView(catchupToggleBtn);
+        catchupSeekRow.addView(catchupPosView);
+        catchupSeekRow.addView(catchupSeekBar, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        catchupSeekRow.addView(catchupDurView);
+        bottomBar.addView(catchupSeekRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         HorizontalScrollView bottomScroll = new HorizontalScrollView(this);
         bottomScroll.setHorizontalScrollBarEnabled(false);
@@ -672,11 +733,26 @@ public final class IptvPlayerActivity extends Activity {
                 boolean playing = cur != null && row != null && cur.id.equals(row.id);
                 tv.setTextColor(playing ? 0xFFFFFFFF : 0xE6FFFFFF);
                 tv.setTypeface(playing ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-                tv.setTextSize(BuildConfig.IS_TV ? 17 : 13);
-                tv.setSingleLine(true);
+                tv.setTextSize(BuildConfig.IS_TV ? 16 : 13);
+                tv.setMaxLines(2);
+                tv.setSingleLine(false);
                 tv.setEllipsize(TextUtils.TruncateAt.END);
-                tv.setPadding(dp(12), dp(11), dp(12), dp(11));
+                tv.setPadding(dp(12), dp(9), dp(12), dp(9));
                 tv.setBackgroundColor(playing ? 0xCCE8503A : 0x00000000);
+                String baseLine = position < getCount() ? getItem(position) : "";
+                if (row != null && store.epgEnabled()) {
+                    IptvEpgEngine.EpgSnapshot snap = IptvEpgEngine.shared().peekCached(
+                        row.name, row.tvgId, store.subscriptionEpgUrl(sourceId), store.customEpgUrl(), true, System.currentTimeMillis());
+                    if (snap != null && snap.current != null && !snap.current.title.isEmpty()) {
+                        int pct = snap.progressPercent(System.currentTimeMillis());
+                        String sub = "正在播：" + snap.current.title + (pct > 0 && pct < 100 ? " (" + pct + "%)" : "");
+                        SpannableString sp = new SpannableString(baseLine + "\n" + sub);
+                        int start = baseLine.length() + 1;
+                        sp.setSpan(new RelativeSizeSpan(0.82f), start, sp.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        sp.setSpan(new ForegroundColorSpan(playing ? 0xE6FFE4DE : 0xA8FFFFFF), start, sp.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        tv.setText(sp);
+                    }
+                }
                 return tv;
             }
         };
@@ -783,6 +859,30 @@ public final class IptvPlayerActivity extends Activity {
         }
         drawerGroupAdapter.notifyDataSetChanged();
         drawerChannelAdapter.notifyDataSetChanged();
+        prefetchDrawerEpg();
+    }
+
+    private void prefetchDrawerEpg() {
+        if (!store.epgEnabled() || drawerChannels.isEmpty()) return;
+        if (drawerEpgTask != null) { drawerEpgTask.cancel(true); drawerEpgTask = null; }
+        final List<IptvStore.ChannelRecord> sample = new ArrayList<>(drawerChannels.subList(0, Math.min(18, drawerChannels.size())));
+        final String srcEpg = store.subscriptionEpgUrl(sourceId);
+        final String customEpg = store.customEpgUrl();
+        drawerEpgTask = epgWorker.submit(() -> {
+            long now = System.currentTimeMillis();
+            boolean anyLoaded = false;
+            for (IptvStore.ChannelRecord ch : sample) {
+                if (destroyed || !drawerOpen || Thread.currentThread().isInterrupted()) return;
+                if (IptvEpgEngine.shared().peekCached(ch.name, ch.tvgId, srcEpg, customEpg, true, now) != null) continue;
+                IptvEpgEngine.EpgSnapshot snap = IptvEpgEngine.shared().lookup(ch.name, ch.tvgId, srcEpg, customEpg, true, now);
+                if (snap != null && snap.current != null) anyLoaded = true;
+            }
+            if (anyLoaded && !destroyed) {
+                main.post(() -> {
+                    if (!destroyed && drawerOpen && drawerChannelAdapter != null) drawerChannelAdapter.notifyDataSetChanged();
+                });
+            }
+        });
     }
 
     private void closeChannelDrawer() {
@@ -879,8 +979,81 @@ public final class IptvPlayerActivity extends Activity {
         statusView.setText("正在加载回看：" + catchupTitle + " (" + catchupTimeRange + ")…");
         updateHudButtons();
         updateHudEligibility();
+        startCatchupTick();
         showOsd(ch.name + " · 回看\n" + catchupTimeRange + "  " + catchupTitle);
         openStreamLine(token, catchupLine);
+    }
+
+    private void toggleCatchupPlayPause() {
+        if (!playingCatchup || playerSurface == null || !prepared) return;
+        if (playerSurface.isPlaying()) {
+            playerSurface.pause();
+            showGestureBadge("回看已暂停");
+        } else {
+            playerSurface.start();
+            showGestureBadge("继续回看");
+        }
+        updateCatchupSeekUi();
+        if (hud != null) hud.interact();
+    }
+
+    private void seekCatchupRelative(long deltaMs) {
+        if (!playingCatchup || playerSurface == null || !prepared) return;
+        long dur = playerSurface.durationMs();
+        long cur = playerSurface.currentPositionMs();
+        long target = Math.max(0L, dur > 0L ? Math.min(dur - 1000L, cur + deltaMs) : cur + deltaMs);
+        playerSurface.seekTo(target);
+        updateCatchupSeekUi();
+        String dir = deltaMs >= 0 ? "快进 " + (deltaMs / 1000L) + " 秒" : "快退 " + (Math.abs(deltaMs) / 1000L) + " 秒";
+        showOsd("回看" + dir + "\n" + formatDurationMs(target) + (dur > 0L ? " / " + formatDurationMs(dur) : ""));
+    }
+
+    private void startCatchupTick() {
+        stopCatchupTick();
+        if (!playingCatchup) return;
+        catchupTickTask = new Runnable() {
+            @Override public void run() {
+                if (destroyed || !playingCatchup) return;
+                updateCatchupSeekUi();
+                main.postDelayed(this, 500L);
+            }
+        };
+        main.postDelayed(catchupTickTask, 500L);
+    }
+
+    private void stopCatchupTick() {
+        if (catchupTickTask != null) {
+            main.removeCallbacks(catchupTickTask);
+            catchupTickTask = null;
+        }
+    }
+
+    private void updateCatchupSeekUi() {
+        if (catchupSeekRow == null) return;
+        catchupSeekRow.setVisibility(playingCatchup && !casting() ? View.VISIBLE : View.GONE);
+        if (!playingCatchup || playerSurface == null) return;
+        if (catchupToggleBtn != null) {
+            catchupToggleBtn.setText(playerSurface.isPlaying() ? "暂停" : "播放");
+        }
+        if (catchupSeeking) return;
+        long pos = playerSurface.currentPositionMs();
+        long dur = playerSurface.durationMs();
+        if (catchupPosView != null) catchupPosView.setText(formatDurationMs(pos));
+        if (catchupDurView != null) catchupDurView.setText(dur > 0L ? formatDurationMs(dur) : "--:--");
+        if (catchupSeekBar != null) {
+            catchupSeekBar.setEnabled(dur > 0L);
+            catchupSeekBar.setProgress(dur > 0L ? (int) Math.min(1000L, (pos * 1000L) / dur) : 0);
+        }
+    }
+
+    private static String formatDurationMs(long ms) {
+        long sec = Math.max(0L, ms / 1000L);
+        long h = sec / 3600L;
+        long m = (sec % 3600L) / 60L;
+        long s = sec % 60L;
+        return h > 0L
+            ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", h, m, s)
+            : String.format(java.util.Locale.ROOT, "%02d:%02d", m, s);
     }
 
     private void returnToLive() {
@@ -950,6 +1123,7 @@ public final class IptvPlayerActivity extends Activity {
         cancelFirstFrameTimeout();
         cancelBufferStallTimeout();
         cancelSingleLineRetry();
+        stopCatchupTick();
     }
 
     private void onStreamFailure(String reason) {
@@ -1422,6 +1596,7 @@ public final class IptvPlayerActivity extends Activity {
         if (backToLiveBtn != null) {
             backToLiveBtn.setVisibility(playingCatchup ? View.VISIBLE : View.GONE);
         }
+        updateCatchupSeekUi();
         ratioBtn.setText(RATIO_LABELS[ratioMode]);
         if (audioTrackBtn != null) {
             boolean multiAudio = !casting() && playerSurface != null && playerSurface.audioTracks().size() > 1;
@@ -1699,6 +1874,15 @@ public final class IptvPlayerActivity extends Activity {
             if (!hudVisible) {
                 if (code == KeyEvent.KEYCODE_DPAD_UP) { zap(-1); return true; }
                 if (code == KeyEvent.KEYCODE_DPAD_DOWN) { zap(1); return true; }
+                if (playingCatchup) {
+                    if (code == KeyEvent.KEYCODE_DPAD_LEFT) { seekCatchupRelative(-15_000L); return true; }
+                    if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { seekCatchupRelative(15_000L); return true; }
+                    if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
+                        toggleCatchupPlayPause();
+                        hud.interact();
+                        return true;
+                    }
+                }
                 if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
                     openChannelDrawer();
                     return true;
@@ -2323,5 +2507,8 @@ public final class IptvPlayerActivity extends Activity {
         @Override public void stop() { video.stopPlayback(); }
         @Override public void release() { callbacks = null; video.stopPlayback(); }
         @Override public boolean isPlaying() { return video.isPlaying(); }
+        @Override public long currentPositionMs() { try { return Math.max(0L, video.getCurrentPosition()); } catch (Exception ignored) { return 0L; } }
+        @Override public long durationMs() { try { int d = video.getDuration(); return d > 0 ? d : 0L; } catch (Exception ignored) { return 0L; } }
+        @Override public void seekTo(long positionMs) { try { video.seekTo((int) Math.max(0L, positionMs)); } catch (Exception ignored) { } }
     }
 }

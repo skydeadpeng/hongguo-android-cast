@@ -107,6 +107,59 @@ final class SourceHistoryStore {
         return new JSONArray();
     }
 
+    static synchronized JSONArray exportBackup(Context context) {
+        return list(context);
+    }
+
+    /** Merges non-sensitive 21-source watch history entries by composite key, keeping newer updatedAt. */
+    static synchronized int importBackup(Context context, JSONArray incoming) {
+        if (context == null || incoming == null || incoming.length() == 0) return 0;
+        JSONArray existing = readArray(prefs(context));
+        Map<String, JSONObject> merged = new LinkedHashMap<>();
+        for (int i = 0; i < existing.length(); i++) {
+            JSONObject row = existing.optJSONObject(i);
+            if (row == null) continue;
+            String k = row.optString("key", "");
+            if (splitKey(k) != null) merged.put(k, row);
+        }
+        int imported = 0;
+        for (int i = 0; i < incoming.length() && i < MAX_ITEMS * 2; i++) {
+            JSONObject row = incoming.optJSONObject(i);
+            if (row == null) continue;
+            String k = row.optString("key", "");
+            String[] parts = splitKey(k);
+            String epId = row.optString("episodeId", "");
+            int epIdx = row.optInt("episodeIndex", 0);
+            if (parts == null || epId.isEmpty() || epIdx <= 0) continue;
+            long inUpdated = Math.max(0L, row.optLong("updatedAt", 0L));
+            JSONObject prev = merged.get(k);
+            if (prev != null && prev.optLong("updatedAt", 0L) >= inUpdated) continue;
+            try {
+                JSONObject clean = new JSONObject()
+                    .put("key", k)
+                    .put("sourceId", parts[0])
+                    .put("seriesId", parts[1])
+                    .put("title", row.optString("title", ""))
+                    .put("coverUrl", row.optString("coverUrl", ""))
+                    .put("episodeCount", Math.max(0, row.optInt("episodeCount", 0)))
+                    .put("episodeId", epId)
+                    .put("episodeIndex", epIdx)
+                    .put("positionMs", Math.max(0L, row.optLong("positionMs", 0L)))
+                    .put("durationMs", Math.max(0L, row.optLong("durationMs", 0L)))
+                    .put("updatedAt", inUpdated > 0L ? inUpdated : System.currentTimeMillis());
+                merged.put(k, clean);
+                imported++;
+            } catch (JSONException ignored) { }
+        }
+        if (imported == 0) return 0;
+        List<JSONObject> sorted = new ArrayList<>(merged.values());
+        sorted.sort((a, b) -> Long.compare(b.optLong("updatedAt", 0L), a.optLong("updatedAt", 0L)));
+        JSONArray next = new JSONArray();
+        for (int i = 0; i < sorted.size() && i < MAX_ITEMS; i++) next.put(sorted.get(i));
+        prefs(context).edit().putString(KEY_ITEMS, next.toString()).apply();
+        return imported;
+    }
+
     private static JSONArray readArray(SharedPreferences sp) {
         try {
             String raw = sp.getString(KEY_ITEMS, "[]");

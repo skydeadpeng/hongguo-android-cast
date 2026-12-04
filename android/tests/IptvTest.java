@@ -1495,6 +1495,31 @@ public final class IptvTest {
             IptvStore restored = new IptvStore(restoreDir);
             restored.importBackup(backup);
             check(restored.autoPlayLast(), "importBackup restores autoPlayLast");
+
+            // EPG batch summary, free presets & title cleanup checks
+            IptvEpgEngine epgEngine = new IptvEpgEngine();
+            check(epgEngine.peekCached("CCTV-1", "cctv1", "", "", true, nowAfter) == null,
+                "peekCached returns null when cache is cold");
+            JSONObject disabledBatch = epgEngine.lookupBatchSummary(new JSONArray().put(new JSONObject().put("id", "c1").put("name", "CCTV-1")), "", "", false, nowAfter);
+            check(disabledBatch.length() == 0, "lookupBatchSummary returns empty when EPG disabled");
+            JSONArray presets = IptvEpgEngine.freePresetsJson();
+            check(presets.length() >= 5 && "".equals(presets.getJSONObject(0).getString("url")),
+                "freePresetsJson lists default auto + free verified HTTPS EPG presets");
+            for (int pi = 1; pi < presets.length(); pi++) {
+                String pu = presets.getJSONObject(pi).getString("url");
+                check(pu.startsWith("https://") && IptvParser.validateStreamUri(pu) != null,
+                    "free EPG preset uses safe HTTPS URL: " + pu);
+            }
+            check("新闻大求真".equals(IptvEpgEngine.cleanProgrammeTitle("新闻大求真 --免费使用")),
+                "cleanProgrammeTitle strips free-EPG watermark suffix");
+            check("东方卫视".equals(IptvEpgEngine.normalizeChannelKey("东方卫视4K")),
+                "normalizeChannelKey strips 4K after CJK channel name");
+            check(IptvEpgEngine.isFastHttpsGzipXmltv("https://gitee.com/taksssss/tv/raw/main/epg/112114.xml.gz"),
+                "isFastHttpsGzipXmltv accepts HTTPS .xml.gz");
+            check(!IptvEpgEngine.isFastHttpsGzipXmltv("http://epg.51zmt.top:8000/e.xml"),
+                "isFastHttpsGzipXmltv rejects legacy plain-HTTP uncompressed .xml");
+            check(st.getJSONArray("epgPresets").length() == presets.length(),
+                "IptvStore.getState exposes epgPresets");
         } finally {
             deleteTree(dir);
             deleteTree(restoreDir);

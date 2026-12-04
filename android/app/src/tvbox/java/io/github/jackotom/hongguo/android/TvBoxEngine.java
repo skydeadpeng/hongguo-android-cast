@@ -154,8 +154,20 @@ final class TvBoxEngine {
         return searchOneSite(payload, site, keyword, page);
     }
 
+    interface SearchStreamListener {
+        void onSiteResult(JSONObject siteStat, JSONArray items, int doneCount, int totalCount);
+    }
+
     /** Concurrent cross-site aggregate search across searchable sites (capped at 16 sites per query). */
     JSONObject searchAll(String keyword, JSONArray requestedSiteKeys) throws Exception {
+        return searchAllStream(keyword, requestedSiteKeys, () -> false, null);
+    }
+
+    /** Streaming cross-site aggregate search using ExecutorCompletionService so fast sites emit
+     *  immediately (<1s) instead of blocking behind slow sites, with cooperative cancellation. */
+    JSONObject searchAllStream(String keyword, JSONArray requestedSiteKeys,
+                               java.util.function.BooleanSupplier isCancelled,
+                               SearchStreamListener listener) throws Exception {
         String q = keyword == null ? "" : keyword.trim();
         if (q.isEmpty()) throw new IOException("请输入搜索关键词");
         JSONObject payload = store.getActiveConfigPayload();
@@ -204,10 +216,26 @@ final class TvBoxEngine {
             }
         }
 
-        List<Future<JSONObject>> futures = new ArrayList<>();
+        int totalCount = targets.size();
+        JSONArray merged = new JSONArray();
+        JSONArray siteStats = new JSONArray();
+        if (totalCount == 0) {
+            return new JSONObject().put("keyword", q).put("list", merged).put("sites", siteStats)
+                .put("doneCount", 0).put("totalCount", 0).put("cancelled", false);
+        }
+
+        java.util.concurrent.ExecutorCompletionService<JSONObject> ecs =
+            new java.util.concurrent.ExecutorCompletionService<>(searchPool);
+        Map<Future<JSONObject>, JSONObject> pending = new java.util.IdentityHashMap<>();
         for (JSONObject site : targets) {
-            futures.add(searchPool.submit((Callable<JSONObject>) () -> {
+            Future<JSONObject> f = ecs.submit(() -> {
                 try {
+                    if (isCancelled != null && isCancelled.getAsBoolean()) {
+                        return new JSONObject()
+                            .put("siteKey", site.optString("key"))
+                            .put("siteName", site.optString("name"))
+                            .put("ok", false).put("error", "已取消").put("list", new JSONArray());
+                    }
                     JSONObject res = searchOneSite(payload, site, q, "1");
                     return new JSONObject()
                         .put("siteKey", site.optString("key"))
@@ -222,37 +250,78 @@ final class TvBoxEngine {
                         .put("error", err.getMessage() == null ? "搜索失败" : err.getMessage())
                         .put("list", new JSONArray());
                 }
-            }));
+            });
+            pending.put(f, site);
         }
 
-        JSONArray merged = new JSONArray();
-        JSONArray siteStats = new JSONArray();
-        for (int i = 0; i < futures.size(); i++) {
-            JSONObject site = targets.get(i);
+        long deadline = System.currentTimeMillis() + Math.max(AGG_SITE_TIMEOUT_MS, 10_000L) + 4_000L;
+        int doneCount = 0;
+        boolean cancelled = false;
+        while (doneCount < totalCount) {
+            if (isCancelled != null && isCancelled.getAsBoolean()) {
+                cancelled = true;
+                break;
+            }
+            long left = deadline - System.currentTimeMillis();
+            if (left <= 0L) break;
+            Future<JSONObject> finished;
             try {
-                JSONObject row = futures.get(i).get(AGG_SITE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-                JSONArray items = row.optJSONArray("list");
-                int count = items == null ? 0 : items.length();
-                siteStats.put(new JSONObject()
-                    .put("siteKey", site.optString("key"))
-                    .put("siteName", site.optString("name"))
+                finished = ecs.poll(Math.min(250L, left), TimeUnit.MILLISECONDS);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                cancelled = true;
+                break;
+            }
+            if (finished == null) continue;
+            JSONObject site = pending.remove(finished);
+            doneCount++;
+            JSONObject stat;
+            JSONArray items = new JSONArray();
+            try {
+                JSONObject row = finished.get();
+                items = row.optJSONArray("list");
+                if (items == null) items = new JSONArray();
+                stat = new JSONObject()
+                    .put("siteKey", row.optString("siteKey", site == null ? "" : site.optString("key")))
+                    .put("siteName", row.optString("siteName", site == null ? "" : site.optString("name")))
                     .put("ok", row.optBoolean("ok", false))
-                    .put("count", count)
-                    .put("error", row.optString("error", "")));
-                if (items != null) {
-                    for (int k = 0; k < items.length(); k++) merged.put(items.get(k));
-                }
-            } catch (Exception timeout) {
-                futures.get(i).cancel(true);
-                siteStats.put(new JSONObject()
-                    .put("siteKey", site.optString("key"))
-                    .put("siteName", site.optString("name"))
-                    .put("ok", false)
-                    .put("count", 0)
-                    .put("error", "搜索超时"));
+                    .put("count", items.length())
+                    .put("error", row.optString("error", ""));
+            } catch (Exception err) {
+                stat = new JSONObject()
+                    .put("siteKey", site == null ? "" : site.optString("key"))
+                    .put("siteName", site == null ? "" : site.optString("name"))
+                    .put("ok", false).put("count", 0).put("error", "搜索失败");
+            }
+            siteStats.put(stat);
+            for (int k = 0; k < items.length(); k++) merged.put(items.opt(k));
+            if (listener != null && !(isCancelled != null && isCancelled.getAsBoolean())) {
+                try { listener.onSiteResult(stat, items, doneCount, totalCount); } catch (Exception ignored) { }
             }
         }
-        return new JSONObject().put("keyword", q).put("list", merged).put("sites", siteStats);
+        // Cancel remaining slow sites and record timeout stats if not cancelled
+        for (Map.Entry<Future<JSONObject>, JSONObject> entry : pending.entrySet()) {
+            entry.getKey().cancel(true);
+            if (!cancelled) {
+                doneCount++;
+                JSONObject site = entry.getValue();
+                JSONObject stat = new JSONObject()
+                    .put("siteKey", site.optString("key"))
+                    .put("siteName", site.optString("name"))
+                    .put("ok", false).put("count", 0).put("error", "搜索超时");
+                siteStats.put(stat);
+                if (listener != null) {
+                    try { listener.onSiteResult(stat, new JSONArray(), doneCount, totalCount); } catch (Exception ignored) { }
+                }
+            }
+        }
+        return new JSONObject()
+            .put("keyword", q)
+            .put("list", merged)
+            .put("sites", siteStats)
+            .put("doneCount", doneCount)
+            .put("totalCount", totalCount)
+            .put("cancelled", cancelled);
     }
 
     private JSONObject searchOneSite(JSONObject payload, JSONObject site, String keyword, String page) throws Exception {
