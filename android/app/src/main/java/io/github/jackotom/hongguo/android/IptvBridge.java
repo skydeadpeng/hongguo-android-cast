@@ -9,13 +9,16 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -27,6 +30,7 @@ final class IptvBridge {
     private static final Set<String> METHODS = new HashSet<>(Arrays.asList(
         "getState", "addUrl", "addText", "pickFile", "refresh", "rename", "remove",
         "selectSource", "toggleFavorite", "playChannel",
+        "hideChannels", "restoreChannels", "saveEpgConfig",
         "seedDefault", "startAutoFetch", "cancelAutoFetch",
         "saveAutoSources", "resetAutoSources", "saveGeoOverride", "loadProvinceDirect"
     ));
@@ -82,13 +86,13 @@ final class IptvBridge {
                     String sourceId = params.optString("sourceId", "");
                     String channelId = params.optString("channelId", "");
                     String group = params.optString("group", "");
-                    int lineIndex = params.optInt("lineIndex", 0);
+                    int lineIndex = params.has("lineIndex") ? params.optInt("lineIndex", -1) : -1;
                     if (sourceId.isEmpty() || channelId.isEmpty()) throw new IllegalArgumentException("频道信息不完整");
                     Intent intent = new Intent(activity, IptvPlayerActivity.class)
                         .putExtra("sourceId", sourceId)
                         .putExtra("channelId", channelId)
                         .putExtra("group", group)
-                        .putExtra("lineIndex", Math.max(0, lineIndex));
+                        .putExtra("lineIndex", lineIndex);
                     activity.startActivity(intent);
                     respond(id, new JSONObject().put("started", true), null);
                 } catch (Exception error) {
@@ -139,6 +143,23 @@ final class IptvBridge {
                 boolean fav = store.toggleFavorite(params.optString("name", ""));
                 return new JSONObject().put("favorite", fav).put("state", store.getState());
             }
+            case "hideChannels":
+                return store.hideChannels(
+                    params.optString("sourceId", ""),
+                    readStringList(params.optJSONArray("channelIds")),
+                    params.optString("group", "")
+                );
+            case "restoreChannels":
+                return store.restoreChannels(
+                    params.optString("sourceId", ""),
+                    readStringList(params.optJSONArray("channelIds")),
+                    params.optBoolean("all", false)
+                );
+            case "saveEpgConfig":
+                return store.saveEpgConfig(
+                    params.optBoolean("enabled", true),
+                    params.optString("url", "")
+                );
             case "seedDefault":
                 return store.seedStarterDefault(params.optBoolean("force", false));
             case "startAutoFetch": {
@@ -167,6 +188,16 @@ final class IptvBridge {
             default:
                 throw new IllegalArgumentException("不支持的操作");
         }
+    }
+
+    private static List<String> readStringList(JSONArray arr) {
+        List<String> out = new ArrayList<>();
+        if (arr == null) return out;
+        for (int i = 0; i < arr.length(); i++) {
+            String val = arr.optString(i, "").trim();
+            if (!val.isEmpty()) out.add(val);
+        }
+        return out;
     }
 
     private JSONObject importDocumentUri(Uri uri, String preferredName) throws Exception {

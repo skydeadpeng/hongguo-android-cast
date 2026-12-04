@@ -23,14 +23,21 @@ final class TvBoxParserResolver {
         final Map<String, String> headers;
         final List<SubtitleTrack> subtitles;
         final String usedParseName;
+        final String danmakuUrl;
 
         ResolvedStream(String originalUrl, String playbackUrl, Map<String, String> headers,
                        List<SubtitleTrack> subtitles, String usedParseName) {
+            this(originalUrl, playbackUrl, headers, subtitles, usedParseName, "");
+        }
+
+        ResolvedStream(String originalUrl, String playbackUrl, Map<String, String> headers,
+                       List<SubtitleTrack> subtitles, String usedParseName, String danmakuUrl) {
             this.originalUrl = originalUrl;
             this.playbackUrl = playbackUrl;
             this.headers = headers;
             this.subtitles = subtitles;
             this.usedParseName = usedParseName == null ? "" : usedParseName;
+            this.danmakuUrl = danmakuUrl == null ? "" : danmakuUrl;
         }
     }
 
@@ -64,6 +71,7 @@ final class TvBoxParserResolver {
 
         Map<String, String> headers = parseHeaderField(rawPlayResult.opt("header"));
         List<SubtitleTrack> subs = parseSubtitles(rawPlayResult);
+        String danmakuUrl = extractDanmakuUrl(rawPlayResult);
         List<String> adHosts = toStringList(configPayload == null ? null : configPayload.optJSONArray("ads"));
 
         int parseFlag = rawPlayResult.optInt("parse", 0);
@@ -153,7 +161,18 @@ final class TvBoxParserResolver {
             proxiedSubs.add(new SubtitleTrack(subUrl, sub.name, sub.lang, sub.format));
         }
 
-        return new ResolvedStream(url, playbackUrl, headers, proxiedSubs, usedParse);
+        return new ResolvedStream(url, playbackUrl, headers, proxiedSubs, usedParse, danmakuUrl);
+    }
+
+    static String extractDanmakuUrl(JSONObject raw) {
+        if (raw == null) return "";
+        for (String key : new String[]{"danmaku", "danmu", "dm", "barrage"}) {
+            String v = raw.optString(key, "").trim();
+            if (v.startsWith("http://") || v.startsWith("https://") || v.startsWith("//")) {
+                return v.startsWith("//") ? ("https:" + v) : v;
+            }
+        }
+        return "";
     }
 
     private static JSONObject callJsonParse(JSONObject parseDef, String targetUrl) throws Exception {

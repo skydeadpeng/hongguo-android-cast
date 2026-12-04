@@ -47,12 +47,14 @@ EOF
   "$SRC/IptvParser.java" \
   "$SRC/IptvDefaults.java" \
   "$SRC/IptvHttp.java" \
+  "$SRC/IptvEpgEngine.java" \
   "$SRC/IptvAutoEngine.java" \
   "$SRC/IptvStore.java" \
   "$SRC/IptvMediaProxy.java" \
   "$SRC/MpegTsVideoProbe.java" \
   "$SRC/IptvCastProxy.java" \
   "$SRC/IptvCastSource.java" \
+  "$SRC/PlayerSleepTimer.java" \
   "$HERE/IptvTest.java"
 
 "$JAVA_HOME/bin/java" -cp "$TMP:$CP" io.github.jackotom.hongguo.android.IptvTest

@@ -6,7 +6,7 @@ let sequence = 0;
 const METHODS = new Set([
   'getState', 'addConfigUrl', 'addConfigText', 'addPreset', 'pickConfigFile',
   'switchRepo', 'refreshConfig', 'selectConfig', 'removeConfig',
-  'selectSite', 'selectParse', 'setAllowJar', 'setConfigUa',
+  'selectSite', 'selectParse', 'setAllowJar', 'setConfigUa', 'setDanmakuApi',
   'syncLivesToIptv', 'savePanCredentials', 'openPanLogin', 'clearCaches',
   'toggleFavorite', 'recordHistory', 'removeHistory', 'clearHistory',
   'startLanPush', 'stopLanPush', 'getLanPushStatus', 'probeSites',

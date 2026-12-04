@@ -62,19 +62,21 @@ public final class PlayerActivity extends Activity {
     private ScrollView phoneScroller;
     private Button[] episodeActions;
     private int safeLeft, safeTop, safeRight, safeBottom;
-    private Button back, rotateButton, ratioButton;
+    private Button back, rotateButton, ratioButton, pipButton, lockButton, unlockButton;
     private boolean fillScreen;
+    private boolean screenLocked;
+    private final PlayerSleepTimer sleepTimer = new PlayerSleepTimer();
     private TextView gestureBadge;
     private final PlayerGestures gestures = new PlayerGestures();
     private boolean speedBoostActive;
     private float speedBeforeBoost = 1f, gestureStartBrightness = 0.5f, gestureStartVolume = 0.5f;
     private int gestureScrubStartMs, gestureScrubTargetMs;
-    private Runnable longPressBoostTask, hideGestureBadgeTask;
+    private Runnable longPressBoostTask, hideGestureBadgeTask, hideUnlockButtonTask;
     private PlayerHud controlsHud;
     private boolean buffering, touchingControls, controlsVisibleAtDown, videoTouchActive, videoTapHideRequested;
     private int hudDialogs, wakeKey = KeyEvent.KEYCODE_UNKNOWN;
     private SeekBar seek;
-    private Button previous, toggle, next, autoplayButton, qualityButton, speedButton;
+    private Button previous, toggle, next, autoplayButton, qualityButton, speedButton, sleepButton;
     private Button castButton;
     private DlnaCastService castService;
     private BrowserCastService browserCastService;
@@ -253,6 +255,18 @@ public final class PlayerActivity extends Activity {
             stylePhonePill(ratioButton, 0x5914171f, 0x8c282e3d, 0x2614171f, 0x2effffff, 0x12ffffff, 16, 0xfff5f7fa, 0x66ffffff, false);
             ratioButton.setPadding(dp(8), 0, dp(8), 0);
         }
+        if (pipButton != null) {
+            stylePhonePill(pipButton, 0x5914171f, 0x8c282e3d, 0x2614171f, 0x2effffff, 0x12ffffff, 16, 0xfff5f7fa, 0x66ffffff, false);
+            pipButton.setPadding(dp(8), 0, dp(8), 0);
+        }
+        if (lockButton != null) {
+            stylePhonePill(lockButton, 0x5914171f, 0x8c282e3d, 0x2614171f, 0x2effffff, 0x12ffffff, 16, 0xfff5f7fa, 0x66ffffff, false);
+            lockButton.setPadding(dp(8), 0, dp(8), 0);
+        }
+        if (unlockButton != null) {
+            stylePhonePill(unlockButton, 0xe6e8503a, 0xffc93e2a, 0x4de8503a, 0x33ffffff, 0x12ffffff, 18, 0xffffffff, 0x80ffffff, true);
+            unlockButton.setPadding(dp(14), dp(8), dp(14), dp(8));
+        }
         for (Button item : episodeActions) {
             item.setPadding(dp(3), 0, dp(3), 0);
             if (item == toggle) stylePhonePill(item, 0xe6e8503a, 0xffc93e2a, 0x4de8503a, 0, 0, 10, 0xffffffff, 0x80ffffff, true);
@@ -261,6 +275,7 @@ public final class PlayerActivity extends Activity {
         stylePhonePill(qualityButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
         stylePhonePill(speedButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
         if (danmakuButton != null) stylePhonePill(danmakuButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
+        if (sleepButton != null) stylePhonePill(sleepButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
         seek.setSplitTrack(false);
         seek.setPadding(dp(8), dp(4), dp(8), dp(4));
         seek.setProgressTintList(ColorStateList.valueOf(0xffe8503a));
@@ -299,6 +314,13 @@ public final class PlayerActivity extends Activity {
         gestureBadge.setVisibility(View.GONE);
         FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
         root.addView(gestureBadge, badgeLp);
+        if (!BuildConfig.IS_TV) {
+            unlockButton = button("已锁屏 · 解锁", this::unlockScreen);
+            unlockButton.setVisibility(View.GONE);
+            FrameLayout.LayoutParams unlockLp = new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.CENTER_VERTICAL);
+            unlockLp.leftMargin = dp(18);
+            root.addView(unlockButton, unlockLp);
+        }
         top = new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(dp(8), dp(8), dp(8), dp(8)); top.setBackgroundColor(0xbb101014);
         back = button("‹ 返回", this::exitPlayer);
         top.addView(back, new LinearLayout.LayoutParams(dp(BuildConfig.IS_TV ? 86 : 60), dp(BuildConfig.IS_TV ? 48 : 32)));
@@ -306,6 +328,16 @@ public final class PlayerActivity extends Activity {
         title = label(BuildConfig.IS_TV ? 20 : 14); title.setMaxLines(1); status = label(BuildConfig.IS_TV ? 12 : 11); status.setMaxLines(BuildConfig.IS_TV ? 2 : 1);
         heading.addView(title); heading.addView(status); top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         if (!BuildConfig.IS_TV) {
+            lockButton = button("锁屏", () -> setScreenLocked(true));
+            LinearLayout.LayoutParams lockLp = new LinearLayout.LayoutParams(dp(48), dp(32));
+            lockLp.rightMargin = dp(6);
+            top.addView(lockButton, lockLp);
+            if (PlayerPipHelper.isSupported(this)) {
+                pipButton = button("小窗", this::enterPipMode);
+                LinearLayout.LayoutParams pipLp = new LinearLayout.LayoutParams(dp(48), dp(32));
+                pipLp.rightMargin = dp(6);
+                top.addView(pipButton, pipLp);
+            }
             ratioButton = button("适应", this::toggleAspectRatio);
             LinearLayout.LayoutParams ratioLp = new LinearLayout.LayoutParams(dp(54), dp(32));
             ratioLp.rightMargin = dp(6);
@@ -373,6 +405,8 @@ public final class PlayerActivity extends Activity {
         options.addView(speedButton, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 46 : 28), 1));
         danmakuButton = externalSource ? null : button("弹幕 关", this::toggleDanmaku);
         if (danmakuButton != null) { options.addView(danmakuButton, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 46 : 28), 1)); updateDanmakuButton(); }
+        sleepButton = button("定时", this::selectSleepTimer);
+        options.addView(sleepButton, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 46 : 28), 1));
         if (BuildConfig.IS_TV) {
             ratioButton = button("画面 自适应", this::toggleAspectRatio);
             options.addView(ratioButton, new LinearLayout.LayoutParams(0, dp(46), 1));
@@ -440,6 +474,20 @@ public final class PlayerActivity extends Activity {
         back.setMinHeight(dp(layout.buttonHeight)); back.setMinimumHeight(dp(layout.buttonHeight));
         back.setTextSize(layout.actionTextSize);
         back.setLayoutParams(new LinearLayout.LayoutParams(dp(layout.backWidth), -2));
+        if (lockButton != null) {
+            lockButton.setMinHeight(dp(layout.buttonHeight)); lockButton.setMinimumHeight(dp(layout.buttonHeight));
+            lockButton.setTextSize(layout.actionTextSize);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(Math.max(44, layout.backWidth - 10)), -2);
+            llp.rightMargin = dp(6);
+            lockButton.setLayoutParams(llp);
+        }
+        if (pipButton != null) {
+            pipButton.setMinHeight(dp(layout.buttonHeight)); pipButton.setMinimumHeight(dp(layout.buttonHeight));
+            pipButton.setTextSize(layout.actionTextSize);
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(Math.max(44, layout.backWidth - 10)), -2);
+            plp.rightMargin = dp(6);
+            pipButton.setLayoutParams(plp);
+        }
         if (ratioButton != null) {
             ratioButton.setMinHeight(dp(layout.buttonHeight)); ratioButton.setMinimumHeight(dp(layout.buttonHeight));
             ratioButton.setTextSize(layout.actionTextSize);
@@ -471,9 +519,10 @@ public final class PlayerActivity extends Activity {
         if (layout.optionColumns == 3) {
             LinearLayout mediaOptions = new LinearLayout(this);
             mediaOptions.setOrientation(LinearLayout.HORIZONTAL); mediaOptions.setGravity(Gravity.CENTER_VERTICAL);
-            addPhoneButton(mediaOptions, qualityButton, layout.optionHeight, layout.optionTextSize, true, danmakuButton == null ? 1.25f : 1.4f, 0);
+            addPhoneButton(mediaOptions, qualityButton, layout.optionHeight, layout.optionTextSize, true, danmakuButton == null ? 1.25f : 1.35f, 0);
             addPhoneButton(mediaOptions, speedButton, layout.optionHeight, layout.optionTextSize, true, 1f, gap);
             if (danmakuButton != null) addPhoneButton(mediaOptions, danmakuButton, layout.optionHeight, layout.optionTextSize, true, .95f, gap);
+            if (sleepButton != null) addPhoneButton(mediaOptions, sleepButton, layout.optionHeight, layout.optionTextSize, true, .85f, gap);
             phoneOptions.addView(mediaOptions, new LinearLayout.LayoutParams(-1, -2));
         } else if (layout.optionColumns == 2) {
             LinearLayout mediaOptions = new LinearLayout(this);
@@ -481,11 +530,18 @@ public final class PlayerActivity extends Activity {
             addPhoneButton(mediaOptions, qualityButton, layout.optionHeight, layout.optionTextSize, true, 1.2f, 0);
             addPhoneButton(mediaOptions, speedButton, layout.optionHeight, layout.optionTextSize, true, 1f, gap);
             phoneOptions.addView(mediaOptions, new LinearLayout.LayoutParams(-1, -2));
-            if (danmakuButton != null) addPhoneButton(phoneOptions, danmakuButton, layout.optionHeight, layout.optionTextSize, false, 0f, gap);
+            LinearLayout extraOptions = new LinearLayout(this);
+            extraOptions.setOrientation(LinearLayout.HORIZONTAL); extraOptions.setGravity(Gravity.CENTER_VERTICAL);
+            if (danmakuButton != null) addPhoneButton(extraOptions, danmakuButton, layout.optionHeight, layout.optionTextSize, true, 1f, 0);
+            if (sleepButton != null) addPhoneButton(extraOptions, sleepButton, layout.optionHeight, layout.optionTextSize, true, 1f, danmakuButton != null ? gap : 0);
+            LinearLayout.LayoutParams extraLp = new LinearLayout.LayoutParams(-1, -2);
+            extraLp.topMargin = gap;
+            phoneOptions.addView(extraOptions, extraLp);
         } else {
             addPhoneButton(phoneOptions, qualityButton, layout.optionHeight, layout.optionTextSize, false, 0f, 0);
             addPhoneButton(phoneOptions, speedButton, layout.optionHeight, layout.optionTextSize, false, 0f, gap);
             if (danmakuButton != null) addPhoneButton(phoneOptions, danmakuButton, layout.optionHeight, layout.optionTextSize, false, 0f, gap);
+            if (sleepButton != null) addPhoneButton(phoneOptions, sleepButton, layout.optionHeight, layout.optionTextSize, false, 0f, gap);
         }
         top.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         phoneContent.measure(View.MeasureSpec.makeMeasureSpec(contentWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
@@ -590,7 +646,14 @@ public final class PlayerActivity extends Activity {
         hideGestureBadgeNow();
     }
     private boolean handleRichTouch(View target, MotionEvent event) {
-        if (BuildConfig.IS_TV || gestureBadge == null || playerRoot == null) return false;
+        if (BuildConfig.IS_TV || gestureBadge == null || playerRoot == null || isInPipMode()) return false;
+        if (screenLocked) {
+            if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                if (unlockButton != null && unlockButton.getVisibility() == View.VISIBLE) hideUnlockButton();
+                else showUnlockButtonBriefly();
+            }
+            return true;
+        }
         int action = event.getActionMasked();
         float x = event.getRawX(), y = event.getRawY();
         float density = getResources().getDisplayMetrics().density;
@@ -759,6 +822,7 @@ public final class PlayerActivity extends Activity {
         dialog.show();
     }
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (screenLocked) return super.dispatchTouchEvent(event);
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             touchingControls = true;
@@ -1251,7 +1315,13 @@ public final class PlayerActivity extends Activity {
             cancelPlaybackWatchdogs(); decoderPreparing = false;
             completed = true;
             long dur = safeDuration();
-            if (autoplay && current + 1 < queue.size()) {
+            if (sleepTimer.consumeEndOfEpisode()) {
+                updateSleepButton();
+                resumeAt = 0;
+                persistProgress(targetSeries, target, dur > 0 ? dur : 0, dur, true);
+                currentKind = "本集已播完 · 已按定时暂停"; renderStatus(); showControls(); updateButtons();
+                Toast.makeText(this, "本集已播完，已按定时暂停", Toast.LENGTH_LONG).show();
+            } else if (autoplay && current + 1 < queue.size()) {
                 JSONObject nextEp = queue.get(current + 1);
                 resumeAt = 0;
                 // Record the next episode immediately so exiting while it resolves/buffers never wipes progress to "Ep N · 0:00".
@@ -1665,10 +1735,14 @@ public final class PlayerActivity extends Activity {
         if (destroyed || token != generation || isFinishing()) return;
         cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false;
         prepared = false; video.stopPlayback(); status.setText(message == null ? "本集片源暂不可用" : message); updateButtons(); showControls();
-        showPlayerDialog(new AlertDialog.Builder(this).setTitle("第 " + episode.optInt("index") + " 集暂未播放")
+        AlertDialog.Builder errorDialog = new AlertDialog.Builder(this).setTitle("第 " + episode.optInt("index") + " 集暂未播放")
             .setMessage(status.getText()).setPositiveButton("重试", (dialog, which) -> loadAt(current, null, resumeAt))
-            .setNeutralButton("内置软解", (dialog, which) -> launchSoftDecoder(token, adoptedMedia)).setNegativeButton("返回", (dialog, which) -> exitPlayer())
-            .setOnCancelListener(dialog -> exitPlayer()).create());
+            .setNegativeButton("返回", (dialog, which) -> exitPlayer())
+            .setOnCancelListener(dialog -> exitPlayer());
+        if (SoftDecoder.available()) {
+            errorDialog.setNeutralButton("内置软解", (dialog, which) -> launchSoftDecoder(token, adoptedMedia));
+        }
+        showPlayerDialog(errorDialog.create());
     }
     /** Falls back to the built-in software decoder (tvNative ships libVLC) when the device cannot
      *  decode the source itself, e.g. H.265 on phones and TVs without hardware HEVC. Returns false
@@ -1822,6 +1896,7 @@ public final class PlayerActivity extends Activity {
     private static String format(int millis) { int seconds = Math.max(0, millis / 1000); return String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60); }
     private final Runnable tick = new Runnable() { public void run() {
         if (destroyed) return;
+        checkSleepTimerTick();
         updateDanmaku();
         if (casting()) { cancelPlaybackWatchdogs(); decoderPreparing = false; renderCastControls(); main.postDelayed(this, 500); return; }
         updateBufferingWatchdog(generation, video);
@@ -2268,10 +2343,96 @@ public final class PlayerActivity extends Activity {
         if (browserCastBound) { unbindService(browserCastConnection); browserCastBound = false; }
         browserCastService = null;
     }
+    private void selectSleepTimer() {
+        String[] labels = sleepTimer.menuLabels(true);
+        showPlayerDialog(new AlertDialog.Builder(this)
+            .setTitle("定时暂停播放")
+            .setItems(labels, (dialog, which) -> {
+                String msg = sleepTimer.applyMenuSelection(which, true, SystemClock.elapsedRealtime());
+                updateSleepButton();
+                showGestureBadge(msg, false, 1400L);
+            })
+            .setNegativeButton("取消", null).create());
+    }
+    private void updateSleepButton() {
+        if (sleepButton != null) sleepButton.setText(sleepTimer.buttonLabel(SystemClock.elapsedRealtime()));
+    }
+    private void checkSleepTimerTick() {
+        if (!sleepTimer.isActive()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (sleepTimer.consumeIfExpired(now)) {
+            updateSleepButton();
+            flushProgress();
+            if (casting()) {
+                castCommand("pause", 0);
+            } else if (prepared && video != null) {
+                userPaused = true;
+                try { video.pause(); } catch (RuntimeException ignored) {}
+            }
+            currentKind = "定时时间到 · 已自动暂停";
+            renderStatus(); updateButtons(); showControls();
+            Toast.makeText(this, "定时时间到，已自动暂停", Toast.LENGTH_LONG).show();
+        } else {
+            updateSleepButton();
+        }
+    }
+    private void setScreenLocked(boolean locked) {
+        if (BuildConfig.IS_TV) return;
+        screenLocked = locked;
+        if (locked) {
+            if (controlsHud != null) controlsHud.suspend();
+            top.setVisibility(View.GONE); bottom.setVisibility(View.GONE);
+            showUnlockButtonBriefly();
+            showGestureBadge("已锁屏，点击解锁按钮恢复操控", false, 1500L);
+        } else {
+            hideUnlockButton();
+            showControls();
+            showGestureBadge("已解锁", false, 900L);
+        }
+    }
+    private void unlockScreen() { setScreenLocked(false); }
+    private void showUnlockButtonBriefly() {
+        if (unlockButton == null) return;
+        unlockButton.setVisibility(View.VISIBLE);
+        if (hideUnlockButtonTask != null) main.removeCallbacks(hideUnlockButtonTask);
+        hideUnlockButtonTask = () -> { if (unlockButton != null) unlockButton.setVisibility(View.GONE); };
+        main.postDelayed(hideUnlockButtonTask, 3000L);
+    }
+    private void hideUnlockButton() {
+        if (hideUnlockButtonTask != null) { main.removeCallbacks(hideUnlockButtonTask); hideUnlockButtonTask = null; }
+        if (unlockButton != null) unlockButton.setVisibility(View.GONE);
+    }
+    private boolean isInPipMode() { return PlayerPipHelper.isInPip(this); }
+    private void enterPipMode() {
+        if (casting()) { Toast.makeText(this, "投屏中无需小窗播放", Toast.LENGTH_SHORT).show(); return; }
+        if (!PlayerPipHelper.isSupported(this)) { Toast.makeText(this, "当前设备不支持画中画", Toast.LENGTH_SHORT).show(); return; }
+        hideUnlockButton();
+        if (controlsHud != null) controlsHud.suspend();
+        top.setVisibility(View.GONE); bottom.setVisibility(View.GONE);
+        if (danmakuOverlay != null) danmakuOverlay.setVisibility(View.GONE);
+        if (!PlayerPipHelper.enter(this, videoWidth, videoHeight)) {
+            if (danmakuOverlay != null) danmakuOverlay.setVisibility(View.VISIBLE);
+            showControls();
+            Toast.makeText(this, "无法进入画中画模式", Toast.LENGTH_SHORT).show();
+        }
+    }
+    @Override public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (isInPictureInPictureMode) {
+            hideUnlockButton();
+            if (controlsHud != null) controlsHud.suspend();
+            top.setVisibility(View.GONE); bottom.setVisibility(View.GONE);
+            if (danmakuOverlay != null) danmakuOverlay.setVisibility(View.GONE);
+        } else {
+            if (danmakuOverlay != null) danmakuOverlay.setVisibility(View.VISIBLE);
+            if (!screenLocked) showControls();
+        }
+        applyAspectRatio();
+    }
     private void exitPlayer() { if (controlsHud != null) controlsHud.suspend(); flushProgress(); finish(); }
     @Override public void onBackPressed() { exitPlayer(); }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) { if (event.getAction() == KeyEvent.ACTION_UP) exitPlayer(); return true; }
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) { if (event.getAction() == KeyEvent.ACTION_UP) { if (screenLocked) unlockScreen(); else exitPlayer(); } return true; }
         int key = event.getKeyCode();
         boolean navigation = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN || key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT || key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
         if (navigation && key == wakeKey) { showControls(); if (event.getAction() == KeyEvent.ACTION_UP) wakeKey = KeyEvent.KEYCODE_UNKNOWN; return true; }
@@ -2295,7 +2456,8 @@ public final class PlayerActivity extends Activity {
         if (video.hasFocus() && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN)) { showControls(); toggle.requestFocus(); return true; }
         return super.onKeyDown(key, event);
     }
-    @Override protected void onPause() { active = false; cancelPlaybackWatchdogs(); cancelRichGestures(); if (danmaku != null) danmaku.suspend(); touchingControls = false; controlsVisibleAtDown = false; videoTouchActive = false; videoTapHideRequested = false; wakeKey = KeyEvent.KEYCODE_UNKNOWN; if (controlsHud != null) controlsHud.suspend(); flushProgress(); if (!casting() && video != null && prepared) video.pause(); super.onPause(); }
+    @Override protected void onPause() { active = false; cancelPlaybackWatchdogs(); cancelRichGestures(); if (danmaku != null) danmaku.suspend(); touchingControls = false; controlsVisibleAtDown = false; videoTouchActive = false; videoTapHideRequested = false; wakeKey = KeyEvent.KEYCODE_UNKNOWN; if (controlsHud != null) controlsHud.suspend(); flushProgress(); if (!casting() && !isInPipMode() && video != null && prepared) video.pause(); super.onPause(); }
+    @Override protected void onStop() { flushProgress(); if (!casting() && video != null && prepared) video.pause(); super.onStop(); }
     @Override protected void onResume() { super.onResume(); active = true; if (decoderPreparing && !casting() && !castWasActive) armPreparationTimeout(generation, video); updateBufferingWatchdog(generation, video); if (!casting() && prepared && !completed && !userPaused) video.start(); showControls(); }
     @Override protected void onSaveInstanceState(Bundle state) { savePlaybackState(state); super.onSaveInstanceState(state); }
     @Override protected void onDestroy() {

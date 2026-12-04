@@ -120,7 +120,8 @@ final class PlayerHudHarness extends HudActivityBase {
  void failCurrentMedia(int token,String reason,boolean unsupported){}
  boolean handleRichTouch(View target,MotionEvent event){return false;}
  void cancelRichGestures(){}
- void saveProgress(){saves++;}void releaseCurrent(){}void cancelQualitySwitch(){}void discardPendingMedia(){}
+ void saveProgress(){saves++;}void flushProgress(){saveProgress();}void releaseCurrent(){}void cancelQualitySwitch(){}void discardPendingMedia(){}
+ boolean screenLocked;boolean isInPipMode(){return false;}void unlockScreen(){screenLocked=false;}
  void togglePlayback(){toggleCalls++;video.playing=!video.playing;userPaused=!video.playing;sync();}
  int current;final List<JSONObject> queue=new ArrayList<>();int moveCalls,lastMove;
  void move(int delta){moveCalls++;lastMove=delta;current+=delta;}

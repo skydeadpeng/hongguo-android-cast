@@ -288,36 +288,41 @@ final class NativeBridge {
         }
     }
     private static final String[] COVER_HOSTS = {".fqnovelpic.com", ".byteimg.com", ".fqnovelstatic.com"};
-    /**
-     * The official home covers are HEIC, which the WebView cannot decode. Each cover is
-     * fetched, decoded, downscaled and inlined as a JPEG data URL; a HEIC template can
-     * also be re-fetched from the CDN as its webp twin, which is the only format old
-     * (pre-28) devices can decode at all. Any failure keeps the original URL: the web
-     * layer retries the webp twin itself, and a blank cover would hide a poster that
-     * might still load.
-     */
-    private static void inlineFeedCovers(org.json.JSONArray items, long deadline) {
-        if (items == null || items.length() == 0) return;
-        java.util.List<java.util.concurrent.Callable<Boolean>> jobs = new ArrayList<>();
-        for (int index = 0; index < items.length(); index++) {
-            JSONObject item = items.optJSONObject(index);
-            if (item == null) continue;
-            String url = item.optString("cover", "");
-            if (!url.startsWith("https://")) continue;
-            jobs.add(() -> { coverDataUrl(url, item); return true; });
+    private static final int COVER_CACHE_MAX_BYTES = BuildConfig.IS_TV ? 4 * 1024 * 1024 : 6 * 1024 * 1024;
+    private static final android.util.LruCache<String, byte[]> COVER_CACHE = new android.util.LruCache<String, byte[]>(COVER_CACHE_MAX_BYTES) {
+        @Override protected int sizeOf(String key, byte[] value) { return value == null ? 0 : value.length; }
+    };
+    private static boolean isTrustedCoverHost(String host) {
+        if (host == null || host.isEmpty()) return false;
+        String lower = host.toLowerCase(Locale.ROOT);
+        for (String suffix : COVER_HOSTS) if (lower.endsWith(suffix)) return true;
+        return false;
+    }
+    /** Transparent WebView cover proxy for official Byte-CDN hosts (HEIC/oversized -> <=480px JPEG).
+     *  Replaces eager Base64 inlining so feed responses return immediately and TV WebViews do not
+     *  hold megabytes of Base64 strings in JS heap. */
+    static boolean handlesCoverProxy(Uri url) {
+        return url != null && "https".equalsIgnoreCase(url.getScheme()) && isTrustedCoverHost(url.getHost());
+    }
+    static void trimCoverCache(int level) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) COVER_CACHE.evictAll();
+        else if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) COVER_CACHE.trimToSize(COVER_CACHE_MAX_BYTES / 2);
+    }
+    static android.webkit.WebResourceResponse loadCoverResponse(Uri url) {
+        if (!handlesCoverProxy(url)) return null;
+        String key = url.toString();
+        byte[] jpeg = COVER_CACHE.get(key);
+        if (jpeg == null) {
+            jpeg = transcodeCoverJpeg(key);
+            if (jpeg == null || jpeg.length == 0) return null;
+            if (jpeg.length <= 512 * 1024) COVER_CACHE.put(key, jpeg);
         }
-        if (jobs.isEmpty()) return;
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(Math.min(6, jobs.size()));
-        try { pool.invokeAll(jobs, Math.max(2, (deadline - System.nanoTime()) / 1_000_000_000L - 1), java.util.concurrent.TimeUnit.SECONDS); }
-        catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
-        finally { pool.shutdownNow(); }
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "public, max-age=86400");
+        headers.put("Access-Control-Allow-Origin", "*");
+        return new android.webkit.WebResourceResponse("image/jpeg", null, 200, "OK", headers, new java.io.ByteArrayInputStream(jpeg));
     }
-    private static void coverDataUrl(String url, JSONObject item) {
-        String data = coverDataUrl(url);
-        if (data == null) return;
-        try { item.put("cover", data); } catch (org.json.JSONException ignored) { }
-    }
-    private static String coverDataUrl(String url) {
+    private static byte[] transcodeCoverJpeg(String url) {
         try {
             byte[] bytes = downloadCover(url);
             android.graphics.Bitmap bitmap = bytes == null ? null : decodeCover(bytes);
@@ -329,37 +334,93 @@ final class NativeBridge {
                 }
             }
             if (bitmap == null) return null;
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ByteArrayOutputStream out = new ByteArrayOutputStream(24576);
             bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 78, out);
             bitmap.recycle();
-            return "data:image/jpeg;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP);
+            return out.toByteArray();
         } catch (Throwable ignored) { return null; }
     }
-    private static byte[] downloadCover(String url) {
-        try {
-            java.net.URI uri = new java.net.URI(url);
-            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
-            boolean trusted = false;
-            for (String suffix : COVER_HOSTS) if (host.endsWith(suffix)) { trusted = true; break; }
-            if (!trusted) return null;
-            java.net.HttpURLConnection connection = (java.net.HttpURLConnection) uri.toURL().openConnection();
-            connection.setConnectTimeout(4000);
-            connection.setReadTimeout(4000);
-            connection.setRequestProperty("User-Agent", NetworkGuard.UA);
-            int status = connection.getResponseCode();
-            if (status != 200) return null;
-            java.io.InputStream input = connection.getInputStream();
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            byte[] buffer = new byte[16384];
-            int read;
-            while ((read = input.read(buffer)) > 0) {
-                if (bytes.size() + read > 3_000_000) return null;
-                bytes.write(buffer, 0, read);
+    private static volatile okhttp3.OkHttpClient coverHttpClient;
+    private static final ConcurrentHashMap<String, CoverDnsEntry> COVER_DNS_CACHE = new ConcurrentHashMap<>();
+    private static final class CoverDnsEntry {
+        final List<java.net.InetAddress> addresses;
+        final long expiresAt;
+        CoverDnsEntry(List<java.net.InetAddress> addresses, long expiresAt) {
+            this.addresses = addresses;
+            this.expiresAt = expiresAt;
+        }
+    }
+    private static okhttp3.OkHttpClient coverClient() {
+        okhttp3.OkHttpClient existing = coverHttpClient;
+        if (existing != null) return existing;
+        synchronized (NativeBridge.class) {
+            if (coverHttpClient == null) {
+                coverHttpClient = new okhttp3.OkHttpClient.Builder()
+                    .proxy(java.net.Proxy.NO_PROXY)
+                    .followRedirects(false)
+                    .followSslRedirects(false)
+                    .retryOnConnectionFailure(true)
+                    .connectTimeout(5, TimeUnit.SECONDS)
+                    .readTimeout(8, TimeUnit.SECONDS)
+                    .dns(host -> {
+                        String key = host == null ? "" : host.toLowerCase(Locale.ROOT);
+                        long now = System.nanoTime();
+                        CoverDnsEntry cached = COVER_DNS_CACHE.get(key);
+                        if (cached != null && now < cached.expiresAt) return cached.addresses;
+                        try {
+                            java.net.InetAddress[] resolved = NetworkGuard.sourceAddresses(
+                                new java.net.URI("https://" + key), now + 6_000_000_000L);
+                            List<java.net.InetAddress> list = Collections.unmodifiableList(Arrays.asList(resolved));
+                            if (COVER_DNS_CACHE.size() > 32) COVER_DNS_CACHE.clear();
+                            COVER_DNS_CACHE.put(key, new CoverDnsEntry(list, now + 300_000_000_000L));
+                            return list;
+                        } catch (Exception error) {
+                            throw new java.net.UnknownHostException("封面域名解析失败");
+                        }
+                    })
+                    .build();
             }
-            input.close();
-            connection.disconnect();
-            return bytes.toByteArray();
-        } catch (Exception ignored) { return null; }
+            return coverHttpClient;
+        }
+    }
+    private static byte[] downloadCover(String url) {
+        String current = url;
+        for (int hops = 0; hops < 3; hops++) {
+            try {
+                java.net.URI uri = new java.net.URI(current);
+                if (!"https".equalsIgnoreCase(uri.getScheme()) || !isTrustedCoverHost(uri.getHost())) return null;
+                okhttp3.Request req = new okhttp3.Request.Builder()
+                    .url(uri.toASCIIString())
+                    .header("User-Agent", NetworkGuard.UA)
+                    .header("Accept", "image/webp,image/apng,image/*,*/*;q=0.8")
+                    .build();
+                try (okhttp3.Response response = coverClient().newCall(req).execute()) {
+                    int status = response.code();
+                    if (status >= 300 && status < 400) {
+                        String next = response.header("Location");
+                        if (next == null || next.trim().isEmpty()) return null;
+                        current = uri.resolve(next.trim()).toASCIIString();
+                        continue;
+                    }
+                    if (status != 200 || response.body() == null) return null;
+                    okhttp3.ResponseBody body = response.body();
+                    if (body.contentLength() > 3_000_000L) return null;
+                    try (java.io.InputStream input = body.byteStream()) {
+                        ByteArrayOutputStream bytes = new ByteArrayOutputStream(32768);
+                        byte[] buffer = new byte[16384];
+                        int read;
+                        while ((read = input.read(buffer)) > 0) {
+                            if (bytes.size() + read > 3_000_000) return null;
+                            bytes.write(buffer, 0, read);
+                        }
+                        return bytes.toByteArray();
+                    }
+                }
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
+        return null;
     }
     /** HEIF needs ImageDecoder (API 28+), but some tv ROMs deny it via hidden-api enforcement
      *  (linking throws NoSuchMethodError, an Error, not an Exception). Every failure — including
@@ -423,7 +484,6 @@ final class NativeBridge {
                     client.deadlineNanos(deadline);
                     client.registerDevice();
                     JSONObject result = NewReleaseCatalog.feed(client, mode, board, genre, sort, theme, offset, sessionId);
-                    inlineFeedCovers(result.optJSONArray("items"), deadline);
                     respond(id, result, null);
                 }
                 break;

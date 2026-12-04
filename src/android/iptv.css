@@ -27,12 +27,32 @@
 
 .iptv-groups{margin-bottom:0!important;padding-bottom:6px!important}
 .iptv-groups button[aria-pressed="true"]{background:var(--primary)!important;border-color:var(--primary)!important;color:#fff!important;font-weight:600}
-.iptv-count-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--faint)}
+.iptv-count-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--faint)}
+.iptv-count-text{flex:1;min-width:140px}
+.iptv-count-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.iptv-mini-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:32px;padding:4px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--muted);font-size:12px;font-weight:500}
+.iptv-mini-btn:hover:not(:disabled){background:var(--inset);border-color:var(--border-strong);color:var(--text)}
+.iptv-mini-btn.active{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+
+.iptv-manage-bar{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.iptv-manage-hint{font-size:12px;line-height:1.5;color:var(--muted);margin:0}
+.iptv-manage-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.iptv-manage-actions .button{min-height:36px;padding:5px 12px;font-size:12.5px}
+.iptv-manage-actions .button.danger{color:var(--error);border-color:var(--accent-border)}
+.iptv-manage-actions .button.danger.confirm{background:var(--error);border-color:var(--error);color:#fff}
+
+.iptv-trash-banner{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.iptv-trash-card{cursor:default}
+.iptv-restore-btn{flex-shrink:0;min-height:30px;padding:4px 10px;border:1px solid var(--accent-border);border-radius:7px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:600}
+.iptv-restore-btn:hover:not(:disabled){background:var(--primary);border-color:var(--primary);color:#fff}
 
 .iptv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .iptv-card{display:flex;align-items:center;gap:8px;min-width:0;min-height:62px;padding:9px 5px 9px 9px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);text-align:left;position:relative;cursor:pointer}
 .iptv-card:hover{background:var(--inset);border-color:var(--border-strong)}
+.iptv-card.selected{border-color:var(--primary);background:var(--accent-soft)}
 .iptv-card:focus-visible,.tv-layout .iptv-card:focus{outline:3px solid var(--ring);outline-offset:2px}
+.iptv-check{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--border-strong);background:var(--bg);color:#fff;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center}
+.iptv-check.checked{background:var(--primary);border-color:var(--primary)}
 .iptv-logo{position:relative;width:32px;height:32px;border-radius:8px;flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--inset);border:1px solid var(--border)}
 .iptv-logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:2px;background:#fff;display:block;opacity:0;transition:opacity .15s ease}
 .iptv-logo img.loaded{opacity:1}
@@ -40,10 +60,12 @@
 .iptv-card-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .iptv-card-name{font-size:13.5px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .iptv-card-meta{font-size:11px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.iptv-fav-btn{flex-shrink:0;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--faint);display:inline-flex;align-items:center;justify-content:center}
+.iptv-fav-btn,.iptv-del-btn{flex-shrink:0;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--faint);display:inline-flex;align-items:center;justify-content:center}
 .iptv-fav-btn:hover{background:var(--inset);color:var(--text)}
 .iptv-fav-btn[aria-pressed="true"]{color:#e6a23c}
 .iptv-fav-btn[aria-pressed="true"] svg{fill:currentColor}
+.iptv-del-btn{color:var(--error)}
+.iptv-del-btn:hover:not(:disabled){background:var(--accent-soft)}
 
 /* Empty onboarding card */
 .iptv-empty{margin:16px auto;max-width:460px;padding:32px 22px;border:1px solid var(--border);border-radius:16px;background:var(--surface);text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
@@ -144,8 +166,13 @@
 .tv-layout .iptv-monogram{font-size:14px}
 .tv-layout .iptv-card-name{font-size:17px;line-height:1.3}
 .tv-layout .iptv-card-meta{font-size:13px}
-.tv-layout .iptv-fav-btn{width:34px;height:34px;min-width:34px;min-height:34px}
+.tv-layout .iptv-fav-btn,.tv-layout .iptv-del-btn{width:34px;height:34px;min-width:34px;min-height:34px}
+.tv-layout .iptv-check{width:22px;height:22px}
 .tv-layout .iptv-count-bar{font-size:15px}
+.tv-layout .iptv-mini-btn{min-height:42px;padding:6px 14px;font-size:15px}
+.tv-layout .iptv-manage-hint{font-size:15px}
+.tv-layout .iptv-manage-actions .button{min-height:46px;font-size:16px}
+.tv-layout .iptv-restore-btn{min-height:40px;padding:6px 14px;font-size:15px}
 .tv-layout .iptv-search-bar input{height:54px;font-size:18px}
 .tv-layout .iptv-import-tabs button{min-height:50px;font-size:17px;padding:8px 18px}
 .tv-layout .iptv-form input,.tv-layout .iptv-form textarea{font-size:17px}

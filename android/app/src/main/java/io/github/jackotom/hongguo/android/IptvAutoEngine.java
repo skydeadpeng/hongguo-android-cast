@@ -985,13 +985,16 @@ final class IptvAutoEngine {
 
     private static int readProbeBytes(InputStream in, byte[] buf, boolean readFullPlaylist) throws IOException {
         int total = 0;
-        int minBytes = readFullPlaylist ? buf.length : 512;
+        boolean playlistDetected = readFullPlaylist;
         while (total < buf.length) {
             int n = in.read(buf, total, buf.length - total);
             if (n <= 0) break;
             total += n;
-            if (!readFullPlaylist && total >= minBytes) break;
-            if (readFullPlaylist && total >= 512) {
+            if (!playlistDetected && total >= 7 && IptvMediaProxy.startsWithExtM3u(buf, total)) {
+                playlistDetected = true;
+            }
+            if (!playlistDetected && total >= 512) break;
+            if (playlistDetected && total >= 256) {
                 String soFar = new String(buf, 0, total, StandardCharsets.UTF_8);
                 if (soFar.contains("#EXTM3U") && !soFar.contains("#EXT-X-STREAM-INF") && hasPlaylistUriLine(soFar)) {
                     break;
@@ -1073,7 +1076,7 @@ final class IptvAutoEngine {
         return mediaMime && len >= 188;
     }
 
-    private static boolean looksLikeTextErrorPage(byte[] buf, int len, String contentType) {
+    static boolean looksLikeTextErrorPage(byte[] buf, int len, String contentType) {
         String ct = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
         String head = new String(buf, 0, Math.min(len, 512), StandardCharsets.UTF_8).trim();
         String low = head.toLowerCase(Locale.ROOT);
@@ -1174,8 +1177,7 @@ final class IptvAutoEngine {
                 bucket = new ChannelBucket(c.name.trim(), grp, c.logo, c.tvgId);
                 buckets.put(nameKey, bucket);
             } else {
-                if ((bucket.group.isEmpty() || IptvParser.DEFAULT_GROUP.equals(bucket.group))
-                        && c.group != null && !c.group.trim().isEmpty() && !IptvParser.DEFAULT_GROUP.equals(c.group.trim())) {
+                if (isGenericGroup(bucket.group) && !isGenericGroup(c.group)) {
                     bucket.group = c.group.trim();
                 }
                 if (bucket.logo.isEmpty() && c.logo != null && !c.logo.isEmpty()) bucket.logo = c.logo;
@@ -1254,8 +1256,7 @@ final class IptvAutoEngine {
                 bucket = new ChannelBucket(c.name.trim(), grp, c.logo, c.tvgId);
                 buckets.put(nameKey, bucket);
             } else {
-                if ((bucket.group.isEmpty() || IptvParser.DEFAULT_GROUP.equals(bucket.group))
-                        && c.group != null && !c.group.trim().isEmpty() && !IptvParser.DEFAULT_GROUP.equals(c.group.trim())) {
+                if (isGenericGroup(bucket.group) && !isGenericGroup(c.group)) {
                     bucket.group = c.group.trim();
                 }
                 if (bucket.logo.isEmpty() && c.logo != null && !c.logo.isEmpty()) bucket.logo = c.logo;
@@ -1301,9 +1302,38 @@ final class IptvAutoEngine {
         return new IptvParser.Playlist(orderedGroups, finalChannels);
     }
 
+    private static final Pattern CHANNEL_QUALITY_NOISE = Pattern.compile(
+        "(?i)(?:[\\[(（【]\\s*(?:超高清|超清|高清|标清|蓝光|原画|极速|流畅|fhd|hd|sd|1080p?|720p?|576p?|480p?)\\s*[\\])）】]|(?:超清|高清|标清|蓝光|原画|极速|流畅)|(?<![a-z0-9])(?:fhd|hd|sd|1080p?|720p?|576p?|480p?)(?![a-z0-9])|(?<=[0-9+\\u4e00-\\u9fa5])(?:fhd|hd|sd)$)");
+    private static final Pattern CCTV_PREFIX = Pattern.compile("(?i)^cctv[\\s\\-_]*([0-9]{1,2}\\+?|4k|8k)\\b");
+    private static final Pattern CETV_PREFIX = Pattern.compile("(?i)^cetv[\\s\\-_]*([0-9]{1,2})\\b");
+
+    /** Normalize equivalent channel variants (e.g. "CCTV1" & "CCTV-1高清", "湖南卫视" & "湖南卫视高清")
+     *  into one canonical merge key so multi-line auto-failover works across upstream providers,
+     *  while preserving 4K/8K and "+" channels as distinct entries. */
     static String normalizeChannelNameKey(String name) {
         if (name == null) return "";
-        return name.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+        String clean = name.trim().replace('＋', '+').replace('－', '-').replace('—', '-');
+        if (clean.isEmpty()) return "";
+        String stripped = CHANNEL_QUALITY_NOISE.matcher(clean).replaceAll(" ").trim();
+        if (stripped.isEmpty()) stripped = clean;
+        String lower = stripped.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+        java.util.regex.Matcher cctv = CCTV_PREFIX.matcher(lower);
+        if (cctv.find()) {
+            String rest = lower.substring(cctv.end()).trim();
+            return rest.isEmpty() ? ("cctv" + cctv.group(1)) : ("cctv" + cctv.group(1) + " " + rest);
+        }
+        java.util.regex.Matcher cetv = CETV_PREFIX.matcher(lower);
+        if (cetv.find()) {
+            String rest = lower.substring(cetv.end()).trim();
+            return rest.isEmpty() ? ("cetv" + cetv.group(1)) : ("cetv" + cetv.group(1) + " " + rest);
+        }
+        return lower;
+    }
+
+    private static boolean isGenericGroup(String g) {
+        if (g == null) return true;
+        String t = g.trim();
+        return t.isEmpty() || IptvParser.DEFAULT_GROUP.equals(t) || "默认分组".equals(t);
     }
 
     private static int groupRank(String group, String preferredProvince) {
@@ -1314,7 +1344,7 @@ final class IptvAutoEngine {
         if (g.contains("4K") || g.contains("高清")) return 3;
         if (preferredProvince != null && !preferredProvince.isEmpty() && g.contains(preferredProvince)) return 4;
         if (g.contains("省内") || g.contains("省级") || g.contains("省台")) return 5;
-        if (IptvParser.DEFAULT_GROUP.equals(g)) return 100;
+        if (isGenericGroup(g)) return 100;
         return 10;
     }
 

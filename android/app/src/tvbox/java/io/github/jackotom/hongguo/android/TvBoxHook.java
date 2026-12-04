@@ -63,6 +63,11 @@ final class TvBoxHook {
         return source instanceof TvBoxCastSource ? ((TvBoxCastSource) source).diagnostics() : "";
     }
 
+    @androidx.media3.common.util.UnstableApi
+    static IptvPlayerSurface createIptvSurface(android.content.Context context) {
+        return new IptvExoSurface(context);
+    }
+
     /** Proxy non-HTTPS or Referer-requiring poster images via https://appassets.androidplatform.net/tvbox-img?u=...
      *  so the WebView CSP (img-src 'self' https: data:) stays strict while every TVBox poster renders. */
     static WebResourceResponse interceptImage(MainActivity activity, Uri url, WebResourceRequest request) {

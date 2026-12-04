@@ -79,6 +79,8 @@
 .episode-browser label{display:flex;flex:1 1 10rem;flex-direction:column;gap:6px;min-width:0;font-size:.8rem;color:var(--faint)}
 .episode-browser select{min-height:44px;max-width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);font-size:.94rem}
 .episode-browser>.button{font-size:.86rem;min-height:44px;padding:8px 10px;flex-shrink:0}
+.tv-layout .episode-browser{align-items:center}
+.tv-layout .episode-group-chips{flex:1 1 auto;min-width:0;margin:0;padding:3px 0}
 .tv-layout .detail-scroll{display:contents}
 .phone-layout .episode-grid{grid-template-columns:repeat(auto-fill,minmax(48px,1fr))}
 .phone-layout .episode-grid>button{height:auto;min-height:56px;padding:7px 4px;font-size:1rem}

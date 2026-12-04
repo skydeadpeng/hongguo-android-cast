@@ -29,6 +29,22 @@ const formatTime = (ms) => {
   return `${m}:${String(s % 60).padStart(2, '0')}`;
 };
 
+const TVBOX_SEARCH_HISTORY_KEY = 'tvbox-search-history-v1';
+const loadTvBoxSearchHistory = () => {
+  try {
+    const raw = localStorage.getItem(TVBOX_SEARCH_HISTORY_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter(x => typeof x === 'string' && x.trim()).slice(0, 12) : [];
+  } catch { return []; }
+};
+const saveTvBoxSearchHistory = (list) => {
+  try { localStorage.setItem(TVBOX_SEARCH_HISTORY_KEY, JSON.stringify(list.slice(0, 12))); } catch {}
+};
+const normalizeMergeTitle = (name) => String(name || '')
+  .toLowerCase()
+  .replace(/[\s\-_·•:：()（）\[\]【】《》'"“”‘’]+/g, '')
+  .trim();
+
 function PosterCard({ item, onOpen, showSite }) {
   const [imgBroken, setImgBroken] = useState(false);
   useEffect(() => { setImgBroken(false); }, [item?.vod_pic]);
@@ -78,6 +94,9 @@ export default function TvBoxPage({ isTv, notify }) {
   const [searchSiteStats, setSearchSiteStats] = useState([]);
   const [searchFilterSite, setSearchFilterSite] = useState('');
   const [searchBusy, setSearchBusy] = useState(false);
+  const [mergeSearchTitles, setMergeSearchTitles] = useState(true);
+  const [mergedGroupPicker, setMergedGroupPicker] = useState(null);
+  const [searchHistory, setSearchHistory] = useState(loadTvBoxSearchHistory);
 
   // Config / LAN / Pan forms
   const [urlName, setUrlName] = useState('');
@@ -95,6 +114,7 @@ export default function TvBoxPage({ isTv, notify }) {
   const [lanStatus, setLanStatus] = useState({ running: false, url: '', qrDataUrl: '' });
   const [panDraft, setPanDraft] = useState({});
   const [uaInput, setUaInput] = useState('');
+  const [danmakuApiInput, setDanmakuApiInput] = useState('');
   const [jarConfirmOpen, setJarConfirmOpen] = useState(false);
 
   const mounted = useRef(true);
@@ -114,6 +134,7 @@ export default function TvBoxPage({ isTv, notify }) {
       if (!mounted.current) return null;
       setState(s);
       setUaInput(s.configUa || 'okhttp/3.15');
+      setDanmakuApiInput(s.danmakuApi || '');
       return s;
     } catch (err) {
       if (mounted.current) setError(err?.message || '读取 TVBox 状态失败');
@@ -316,7 +337,13 @@ export default function TvBoxPage({ isTv, notify }) {
     const q = String(explicitKeyword !== undefined ? explicitKeyword : keyword).trim();
     if (!q) { notify?.('请输入搜索关键词'); return; }
     setKeyword(q);
+    setSearchHistory(prev => {
+      const next = [q, ...prev.filter(x => x !== q)].slice(0, 12);
+      saveTvBoxSearchHistory(next);
+      return next;
+    });
     setDetail(null);
+    setMergedGroupPicker(null);
     setPanel('');
     setSearchMode(mode);
     setSearchFilterSite('');
@@ -346,6 +373,7 @@ export default function TvBoxPage({ isTv, notify }) {
   useEffect(() => {
     const onBack = (event) => {
       if (jarConfirmOpen) { setJarConfirmOpen(false); event.preventDefault(); return; }
+      if (mergedGroupPicker) { setMergedGroupPicker(null); event.preventDefault(); return; }
       if (actionModal) { setActionModal(null); event.preventDefault(); return; }
       if (panel) { setPanel(''); event.preventDefault(); return; }
       if (detail) { setDetail(null); event.preventDefault(); return; }
@@ -353,7 +381,7 @@ export default function TvBoxPage({ isTv, notify }) {
     };
     window.addEventListener('tvboxback', onBack);
     return () => window.removeEventListener('tvboxback', onBack);
-  }, [jarConfirmOpen, actionModal, panel, detail, searchMode]);
+  }, [jarConfirmOpen, mergedGroupPicker, actionModal, panel, detail, searchMode]);
 
   // Config actions
   const submitUrl = async (e) => {
@@ -582,6 +610,23 @@ export default function TvBoxPage({ isTv, notify }) {
     return searchResults.filter(r => r.siteKey === searchFilterSite);
   }, [searchResults, searchFilterSite]);
 
+  const mergedSearchGroups = useMemo(() => {
+    if (searchMode !== 'all' || searchFilterSite || !mergeSearchTitles) return null;
+    const map = new Map();
+    for (const item of visibleSearchResults) {
+      const key = normalizeMergeTitle(item.vod_name) || `${item.siteKey}:${item.vod_id}`;
+      let group = map.get(key);
+      if (!group) {
+        group = { key, primary: item, candidates: [item] };
+        map.set(key, group);
+      } else {
+        if (!group.primary.vod_pic && item.vod_pic) group.primary = item;
+        group.candidates.push(item);
+      }
+    }
+    return [...map.values()].sort((a, b) => b.candidates.length - a.candidates.length);
+  }, [searchMode, searchFilterSite, mergeSearchTitles, visibleSearchResults]);
+
   const importedPresetUrls = useMemo(() => {
     const set = new Set();
     for (const c of (state?.configs || [])) {
@@ -720,7 +765,7 @@ export default function TvBoxPage({ isTv, notify }) {
           </div>
           <div className="tvbox-chips">
             <button type="button" className={`tvbox-chip${configTab === 'repos' ? ' active' : ''}`} onClick={() => setConfigTab('repos')}>接口与多仓</button>
-            <button type="button" className={`tvbox-chip${configTab === 'lan' ? ' active' : ''}`} onClick={() => { setConfigTab('lan'); startLanPush(); }}>扫码推源</button>
+            <button type="button" className={`tvbox-chip${configTab === 'lan' ? ' active' : ''}`} onClick={() => { setConfigTab('lan'); startLanPush(); }}>扫码伴侣与备份</button>
             <button type="button" className={`tvbox-chip${configTab === 'pan' ? ' active' : ''}`} onClick={() => setConfigTab('pan')}>网盘 4K 凭证</button>
             <button type="button" className={`tvbox-chip${configTab === 'security' ? ' active' : ''}`} onClick={() => setConfigTab('security')}>安全与解析</button>
           </div>
@@ -831,7 +876,7 @@ export default function TvBoxPage({ isTv, notify }) {
 
           {configTab === 'lan' && (
             <div className="tvbox-list-stack">
-              <p className="tvbox-subtle">同一 Wi-Fi 下手机扫码，可推送接口地址或网盘凭证。</p>
+              <p className="tvbox-subtle">同一 Wi-Fi 下手机/电脑扫码或打开链接，可推送 TVBox 仓、IPTV 直播源、网盘凭证，或一键备份／还原整机配置。</p>
               {lanStatus.running ? (
                 <div className="tvbox-qr-box">
                   {lanStatus.qrDataUrl && <img src={lanStatus.qrDataUrl} alt="扫码推送配置" />}
@@ -960,6 +1005,25 @@ export default function TvBoxPage({ isTv, notify }) {
 
               {showAdvancedSec && (
                 <div className="tvbox-collapse">
+                  <label className="tvbox-field">
+                    自定义弹幕接口（可选，支持 &#123;title&#125; / &#123;ep&#125; 占位符）
+                    <input
+                      value={danmakuApiInput}
+                      onChange={e => setDanmakuApiInput(e.target.value)}
+                      placeholder="例如 https://.../api/danmaku?title={title}&ep={ep}"
+                    />
+                  </label>
+                  <div className="tvbox-header-actions" style={{ marginTop: 8, marginBottom: 12 }}>
+                    <button type="button" className="button primary" onClick={async () => {
+                      try { setState(await tvboxCall('setDanmakuApi', { url: danmakuApiInput })); notify?.('弹幕接口已保存'); } catch (err) { notify?.(err?.message); }
+                    }}>保存弹幕接口</button>
+                    {!!danmakuApiInput && (
+                      <button type="button" className="button" onClick={async () => {
+                        setDanmakuApiInput('');
+                        try { setState(await tvboxCall('setDanmakuApi', { url: '' })); notify?.('已清除自定义弹幕接口'); } catch (err) { notify?.(err?.message); }
+                      }}>清空</button>
+                    )}
+                  </div>
                   <label className="tvbox-field">
                     配置 User-Agent
                     <input value={uaInput} onChange={e => setUaInput(e.target.value)} />
@@ -1199,6 +1263,19 @@ export default function TvBoxPage({ isTv, notify }) {
               )}
             </div>
 
+            {!searchMode && searchHistory.length > 0 && (
+              <div className="tvbox-chips" aria-label="TVBox 搜索历史">
+                {searchHistory.map(term => (
+                  <button key={term} type="button" className="tvbox-chip" onClick={() => runSearch('all', term)}>
+                    {term}
+                  </button>
+                ))}
+                <button type="button" className="tvbox-chip" onClick={() => { setSearchHistory([]); saveTvBoxSearchHistory([]); }}>
+                  清空历史
+                </button>
+              </div>
+            )}
+
             {/* Continue watching strip */}
             {!searchMode && (state?.history || []).length > 0 && (
               <div>
@@ -1210,11 +1287,22 @@ export default function TvBoxPage({ isTv, notify }) {
                 </div>
                 <div className="tvbox-history-strip">
                   {state.history.slice(0, 12).map(h => (
-                    <button key={h.id} type="button" className="tvbox-history-card" onClick={() => openVodDetail(h)}>
-                      <strong>{h.vodName}</strong>
-                      <span>{h.epName} · {formatTime(h.positionMs)}</span>
-                      <span>{h.siteName}</span>
-                    </button>
+                    <div key={h.id} className="tvbox-history-item">
+                      <button type="button" className="tvbox-history-card" onClick={() => openVodDetail(h)}>
+                        <strong>{h.vodName}</strong>
+                        <span>{h.epName} · {formatTime(h.positionMs)}</span>
+                        <span>{h.siteName}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="tvbox-history-del"
+                        aria-label={`删除 ${h.vodName} 观看记录`}
+                        title="删除此条记录"
+                        onClick={async () => {
+                          try { setState(await tvboxCall('removeHistory', { id: h.id })); } catch {}
+                        }}
+                      >×</button>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -1223,8 +1311,15 @@ export default function TvBoxPage({ isTv, notify }) {
             {/* Search results view */}
             {searchMode ? (
               <section>
-                {searchSiteStats.length > 0 && (
+                {(searchSiteStats.length > 0 || searchMode === 'all') && (
                   <div className="tvbox-chips">
+                    {searchMode === 'all' && !searchFilterSite && (
+                      <button
+                        type="button"
+                        className={`tvbox-chip${mergeSearchTitles ? ' active' : ''}`}
+                        onClick={() => setMergeSearchTitles(v => !v)}
+                      >{mergeSearchTitles ? '✓ 同名合并' : '合并同名'}</button>
+                    )}
                     <button type="button" className={`tvbox-chip${!searchFilterSite ? ' active' : ''}`} onClick={() => setSearchFilterSite('')}>
                       全部 ({searchResults.length})
                     </button>
@@ -1242,11 +1337,58 @@ export default function TvBoxPage({ isTv, notify }) {
                   <p>正在并发搜索站点…</p>
                 ) : visibleSearchResults.length === 0 ? (
                   <div className="tvbox-empty"><p>未找到与「{keyword}」匹配的影片，可切换配置仓或检查是否需要开启远程 Jar 开关。</p></div>
+                ) : mergedSearchGroups ? (
+                  <div className="tvbox-grid">
+                    {mergedSearchGroups.map((group) => {
+                      const multi = group.candidates.length > 1;
+                      const cardItem = multi
+                        ? { ...group.primary, siteName: `${group.candidates.length} 站源` }
+                        : group.primary;
+                      return (
+                        <PosterCard
+                          key={group.key}
+                          item={cardItem}
+                          showSite
+                          onOpen={() => {
+                            if (multi) setMergedGroupPicker(group);
+                            else openVodDetail(group.primary);
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
                 ) : (
                   <div className="tvbox-grid">
                     {visibleSearchResults.map((item, idx) => (
                       <PosterCard key={`${item.siteKey}_${item.vod_id}_${idx}`} item={item} showSite={searchMode === 'all'} onOpen={openVodDetail} />
                     ))}
+                  </div>
+                )}
+                {mergedGroupPicker && (
+                  <div className="tvbox-modal-backdrop" role="dialog" aria-modal="true" aria-label="选择站源">
+                    <div className="tvbox-modal">
+                      <h3>选择站源：《{mergedGroupPicker.primary.vod_name}》（共 {mergedGroupPicker.candidates.length} 个结果）</h3>
+                      <div className="tvbox-list-stack" style={{ maxHeight: '55vh', overflowY: 'auto' }}>
+                        {mergedGroupPicker.candidates.map((cand, idx) => (
+                          <button
+                            key={`${cand.siteKey}_${cand.vod_id}_${idx}`}
+                            type="button"
+                            className="button"
+                            style={{ justifyContent: 'space-between', width: '100%' }}
+                            onClick={() => {
+                              setMergedGroupPicker(null);
+                              openVodDetail(cand);
+                            }}
+                          >
+                            <span>{cand.siteName || cand.siteKey}</span>
+                            <span style={{ opacity: 0.75, fontSize: '0.85em' }}>{cand.vod_remarks || cand.vod_name}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="tvbox-header-actions" style={{ marginTop: 12 }}>
+                        <button type="button" className="button" onClick={() => setMergedGroupPicker(null)}>取消</button>
+                      </div>
+                    </div>
                   </div>
                 )}
               </section>

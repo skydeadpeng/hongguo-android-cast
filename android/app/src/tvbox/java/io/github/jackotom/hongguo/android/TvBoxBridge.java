@@ -27,7 +27,7 @@ final class TvBoxBridge {
     private static final Set<String> METHODS = new HashSet<>(Arrays.asList(
         "getState", "addConfigUrl", "addConfigText", "addPreset", "pickConfigFile",
         "switchRepo", "refreshConfig", "selectConfig", "removeConfig",
-        "selectSite", "selectParse", "setAllowJar", "setConfigUa",
+        "selectSite", "selectParse", "setAllowJar", "setConfigUa", "setDanmakuApi",
         "syncLivesToIptv", "savePanCredentials", "openPanLogin", "clearCaches",
         "toggleFavorite", "recordHistory", "removeHistory", "clearHistory",
         "startLanPush", "stopLanPush", "getLanPushStatus", "probeSites",
@@ -81,6 +81,57 @@ final class TvBoxBridge {
                     .put("lineIndex", 0)
                     .put("epIndex", 0);
                 activity.runOnUiThread(() -> launchTvBoxPlayer(payload));
+            }
+            @Override public void onPushIptvUrl(String name, String url) throws Exception {
+                IptvStore.shared(activity).addUrl(name, url);
+                emitEvent("notice", new JSONObject().put("text", "已接收手机推送的 IPTV 直播订阅"));
+            }
+            @Override public void onPushIptvText(String name, String content) throws Exception {
+                IptvStore.shared(activity).addText(name, content, "text");
+                emitEvent("notice", new JSONObject().put("text", "已接收手机推送的 IPTV 直播列表"));
+            }
+            @Override public void onPushIptvEpg(String url) throws Exception {
+                IptvStore.shared(activity).saveEpgConfig(true, url);
+                emitEvent("notice", new JSONObject().put("text", "已更新 IPTV 电子节目单（EPG）地址"));
+            }
+            @Override public String onPushDanmaku(String url, String rawContent) throws Exception {
+                if (!TvBoxPlayerActivity.pushLiveDanmaku(url, rawContent)) {
+                    throw new IOException("当前没有正在播放的 TVBox 影片，请先打开影片后再推送弹幕");
+                }
+                return "弹幕已推送到正在播放的影片";
+            }
+            @Override public JSONObject onExportBackup() throws Exception {
+                JSONObject backup = new JSONObject();
+                backup.put("schemaVersion", 1);
+                backup.put("exportedAt", System.currentTimeMillis());
+                backup.put("appVersion", BuildConfig.VERSION_NAME);
+                backup.put("tvbox", store.exportBackup());
+                backup.put("iptv", IptvStore.shared(activity).exportBackup());
+                try { backup.put("playerOptions", PlayerOptions.read(activity)); } catch (Exception ignored) {}
+                return backup;
+            }
+            @Override public String onImportBackup(JSONObject backup) throws Exception {
+                if (backup == null) throw new IOException("备份数据无效");
+                java.util.List<String> parts = new java.util.ArrayList<>();
+                JSONObject tvb = backup.optJSONObject("tvbox");
+                if (tvb != null) {
+                    String s = store.importBackup(tvb);
+                    if (!s.isEmpty()) parts.add(s);
+                    engine.resetRuntimes();
+                    emitEvent("state", store.getState());
+                }
+                JSONObject iptv = backup.optJSONObject("iptv");
+                if (iptv != null) {
+                    String s = IptvStore.shared(activity).importBackup(iptv);
+                    if (!s.isEmpty()) parts.add(s);
+                }
+                JSONObject opts = backup.optJSONObject("playerOptions");
+                if (opts != null) {
+                    try { PlayerOptions.update(activity, opts); parts.add("播放偏好"); } catch (Exception ignored) {}
+                }
+                String summary = parts.isEmpty() ? "配置已校验（无新增项）" : String.join("，", parts);
+                emitEvent("notice", new JSONObject().put("text", "已还原局域网备份：" + summary));
+                return summary;
             }
         });
     }
@@ -217,6 +268,8 @@ final class TvBoxBridge {
             }
             case "setConfigUa":
                 return store.setConfigUserAgent(params.optString("ua", ""));
+            case "setDanmakuApi":
+                return store.setDanmakuApi(params.optString("url", ""));
             case "syncLivesToIptv":
                 return store.syncLivesToIptv(activity);
             case "savePanCredentials": {

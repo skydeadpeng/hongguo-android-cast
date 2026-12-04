@@ -749,6 +749,97 @@ public final class TvBoxCoreTest {
                 landFit[0] == 1920 && landFit[1] == 1080 && landFill[0] == 2340 && landFill[1] >= 1315);
             check("computeSurfaceSize handles portrait vertical video and anamorphic pixel ratio cleanly",
                 portVert[0] == 1080 && portVert[1] == 1920 && Math.abs(sarWide[0] - 1920) <= 3 && sarWide[1] == 1080);
+
+            // 7. PlayerPipHelper aspect ratio clamping & TvBoxStore non-secret backup/restore
+            int[] pipDefault = PlayerPipHelper.clampedAspectRatio(0, 0);
+            int[] pipWide = PlayerPipHelper.clampedAspectRatio(4000, 1000);
+            int[] pipTall = PlayerPipHelper.clampedAspectRatio(300, 1600);
+            int[] pipShortDrama = PlayerPipHelper.clampedAspectRatio(720, 1280);
+            check("PlayerPipHelper clamps extreme ratios inside Android PiP bounds [1/2.35, 2.35]",
+                pipDefault[0] == 16 && pipDefault[1] == 9
+                    && pipWide[0] == 235 && pipWide[1] == 100
+                    && pipTall[0] == 100 && pipTall[1] == 235
+                    && pipShortDrama[0] == 563 && pipShortDrama[1] == 1000);
+
+            hStore.savePanCredentials(new JSONObject().put("quark", "SUPER_SECRET_COOKIE=xyz").put("ali", "SECRET_REFRESH_TOKEN"));
+            hStore.toggleFavorite(new JSONObject().put("siteKey", "s_fast").put("siteName", "Fast").put("vodId", "v1").put("vodName", "测试电影"));
+            hStore.recordHistory(new JSONObject().put("siteKey", "s_fast").put("siteName", "Fast").put("vodId", "v1").put("vodName", "测试电影").put("epName", "第1集").put("positionMs", 42000L));
+            JSONObject tvbBackup = hStore.exportBackup();
+            String dumped = tvbBackup.toString();
+            check("TvBoxStore.exportBackup never leaks pan cookies or tokens",
+                !dumped.contains("SUPER_SECRET_COOKIE") && !dumped.contains("SECRET_REFRESH_TOKEN")
+                    && tvbBackup.getJSONArray("favorites").length() == 1
+                    && tvbBackup.getJSONArray("history").length() == 1);
+            File restoreTmp = Files.createTempDirectory("tvbox-backup-restore").toFile();
+            try {
+                TvBoxStore restoredStore = new TvBoxStore(restoreTmp);
+                String sum = restoredStore.importBackup(tvbBackup);
+                JSONObject rState = restoredStore.getState();
+                check("TvBoxStore.importBackup restores favorites & history without auto-enabling allowJar",
+                    sum.contains("+1收藏") && sum.contains("+1历史")
+                        && rState.getJSONArray("favorites").length() == 1
+                        && rState.getJSONArray("history").length() == 1
+                        && !rState.getBoolean("allowJar"));
+            } finally {
+                deleteRec(restoreTmp);
+            }
+
+            // 8. TvBoxDanmakuClient XML/JSON parsing, template builder, parser URL extraction & store persistence
+            String xmlDm = "<i>"
+                + "<d p=\"12.5,1,25,16711680,0,0,0,0\">前方高能 &amp; 精彩</d>"
+                + "<d p=\"3.2,1,25,16777215,0,0,0,0\">片头打卡</d>"
+                + "<d p=\"3.25,1,25,16777215,0,0,0,0\">片头打卡</d>"
+                + "</i>";
+            List<DanmakuClient.Item> parsedXml = TvBoxDanmakuClient.parseAny(xmlDm);
+            check("TvBoxDanmakuClient parses Bilibili XML sorted, deduped, with color & XML unescape",
+                parsedXml.size() == 2
+                    && parsedXml.get(0).timeMs == 3200L && "片头打卡".equals(parsedXml.get(0).text)
+                    && parsedXml.get(1).timeMs == 12500L && "前方高能 & 精彩".equals(parsedXml.get(1).text)
+                    && parsedXml.get(1).color == 0xFFFF0000);
+
+            String dplayerJson = "{\"code\":0,\"danmuku\":[[20.5,\"right\",\"#00ff00\",\"u1\",\"绿色弹幕\"],[5.0,\"right\",\"white\",\"u2\",\"开场\"]]}";
+            List<DanmakuClient.Item> parsedDp = TvBoxDanmakuClient.parseAny(dplayerJson);
+            check("TvBoxDanmakuClient parses DPlayer JSON tuples sorted with color",
+                parsedDp.size() == 2
+                    && parsedDp.get(0).timeMs == 5000L && "开场".equals(parsedDp.get(0).text)
+                    && parsedDp.get(1).timeMs == 20500L && parsedDp.get(1).color == 0xFF00FF00);
+
+            String dandanJson = "{\"comments\":[{\"cid\":1,\"p\":\"8.75,1,255\",\"m\":\"蓝字弹幕\"}]}";
+            List<DanmakuClient.Item> parsedDd = TvBoxDanmakuClient.parseAny(dandanJson);
+            check("TvBoxDanmakuClient parses DanDanPlay comments JSON",
+                parsedDd.size() == 1 && parsedDd.get(0).timeMs == 8750L
+                    && "蓝字弹幕".equals(parsedDd.get(0).text) && parsedDd.get(0).color == 0xFF0000FF);
+
+            String builtTpl = TvBoxDanmakuClient.buildApiUrl("https://dm.example.com/api?t={title}&e={ep}", "三体", "第1集", "");
+            check("TvBoxDanmakuClient.buildApiUrl substitutes encoded placeholders",
+                builtTpl.startsWith("https://dm.example.com/api?t=") && builtTpl.contains("&e="));
+            String builtDefault = TvBoxDanmakuClient.buildApiUrl("https://dm.example.com/api", "三体", "第1集", "");
+            check("TvBoxDanmakuClient.buildApiUrl appends title/ep query when template has no placeholders",
+                builtDefault.startsWith("https://dm.example.com/api?title=") && builtDefault.contains("&ep="));
+
+            check("TvBoxParserResolver.extractDanmakuUrl supports danmaku/danmu and scheme-relative //",
+                "https://dm.example.com/1.xml".equals(TvBoxParserResolver.extractDanmakuUrl(new JSONObject().put("danmaku", "//dm.example.com/1.xml")))
+                    && "https://dm.example.com/2.xml".equals(TvBoxParserResolver.extractDanmakuUrl(new JSONObject().put("danmu", "https://dm.example.com/2.xml")))
+                    && "".equals(TvBoxParserResolver.extractDanmakuUrl(new JSONObject().put("danmaku", "file:///etc/passwd"))));
+
+            boolean dmBlocked = false;
+            try { hStore.setDanmakuApi("http://127.0.0.1:8080/dm"); }
+            catch (Exception expected) { dmBlocked = true; }
+            check("TvBoxStore.setDanmakuApi rejects loopback URL", dmBlocked);
+            hStore.setDanmakuApi("https://dm.example.com/api?title={title}&ep={ep}");
+            check("TvBoxStore persists danmakuApi in state & backup",
+                hStore.getDanmakuApi().contains("{title}")
+                    && hStore.getState().getString("danmakuApi").contains("{title}")
+                    && hStore.exportBackup().getString("danmakuApi").contains("{title}"));
+            File dmRestoreTmp = Files.createTempDirectory("tvbox-dm-restore").toFile();
+            try {
+                TvBoxStore dmRestored = new TvBoxStore(dmRestoreTmp);
+                dmRestored.importBackup(hStore.exportBackup());
+                check("TvBoxStore.importBackup restores danmakuApi",
+                    dmRestored.getDanmakuApi().contains("{title}"));
+            } finally {
+                deleteRec(dmRestoreTmp);
+            }
         } finally {
             deleteRec(healthTmp);
         }

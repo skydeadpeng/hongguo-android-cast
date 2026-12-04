@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Tv, Search, RefreshCw, Plus, Star, ChevronRight, Folder, Trash2, Edit3, Play, Zap, Settings } from '../components/icons.jsx';
+import { Tv, Search, RefreshCw, Plus, Star, ChevronRight, Folder, Trash2, Edit3, Play, Zap, Settings, Check } from '../components/icons.jsx';
 import { hasAndroidIptv, iptvCall, subscribeAutoProgress } from './iptv-bridge.mjs';
 import './iptv.css';
 
@@ -95,7 +95,15 @@ export default function IptvPage({ isTv, notify }) {
   const [geoProvinceDraft, setGeoProvinceDraft] = useState('');
   const [geoIspDraft, setGeoIspDraft] = useState('');
   const [provinceOnlyDraft, setProvinceOnlyDraft] = useState(true);
+  const [epgEnabledDraft, setEpgEnabledDraft] = useState(true);
+  const [epgUrlDraft, setEpgUrlDraft] = useState('');
   const [provinceLoading, setProvinceLoading] = useState(false);
+  const [manageMode, setManageMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [confirmDeleteGroup, setConfirmDeleteGroup] = useState('');
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [trashQuery, setTrashQuery] = useState('');
+  const [trashGroup, setTrashGroup] = useState('__all__');
   const mounted = useRef(true);
   const searchInputRef = useRef(null);
   const autoSeedAttempted = useRef(false);
@@ -175,11 +183,13 @@ export default function IptvPage({ isTv, notify }) {
       if (renamingId) { setRenamingId(''); event.preventDefault(); return; }
       if (autoConfigOpen) { setAutoConfigOpen(false); event.preventDefault(); return; }
       if (managerOpen) { setManagerOpen(false); event.preventDefault(); return; }
+      if (trashOpen) { setTrashOpen(false); setTrashQuery(''); setTrashGroup('__all__'); event.preventDefault(); return; }
+      if (manageMode) { setManageMode(false); setSelectedIds(new Set()); setConfirmDeleteGroup(''); event.preventDefault(); return; }
       if (searchOpen) { setSearchOpen(false); setQuery(''); event.preventDefault(); return; }
     };
     window.addEventListener('iptvback', onBack);
     return () => window.removeEventListener('iptvback', onBack);
-  }, [managerOpen, autoConfigOpen, searchOpen, renamingId]);
+  }, [managerOpen, autoConfigOpen, trashOpen, manageMode, searchOpen, renamingId]);
 
   useEffect(() => {
     if (searchOpen) setTimeout(() => searchInputRef.current?.focus(), 0);
@@ -190,6 +200,8 @@ export default function IptvPage({ isTv, notify }) {
   const activeSub = useMemo(() => subscriptions.find(s => s.id === activeSourceId) || null, [subscriptions, activeSourceId]);
   const channels = state?.channels || [];
   const groups = state?.groups || [];
+  const hiddenChannels = state?.hiddenChannels || [];
+  const hiddenCount = hiddenChannels.length;
   const favSet = useMemo(() => new Set((state?.favorites || []).map(v => String(v).trim().toLowerCase())), [state?.favorites]);
   const recent = state?.recent || [];
   const lastWatched = state?.lastWatched || null;
@@ -201,6 +213,15 @@ export default function IptvPage({ isTv, notify }) {
 
   useEffect(() => { setLimit(PAGE_STEP); }, [group, query, activeSourceId]);
   useEffect(() => {
+    setManageMode(false);
+    setSelectedIds(new Set());
+    setConfirmDeleteGroup('');
+    setTrashOpen(false);
+    setTrashQuery('');
+    setTrashGroup('__all__');
+  }, [activeSourceId]);
+  useEffect(() => { setConfirmDeleteGroup(''); }, [group, query, manageMode]);
+  useEffect(() => {
     if (group !== '__all__' && group !== '__fav__' && group !== '__recent__' && !groups.includes(group)) {
       setGroup('__all__');
     }
@@ -211,6 +232,38 @@ export default function IptvPage({ isTv, notify }) {
     for (const ch of channels) map.set(ch.id, ch);
     return map;
   }, [channels]);
+
+  const validSelectedIds = useMemo(() => {
+    if (!selectedIds.size) return [];
+    const out = [];
+    for (const id of selectedIds) {
+      if (channelById.has(id)) out.push(id);
+    }
+    return out;
+  }, [selectedIds, channelById]);
+
+  const hiddenGroups = useMemo(() => {
+    const set = new Set();
+    for (const ch of hiddenChannels) {
+      if (ch.group) set.add(ch.group);
+    }
+    return [...set];
+  }, [hiddenChannels]);
+
+  useEffect(() => {
+    if (trashGroup !== '__all__' && !hiddenGroups.includes(trashGroup)) {
+      setTrashGroup('__all__');
+    }
+  }, [hiddenGroups, trashGroup]);
+
+  const filteredHiddenChannels = useMemo(() => {
+    const needle = trashQuery.trim().toLowerCase();
+    return hiddenChannels.filter(ch => {
+      if (trashGroup !== '__all__' && ch.group !== trashGroup) return false;
+      if (!needle) return true;
+      return ch.name.toLowerCase().includes(needle) || (ch.group || '').toLowerCase().includes(needle);
+    });
+  }, [hiddenChannels, trashGroup, trashQuery]);
 
   const filteredChannels = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -235,7 +288,7 @@ export default function IptvPage({ isTv, notify }) {
   const favCount = useMemo(() => channels.filter(ch => favSet.has(ch.name.trim().toLowerCase())).length, [channels, favSet]);
   const visibleChannels = useMemo(() => filteredChannels.slice(0, limit), [filteredChannels, limit]);
 
-  const openChannel = async (sourceId, channelId, groupName, lineIndex = 0) => {
+  const openChannel = async (sourceId, channelId, groupName, lineIndex = -1) => {
     try {
       await iptvCall('playChannel', { sourceId, channelId, group: groupName, lineIndex }, 10000);
     } catch (err) {
@@ -250,6 +303,109 @@ export default function IptvPage({ isTv, notify }) {
       if (mounted.current && res?.state) setState(res.state);
     } catch (err) {
       notify(err?.message || '收藏更新失败');
+    }
+  };
+
+  const toggleSelectChannel = (channelId) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(channelId)) next.delete(channelId);
+      else next.add(channelId);
+      return next;
+    });
+  };
+
+  const toggleSelectCurrent = () => {
+    if (!filteredChannels.length) return;
+    const allSelected = filteredChannels.every(ch => selectedIds.has(ch.id));
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (allSelected) {
+        for (const ch of filteredChannels) next.delete(ch.id);
+      } else {
+        for (const ch of filteredChannels) next.add(ch.id);
+      }
+      return next;
+    });
+  };
+
+  const handleHideChannels = async (channelIds, label) => {
+    if (!activeSourceId || !channelIds.length || working) return;
+    setWorking(true);
+    try {
+      const next = await iptvCall('hideChannels', { sourceId: activeSourceId, channelIds }, 15000);
+      if (!mounted.current) return;
+      setState(next);
+      setSelectedIds(prev => {
+        const out = new Set(prev);
+        for (const id of channelIds) out.delete(id);
+        return out;
+      });
+      setConfirmDeleteGroup('');
+      notify(label || `已删除 ${channelIds.length} 个频道，可在「已删」中恢复`);
+    } catch (err) {
+      if (mounted.current) notify(err?.message || '删除频道失败');
+    } finally {
+      if (mounted.current) setWorking(false);
+    }
+  };
+
+  const handleHideGroup = async (groupName, count) => {
+    if (!activeSourceId || !groupName || working) return;
+    if (confirmDeleteGroup !== groupName) {
+      setConfirmDeleteGroup(groupName);
+      return;
+    }
+    setWorking(true);
+    try {
+      const next = await iptvCall('hideChannels', { sourceId: activeSourceId, group: groupName }, 15000);
+      if (!mounted.current) return;
+      setState(next);
+      setSelectedIds(new Set());
+      setConfirmDeleteGroup('');
+      notify(`已删除「${groupName}」整组（${count} 个频道），可在「已删」中恢复`);
+    } catch (err) {
+      if (mounted.current) notify(err?.message || '删除分组失败');
+    } finally {
+      if (mounted.current) setWorking(false);
+    }
+  };
+
+  const handleRestoreChannels = async (channelIds, label) => {
+    if (!activeSourceId || !channelIds.length || working) return;
+    setWorking(true);
+    try {
+      const next = await iptvCall('restoreChannels', { sourceId: activeSourceId, channelIds }, 15000);
+      if (!mounted.current) return;
+      setState(next);
+      if (!(next?.hiddenChannels?.length)) {
+        setTrashOpen(false);
+        setTrashQuery('');
+        setTrashGroup('__all__');
+      }
+      notify(label || `已恢复 ${channelIds.length} 个频道`);
+    } catch (err) {
+      if (mounted.current) notify(err?.message || '恢复频道失败');
+    } finally {
+      if (mounted.current) setWorking(false);
+    }
+  };
+
+  const handleRestoreAll = async () => {
+    if (!activeSourceId || working) return;
+    setWorking(true);
+    try {
+      const next = await iptvCall('restoreChannels', { sourceId: activeSourceId, all: true }, 15000);
+      if (!mounted.current) return;
+      setState(next);
+      setTrashOpen(false);
+      setTrashQuery('');
+      setTrashGroup('__all__');
+      notify('已恢复当前源的全部已删频道');
+    } catch (err) {
+      if (mounted.current) notify(err?.message || '恢复全部频道失败');
+    } finally {
+      if (mounted.current) setWorking(false);
     }
   };
 
@@ -472,6 +628,27 @@ export default function IptvPage({ isTv, notify }) {
       if (mounted.current) setState(next);
     } catch (err) {
       notify(err?.message || '恢复默认清单失败');
+    } finally {
+      if (mounted.current) setWorking(false);
+    }
+  };
+
+  useEffect(() => {
+    setEpgEnabledDraft(state?.epgEnabled !== false);
+    setEpgUrlDraft(state?.epgUrl || '');
+  }, [state?.epgEnabled, state?.epgUrl]);
+
+  const handleSaveEpg = async (nextEnabled = epgEnabledDraft, nextUrl = epgUrlDraft) => {
+    if (working) return;
+    setWorking(true);
+    try {
+      const next = await iptvCall('saveEpgConfig', { enabled: !!nextEnabled, url: String(nextUrl || '').trim() }, 10000);
+      if (mounted.current) {
+        setState(next);
+        notify(nextEnabled ? '电子节目单（EPG）配置已保存' : '已关闭电子节目单（EPG）');
+      }
+    } catch (err) {
+      notify(err?.message || 'EPG 保存失败');
     } finally {
       if (mounted.current) setWorking(false);
     }
@@ -711,6 +888,44 @@ export default function IptvPage({ isTv, notify }) {
           </>}
         </section>
 
+        <section className="iptv-import-box" aria-label="电子节目单 EPG 设置">
+          <div className="playback-setting" style={{ paddingTop: 0, borderBottom: 0 }}>
+            <div>
+              <h2 style={{ fontSize: '0.98rem' }}>电子节目单（EPG）</h2>
+              <p>播台时自动显示正在播出与今日节目单；留空则优先使用订阅自带或内置 DIYP 节目单。</p>
+            </div>
+            <button
+              type="button"
+              className="setting-switch"
+              role="switch"
+              aria-checked={!!epgEnabledDraft}
+              disabled={working}
+              onClick={() => {
+                const nextVal = !epgEnabledDraft;
+                setEpgEnabledDraft(nextVal);
+                handleSaveEpg(nextVal, epgUrlDraft);
+              }}
+            >{epgEnabledDraft ? '开启' : '关闭'}</button>
+          </div>
+          {epgEnabledDraft && (
+            <div className="iptv-form-grid" style={{ marginTop: 8 }}>
+              <label className="iptv-field">
+                <span>自定义 EPG 地址（可选，支持 XMLTV .xml/.xml.gz 或 DIYP 接口）</span>
+                <input
+                  type="url"
+                  value={epgUrlDraft}
+                  onChange={e => setEpgUrlDraft(e.target.value)}
+                  placeholder="留空使用默认节目单，例如 https://.../e.xml.gz"
+                />
+              </label>
+              <div className="iptv-form-actions">
+                <button type="button" className="button primary" disabled={working} onClick={() => handleSaveEpg(epgEnabledDraft, epgUrlDraft)}>保存 EPG 地址</button>
+                {!!epgUrlDraft && <button type="button" className="button" disabled={working} onClick={() => { setEpgUrlDraft(''); handleSaveEpg(epgEnabledDraft, ''); }}>恢复默认</button>}
+              </div>
+            </div>
+          )}
+        </section>
+
         {!!subscriptions.length && (
           <section className="iptv-sub-list" aria-label="已保存订阅">
             {subscriptions.map(sub => {
@@ -724,7 +939,7 @@ export default function IptvPage({ isTv, notify }) {
                     {isActive && <span className="iptv-sub-badge">当前使用</span>}
                   </div>
                   <p className="iptv-sub-meta">
-                    {sub.channelCount} 个频道 · {sub.groupCount} 个分组 · {kindLabel}
+                    {sub.channelCount} 个频道 · {sub.groupCount} 个分组{sub.hiddenCount > 0 ? ` · 已删 ${sub.hiddenCount}` : ''} · {kindLabel}
                     {sub.updatedAt ? ` · 更新于 ${formatTime(sub.updatedAt)}` : ''}
                   </p>
                   {isRenaming ? (
@@ -753,6 +968,84 @@ export default function IptvPage({ isTv, notify }) {
       </div>
     );
   }
+
+  if (trashOpen) {
+    const canRestoreFiltered = filteredHiddenChannels.length > 0 && filteredHiddenChannels.length < hiddenCount;
+    return (
+      <div className="iptv-manager">
+        <div className="iptv-manager-head">
+          <button type="button" className="back-button" style={{ margin: 0 }} onClick={() => { setTrashOpen(false); setTrashQuery(''); setTrashGroup('__all__'); }}>
+            <ChevronRight />返回直播
+          </button>
+          <h2>已删除频道 ({hiddenCount})</h2>
+        </div>
+
+        <section className="iptv-trash-banner">
+          <p className="iptv-auto-desc">
+            已从「{activeSub?.name || '当前订阅'}」删除的电视台在刷新或重新测速后仍会自动隐藏，随时可点击恢复。
+          </p>
+          <div className="iptv-manage-actions">
+            {canRestoreFiltered && (
+              <button type="button" className="button" disabled={working} onClick={() => handleRestoreChannels(filteredHiddenChannels.map(c => c.id), `已恢复 ${filteredHiddenChannels.length} 个频道`)}>
+                恢复当前筛选 ({filteredHiddenChannels.length})
+              </button>
+            )}
+            <button type="button" className="button primary" disabled={working || !hiddenCount} onClick={handleRestoreAll}>
+              全部恢复 ({hiddenCount})
+            </button>
+          </div>
+        </section>
+
+        {hiddenCount > 8 && (
+          <div className="iptv-search-bar">
+            <input type="search" value={trashQuery} onChange={e => setTrashQuery(e.target.value)} placeholder={isTv ? '按确认键筛选已删频道' : '筛选已删频道或分组'} aria-label="筛选已删除频道" />
+            {trashQuery && <button type="button" className="iptv-search-clear" onClick={() => setTrashQuery('')}>清除</button>}
+          </div>
+        )}
+
+        {hiddenGroups.length > 1 && !trashQuery && (
+          <div className="category-tabs iptv-groups" role="group" aria-label="已删频道分组">
+            <button type="button" aria-pressed={trashGroup === '__all__'} onClick={() => setTrashGroup('__all__')}>全部 ({hiddenCount})</button>
+            {hiddenGroups.map(g => (
+              <button key={g} type="button" aria-pressed={trashGroup === g} onClick={() => setTrashGroup(g)}>{g}</button>
+            ))}
+          </div>
+        )}
+
+        {!filteredHiddenChannels.length ? (
+          <div className="state-panel">
+            <Tv size={26} />
+            <h2>{trashQuery ? '没有匹配的已删频道' : '暂无已删除的频道'}</h2>
+            <p>{trashQuery ? '换个关键词试试。' : '当前订阅的所有频道均已显示。'}</p>
+          </div>
+        ) : (
+          <div className="iptv-grid" role="list" aria-label="已删除频道列表">
+            {filteredHiddenChannels.map(ch => (
+              <div key={ch.id} className="iptv-card iptv-trash-card">
+                <ChannelLogo logo={ch.logo} name={ch.name} />
+                <span className="iptv-card-body">
+                  <span className="iptv-card-name">{ch.name}</span>
+                  <span className="iptv-card-meta">{ch.group || '直播'}{ch.lineCount > 1 ? ` · ${ch.lineCount} 线路` : ''}</span>
+                </span>
+                <button
+                  type="button"
+                  className="iptv-restore-btn"
+                  disabled={working}
+                  aria-label={`恢复 ${ch.name}`}
+                  onClick={() => handleRestoreChannels([ch.id], `已恢复「${ch.name}」`)}
+                >
+                  恢复
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const isRealGroup = !query && group !== '__all__' && group !== '__fav__' && group !== '__recent__';
+  const allCurrentSelected = filteredChannels.length > 0 && filteredChannels.every(ch => selectedIds.has(ch.id));
 
   return (
     <div className="iptv-page">
@@ -821,6 +1114,11 @@ export default function IptvPage({ isTv, notify }) {
               <button type="button" className="iptv-icon-btn" aria-pressed={searchOpen} aria-label="搜索频道" onClick={() => { setSearchOpen(v => !v); if (searchOpen) setQuery(''); }}>
                 <Search size={17} />{isTv && <span>搜索</span>}
               </button>
+              {activeSub?.kind === 'province' && (
+                <button type="button" className="iptv-icon-btn" disabled={working || provinceLoading || autoRunning} aria-label="测速过滤失效频道" title="测速过滤失效频道" onClick={() => handleStartAuto(false)}>
+                  <Zap size={17} />{isTv && <span>测速</span>}
+                </button>
+              )}
               {(activeSub?.kind === 'url' || activeSub?.kind === 'auto' || activeSub?.kind === 'province') && (
                 <button type="button" className="iptv-icon-btn" disabled={working || provinceLoading || (activeSub?.kind === 'auto' && autoRunning)} aria-label="刷新当前订阅" onClick={() => handleRefresh(activeSub)}>
                   <RefreshCw size={17} />{isTv && <span>刷新</span>}
@@ -852,7 +1150,7 @@ export default function IptvPage({ isTv, notify }) {
             </div>
           )}
 
-          {lastWatched && !query && (
+          {lastWatched && !query && !manageMode && (
             <button type="button" className="iptv-resume" onClick={() => openChannel(lastWatched.sourceId, lastWatched.channelId, lastWatched.group || '__all__', lastWatched.lineIndex || 0)}>
               <span className="iptv-resume-dot" aria-hidden="true" />
               <span className="iptv-resume-body">
@@ -877,21 +1175,107 @@ export default function IptvPage({ isTv, notify }) {
           )}
 
           <div className="iptv-count-bar">
-            <span>{query ? `匹配「${query}」共 ${filteredChannels.length} 个频道` : group === '__fav__' ? `收藏频道 · ${filteredChannels.length} 个` : group === '__recent__' ? `最近常看 · ${filteredChannels.length} 个` : `${group === '__all__' ? '全部频道' : group} · ${filteredChannels.length} 个`}</span>
-            {activeSub?.updatedAt > 0 && <span>更新 {formatTime(activeSub.updatedAt)}</span>}
+            <span className="iptv-count-text">
+              {query ? `匹配「${query}」共 ${filteredChannels.length} 个频道` : group === '__fav__' ? `收藏频道 · ${filteredChannels.length} 个` : group === '__recent__' ? `最近常看 · ${filteredChannels.length} 个` : `${group === '__all__' ? '全部频道' : group} · ${filteredChannels.length} 个`}
+              {activeSub?.updatedAt > 0 ? ` · 更新 ${formatTime(activeSub.updatedAt)}` : ''}
+            </span>
+            <div className="iptv-count-actions">
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  className="iptv-mini-btn"
+                  onClick={() => { setManageMode(false); setSelectedIds(new Set()); setConfirmDeleteGroup(''); setTrashOpen(true); }}
+                >
+                  已删 ({hiddenCount})
+                </button>
+              )}
+              {(channels.length > 0 || manageMode) && (
+                <button
+                  type="button"
+                  className={`iptv-mini-btn${manageMode ? ' active' : ''}`}
+                  aria-pressed={manageMode}
+                  onClick={() => {
+                    setManageMode(v => {
+                      if (v) { setSelectedIds(new Set()); setConfirmDeleteGroup(''); }
+                      return !v;
+                    });
+                  }}
+                >
+                  {manageMode ? <><Check size={14} />完成</> : <><Trash2 size={14} />删除频道</>}
+                </button>
+              )}
+            </div>
           </div>
+
+          {manageMode && (
+            <div className="iptv-manage-bar" role="region" aria-label="批量删除频道">
+              <p className="iptv-manage-hint">
+                {validSelectedIds.length > 0
+                  ? `已选择 ${validSelectedIds.length} 个频道（删除后刷新源仍会保持隐藏）`
+                  : '点频道卡片可多选，或点卡片右侧删除图标直接删单个；刷新源仍会保持隐藏。'}
+              </p>
+              <div className="iptv-manage-actions">
+                {filteredChannels.length > 0 && (
+                  <button type="button" className="button" disabled={working} onClick={toggleSelectCurrent}>
+                    {allCurrentSelected ? '取消全选' : `全选当前 (${filteredChannels.length})`}
+                  </button>
+                )}
+                {isRealGroup && filteredChannels.length > 0 && (
+                  <button
+                    type="button"
+                    className={`button danger${confirmDeleteGroup === group ? ' confirm' : ''}`}
+                    disabled={working}
+                    onClick={() => handleHideGroup(group, filteredChannels.length)}
+                  >
+                    <Trash2 size={14} />
+                    {confirmDeleteGroup === group ? `确认删「${group}」整组？` : `删「${group}」整组 (${filteredChannels.length})`}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="button danger"
+                  disabled={working || validSelectedIds.length === 0}
+                  onClick={() => handleHideChannels(validSelectedIds)}
+                >
+                  <Trash2 size={14} />删除所选{validSelectedIds.length > 0 ? ` (${validSelectedIds.length})` : ''}
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => { setManageMode(false); setSelectedIds(new Set()); setConfirmDeleteGroup(''); }}
+                >
+                  完成
+                </button>
+              </div>
+            </div>
+          )}
 
           {!filteredChannels.length ? (
             <div className="state-panel">
               <Tv size={26} />
-              <h2>{query ? '没有匹配的频道' : group === '__fav__' ? '还没有收藏频道' : '该分组暂无频道'}</h2>
-              <p>{query ? '换个关键词试试，例如 CCTV 或 卫视。' : group === '__fav__' ? '点频道卡片右侧的星标即可收藏常看电视频道。' : '可切换到其他分组或刷新订阅源。'}</p>
+              <h2>
+                {query ? '没有匹配的频道' : group === '__fav__' ? '还没有收藏频道' : (channels.length === 0 && hiddenCount > 0) ? '当前订阅的频道已全部删除' : '该分组暂无频道'}
+              </h2>
+              <p>
+                {query ? '换个关键词试试，例如 CCTV 或 卫视。' : group === '__fav__' ? '点频道卡片右侧的星标即可收藏常看电视频道。' : (channels.length === 0 && hiddenCount > 0) ? `当前已隐藏 ${hiddenCount} 个频道，可随时查看或一键恢复。` : '可切换到其他分组或刷新订阅源。'}
+              </p>
+              {channels.length === 0 && hiddenCount > 0 && (
+                <div className="iptv-empty-actions" style={{ maxWidth: 360 }}>
+                  <button type="button" className="button primary" disabled={working} onClick={() => setTrashOpen(true)}>
+                    查看已删 ({hiddenCount})
+                  </button>
+                  <button type="button" className="button" disabled={working} onClick={handleRestoreAll}>
+                    全部恢复
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <>
               <div className="iptv-grid" role="list" aria-label="频道列表">
                 {visibleChannels.map(ch => {
                   const isFav = favSet.has(ch.name.trim().toLowerCase());
+                  const isSelected = manageMode && selectedIds.has(ch.id);
                   const showGroup = query || group === '__all__' || group === '__fav__' || group === '__recent__';
                   const playGroup = (query || group === '__all__' || group === '__fav__' || group === '__recent__') ? group : ch.group;
                   const metaParts = [];
@@ -903,19 +1287,47 @@ export default function IptvPage({ isTv, notify }) {
                       key={ch.id}
                       role="button"
                       tabIndex={0}
-                      className="iptv-card"
-                      aria-label={`播放 ${ch.name}`}
-                      onClick={e => { if (e.target.closest('.iptv-fav-btn')) return; openChannel(activeSourceId, ch.id, playGroup, 0); }}
-                      onKeyDown={e => { if ((e.key !== 'Enter' && e.key !== ' ') || e.target.closest('.iptv-fav-btn')) return; e.preventDefault(); openChannel(activeSourceId, ch.id, playGroup, 0); }}
+                      className={`iptv-card${manageMode ? ' managing' : ''}${isSelected ? ' selected' : ''}`}
+                      aria-pressed={manageMode ? isSelected : undefined}
+                      aria-label={manageMode ? `${isSelected ? '取消选择' : '选择删除'} ${ch.name}` : `播放 ${ch.name}`}
+                      onClick={e => {
+                        if (e.target.closest('.iptv-fav-btn, .iptv-del-btn')) return;
+                        if (manageMode) toggleSelectChannel(ch.id);
+                        else openChannel(activeSourceId, ch.id, playGroup, 0);
+                      }}
+                      onKeyDown={e => {
+                        if ((e.key !== 'Enter' && e.key !== ' ') || e.target.closest('.iptv-fav-btn, .iptv-del-btn')) return;
+                        e.preventDefault();
+                        if (manageMode) toggleSelectChannel(ch.id);
+                        else openChannel(activeSourceId, ch.id, playGroup, 0);
+                      }}
                     >
+                      {manageMode && (
+                        <span className={`iptv-check${isSelected ? ' checked' : ''}`} aria-hidden="true">
+                          {isSelected && <Check size={12} strokeWidth={2.5} />}
+                        </span>
+                      )}
                       <ChannelLogo logo={ch.logo} name={ch.name} />
                       <span className="iptv-card-body">
                         <span className="iptv-card-name">{ch.name}</span>
                         <span className="iptv-card-meta">{metaText}</span>
                       </span>
-                      <button type="button" className="iptv-fav-btn" aria-pressed={isFav} aria-label={isFav ? `取消收藏 ${ch.name}` : `收藏 ${ch.name}`} onClick={e => toggleFav(e, ch)}>
-                        <Star size={15} />
-                      </button>
+                      {manageMode ? (
+                        <button
+                          type="button"
+                          className="iptv-del-btn"
+                          disabled={working}
+                          aria-label={`删除 ${ch.name}`}
+                          title={`删除 ${ch.name}`}
+                          onClick={e => { e.stopPropagation(); handleHideChannels([ch.id], `已删除「${ch.name}」`); }}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      ) : (
+                        <button type="button" className="iptv-fav-btn" aria-pressed={isFav} aria-label={isFav ? `取消收藏 ${ch.name}` : `收藏 ${ch.name}`} onClick={e => toggleFav(e, ch)}>
+                          <Star size={15} />
+                        </button>
+                      )}
                     </div>
                   );
                 })}

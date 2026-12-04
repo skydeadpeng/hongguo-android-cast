@@ -65,14 +65,19 @@ import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -89,9 +94,27 @@ import org.json.JSONObject;
 @UnstableApi
 public final class TvBoxPlayerActivity extends Activity {
     private static final Map<String, JSONObject> LAUNCH_PAYLOADS = new ConcurrentHashMap<>();
+    private static final String PREFS_FILE = "tvbox_player_prefs";
     private static final float[] SPEEDS = {0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f};
     private static final String[] RATIO_LABELS = {"适应", "铺满", "16:9", "4:3"};
+    private static final float[] SUBTITLE_SIZES_PHONE = {13f, 16f, 20f, 24f};
+    private static final float[] SUBTITLE_SIZES_TV = {18f, 22f, 27f, 32f};
+    private static final String[] SUBTITLE_SIZE_LABELS = {"小", "中", "大", "超大"};
+    private static final float[] DANMAKU_SIZES_PHONE = {15f, 18f, 22f};
+    private static final float[] DANMAKU_SIZES_TV = {20f, 24f, 28f};
+    private static final String[] DANMAKU_SIZE_LABELS = {"小", "中", "大"};
+    private static final int[] DANMAKU_ALPHAS = {150, 210, 250};
+    private static final String[] DANMAKU_ALPHA_LABELS = {"淡", "适中", "清晰"};
     private static final long HUD_HIDE_DELAY_MS = 4500L;
+    private static final long PERIODIC_SAVE_MS = 10_000L;
+    private static volatile java.lang.ref.WeakReference<TvBoxPlayerActivity> activePlayerRef = new java.lang.ref.WeakReference<>(null);
+
+    static boolean pushLiveDanmaku(String url, String rawContent) {
+        TvBoxPlayerActivity act = activePlayerRef.get();
+        if (act == null || act.destroyed || act.isFinishing()) return false;
+        act.receiveExternalDanmaku(url, rawContent);
+        return true;
+    }
 
     static String stashLaunchPayload(JSONObject payload) {
         if (LAUNCH_PAYLOADS.size() > 8) LAUNCH_PAYLOADS.clear();
@@ -108,6 +131,11 @@ public final class TvBoxPlayerActivity extends Activity {
     });
     private final ExecutorService castDiscoverPool = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "tvbox-cast-discover");
+        t.setDaemon(true);
+        return t;
+    });
+    private final ExecutorService danmakuPool = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "tvbox-danmaku");
         t.setDaemon(true);
         return t;
     });
@@ -136,10 +164,25 @@ public final class TvBoxPlayerActivity extends Activity {
     private Button lineBtn;
     private Button parseBtn;
     private Button trackBtn;
+    private Button danmakuBtn;
     private Button skipBtn;
+    private Button sleepBtn;
+    private Button lockBtn;
+    private Button unlockBtn;
+    private Button pipBtn;
     private Button infoBtn;
     private Button castBtn;
     private Button orientBtn;
+    private DanmakuOverlay danmakuOverlay;
+    private boolean danmakuEnabled = true;
+    private int danmakuSizeIndex = 1;
+    private int danmakuAlphaIndex = 1;
+    private long danmakuOffsetMs = 0L;
+    private List<DanmakuClient.Item> danmakuItems = new ArrayList<>();
+    private Future<?> pendingDanmaku;
+    private final PlayerSleepTimer sleepTimer = new PlayerSleepTimer();
+    private boolean screenLocked = false;
+    private Runnable hideUnlockTask;
     private LinearLayout castStatusBar;
     private TextView castStatusText;
     private Button castToggleBtn;
@@ -169,6 +212,7 @@ public final class TvBoxPlayerActivity extends Activity {
     private int speedIndex = 2; // 1.0x
     private boolean boostActive = false;
     private int ratioMode = 0;
+    private int subtitleSizeIndex = 1; // 中
     private int videoWidth = 0;
     private int videoHeight = 0;
     private float videoPixelRatio = 1f;
@@ -181,6 +225,11 @@ public final class TvBoxPlayerActivity extends Activity {
     private boolean hudVisible = true;
     private boolean seekingByUser = false;
     private boolean destroyed = false;
+    private boolean registeredLivePlayer = false;
+    private boolean wasPlayingBeforePause = false;
+    private long lastPeriodicSaveMs = 0L;
+    private String rawLaunchPayloadJson = "";
+    private final Set<Integer> failedLineIndices = new HashSet<>();
     private int openGeneration = 0;
     private Future<?> pendingResolve;
     private TvBoxParserResolver.ResolvedStream currentStream;
@@ -221,6 +270,8 @@ public final class TvBoxPlayerActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        PlayerActivity.enterLivePlayer();
+        registeredLivePlayer = true;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
@@ -233,7 +284,21 @@ public final class TvBoxPlayerActivity extends Activity {
         store = TvBoxStore.shared(this);
         engine = TvBoxEngine.shared(this);
 
-        if (!loadLaunchPayload()) {
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS_FILE, MODE_PRIVATE);
+        int savedSpeed = prefs.getInt("speedIndex", 2);
+        speedIndex = (savedSpeed >= 0 && savedSpeed < SPEEDS.length) ? savedSpeed : 2;
+        int savedRatio = prefs.getInt("ratioMode", 0);
+        ratioMode = (savedRatio >= 0 && savedRatio < RATIO_LABELS.length) ? savedRatio : 0;
+        int savedSub = prefs.getInt("subtitleSizeIndex", 1);
+        subtitleSizeIndex = (savedSub >= 0 && savedSub < SUBTITLE_SIZE_LABELS.length) ? savedSub : 1;
+        danmakuEnabled = prefs.getBoolean("danmakuEnabled", true);
+        int savedDmSize = prefs.getInt("danmakuSizeIndex", 1);
+        danmakuSizeIndex = (savedDmSize >= 0 && savedDmSize < DANMAKU_SIZE_LABELS.length) ? savedDmSize : 1;
+        int savedDmAlpha = prefs.getInt("danmakuAlphaIndex", 1);
+        danmakuAlphaIndex = (savedDmAlpha >= 0 && savedDmAlpha < DANMAKU_ALPHA_LABELS.length) ? savedDmAlpha : 1;
+        activePlayerRef = new java.lang.ref.WeakReference<>(this);
+
+        if (!loadLaunchPayload(savedInstanceState)) {
             Toast.makeText(this, "播放参数已失效，请重新选择剧集", Toast.LENGTH_SHORT).show();
             finish();
             return;
@@ -246,10 +311,20 @@ public final class TvBoxPlayerActivity extends Activity {
         startCurrentEpisode(pendingSeekMs);
     }
 
-    private boolean loadLaunchPayload() {
-        String launchId = getIntent().getStringExtra("launchId");
-        JSONObject data = launchId == null ? null : LAUNCH_PAYLOADS.remove(launchId);
+    private boolean loadLaunchPayload(Bundle savedInstanceState) {
+        JSONObject data = null;
+        if (savedInstanceState != null) {
+            String savedJson = savedInstanceState.getString("launchPayload", "");
+            if (savedJson != null && !savedJson.isEmpty()) {
+                try { data = new JSONObject(savedJson); } catch (Exception ignored) {}
+            }
+        }
+        if (data == null) {
+            String launchId = getIntent().getStringExtra("launchId");
+            data = launchId == null ? null : LAUNCH_PAYLOADS.remove(launchId);
+        }
         if (data == null) return false;
+        rawLaunchPayloadJson = data.toString();
         siteKey = data.optString("siteKey", "");
         siteName = data.optString("siteName", siteKey);
         vodId = data.optString("vodId", "");
@@ -268,6 +343,14 @@ public final class TvBoxPlayerActivity extends Activity {
         currentEpIdx = Math.max(0, data.optInt("epIndex", 0));
         activeParseName = data.optString("parseName", "");
         pendingSeekMs = Math.max(0L, data.optLong("resumeMs", 0L));
+        if (savedInstanceState != null) {
+            int savedLine = savedInstanceState.getInt("currentLineIdx", currentLineIdx);
+            if (savedLine >= 0 && savedLine < lines.length()) currentLineIdx = savedLine;
+            currentEpIdx = Math.max(0, savedInstanceState.getInt("currentEpIdx", currentEpIdx));
+            activeParseName = savedInstanceState.getString("activeParseName", activeParseName);
+            long savedResume = savedInstanceState.getLong("resumeMs", -1L);
+            if (savedResume >= 0L) pendingSeekMs = savedResume;
+        }
 
         // Restore intro/outro skip & resume position from isolated TvBoxStore history
         JSONObject hist = store.getHistoryItem(siteKey, vodId);
@@ -329,10 +412,24 @@ public final class TvBoxPlayerActivity extends Activity {
         gestureOverlay.setOnTouchListener(this::handleTouch);
         rootLayout.addView(gestureOverlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        // Danmaku overlay (reuses native zero-dependency DanmakuOverlay)
+        danmakuOverlay = new DanmakuOverlay(this, new DanmakuOverlay.Clock() {
+            @Override public long position() {
+                if (player == null) return 0L;
+                return Math.max(0L, player.getCurrentPosition() + danmakuOffsetMs);
+            }
+            @Override public boolean playing() {
+                return player != null && player.isPlaying() && !isCastingActive();
+            }
+        });
+        applyDanmakuStyle();
+        danmakuOverlay.enabled(danmakuEnabled);
+        rootLayout.addView(danmakuOverlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         // Subtitle overlay
         subtitleView = new TextView(this);
         subtitleView.setTextColor(Color.WHITE);
-        subtitleView.setTextSize(BuildConfig.IS_TV ? 22f : 16f);
+        subtitleView.setTextSize(currentSubtitleTextSizeSp());
         subtitleView.setGravity(Gravity.CENTER);
         subtitleView.setPadding(dp(12), dp(5), dp(12), dp(5));
         subtitleView.setBackground(pillDrawable(0x99000000, dp(8)));
@@ -405,6 +502,11 @@ public final class TvBoxPlayerActivity extends Activity {
         topHeaderRow.addView(infoBtn, marginStart(dp(6)));
 
         if (!BuildConfig.IS_TV) {
+            if (PlayerPipHelper.isSupported(this)) {
+                pipBtn = chipButton("小窗", false);
+                pipBtn.setOnClickListener(v -> enterPipMode());
+                topHeaderRow.addView(pipBtn, marginStart(dp(6)));
+            }
             castBtn = chipButton("投屏", false);
             castBtn.setOnClickListener(v -> showCastMenu());
             topHeaderRow.addView(castBtn, marginStart(dp(6)));
@@ -487,18 +589,19 @@ public final class TvBoxPlayerActivity extends Activity {
         seekBar.setMax(1000);
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
-                if (fromUser && player != null) {
-                    long dur = Math.max(0L, player.getDuration());
-                    long target = (dur * progress) / 1000L;
-                    timeView.setText(formatTime(target) + " / " + formatTime(dur));
-                }
+                if (!fromUser) return;
+                long dur = activeDurationMs();
+                long target = (dur * progress) / 1000L;
+                timeView.setText(formatTime(target) + " / " + formatTime(dur));
             }
             @Override public void onStartTrackingTouch(SeekBar sb) { seekingByUser = true; cancelHudHide(); }
             @Override public void onStopTrackingTouch(SeekBar sb) {
                 seekingByUser = false;
-                if (player != null) {
-                    long dur = Math.max(0L, player.getDuration());
-                    if (dur > 0) player.seekTo((dur * sb.getProgress()) / 1000L);
+                long dur = activeDurationMs();
+                if (dur > 0) {
+                    long target = (dur * sb.getProgress()) / 1000L;
+                    if (isCastingActive()) seekActiveCast(target);
+                    else if (player != null) player.seekTo(target);
                 }
                 scheduleHudHide();
             }
@@ -553,17 +656,21 @@ public final class TvBoxPlayerActivity extends Activity {
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
         chipRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        speedBtn = chipButton("1.0x", false);
+        speedBtn = chipButton(SPEEDS[speedIndex] + "x", false);
         speedBtn.setOnClickListener(v -> cycleSpeed());
         chipRow.addView(speedBtn);
 
-        ratioBtn = chipButton(RATIO_LABELS[0], false);
+        ratioBtn = chipButton(RATIO_LABELS[ratioMode], false);
         ratioBtn.setOnClickListener(v -> cycleRatio());
         chipRow.addView(ratioBtn, marginStart(dp(6)));
 
         trackBtn = chipButton("音轨/字幕", false);
         trackBtn.setOnClickListener(v -> showTrackPicker());
         chipRow.addView(trackBtn, marginStart(dp(6)));
+
+        danmakuBtn = chipButton(danmakuEnabled ? "弹幕 开" : "弹幕 关", false);
+        danmakuBtn.setOnClickListener(v -> showDanmakuDialog());
+        chipRow.addView(danmakuBtn, marginStart(dp(6)));
 
         parseBtn = chipButton("解析", false);
         parseBtn.setOnClickListener(v -> showParsePicker());
@@ -572,6 +679,16 @@ public final class TvBoxPlayerActivity extends Activity {
         skipBtn = chipButton("片头/尾", false);
         skipBtn.setOnClickListener(v -> showSkipDialog());
         chipRow.addView(skipBtn, marginStart(dp(6)));
+
+        sleepBtn = chipButton("定时", false);
+        sleepBtn.setOnClickListener(v -> showSleepDialog());
+        chipRow.addView(sleepBtn, marginStart(dp(6)));
+
+        if (!BuildConfig.IS_TV) {
+            lockBtn = chipButton("锁屏", false);
+            lockBtn.setOnClickListener(v -> setScreenLocked(true));
+            chipRow.addView(lockBtn, marginStart(dp(6)));
+        }
 
         Button extBtn = chipButton("外播", false);
         extBtn.setOnClickListener(v -> openInExternalPlayer());
@@ -611,6 +728,7 @@ public final class TvBoxPlayerActivity extends Activity {
         drawerList.setOnItemClickListener((parent, view, pos, id) -> {
             toggleDrawer(false);
             if (pos != currentEpIdx) {
+                failedLineIndices.clear();
                 currentEpIdx = pos;
                 startCurrentEpisode(0L);
             }
@@ -620,6 +738,16 @@ public final class TvBoxPlayerActivity extends Activity {
         drLp.gravity = Gravity.END;
         rootLayout.addView(drawerPanel, drLp);
 
+        if (!BuildConfig.IS_TV) {
+            unlockBtn = chipButton("已锁屏 · 点击解锁", true);
+            unlockBtn.setVisibility(View.GONE);
+            unlockBtn.setOnClickListener(v -> setScreenLocked(false));
+            FrameLayout.LayoutParams uLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            uLp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
+            uLp.leftMargin = dp(18);
+            rootLayout.addView(unlockBtn, uLp);
+        }
+
         setContentView(rootLayout);
         applySafeInsets();
         updateOrientButtonLabel();
@@ -628,11 +756,26 @@ public final class TvBoxPlayerActivity extends Activity {
     }
 
     private void initPlayer() {
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
+            .setEnableDecoderFallback(true)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER);
+        DefaultTrackSelector trackSelector = new DefaultTrackSelector(this);
+        trackSelector.setParameters(
+            trackSelector.buildUponParameters()
+                .setExceedRendererCapabilitiesIfNecessary(true)
+                .setExceedAudioConstraintsIfNecessary(true)
+                .setExceedVideoConstraintsIfNecessary(true)
+        );
+        DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
+            .setBufferDurationsMs(15_000, 45_000, 1_200, 2_500)
+            .build();
         OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(TvBoxHttp.playerHttpClient())
             .setUserAgent(TvBoxHttp.BROWSER_UA);
         DefaultMediaSourceFactory msFactory = new DefaultMediaSourceFactory(this)
             .setDataSourceFactory(httpFactory);
-        player = new ExoPlayer.Builder(this)
+        player = new ExoPlayer.Builder(this, renderers)
+            .setTrackSelector(trackSelector)
+            .setLoadControl(loadControl)
             .setMediaSourceFactory(msFactory)
             .build();
         player.setVideoSurfaceView(surfaceView);
@@ -651,7 +794,13 @@ public final class TvBoxPlayerActivity extends Activity {
                     scheduleHudHide();
                 } else if (state == Player.STATE_ENDED) {
                     saveCurrentProgress(true);
-                    if (currentEpIdx + 1 < currentEpisodes().length()) {
+                    if (sleepTimer.consumeEndOfEpisode()) {
+                        updateSleepButton();
+                        setHudVisible(true);
+                        updatePlayPauseLabel();
+                        showOsd("本集已播完，定时暂停生效");
+                        Toast.makeText(TvBoxPlayerActivity.this, "本集已播完，已按定时暂停", Toast.LENGTH_LONG).show();
+                    } else if (currentEpIdx + 1 < currentEpisodes().length()) {
                         showOsd("即将连播下一集");
                         playNextEpisode();
                     } else {
@@ -709,9 +858,12 @@ public final class TvBoxPlayerActivity extends Activity {
             @Override public void onPlayerError(PlaybackException error) {
                 if (destroyed) return;
                 hideLoading();
+                String errText = error.getMessage() == null ? error.getErrorCodeName() : error.getMessage();
+                long keepPos = player == null ? pendingSeekMs : Math.max(pendingSeekMs, Math.max(0L, player.getCurrentPosition()));
+                if (tryAutoFailoverLine("播放出错", keepPos)) return;
                 setHudVisible(true);
-                String msg = "Media3 播放出错：" + (error.getMessage() == null ? error.getErrorCodeName() : error.getMessage());
-                statusHintView.setText(msg + "\n可尝试切换线路/解析，或点右上角「外播」");
+                String msg = "Media3 播放出错：" + errText;
+                statusHintView.setText(msg + "\n可尝试底栏切换「线路」「解析」或点击「外播」");
                 statusHintView.setVisibility(View.VISIBLE);
             }
         });
@@ -766,14 +918,16 @@ public final class TvBoxPlayerActivity extends Activity {
                     currentStream = resolved;
                     refreshHeaderLabels();
                     startExoMedia(resolved, seekMs);
+                    loadDanmakuForCurrent(gen, resolved);
                 });
             } catch (Exception err) {
                 main.post(() -> {
                     if (destroyed || gen != openGeneration) return;
                     hideLoading();
+                    if (tryAutoFailoverLine("解析失败", seekMs)) return;
                     setHudVisible(true);
                     statusHintView.setText("解析失败：" + (err.getMessage() == null ? "无法获取流地址" : err.getMessage())
-                        + "\n可点击「线路」或「解析」切换重试");
+                        + "\n可点击底栏「线路」「解析」或「外播」切换重试");
                     statusHintView.setVisibility(View.VISIBLE);
                 });
             }
@@ -816,7 +970,56 @@ public final class TvBoxPlayerActivity extends Activity {
         return MimeTypes.APPLICATION_SUBRIP;
     }
 
+    private boolean tryAutoFailoverLine(String reason, long keepPosMs) {
+        if (destroyed || isCastingActive() || lines == null || lines.length() <= 1) return false;
+        failedLineIndices.add(currentLineIdx);
+        for (int step = 1; step < lines.length(); step++) {
+            int candidate = (currentLineIdx + step) % lines.length();
+            if (failedLineIndices.contains(candidate)) continue;
+            JSONObject ln = lines.optJSONObject(candidate);
+            JSONArray eps = ln == null ? null : ln.optJSONArray("episodes");
+            if (eps == null || eps.length() == 0) continue;
+            String oldFlag = currentFlag();
+            currentLineIdx = candidate;
+            if (currentEpIdx >= eps.length()) currentEpIdx = eps.length() - 1;
+            String newFlag = currentFlag();
+            showOsd(reason + "（" + (oldFlag.isEmpty() ? ("线路" + (candidate)) : oldFlag) + "），自动切至 " + (newFlag.isEmpty() ? ("线路" + (candidate + 1)) : newFlag));
+            startCurrentEpisode(Math.max(0L, keepPosMs));
+            return true;
+        }
+        return false;
+    }
+
     private void updateProgressUi() {
+        long now = SystemClock.elapsedRealtime();
+        if (sleepTimer.isActive()) {
+            if (sleepTimer.consumeIfExpired(now)) {
+                updateSleepButton();
+                saveCurrentProgress(false);
+                if (isCastingActive()) {
+                    if (dlnaService != null && dlnaService.snapshot().active) dlnaService.pause();
+                    else if (browserService != null && browserService.snapshot().active) browserService.pause();
+                } else if (player != null) {
+                    player.pause();
+                }
+                setHudVisible(true);
+                updatePlayPauseLabel();
+                showOsd("定时时间到，已自动暂停");
+                Toast.makeText(this, "定时时间到，已自动暂停", Toast.LENGTH_LONG).show();
+            } else {
+                updateSleepButton();
+            }
+        }
+        if (isCastingActive()) {
+            DlnaSession.Snapshot snap = activeCastSnapshot();
+            if (snap != null && !seekingByUser) {
+                long pos = Math.max(0L, snap.positionMs);
+                long dur = Math.max(0L, snap.durationMs);
+                if (dur > 0) seekBar.setProgress((int) Math.min(1000L, (pos * 1000L) / dur));
+                timeView.setText(formatTime(pos) + " / " + formatTime(dur));
+            }
+            return;
+        }
         if (player == null) return;
         long pos = Math.max(0L, player.getCurrentPosition());
         long dur = Math.max(0L, player.getDuration());
@@ -824,12 +1027,30 @@ public final class TvBoxPlayerActivity extends Activity {
             if (dur > 0) seekBar.setProgress((int) Math.min(1000L, (pos * 1000L) / dur));
             timeView.setText(formatTime(pos) + " / " + formatTime(dur));
         }
+        if (player.isPlaying() && pos > 0L) {
+            if (danmakuOverlay != null && danmakuEnabled && !danmakuItems.isEmpty()) {
+                danmakuOverlay.pulse();
+            }
+            if (now - lastPeriodicSaveMs >= PERIODIC_SAVE_MS) {
+                lastPeriodicSaveMs = now;
+                saveCurrentProgress(false);
+            }
+        }
         // Auto skip outro into next episode
         if (!outroTriggeredForCurrent && outroSkipMs > 0L && dur > outroSkipMs + 15_000L
             && pos >= dur - outroSkipMs && player.isPlaying() && currentEpIdx + 1 < currentEpisodes().length()) {
             outroTriggeredForCurrent = true;
-            showOsd("已跳过片尾，自动连播下一集");
-            playNextEpisode();
+            if (sleepTimer.consumeEndOfEpisode()) {
+                updateSleepButton();
+                saveCurrentProgress(true);
+                player.pause();
+                setHudVisible(true);
+                updatePlayPauseLabel();
+                showOsd("到达片尾，已按定时暂停");
+            } else {
+                showOsd("已跳过片尾，自动连播下一集");
+                playNextEpisode();
+            }
         }
     }
 
@@ -865,6 +1086,14 @@ public final class TvBoxPlayerActivity extends Activity {
     // ---- Gestures & Remote Keys ----
 
     private boolean handleTouch(View view, MotionEvent ev) {
+        if (PlayerPipHelper.isInPip(this)) return false;
+        if (screenLocked) {
+            if (ev.getActionMasked() == MotionEvent.ACTION_UP) {
+                if (unlockBtn != null && unlockBtn.getVisibility() == View.VISIBLE) hideUnlockButton();
+                else showUnlockButtonBriefly();
+            }
+            return true;
+        }
         if (drawerPanel.getVisibility() == View.VISIBLE) {
             if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) toggleDrawer(false);
             return true;
@@ -964,6 +1193,7 @@ public final class TvBoxPlayerActivity extends Activity {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             int code = event.getKeyCode();
             if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
+                if (screenLocked) { setScreenLocked(false); return true; }
                 if (drawerPanel.getVisibility() == View.VISIBLE) { toggleDrawer(false); return true; }
                 if (hudVisible) { setHudVisible(false); return true; }
                 finish();
@@ -1019,7 +1249,45 @@ public final class TvBoxPlayerActivity extends Activity {
         updatePlayPauseLabel();
     }
 
+    private DlnaSession.Snapshot activeCastSnapshot() {
+        if (dlnaService != null && dlnaService.snapshot().active) return dlnaService.snapshot();
+        if (browserService != null && browserService.snapshot().active) return browserService.snapshot();
+        return null;
+    }
+
+    private long activeDurationMs() {
+        if (isCastingActive()) {
+            DlnaSession.Snapshot snap = activeCastSnapshot();
+            return snap == null ? 0L : Math.max(0L, snap.durationMs);
+        }
+        return player == null ? 0L : Math.max(0L, player.getDuration());
+    }
+
+    private long activePositionMs() {
+        if (isCastingActive()) {
+            DlnaSession.Snapshot snap = activeCastSnapshot();
+            return snap == null ? 0L : Math.max(0L, snap.positionMs);
+        }
+        return player == null ? 0L : Math.max(0L, player.getCurrentPosition());
+    }
+
+    private void seekActiveCast(long targetMs) {
+        long clamped = Math.max(0L, targetMs);
+        if (dlnaService != null && dlnaService.snapshot().active) {
+            dlnaService.seek(clamped);
+        } else if (browserService != null && browserService.snapshot().active) {
+            browserService.seek(clamped);
+        }
+    }
+
     private void seekRelative(long deltaMs) {
+        if (isCastingActive()) {
+            long dur = activeDurationMs();
+            long target = Math.max(0L, Math.min(dur > 0 ? dur : Long.MAX_VALUE, activePositionMs() + deltaMs));
+            seekActiveCast(target);
+            showOsd((deltaMs > 0 ? "投屏快进 " : "投屏快退 ") + formatTime(target));
+            return;
+        }
         if (player == null) return;
         long dur = Math.max(0L, player.getDuration());
         long target = Math.max(0L, Math.min(dur > 0 ? dur : Long.MAX_VALUE, player.getCurrentPosition() + deltaMs));
@@ -1041,6 +1309,7 @@ public final class TvBoxPlayerActivity extends Activity {
             return;
         }
         saveCurrentProgress(false);
+        failedLineIndices.clear();
         currentEpIdx++;
         startCurrentEpisode(0L);
     }
@@ -1059,12 +1328,14 @@ public final class TvBoxPlayerActivity extends Activity {
             return;
         }
         saveCurrentProgress(false);
+        failedLineIndices.clear();
         currentEpIdx--;
         startCurrentEpisode(0L);
     }
 
     private void cycleSpeed() {
         speedIndex = (speedIndex + 1) % SPEEDS.length;
+        getSharedPreferences(PREFS_FILE, MODE_PRIVATE).edit().putInt("speedIndex", speedIndex).apply();
         float spd = SPEEDS[speedIndex];
         speedBtn.setText(spd + "x");
         if (player != null) player.setPlaybackParameters(new PlaybackParameters(spd));
@@ -1074,6 +1345,7 @@ public final class TvBoxPlayerActivity extends Activity {
 
     private void cycleRatio() {
         ratioMode = (ratioMode + 1) % RATIO_LABELS.length;
+        getSharedPreferences(PREFS_FILE, MODE_PRIVATE).edit().putInt("ratioMode", ratioMode).apply();
         ratioBtn.setText(RATIO_LABELS[ratioMode]);
         applyAspectRatio();
         showOsd("画面比例：" + RATIO_LABELS[ratioMode]);
@@ -1110,6 +1382,7 @@ public final class TvBoxPlayerActivity extends Activity {
             .setItems(labels, (d, which) -> {
                 if (which != currentLineIdx) {
                     long keepPos = player == null ? 0L : Math.max(0L, player.getCurrentPosition());
+                    failedLineIndices.clear();
                     currentLineIdx = which;
                     startCurrentEpisode(keepPos);
                 }
@@ -1143,6 +1416,7 @@ public final class TvBoxPlayerActivity extends Activity {
                 activeParseName = which == 0 ? "" : names.get(which);
                 try { store.selectParse(activeParseName); } catch (Exception ignored) {}
                 long keepPos = player == null ? 0L : Math.max(0L, player.getCurrentPosition());
+                failedLineIndices.clear();
                 startCurrentEpisode(keepPos);
                 scheduleHudHide();
             })
@@ -1186,6 +1460,14 @@ public final class TvBoxPlayerActivity extends Activity {
             subtitleView.setVisibility(View.GONE);
             showOsd("已关闭字幕");
         });
+        int nextSubIdx = (subtitleSizeIndex + 1) % SUBTITLE_SIZE_LABELS.length;
+        labels.add("字幕字号：" + SUBTITLE_SIZE_LABELS[subtitleSizeIndex] + "（点击切换为 " + SUBTITLE_SIZE_LABELS[nextSubIdx] + "）");
+        actions.add(() -> {
+            subtitleSizeIndex = nextSubIdx;
+            getSharedPreferences(PREFS_FILE, MODE_PRIVATE).edit().putInt("subtitleSizeIndex", subtitleSizeIndex).apply();
+            if (subtitleView != null) subtitleView.setTextSize(currentSubtitleTextSizeSp());
+            showOsd("字幕字号：" + SUBTITLE_SIZE_LABELS[subtitleSizeIndex]);
+        });
 
         cancelHudHide();
         new AlertDialog.Builder(this)
@@ -1220,6 +1502,245 @@ public final class TvBoxPlayerActivity extends Activity {
             })
             .setOnDismissListener(d -> scheduleHudHide())
             .show();
+    }
+
+    private void applyDanmakuStyle() {
+        if (danmakuOverlay == null) return;
+        float[] sizes = BuildConfig.IS_TV ? DANMAKU_SIZES_TV : DANMAKU_SIZES_PHONE;
+        float sp = sizes[Math.max(0, Math.min(sizes.length - 1, danmakuSizeIndex))];
+        int alpha = DANMAKU_ALPHAS[Math.max(0, Math.min(DANMAKU_ALPHAS.length - 1, danmakuAlphaIndex))];
+        danmakuOverlay.setStyle(sp, alpha, 0.08f);
+    }
+
+    private void updateDanmakuButtonLabel() {
+        if (danmakuBtn == null) return;
+        if (!danmakuEnabled) danmakuBtn.setText("弹幕 关");
+        else if (!danmakuItems.isEmpty()) danmakuBtn.setText("弹幕 " + danmakuItems.size());
+        else danmakuBtn.setText("弹幕 开");
+    }
+
+    private void loadDanmakuForCurrent(int gen, TvBoxParserResolver.ResolvedStream resolved) {
+        if (pendingDanmaku != null) { pendingDanmaku.cancel(true); pendingDanmaku = null; }
+        danmakuItems = new ArrayList<>();
+        danmakuOffsetMs = 0L;
+        if (danmakuOverlay != null) danmakuOverlay.clear();
+        updateDanmakuButtonLabel();
+        if (!danmakuEnabled) return;
+
+        String targetUrl = resolved != null ? resolved.danmakuUrl : "";
+        if (targetUrl.isEmpty()) {
+            String apiTpl = store.getDanmakuApi();
+            if (!apiTpl.isEmpty()) {
+                JSONObject ep = currentEpisodes().optJSONObject(currentEpIdx);
+                String epName = ep == null ? String.valueOf(currentEpIdx + 1) : ep.optString("name", String.valueOf(currentEpIdx + 1));
+                try {
+                    targetUrl = TvBoxDanmakuClient.buildApiUrl(apiTpl, vodName, epName, resolved == null ? "" : resolved.originalUrl);
+                } catch (Exception ignored) {}
+            }
+        }
+        if (targetUrl.isEmpty()) return;
+        final String fetchUrl = targetUrl;
+        pendingDanmaku = danmakuPool.submit(() -> {
+            try {
+                List<DanmakuClient.Item> loaded = TvBoxDanmakuClient.fetch(fetchUrl);
+                main.post(() -> {
+                    if (destroyed || gen != openGeneration) return;
+                    applyLoadedDanmaku(loaded, false);
+                });
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private void receiveExternalDanmaku(String url, String rawContent) {
+        final int gen = openGeneration;
+        if (pendingDanmaku != null) { pendingDanmaku.cancel(true); pendingDanmaku = null; }
+        pendingDanmaku = danmakuPool.submit(() -> {
+            try {
+                List<DanmakuClient.Item> loaded = (rawContent != null && !rawContent.trim().isEmpty())
+                    ? TvBoxDanmakuClient.parseAny(rawContent)
+                    : TvBoxDanmakuClient.fetch(url);
+                main.post(() -> {
+                    if (destroyed || gen != openGeneration) return;
+                    if (!danmakuEnabled) {
+                        danmakuEnabled = true;
+                        getSharedPreferences(PREFS_FILE, MODE_PRIVATE).edit().putBoolean("danmakuEnabled", true).apply();
+                    }
+                    applyLoadedDanmaku(loaded, true);
+                });
+            } catch (Exception err) {
+                main.post(() -> {
+                    if (!destroyed) showOsd("弹幕加载失败：" + (err.getMessage() == null ? "格式或网络错误" : err.getMessage()));
+                });
+            }
+        });
+    }
+
+    private void applyLoadedDanmaku(List<DanmakuClient.Item> loaded, boolean notifyUser) {
+        danmakuItems = loaded == null ? new ArrayList<>() : new ArrayList<>(loaded);
+        if (danmakuOverlay != null) {
+            danmakuOverlay.enabled(danmakuEnabled);
+            if (danmakuEnabled && !danmakuItems.isEmpty()) {
+                long pos = player == null ? 0L : Math.max(0L, player.getCurrentPosition() + danmakuOffsetMs);
+                danmakuOverlay.items(danmakuItems, pos);
+                danmakuOverlay.pulse();
+            } else {
+                danmakuOverlay.clear();
+            }
+        }
+        updateDanmakuButtonLabel();
+        if (notifyUser) {
+            showOsd(danmakuItems.isEmpty() ? "未解析到有效弹幕" : ("已载入 " + danmakuItems.size() + " 条弹幕"));
+        }
+    }
+
+    private void showDanmakuDialog() {
+        String offsetText = danmakuOffsetMs == 0L ? "0秒" : ((danmakuOffsetMs > 0 ? "+" : "") + (danmakuOffsetMs / 1000L) + "秒");
+        int nextSize = (danmakuSizeIndex + 1) % DANMAKU_SIZE_LABELS.length;
+        int nextAlpha = (danmakuAlphaIndex + 1) % DANMAKU_ALPHA_LABELS.length;
+        String[] opts = {
+            danmakuEnabled ? "关闭弹幕" : "开启弹幕",
+            "弹幕提前 5 秒（当前偏移：" + offsetText + "）",
+            "弹幕延后 5 秒（当前偏移：" + offsetText + "）",
+            "重置时间轴偏移",
+            "字号：" + DANMAKU_SIZE_LABELS[danmakuSizeIndex] + "（切至 " + DANMAKU_SIZE_LABELS[nextSize] + "）",
+            "透明度：" + DANMAKU_ALPHA_LABELS[danmakuAlphaIndex] + "（切至 " + DANMAKU_ALPHA_LABELS[nextAlpha] + "）",
+            "重新加载弹幕（当前 " + danmakuItems.size() + " 条）"
+        };
+        cancelHudHide();
+        new AlertDialog.Builder(this)
+            .setTitle("TVBox 弹幕设置")
+            .setItems(opts, (d, which) -> {
+                android.content.SharedPreferences.Editor ed = getSharedPreferences(PREFS_FILE, MODE_PRIVATE).edit();
+                if (which == 0) {
+                    danmakuEnabled = !danmakuEnabled;
+                    ed.putBoolean("danmakuEnabled", danmakuEnabled).apply();
+                    if (danmakuOverlay != null) {
+                        danmakuOverlay.enabled(danmakuEnabled);
+                        if (danmakuEnabled && !danmakuItems.isEmpty()) {
+                            long pos = player == null ? 0L : Math.max(0L, player.getCurrentPosition() + danmakuOffsetMs);
+                            danmakuOverlay.items(danmakuItems, pos);
+                            danmakuOverlay.pulse();
+                        }
+                    }
+                    if (danmakuEnabled && danmakuItems.isEmpty() && currentStream != null) {
+                        loadDanmakuForCurrent(openGeneration, currentStream);
+                    }
+                    updateDanmakuButtonLabel();
+                    showOsd(danmakuEnabled ? "弹幕已开启" : "弹幕已关闭");
+                } else if (which == 1) {
+                    danmakuOffsetMs = Math.min(600_000L, danmakuOffsetMs + 5000L);
+                    if (danmakuOverlay != null && player != null) danmakuOverlay.seek(Math.max(0L, player.getCurrentPosition() + danmakuOffsetMs));
+                    showOsd("弹幕提前 5 秒（偏移 " + (danmakuOffsetMs / 1000L) + "秒）");
+                } else if (which == 2) {
+                    danmakuOffsetMs = Math.max(-600_000L, danmakuOffsetMs - 5000L);
+                    if (danmakuOverlay != null && player != null) danmakuOverlay.seek(Math.max(0L, player.getCurrentPosition() + danmakuOffsetMs));
+                    showOsd("弹幕延后 5 秒（偏移 " + (danmakuOffsetMs / 1000L) + "秒）");
+                } else if (which == 3) {
+                    danmakuOffsetMs = 0L;
+                    if (danmakuOverlay != null && player != null) danmakuOverlay.seek(Math.max(0L, player.getCurrentPosition()));
+                    showOsd("已重置弹幕时间轴偏移");
+                } else if (which == 4) {
+                    danmakuSizeIndex = nextSize;
+                    ed.putInt("danmakuSizeIndex", danmakuSizeIndex).apply();
+                    applyDanmakuStyle();
+                    showOsd("弹幕字号：" + DANMAKU_SIZE_LABELS[danmakuSizeIndex]);
+                } else if (which == 5) {
+                    danmakuAlphaIndex = nextAlpha;
+                    ed.putInt("danmakuAlphaIndex", danmakuAlphaIndex).apply();
+                    applyDanmakuStyle();
+                    showOsd("弹幕透明度：" + DANMAKU_ALPHA_LABELS[danmakuAlphaIndex]);
+                } else if (which == 6) {
+                    danmakuEnabled = true;
+                    ed.putBoolean("danmakuEnabled", true).apply();
+                    loadDanmakuForCurrent(openGeneration, currentStream);
+                    showOsd(store.getDanmakuApi().isEmpty() && (currentStream == null || currentStream.danmakuUrl.isEmpty())
+                        ? "当前片源无自带弹幕，可在配置页设弹幕接口或扫码推弹幕"
+                        : "正在重新加载弹幕…");
+                }
+                scheduleHudHide();
+            })
+            .setOnDismissListener(d -> scheduleHudHide())
+            .show();
+    }
+
+    private void showSleepDialog() {
+        String[] opts = sleepTimer.menuLabels(true);
+        cancelHudHide();
+        new AlertDialog.Builder(this)
+            .setTitle("定时暂停播放")
+            .setItems(opts, (d, which) -> {
+                String msg = sleepTimer.applyMenuSelection(which, true, SystemClock.elapsedRealtime());
+                updateSleepButton();
+                showOsd(msg);
+                scheduleHudHide();
+            })
+            .setOnDismissListener(d -> scheduleHudHide())
+            .show();
+    }
+
+    private void updateSleepButton() {
+        if (sleepBtn != null) sleepBtn.setText(sleepTimer.buttonLabel(SystemClock.elapsedRealtime()));
+    }
+
+    private void setScreenLocked(boolean locked) {
+        if (BuildConfig.IS_TV) return;
+        screenLocked = locked;
+        if (locked) {
+            toggleDrawer(false);
+            setHudVisible(false);
+            showUnlockButtonBriefly();
+            showOsd("已锁屏，点击解锁按钮恢复操控");
+        } else {
+            hideUnlockButton();
+            setHudVisible(true);
+            showOsd("已解锁");
+        }
+    }
+
+    private void showUnlockButtonBriefly() {
+        if (unlockBtn == null) return;
+        unlockBtn.setVisibility(View.VISIBLE);
+        if (hideUnlockTask != null) main.removeCallbacks(hideUnlockTask);
+        hideUnlockTask = () -> { if (unlockBtn != null) unlockBtn.setVisibility(View.GONE); };
+        main.postDelayed(hideUnlockTask, 3000L);
+    }
+
+    private void hideUnlockButton() {
+        if (hideUnlockTask != null) { main.removeCallbacks(hideUnlockTask); hideUnlockTask = null; }
+        if (unlockBtn != null) unlockBtn.setVisibility(View.GONE);
+    }
+
+    private void enterPipMode() {
+        if (isCastingActive()) {
+            Toast.makeText(this, "投屏中无需小窗播放", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!PlayerPipHelper.isSupported(this)) {
+            Toast.makeText(this, "当前设备不支持画中画", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        toggleDrawer(false);
+        hideUnlockButton();
+        setHudVisible(false);
+        if (!PlayerPipHelper.enter(this, videoWidth, videoHeight)) {
+            setHudVisible(true);
+            Toast.makeText(this, "无法进入画中画模式", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (isInPictureInPictureMode) {
+            toggleDrawer(false);
+            hideUnlockButton();
+            setHudVisible(false);
+            if (osdToastView != null) osdToastView.setVisibility(View.GONE);
+            if (danmakuOverlay != null) danmakuOverlay.setVisibility(View.GONE);
+        } else {
+            if (danmakuOverlay != null) danmakuOverlay.setVisibility(View.VISIBLE);
+            if (!screenLocked) setHudVisible(true);
+        }
+        if (rootLayout != null) rootLayout.post(this::applyAspectRatio);
     }
 
     private void openInExternalPlayer() {
@@ -2010,17 +2531,52 @@ public final class TvBoxPlayerActivity extends Activity {
         }
     }
 
+    private float currentSubtitleTextSizeSp() {
+        float[] sizes = BuildConfig.IS_TV ? SUBTITLE_SIZES_TV : SUBTITLE_SIZES_PHONE;
+        int idx = Math.max(0, Math.min(sizes.length - 1, subtitleSizeIndex));
+        return sizes[idx];
+    }
+
+    @Override protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (rawLaunchPayloadJson != null && !rawLaunchPayloadJson.isEmpty()) {
+            outState.putString("launchPayload", rawLaunchPayloadJson);
+        }
+        outState.putInt("currentLineIdx", currentLineIdx);
+        outState.putInt("currentEpIdx", currentEpIdx);
+        outState.putString("activeParseName", activeParseName);
+        long pos = player != null ? Math.max(0L, player.getCurrentPosition()) : pendingSeekMs;
+        outState.putLong("resumeMs", pos > 0L ? pos : pendingSeekMs);
+    }
+
     @Override protected void onResume() {
         super.onResume();
         TvBoxHook.onActivityResumed(this);
         enterFullscreen();
+        if (wasPlayingBeforePause && !isCastingActive() && player != null) {
+            wasPlayingBeforePause = false;
+            player.play();
+            updatePlayPauseLabel();
+        }
     }
 
     @Override protected void onPause() {
         saveCurrentProgress(false);
-        if (player != null) player.pause();
+        if (!PlayerPipHelper.isInPip(this)) {
+            wasPlayingBeforePause = !isCastingActive() && player != null && player.isPlaying();
+            if (player != null) player.pause();
+        }
         TvBoxHook.onActivityPaused(this);
         super.onPause();
+    }
+
+    @Override protected void onStop() {
+        saveCurrentProgress(false);
+        if (!isCastingActive() && player != null && player.isPlaying()) {
+            wasPlayingBeforePause = true;
+            player.pause();
+        }
+        super.onStop();
     }
 
     @Override protected void onDestroy() {
@@ -2029,6 +2585,8 @@ public final class TvBoxPlayerActivity extends Activity {
         cancelLongPress();
         if (progressTickTask != null) main.removeCallbacks(progressTickTask);
         if (pendingResolve != null) pendingResolve.cancel(true);
+        if (pendingDanmaku != null) pendingDanmaku.cancel(true);
+        if (activePlayerRef.get() == this) activePlayerRef.clear();
         if (player != null) {
             try { player.release(); } catch (Throwable ignored) {}
             player = null;
@@ -2039,6 +2597,11 @@ public final class TvBoxPlayerActivity extends Activity {
         if (browserBound) { try { unbindService(browserConn); } catch (Exception ignored) {} browserBound = false; }
         resolverPool.shutdownNow();
         castDiscoverPool.shutdownNow();
+        danmakuPool.shutdownNow();
+        if (registeredLivePlayer) {
+            registeredLivePlayer = false;
+            PlayerActivity.exitLivePlayer();
+        }
         super.onDestroy();
     }
 }

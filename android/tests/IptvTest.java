@@ -8,6 +8,7 @@ import java.net.InetAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -34,6 +35,7 @@ public final class IptvTest {
         testTxtParsing();
         testUrlSecurityPolicy();
         testMediaProxyPlaylistRewrite();
+        testMediaProxySniffUnwrapAndRawTs();
         testCastProxyLiveHlsAesAndMaster();
         testCastProxyMasterVariantEdgeCasesAndFallback();
         testCastProxyContinuousTs();
@@ -49,6 +51,9 @@ public final class IptvTest {
         testAutoEngineQualityRanking();
         testAutoEngineDetectionHardening();
         testRemoteIspRegistryAndMulticastFilter();
+        testManualChannelHideRestoreAndRefreshPersistence();
+        testPreferredLineMemoryBackupAndSleepTimer();
+        testEpgEngineAndPersistence();
         System.out.println("PASS IptvTest checks=" + checks);
     }
 
@@ -129,6 +134,144 @@ public final class IptvTest {
         check(!rewritten.contains("cdn.example.com"), "upstream host not exposed directly in playlist");
         byte[] bom = "\uFEFF#EXTM3U\n".getBytes(StandardCharsets.UTF_8);
         check(IptvMediaProxy.startsWithExtM3u(bom, bom.length), "BOM #EXTM3U detected");
+    }
+
+    private static void testMediaProxySniffUnwrapAndRawTs() throws Exception {
+        // 1. Extensionless 2-level HLS (like Jiangsu Unicom JSBC_iptv) -> returns /index.m3u8, unwraps master,
+        //    serves first GET from prefetched buffer without double-fetching, and recovers on sticky token 403.
+        String entryUrl = "http://112.86.202.37:8112/JSBC_iptv/C10000037@JSBC";
+        String variantV1 = "http://112.86.202.54:8114/JSBC_iptv/C10000037@JSBC?FvSeid=v1";
+        String variantV2 = "http://112.86.202.55:8114/JSBC_iptv/C10000037@JSBC?FvSeid=v2";
+        AtomicInteger entryHits = new AtomicInteger(0);
+        AtomicInteger v1Hits = new AtomicInteger(0);
+        AtomicBoolean expireV1 = new AtomicBoolean(false);
+        try {
+            IptvMediaProxy.upstreamOverride = (uri, ua, ref, range, head, c, r, alive) -> {
+                String u = uri.toASCIIString();
+                if (u.equals(entryUrl)) {
+                    int n = entryHits.incrementAndGet();
+                    String target = n == 1 ? variantV1 : variantV2;
+                    String master = "#EXTM3U\n#EXT-X-STREAM-INF:PROGRAM-ID=6551,BANDWIDTH=8863936\n" + target + "\n";
+                    byte[] b = master.getBytes(StandardCharsets.UTF_8);
+                    return new IptvHttp.Reply(200, uri, "application/x-mpegURL", b.length, null, new ByteArrayInputStream(b), () -> {});
+                }
+                if (u.equals(variantV1)) {
+                    v1Hits.incrementAndGet();
+                    if (expireV1.get()) {
+                        return new IptvHttp.Reply(403, uri, "text/plain", 0, null, new ByteArrayInputStream(new byte[0]), () -> {});
+                    }
+                    String media = "#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nhttp://112.86.202.54:8114/LIVE/seg1.ts\n";
+                    byte[] b = media.getBytes(StandardCharsets.UTF_8);
+                    return new IptvHttp.Reply(200, uri, "application/vnd.apple.mpegurl", b.length, null, new ByteArrayInputStream(b), () -> {});
+                }
+                if (u.equals(variantV2)) {
+                    String media = "#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nhttp://112.86.202.55:8114/LIVE/seg2.ts\n";
+                    byte[] b = media.getBytes(StandardCharsets.UTF_8);
+                    return new IptvHttp.Reply(200, uri, "application/vnd.apple.mpegurl", b.length, null, new ByteArrayInputStream(b), () -> {});
+                }
+                return new IptvHttp.Reply(500, uri, "text/plain", 0, null, new ByteArrayInputStream(new byte[0]), () -> {});
+            };
+
+            IptvMediaProxy.Opened opened = IptvMediaProxy.open(new IptvParser.Line(entryUrl, "", "", ""));
+            try {
+                check(opened.playbackUrl.endsWith("/index.m3u8"), "extensionless HLS gets explicit /index.m3u8 URL: " + opened.playbackUrl);
+                check(entryHits.get() == 1 && v1Hits.get() == 1, "open() unwraps master playlist in 1 pass");
+
+                // First GET hits prefetched buffer with 0 extra upstream requests
+                String firstResp = httpGetLocal(opened.playbackUrl);
+                check(firstResp.contains("application/vnd.apple.mpegurl") && firstResp.contains("#EXT-X-TARGETDURATION:10")
+                    && firstResp.contains("/live/" + opened.sessionId + "/r/"), "first GET serves unwrapped rewritten media playlist");
+                check(entryHits.get() == 1 && v1Hits.get() == 1, "first GET served from prefetched buffer with zero duplicate fetch");
+
+                // Second GET polls sticky variant directly without re-hitting entryUrl
+                String secondResp = httpGetLocal(opened.playbackUrl);
+                check(secondResp.contains("#EXT-X-TARGETDURATION:10") && entryHits.get() == 1 && v1Hits.get() == 2,
+                    "live refresh polls sticky media URI directly");
+
+                // Token expiry (403 on v1) transparently re-resolves via entryUrl to v2!
+                expireV1.set(true);
+                String recoveredResp = httpGetLocal(opened.playbackUrl);
+                check(recoveredResp.contains("#EXT-X-TARGETDURATION:10") && entryHits.get() == 2,
+                    "expired sticky token transparently re-resolves from entryUrl");
+            } finally {
+                IptvMediaProxy.closeSession(opened.sessionId);
+            }
+
+            // 2. Raw MPEG-TS continuous stream (udpxy) gets /stream.ts and streams without double-connect
+            AtomicInteger tsHits = new AtomicInteger(0);
+            byte[] tsBytes = new byte[376];
+            tsBytes[0] = 0x47; tsBytes[1] = 0x40; tsBytes[188] = 0x47; tsBytes[189] = 0x55;
+            IptvMediaProxy.upstreamOverride = (uri, ua, ref, range, head, c, r, alive) -> {
+                tsHits.incrementAndGet();
+                return new IptvHttp.Reply(200, uri, "video/mp2t", -1L, null, new ByteArrayInputStream(tsBytes), () -> {});
+            };
+            IptvMediaProxy.Opened tsOpened = IptvMediaProxy.open(new IptvParser.Line("http://192.168.1.1:4022/rtp/239.1.1.1:5000", "", "", ""));
+            try {
+                check(tsOpened.playbackUrl.endsWith("/stream.ts"), "raw MPEG-TS keeps /stream.ts suffix");
+                String headResp = httpLocalRaw("HEAD", tsOpened.playbackUrl);
+                check(headResp.startsWith("HTTP/1.1 200") && tsHits.get() == 1, "HEAD does not consume prefetched TS stream");
+                byte[] getBytes = httpGetLocalBytes(tsOpened.playbackUrl);
+                int hdrEnd = indexOfHeaderEnd(getBytes);
+                check(hdrEnd > 0 && getBytes.length - hdrEnd == 376 && getBytes[hdrEnd] == 0x47 && getBytes[hdrEnd + 189] == 0x55,
+                    "GET delivers full peek + remainder TS bytes seamlessly");
+                check(tsHits.get() == 1, "raw TS opened with single upstream connection");
+            } finally {
+                IptvMediaProxy.closeSession(tsOpened.sessionId);
+            }
+
+            // 3. HTTP 500 & HTTP 200 HTML error page fail fast inside open()
+            IptvMediaProxy.upstreamOverride = (uri, ua, ref, range, head, c, r, alive) ->
+                new IptvHttp.Reply(500, uri, "text/plain", 0, null, new ByteArrayInputStream(new byte[0]), () -> {});
+            boolean failed500 = false;
+            try { IptvMediaProxy.open(new IptvParser.Line("http://112.86.202.37:8112/JSBC_iptv/dead", "", "", "")); }
+            catch (IOException expected) { failed500 = expected.getMessage() != null && expected.getMessage().contains("500"); }
+            check(failed500, "HTTP 500 upstream fails fast in open()");
+
+            byte[] htmlErr = "<!DOCTYPE html><html><body>Forbidden</body></html>".getBytes(StandardCharsets.UTF_8);
+            IptvMediaProxy.upstreamOverride = (uri, ua, ref, range, head, c, r, alive) ->
+                new IptvHttp.Reply(200, uri, "text/html", htmlErr.length, null, new ByteArrayInputStream(htmlErr), () -> {});
+            boolean failedHtml = false;
+            try { IptvMediaProxy.open(new IptvParser.Line("http://203.0.113.5/live", "", "", "")); }
+            catch (IOException expected) { failedHtml = true; }
+            check(failedHtml, "HTTP 200 HTML error page rejected fast in open()");
+        } finally {
+            IptvMediaProxy.upstreamOverride = null;
+            IptvMediaProxy.shutdownIfIdle();
+        }
+    }
+
+    private static String httpGetLocal(String url) throws Exception {
+        return new String(httpGetLocalBytes(url), StandardCharsets.UTF_8);
+    }
+
+    private static String httpLocalRaw(String method, String url) throws Exception {
+        URI u = URI.create(url);
+        try (java.net.Socket s = new java.net.Socket("127.0.0.1", u.getPort())) {
+            s.setSoTimeout(3000);
+            String req = method + " " + u.getRawPath() + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+            s.getOutputStream().write(req.getBytes(StandardCharsets.US_ASCII));
+            s.getOutputStream().flush();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = s.getInputStream().read(buf)) != -1) out.write(buf, 0, n);
+            return out.toString(StandardCharsets.UTF_8.name());
+        }
+    }
+
+    private static byte[] httpGetLocalBytes(String url) throws Exception {
+        URI u = URI.create(url);
+        try (java.net.Socket s = new java.net.Socket("127.0.0.1", u.getPort())) {
+            s.setSoTimeout(3000);
+            String req = "GET " + u.getRawPath() + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+            s.getOutputStream().write(req.getBytes(StandardCharsets.US_ASCII));
+            s.getOutputStream().flush();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = s.getInputStream().read(buf)) != -1) out.write(buf, 0, n);
+            return out.toByteArray();
+        }
     }
 
     private static void testCastProxyLiveHlsAesAndMaster() throws Exception {
@@ -889,6 +1032,20 @@ public final class IptvTest {
         // 6. Dead timed-out ProbeResult is NOT marked usable
         check(!new IptvAutoEngine.ProbeResult(false, 4000, true, false, System.currentTimeMillis()).isUsable(),
             "unknown/unverified line is not treated as usable");
+
+        // 7. Equivalent channel variants unify into multi-line auto-failover while keeping 4K/+ distinct
+        check(IptvAutoEngine.normalizeChannelNameKey("CCTV1").equals(IptvAutoEngine.normalizeChannelNameKey("CCTV-1高清")),
+            "CCTV1 merges with CCTV-1高清");
+        check(IptvAutoEngine.normalizeChannelNameKey("CCTV5+HD").equals(IptvAutoEngine.normalizeChannelNameKey("CCTV5+高清")),
+            "CCTV5+HD merges with CCTV5+高清");
+        check(!IptvAutoEngine.normalizeChannelNameKey("CCTV5+").equals(IptvAutoEngine.normalizeChannelNameKey("CCTV5")),
+            "CCTV5+ stays distinct from CCTV5");
+        check(IptvAutoEngine.normalizeChannelNameKey("湖南卫视").equals(IptvAutoEngine.normalizeChannelNameKey("湖南卫视高清")),
+            "湖南卫视 merges with 湖南卫视高清");
+        check(!IptvAutoEngine.normalizeChannelNameKey("江苏卫视4K").equals(IptvAutoEngine.normalizeChannelNameKey("江苏卫视")),
+            "4K channel stays distinct from HD channel");
+        check(!IptvAutoEngine.normalizeChannelNameKey("CCTV4K").equals(IptvAutoEngine.normalizeChannelNameKey("CCTV4")),
+            "CCTV4K stays distinct from CCTV4");
     }
 
     private static void testRemoteIspRegistryAndMulticastFilter() throws Exception {
@@ -1019,6 +1176,256 @@ public final class IptvTest {
             check(r3.succeeded && regFetches.get() == 2, "forceReprobe refreshes remote isp-registry.json");
         } finally {
             deleteTree(dir);
+        }
+    }
+
+    private static void testManualChannelHideRestoreAndRefreshPersistence() throws Exception {
+        File dir = Files.createTempDirectory("iptv-hide-test").toFile();
+        try {
+            IptvStore store = new IptvStore(dir);
+            String m3u = "#EXTM3U\n"
+                + "#EXTINF:-1 group-title=\"央视\",CCTV-1\nhttp://live.example.com/c1.m3u8\n"
+                + "#EXTINF:-1 group-title=\"央视\",CCTV-17\nhttp://live.example.com/c17.m3u8\n"
+                + "#EXTINF:-1 group-title=\"购物\",快乐购\nhttp://live.example.com/shop1.m3u8\n"
+                + "#EXTINF:-1 group-title=\"购物\",家有购物\nhttp://live.example.com/shop2.m3u8\n"
+                + "#EXTINF:-1 group-title=\"卫视\",湖南卫视\nhttp://live.example.com/hunan.m3u8\n";
+            JSONObject initial = store.addText("测试源", m3u, "text");
+            String srcId = initial.getString("activeSourceId");
+            check(initial.getJSONArray("channels").length() == 5, "initial 5 channels");
+            check(initial.getJSONArray("groups").length() == 3, "initial 3 groups");
+            check(initial.getInt("hiddenCount") == 0, "initial hiddenCount is 0");
+
+            IptvStore.Catalog rawCat = store.loadCatalog(srcId);
+            IptvStore.ChannelRecord c17 = null;
+            IptvStore.ChannelRecord c1 = null;
+            for (IptvStore.ChannelRecord ch : rawCat.channels) {
+                if ("CCTV-17".equals(ch.name)) c17 = ch;
+                if ("CCTV-1".equals(ch.name)) c1 = ch;
+            }
+            check(c17 != null && c1 != null, "found CCTV-1 and CCTV-17");
+
+            // Watch CCTV-17 so it becomes lastWatched and in recent
+            store.recordWatch(srcId, c17, 0);
+            JSONObject watched = store.getState();
+            check(watched.optJSONObject("lastWatched") != null
+                && c17.id.equals(watched.getJSONObject("lastWatched").getString("channelId")), "CCTV-17 recorded as lastWatched");
+
+            // 1. Hide single channel CCTV-17
+            JSONObject afterOne = store.hideChannels(srcId, Collections.singletonList(c17.id), "");
+            check(afterOne.getJSONArray("channels").length() == 4, "4 visible channels after hiding CCTV-17");
+            check(afterOne.getInt("hiddenCount") == 1, "hiddenCount is 1");
+            check(afterOne.getJSONArray("hiddenChannels").length() == 1
+                && "CCTV-17".equals(afterOne.getJSONArray("hiddenChannels").getJSONObject(0).getString("name")),
+                "hiddenChannels lists CCTV-17");
+            check(afterOne.isNull("lastWatched"), "hiding lastWatched channel clears lastWatched");
+            check(afterOne.getJSONArray("recent").length() == 0, "hiding channel prunes recent");
+            check(store.findChannel(srcId, c17.id) == null, "findChannel does not return hidden channel");
+            check(store.loadCatalog(srcId).channels.size() == 4, "loadCatalog excludes hidden channel");
+            JSONObject subMeta = afterOne.getJSONArray("subscriptions").getJSONObject(0);
+            check(subMeta.getInt("channelCount") == 4 && subMeta.getInt("hiddenCount") == 1, "subscription meta counts updated");
+
+            // 2. Hide entire 购物 group
+            JSONObject afterGroup = store.hideChannels(srcId, Collections.emptyList(), "购物");
+            check(afterGroup.getJSONArray("channels").length() == 2, "2 visible channels after hiding 购物 group");
+            check(afterGroup.getJSONArray("groups").length() == 2, "empty 购物 group dropped from visible groups");
+            check(afterGroup.getInt("hiddenCount") == 3, "hiddenCount is 3 (CCTV-17 + 2 shopping)");
+
+            // 3. Reload store from disk and verify persistence
+            IptvStore reloaded = new IptvStore(dir);
+            JSONObject reloadedState = reloaded.getState();
+            check(reloadedState.getJSONArray("channels").length() == 2, "reloaded store keeps 2 visible channels");
+            check(reloadedState.getInt("hiddenCount") == 3, "reloaded store keeps hiddenCount=3");
+
+            // 4. Restore single channel CCTV-17
+            JSONObject afterRestoreOne = reloaded.restoreChannels(srcId, Collections.singletonList(c17.id), false);
+            check(afterRestoreOne.getJSONArray("channels").length() == 3, "3 visible channels after restoring CCTV-17");
+            check(afterRestoreOne.getInt("hiddenCount") == 2, "hiddenCount is 2 after restoring CCTV-17");
+            check(reloaded.findChannel(srcId, c17.id) != null, "restored CCTV-17 playable via findChannel");
+
+            // 5. Hide all remaining channels -> 0 visible, restoreAll recovers all 5
+            List<String> allIds = new ArrayList<>();
+            for (IptvStore.ChannelRecord ch : reloaded.loadCatalog(srcId).channels) allIds.add(ch.id);
+            JSONObject afterAllHidden = reloaded.hideChannels(srcId, allIds, "");
+            check(afterAllHidden.getJSONArray("channels").length() == 0, "all channels hidden leaves 0 visible");
+            check(afterAllHidden.getInt("hiddenCount") == 5, "hiddenCount is 5 when all hidden");
+            JSONObject afterRestoreAll = reloaded.restoreChannels(srcId, Collections.emptyList(), true);
+            check(afterRestoreAll.getJSONArray("channels").length() == 5, "restoreAll recovers all 5 channels");
+            check(afterRestoreAll.getJSONArray("groups").length() == 3, "restoreAll recovers all 3 groups");
+            check(afterRestoreAll.getInt("hiddenCount") == 0, "restoreAll resets hiddenCount to 0");
+
+            // 6. Auto/provincial subscription keeps hidden channels across re-fetch/saveAutoSubscription
+            IptvParser.Playlist autoPl = IptvParser.parse(m3u);
+            reloaded.saveAutoSubscription(autoPl, "初次加载", "测试省 IPTV", "province", false, "广东省", "telecom");
+            reloaded.hideChannels(IptvDefaults.AUTO_SOURCE_ID, Collections.emptyList(), "购物");
+            check(reloaded.loadCatalog(IptvDefaults.AUTO_SOURCE_ID).channels.size() == 3, "auto source has 3 visible after hiding 购物");
+            // Simulate refresh / re-load of same provincial source
+            JSONObject afterRefresh = reloaded.saveAutoSubscription(autoPl, "重新加载", "测试省 IPTV", "province", false, "广东省", "telecom");
+            check(afterRefresh.getJSONArray("channels").length() == 3, "hidden channels persist across provincial reload");
+            check(afterRefresh.getInt("hiddenCount") == 2, "hiddenCount=2 preserved across reload");
+            check(afterRefresh.getJSONArray("groups").length() == 2, "购物 group stays hidden across reload");
+        } finally {
+            deleteTree(dir);
+        }
+    }
+
+    private static void testPreferredLineMemoryBackupAndSleepTimer() throws Exception {
+        File dir = Files.createTempDirectory("iptv-line-backup").toFile();
+        File restoreDir = Files.createTempDirectory("iptv-line-restore").toFile();
+        try {
+            IptvStore store = new IptvStore(dir);
+            String m3u = "#EXTM3U\n"
+                + "#EXTINF:-1 group-title=\"央视\",CCTV-1\n"
+                + "https://live.example.com/cctv1-a.m3u8\n"
+                + "#EXTINF:-1 group-title=\"央视\",CCTV-1\n"
+                + "https://live.example.com/cctv1-b.m3u8\n"
+                + "#EXTINF:-1 group-title=\"卫视\",湖南卫视\n"
+                + "https://live.example.com/hunan.m3u8\n";
+            JSONObject st = store.addText("测试源", m3u, "text");
+            String sid = st.getString("activeSourceId");
+            IptvStore.Catalog cat = store.loadCatalog(sid);
+            IptvStore.ChannelRecord cctv1 = cat.channels.get(0);
+            check(store.preferredLineIndex(sid, cctv1) == 0, "default preferredLineIndex is 0");
+            store.recordWatch(sid, cctv1, 1);
+            check(store.preferredLineIndex(sid, cctv1) == 1, "preferredLineIndex restores last working line 1");
+            // Switch lastWatched to another channel and verify cctv1 still resolves from recent[]
+            store.recordWatch(sid, cat.channels.get(1), 0);
+            check(store.preferredLineIndex(sid, cctv1) == 1, "preferredLineIndex restores line from recent history");
+
+            // Export & restore non-secret IPTV backup
+            store.toggleFavorite("CCTV-1");
+            store.saveGeoOverride("广东", "telecom", true);
+            store.hideChannels(sid, Collections.singletonList(cat.channels.get(1).id), "");
+            JSONObject backup = store.exportBackup();
+            check(backup.getJSONArray("favorites").length() == 1, "backup exports IPTV favorites");
+            check("广东".equals(backup.getJSONObject("autoConfig").getString("geoProvince")), "backup exports geoProvince");
+            check(backup.getJSONObject("hiddenBySource").getJSONArray(sid).length() == 1, "backup exports hidden channels");
+
+            IptvStore fresh = new IptvStore(restoreDir);
+            String summary = fresh.importBackup(backup);
+            check(summary.contains("+1收藏"), "importBackup reports restored favorite count");
+            check(fresh.isFavorite("CCTV-1"), "importBackup restores favorite channel");
+            check("广东".equals(fresh.getState().getJSONObject("autoConfig").getString("geoProvince")), "importBackup restores geo override");
+
+            // PlayerSleepTimer pure state machine
+            PlayerSleepTimer timer = new PlayerSleepTimer();
+            check(!timer.isActive() && "定时".equals(timer.buttonLabel(1000L)), "sleep timer default off");
+            String msg15 = timer.applyMenuSelection(1, true, 1000L);
+            check(msg15.contains("15 分钟") && timer.isActive(), "sleep timer 15m armed");
+            check("定时:15分".equals(timer.buttonLabel(1000L)), "sleep timer label shows 15m");
+            check(!timer.consumeIfExpired(1000L + 14 * 60_000L), "sleep timer not expired at 14m");
+            check(timer.consumeIfExpired(1000L + 15 * 60_000L), "sleep timer expires cleanly at 15m");
+            check(!timer.consumeIfExpired(1000L + 16 * 60_000L), "sleep timer expiry fires once");
+
+            String msgEnd = timer.applyMenuSelection(4, true, 2000L);
+            check(msgEnd.contains("播完当前集") && timer.isEndOfEpisode(), "sleep timer end-of-episode armed");
+            check("定时:本集".equals(timer.buttonLabel(2000L)), "sleep timer end-of-episode label");
+            check(timer.consumeEndOfEpisode() && !timer.isActive(), "end-of-episode consumes once and resets");
+        } finally {
+            deleteTree(dir);
+            deleteTree(restoreDir);
+        }
+    }
+
+    private static void testEpgEngineAndPersistence() throws Exception {
+        // 1. M3U header url-tvg / x-tvg-url extraction and tvg-id preservation
+        String m3uWithEpg = "#EXTM3U url-tvg=\"https://epg.example.com/guide.xml.gz\"\n"
+            + "#EXTINF:-1 tvg-id=\"CCTV-1\" group-title=\"央视\",CCTV-1 综合 HD\n"
+            + "http://203.0.113.20/cctv1.m3u8\n";
+        IptvParser.Playlist pl1 = IptvParser.parse(m3uWithEpg);
+        check("https://epg.example.com/guide.xml.gz".equals(pl1.epgUrl), "M3U url-tvg parsed into Playlist.epgUrl");
+        check("CCTV-1".equals(pl1.channels.get(0).tvgId), "M3U tvg-id preserved on channel");
+
+        String m3uXTvg = "#EXTM3U x-tvg-url=\"https://epg.example.com/x.xml\"\n"
+            + "#EXTINF:-1,湖南卫视\nhttp://203.0.113.20/hunan.m3u8\n";
+        check("https://epg.example.com/x.xml".equals(IptvParser.parse(m3uXTvg).epgUrl), "M3U x-tvg-url parsed");
+
+        // 2. Fuzzy channel name normalization & DIYP query name / URL formatting
+        check("cctv1".equals(IptvEpgEngine.normalizeChannelKey("CCTV-1 综合 HD")), "normalize CCTV-1 综合 HD -> cctv1");
+        check("cctv5+".equals(IptvEpgEngine.normalizeChannelKey("CCTV-5+ 体育赛事 [4K]")), "normalize CCTV-5+ -> cctv5+");
+        check("cctv13".equals(IptvEpgEngine.normalizeChannelKey("CCTV-013 新闻 超高清")), "normalize leading-zero CCTV13");
+        check("湖南卫视".equals(IptvEpgEngine.normalizeChannelKey("湖南卫视 (高清) 1080P")), "normalize 湖南卫视");
+        check("CCTV1".equals(IptvEpgEngine.diypQueryName("CCTV-1 综合 HD")), "diypQueryName CCTV1");
+        check("CCTV5+".equals(IptvEpgEngine.diypQueryName("CCTV-5+ 体育")), "diypQueryName CCTV5+");
+        check(IptvEpgEngine.looksXmltvUrl("https://epg.example.com/e.xml.gz?v=1"), "looksXmltvUrl recognizes .xml.gz");
+        check(!IptvEpgEngine.looksXmltvUrl("https://diyp.112114.xyz/"), "looksXmltvUrl rejects DIYP base");
+        check(IptvEpgEngine.buildDiypUrl("https://epg.example.com/api", "CCTV1", "2026-12-04")
+            .equals("https://epg.example.com/api?ch=CCTV1&date=2026-12-04"), "buildDiypUrl appends query");
+        check(IptvEpgEngine.buildDiypUrl("https://epg.example.com/{ch}/{date}.json", "CCTV1", "2026-12-04")
+            .equals("https://epg.example.com/CCTV1/2026-12-04.json"), "buildDiypUrl expands placeholders");
+
+        // 3. DIYP JSON parsing (including midnight rollover) + snapshot + progress + compact summary
+        String diypJson = "{\"date\":\"2026-12-04\",\"epg_data\":["
+            + "{\"start\":\"19:00\",\"end\":\"19:30\",\"title\":\"新闻联播\"},"
+            + "{\"start\":\"19:30\",\"end\":\"20:00\",\"title\":\"焦点访谈\"},"
+            + "{\"start\":\"23:30\",\"end\":\"00:30\",\"title\":\"午夜剧场\"}"
+            + "]}";
+        List<IptvEpgEngine.Programme> diyp = IptvEpgEngine.parseDiypJson(diypJson, "2026-12-04", null);
+        check(diyp.size() == 3, "parseDiypJson parsed 3 programmes");
+        check(diyp.get(2).endMs > diyp.get(2).startMs && (diyp.get(2).endMs - diyp.get(2).startMs) == 3600_000L,
+            "parseDiypJson handles midnight rollover cleanly");
+        long nowAt1915 = diyp.get(0).startMs + 15 * 60_000L;
+        IptvEpgEngine.EpgSnapshot snap = IptvEpgEngine.buildSnapshot("CCTV-1 综合", diyp, nowAt1915);
+        check(snap != null && snap.current != null && "新闻联播".equals(snap.current.title), "snapshot current programme matches");
+        check(snap.next != null && "焦点访谈".equals(snap.next.title), "snapshot next programme matches");
+        check(snap.progressPercent(nowAt1915) == 50, "progressPercent computes 50%");
+        String compact = snap.compactSummary(nowAt1915);
+        check(compact.contains("正在播出：新闻联播 (50%)") && compact.contains("下个：焦点访谈"), "compactSummary formatted properly");
+
+        // 4. XMLTV plain XML & GZIP parsing with channel alias lookup and time-window filtering
+        String xmltv = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            + "<tv>"
+            + "<channel id=\"ch_cctv1\"><display-name>CCTV-1 综合</display-name><display-name>CCTV1</display-name></channel>"
+            + "<programme start=\"20261204190000 +0800\" stop=\"20261204193000 +0800\" channel=\"ch_cctv1\"><title>新闻联播 &amp; 专题</title></programme>"
+            + "<programme start=\"20261204193000 +0800\" stop=\"20261204200000 +0800\" channel=\"ch_cctv1\"><title>天气预报</title></programme>"
+            + "<programme start=\"20200101080000 +0800\" stop=\"20200101090000 +0800\" channel=\"ch_cctv1\"><title>过期旧节目</title></programme>"
+            + "</tv>";
+        long winStart = IptvEpgEngine.parseXmltvTime("20261204000000 +0800");
+        long winEnd = IptvEpgEngine.parseXmltvTime("20261205020000 +0800");
+        Map<String, List<IptvEpgEngine.Programme>> plainMap = IptvEpgEngine.parseXmltv(
+            new ByteArrayInputStream(xmltv.getBytes(StandardCharsets.UTF_8)), winStart, winEnd);
+        check(plainMap.containsKey("cctv1") && plainMap.get("cctv1").size() == 2,
+            "XMLTV plain parses 2 in-window programmes and drops out-of-window programme");
+        check("新闻联播 & 专题".equals(plainMap.get("cctv1").get(0).title), "XMLTV unescapes XML entities");
+
+        ByteArrayOutputStream gzBuf = new ByteArrayOutputStream();
+        try (java.util.zip.GZIPOutputStream gz = new java.util.zip.GZIPOutputStream(gzBuf)) {
+            gz.write(xmltv.getBytes(StandardCharsets.UTF_8));
+        }
+        Map<String, List<IptvEpgEngine.Programme>> gzMap = IptvEpgEngine.parseXmltv(
+            new ByteArrayInputStream(gzBuf.toByteArray()), winStart, winEnd);
+        check(gzMap.containsKey("cctv1") && gzMap.get("cctv1").size() == 2,
+            "XMLTV auto-detects and decompresses GZIP stream");
+
+        // 5. IptvStore EPG config persistence, template validation, SSRF rejection, and backup/restore
+        File dir = Files.createTempDirectory("iptv-epg-store").toFile();
+        File restoreDir = Files.createTempDirectory("iptv-epg-restore").toFile();
+        try {
+            IptvStore store = new IptvStore(dir);
+            JSONObject imported = store.addText("带EPG源", m3uWithEpg, "paste");
+            String sid = imported.getString("activeSourceId");
+            check("https://epg.example.com/guide.xml.gz".equals(store.subscriptionEpgUrl(sid)),
+                "store saves per-subscription epgUrl");
+            check(store.epgEnabled() && store.customEpgUrl().isEmpty(), "EPG enabled by default with empty custom URL");
+
+            boolean rejectedLoopback = false;
+            try { store.saveEpgConfig(true, "http://127.0.0.1:8080/epg.xml"); }
+            catch (IOException expected) { rejectedLoopback = true; }
+            check(rejectedLoopback, "saveEpgConfig blocks loopback EPG URL");
+
+            JSONObject saved = store.saveEpgConfig(true, "https://epg.example.com/diyp?ch={name}&date={date}");
+            check(saved.getBoolean("epgEnabled") && saved.getString("epgUrl").contains("{name}"),
+                "saveEpgConfig persists DIYP template URL");
+
+            JSONObject backup = store.exportBackup();
+            check(backup.getString("epgUrl").contains("{name}"), "exportBackup includes epgUrl");
+
+            IptvStore restored = new IptvStore(restoreDir);
+            restored.importBackup(backup);
+            check(restored.epgEnabled() && restored.customEpgUrl().contains("{name}"),
+                "importBackup restores epgEnabled and epgUrl");
+        } finally {
+            deleteTree(dir);
+            deleteTree(restoreDir);
         }
     }
 

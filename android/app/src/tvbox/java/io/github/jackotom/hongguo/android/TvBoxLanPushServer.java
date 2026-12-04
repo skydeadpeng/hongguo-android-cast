@@ -24,15 +24,21 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONObject;
 
-/** Lightweight LAN HTTP server for TV/Phone QR-code configuration push:
- *  lets a phone browser push TVBox single/multi-repo URLs, pasted JSON, cloud-drive
- *  (Quark/UC/Ali/Baidu/115) cookies/tokens, or a direct video link to the TV. */
+/** Lightweight LAN HTTP server for TV/Phone QR-code companion push & backup:
+ *  lets a phone/PC browser push TVBox configs, IPTV M3U/TXT playlists, cloud-drive
+ *  (Quark/UC/Ali/Baidu/115) cookies/tokens, direct video links, or export/restore non-secret backups. */
 final class TvBoxLanPushServer {
     interface Listener {
         void onPushConfigUrl(String name, String url) throws Exception;
         void onPushConfigText(String name, String json) throws Exception;
         void onPushPan(String provider, String value) throws Exception;
         void onPushPlayUrl(String title, String url) throws Exception;
+        default void onPushIptvUrl(String name, String url) throws Exception { throw new IOException("当前版本不支持 IPTV 推送"); }
+        default void onPushIptvText(String name, String content) throws Exception { throw new IOException("当前版本不支持 IPTV 推送"); }
+        default void onPushIptvEpg(String url) throws Exception { throw new IOException("当前版本不支持 EPG 推送"); }
+        default String onPushDanmaku(String url, String rawContent) throws Exception { throw new IOException("当前版本不支持弹幕推送"); }
+        default JSONObject onExportBackup() throws Exception { throw new IOException("当前版本不支持配置导出"); }
+        default String onImportBackup(JSONObject backup) throws Exception { throw new IOException("当前版本不支持配置导入"); }
     }
 
     private static final int MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -179,6 +185,22 @@ final class TvBoxLanPushServer {
                 return;
             }
 
+            if ("GET".equals(method) && "/api/backup".equals(path)) {
+                String t = qParams.getOrDefault("t", "");
+                if (!token.equals(t)) {
+                    writeResp(out, 403, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"访问凭证无效，请重新扫码\"}");
+                    return;
+                }
+                try {
+                    JSONObject backup = listener.onExportBackup();
+                    writeAttachmentJson(out, "hongguo-backup.json", backup == null ? "{}" : backup.toString(2));
+                } catch (Exception err) {
+                    String msg = err.getMessage() == null || err.getMessage().isEmpty() ? "导出备份失败" : err.getMessage();
+                    writeJson(out, 500, new JSONObject().put("ok", false).put("error", msg));
+                }
+                return;
+            }
+
             if ("POST".equals(method) && "/api/push".equals(path)) {
                 byte[] bodyBytes = readExact(in, contentLength);
                 JSONObject req;
@@ -206,6 +228,23 @@ final class TvBoxLanPushServer {
                     } else if ("play".equals(action)) {
                         listener.onPushPlayUrl(req.optString("title", "推送播放"), req.optString("url", ""));
                         writeJson(out, 200, new JSONObject().put("ok", true).put("message", "已推送到播放器"));
+                    } else if ("iptv_url".equals(action)) {
+                        listener.onPushIptvUrl(req.optString("name", ""), req.optString("url", ""));
+                        writeJson(out, 200, new JSONObject().put("ok", true).put("message", "IPTV 直播源已推送并导入"));
+                    } else if ("iptv_text".equals(action)) {
+                        listener.onPushIptvText(req.optString("name", ""), req.optString("content", ""));
+                        writeJson(out, 200, new JSONObject().put("ok", true).put("message", "IPTV 直播文本已推送并导入"));
+                    } else if ("iptv_epg".equals(action)) {
+                        listener.onPushIptvEpg(req.optString("url", ""));
+                        writeJson(out, 200, new JSONObject().put("ok", true).put("message", "IPTV 电子节目单（EPG）地址已更新"));
+                    } else if ("danmaku_push".equals(action)) {
+                        String msg = listener.onPushDanmaku(req.optString("url", ""), req.optString("content", ""));
+                        writeJson(out, 200, new JSONObject().put("ok", true).put("message", msg == null || msg.isEmpty() ? "弹幕已推送到播放器" : msg));
+                    } else if ("import_backup".equals(action)) {
+                        JSONObject backup = req.optJSONObject("backup");
+                        if (backup == null) throw new IOException("请提供有效的备份 JSON 内容");
+                        String summary = listener.onImportBackup(backup);
+                        writeJson(out, 200, new JSONObject().put("ok", true).put("message", summary == null || summary.isEmpty() ? "配置已还原" : ("还原完成：" + summary)));
                     } else {
                         writeJson(out, 400, new JSONObject().put("ok", false).put("error", "不支持的推送动作"));
                     }
@@ -223,6 +262,19 @@ final class TvBoxLanPushServer {
 
     private static void writeJson(OutputStream out, int code, JSONObject obj) throws IOException {
         writeResp(out, code, "application/json; charset=utf-8", obj.toString());
+    }
+
+    private static void writeAttachmentJson(OutputStream out, String filename, String body) throws IOException {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        String hdr = "HTTP/1.1 200 OK\r\n"
+            + "Content-Type: application/json; charset=utf-8\r\n"
+            + "Content-Disposition: attachment; filename=\"" + filename + "\"\r\n"
+            + "Content-Length: " + bytes.length + "\r\n"
+            + "Cache-Control: no-store\r\n"
+            + "Connection: close\r\n\r\n";
+        out.write(hdr.getBytes(StandardCharsets.ISO_8859_1));
+        out.write(bytes);
+        out.flush();
     }
 
     private static void writeResp(OutputStream out, int code, String contentType, String body) throws IOException {
@@ -323,7 +375,7 @@ final class TvBoxLanPushServer {
             + "button:disabled{opacity:.6;}#msg{position:fixed;left:16px;right:16px;bottom:16px;max-width:528px;margin:0 auto;padding:12px 14px;border-radius:10px;font-size:14px;display:none;}"
             + ".ok{background:#1c5f3b;color:#e8fff2;}.err{background:#7c2424;color:#ffecec;}"
             + "</style></head><body><div class='wrap'>"
-            + "<h1>红果 TVBox 局域网推送</h1><p class='sub'>手机直接向电视/当前设备发送订阅仓、网盘凭证或直链播放</p>"
+            + "<h1>红果局域网伴侣与推送</h1><p class='sub'>手机直接向电视/当前设备推送 TVBox 仓、IPTV 直播源、网盘凭证、直链播放，或一键备份还原配置</p>"
             + "<div class='card'><h2>1. 推送单仓 / 多仓接口地址</h2>"
             + "<label>配置名称（可选）</label><input id='cfgName' placeholder='例如：常用多仓'/>"
             + "<label>接口 URL（支持单仓 / 多仓 / 加密配置）</label><input id='cfgUrl' placeholder='https://...'/>"
@@ -346,11 +398,32 @@ final class TvBoxLanPushServer {
             + "<label>配置名称</label><input id='txtName' placeholder='自定义配置'/>"
             + "<label>JSON 内容</label><textarea id='txtBody' placeholder='{ \"sites\": [...] }'></textarea>"
             + "<button onclick=\"send('config_text',{name:v('txtName'),content:v('txtBody')},this)\">推送 JSON 配置</button></div>"
+            + "<div class='card'><h2>5. 推送 IPTV 电视直播源（M3U / TXT）</h2>"
+            + "<label>订阅名称（可选）</label><input id='iptvName' placeholder='例如：家里光猫直播'/>"
+            + "<label>直播源订阅链接（http / https）</label><input id='iptvUrl' placeholder='https://.../live.m3u'/>"
+            + "<button onclick=\"send('iptv_url',{name:v('iptvName'),url:v('iptvUrl')},this)\">推送 IPTV 链接</button>"
+            + "<label>或直接粘贴 M3U / TXT 频道列表</label><textarea id='iptvTxt' placeholder='#EXTM3U 或 频道名,http://...'></textarea>"
+            + "<button onclick=\"send('iptv_text',{name:v('iptvName'),content:v('iptvTxt')},this)\">推送 IPTV 文本</button>"
+            + "<label>自定义 IPTV 电子节目单 EPG（XMLTV / DIYP，留空恢复默认）</label><input id='iptvEpg' placeholder='https://.../e.xml.gz'/>"
+            + "<button onclick=\"send('iptv_epg',{url:v('iptvEpg')},this)\">保存 EPG 地址</button></div>"
+            + "<div class='card'><h2>6. 推送弹幕到正在播放的 TVBox 影片</h2>"
+            + "<label>弹幕链接（B站 / 弹弹play XML 或 JSON 接口）</label><input id='dmUrl' placeholder='https://...'/>"
+            + "<label>或粘贴 XML / JSON 弹幕正文</label><textarea id='dmBody' placeholder='<i><d p=\"12.5,1,25,16777215\">弹幕内容</d></i>'></textarea>"
+            + "<button onclick=\"send('danmaku_push',{url:v('dmUrl'),content:v('dmBody')},this)\">立即推送弹幕到播放器</button></div>"
+            + "<div class='card'><h2>7. 整机配置一键备份与换机还原</h2>"
+            + "<p class='sub' style='margin:0 0 8px'>含 TVBox 仓库/收藏/历史、IPTV 订阅/收藏/隐藏频道与播放偏好（自动排除网盘与账号凭据，确保安全）</p>"
+            + "<button onclick=\"location.href='/api/backup?t='+encodeURIComponent(TOKEN)\">下载本机配置备份 (JSON)</button>"
+            + "<label>选择或粘贴备份 JSON 还原到当前设备</label>"
+            + "<input type='file' id='bkFile' accept='.json,application/json' onchange='loadBackupFile(this)'/>"
+            + "<textarea id='bkBody' placeholder='选择上方备份文件，或直接粘贴备份 JSON'></textarea>"
+            + "<button onclick='restoreBackup(this)'>导入并合并还原</button></div>"
             + "</div><div id='msg'></div><script>"
             + "const TOKEN=" + JSONObject.quote(tok) + ";"
             + "const v=id=>document.getElementById(id).value.trim();"
             + "function toast(text,ok){const m=document.getElementById('msg');m.textContent=text;m.className=ok?'ok':'err';m.style.display='block';clearTimeout(window._t);window._t=setTimeout(()=>m.style.display='none',4200);}"
             + "async function send(action,data,btn){btn.disabled=true;try{const r=await fetch('/api/push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:TOKEN,action,...data})});const j=await r.json();toast(j.ok?(j.message||'推送成功'):(j.error||'推送失败'),!!j.ok);}catch(e){toast('网络异常：'+e.message,false);}finally{btn.disabled=false;}}"
+            + "function loadBackupFile(inp){const f=inp.files&&inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{document.getElementById('bkBody').value=String(r.result||'');toast('已读取备份文件，请点导入还原',true);};r.readAsText(f);}"
+            + "function restoreBackup(btn){const raw=v('bkBody');if(!raw){toast('请先选择备份文件或粘贴 JSON',false);return;}try{const obj=JSON.parse(raw);send('import_backup',{backup:obj},btn);}catch(e){toast('备份 JSON 格式有误',false);}}"
             + "</script></body></html>";
     }
 }

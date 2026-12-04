@@ -13,8 +13,8 @@
                 <data android:host="www.hongguoduanju.com" />
             </intent-filter>
         </activity>
-        <activity android:name=".PlayerActivity" android:exported="false" android:configChanges="keyboard|keyboardHidden|orientation|screenSize" />
-        <activity android:name=".IptvPlayerActivity" android:exported="false" android:configChanges="keyboard|keyboardHidden|orientation|screenSize" />
+        <activity android:name=".PlayerActivity" android:exported="false" android:supportsPictureInPicture="true" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize" />
+        <activity android:name=".IptvPlayerActivity" android:exported="false" android:supportsPictureInPicture="true" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize" />
         <provider android:name=".UpdateProvider" android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true" />
         <provider android:name=".MediaProvider" android:authorities="${applicationId}.media" android:exported="false" android:grantUriPermissions="true" />
     </application>

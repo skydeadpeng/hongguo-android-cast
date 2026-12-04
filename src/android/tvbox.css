@@ -311,18 +311,48 @@
   padding-bottom: 4px;
 }
 
-.tvbox-history-card {
+.tvbox-history-item {
+  position: relative;
   flex: 0 0 180px;
+  display: flex;
+}
+
+.tvbox-history-card {
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 10px;
+  padding: 10px 28px 10px 10px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
   text-align: left;
   cursor: pointer;
+}
+
+.tvbox-history-del {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--inset);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.tvbox-history-del:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .tvbox-history-card strong {
@@ -763,6 +793,7 @@
 .tv-layout .tvbox-ep-btn:focus,
 .tv-layout .tvbox-site-item:focus,
 .tv-layout .tvbox-history-card:focus,
+.tv-layout .tvbox-history-del:focus,
 .tv-layout .tvbox-preset-foot .button:focus,
 .tv-layout .tvbox-bar-btn:focus,
 .tv-layout .tvbox-form textarea:focus {

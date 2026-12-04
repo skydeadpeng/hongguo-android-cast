@@ -22,6 +22,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import okhttp3.Call;
@@ -38,6 +39,9 @@ import okhttp3.ResponseBody;
 final class IptvMediaProxy {
     private static final int MAX_PLAYLIST_BYTES = 2 * 1024 * 1024;
     private static final int MAX_REDIRECTS = 6;
+    private static final int MAX_MASTER_DEPTH = 4;
+    private static final int OPEN_CONNECT_MS = 5_000;
+    private static final int OPEN_READ_MS = 8_000;
     private static final String DEFAULT_UA = IptvStore.SUB_UA;
     private static final Pattern URI_ATTR = Pattern.compile("(URI|URL)=\"([^\"]*)\"");
     private static final Pattern RANGE = Pattern.compile("bytes=(\\d+)-(\\d*)");
@@ -45,29 +49,77 @@ final class IptvMediaProxy {
     private static final Map<String, LiveSession> SESSIONS = new ConcurrentHashMap<>();
     private static volatile ServerSocket listener;
     private static volatile OkHttpClient client;
+    /** Package-private test seam for deterministic offline open/sniff/proxy verification. */
+    static volatile UpstreamOpener upstreamOverride;
     private static final ExecutorService pool = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "iptv-proxy");
         t.setDaemon(true);
         return t;
     });
 
+    interface UpstreamOpener {
+        IptvHttp.Reply open(URI uri, String userAgent, String referer, String rangeHeader,
+                            boolean head, int connectMs, int readMs,
+                            java.util.function.BooleanSupplier alive) throws IOException;
+    }
+
+    private static IptvHttp.Reply openUpstream(URI uri, String ua, String ref, String range,
+                                               boolean head, int connectMs, int readMs,
+                                               java.util.function.BooleanSupplier alive) throws IOException {
+        UpstreamOpener override = upstreamOverride;
+        if (override != null) {
+            return override.open(uri, ua, ref, range, head, connectMs, readMs, alive);
+        }
+        return IptvHttp.open(uri, ua, ref, range, head, connectMs, readMs, alive);
+    }
+
     private IptvMediaProxy() {}
+
+    private static final class PrefetchedStream implements AutoCloseable {
+        final IptvHttp.Reply reply;
+        final byte[] peek;
+        final int peekLen;
+
+        PrefetchedStream(IptvHttp.Reply reply, byte[] peek, int peekLen) {
+            this.reply = reply;
+            this.peek = peek;
+            this.peekLen = peekLen;
+        }
+
+        @Override public void close() {
+            closeQuietly(reply);
+        }
+    }
+
+    private static final class ResolvedHls {
+        final URI mediaUri;
+        final String playlistText;
+
+        ResolvedHls(URI mediaUri, String playlistText) {
+            this.mediaUri = mediaUri;
+            this.playlistText = playlistText;
+        }
+    }
 
     static final class LiveSession {
         final String id;
         final URI entryUrl;
         final String userAgent;
         final String referer;
-        final boolean looksHls;
+        final boolean isHls;
+        volatile URI resolvedMediaUri;
+        final AtomicReference<byte[]> initialPlaylist = new AtomicReference<>();
+        final AtomicReference<PrefetchedStream> initialStream = new AtomicReference<>();
         final AtomicBoolean closed = new AtomicBoolean();
         final Set<AutoCloseable> activeClosers = ConcurrentHashMap.newKeySet();
 
-        LiveSession(String id, URI entryUrl, String userAgent, String referer, boolean looksHls) {
+        LiveSession(String id, URI entryUrl, String userAgent, String referer, boolean isHls) {
             this.id = id;
             this.entryUrl = entryUrl;
             this.userAgent = userAgent == null || userAgent.isEmpty() ? DEFAULT_UA : userAgent;
             this.referer = referer == null ? "" : referer;
-            this.looksHls = looksHls;
+            this.isHls = isHls;
+            this.resolvedMediaUri = entryUrl;
         }
 
         boolean active() { return !closed.get(); }
@@ -84,6 +136,8 @@ final class IptvMediaProxy {
 
         void close() {
             if (!closed.compareAndSet(false, true)) return;
+            PrefetchedStream leftover = initialStream.getAndSet(null);
+            if (leftover != null) closeQuietly(leftover);
             for (AutoCloseable c : activeClosers) closeQuietly(c);
             activeClosers.clear();
         }
@@ -92,25 +146,75 @@ final class IptvMediaProxy {
     static final class Opened {
         final String sessionId;
         final String playbackUrl;
+        final boolean isHls;
 
-        Opened(String sessionId, String playbackUrl) {
+        Opened(String sessionId, String playbackUrl, boolean isHls) {
             this.sessionId = sessionId;
             this.playbackUrl = playbackUrl;
+            this.isHls = isHls;
         }
     }
 
-    static synchronized Opened open(IptvParser.Line line) throws IOException {
+    /** Open a local loopback playback session, sniffing the upstream response first so extensionless
+     *  HLS streams (e.g. FonsView /JSBC_iptv/..., PHP 302 redirects) receive an explicit .m3u8 URL
+     *  for Android MediaPlayer/NuPlayer, master playlists unwrap to their highest-quality variant,
+     *  and dead HTTP 4xx/5xx lines fail immediately instead of timing out after 10s. */
+    static Opened open(IptvParser.Line line) throws IOException {
         if (line == null) throw new IOException("直播线路为空");
         URI uri = IptvParser.validateStreamUri(line.url);
         if (uri == null) throw new IOException("直播地址无效或被拦截");
-        start();
+        int port = ensureStarted();
+        String ua = line.userAgent == null || line.userAgent.isEmpty() ? DEFAULT_UA : line.userAgent;
+        String ref = line.referer == null ? "" : line.referer;
         String id = UUID.randomUUID().toString().replace("-", "");
-        boolean looksHls = looksLikeHlsUrl(uri);
-        LiveSession session = new LiveSession(id, uri, line.userAgent, line.referer, looksHls);
-        SESSIONS.put(id, session);
-        String suffix = looksHls ? "index.m3u8" : "stream.ts";
-        String url = "http://localhost:" + listener.getLocalPort() + "/live/" + id + "/" + suffix;
-        return new Opened(id, url);
+
+        IptvHttp.Reply reply = openUpstream(uri, ua, ref, null, false, OPEN_CONNECT_MS, OPEN_READ_MS,
+            () -> !Thread.currentThread().isInterrupted());
+        boolean handedOff = false;
+        try {
+            if (reply.code < 200 || reply.code >= 300 || reply.stream == null) {
+                throw new IOException("直播源不可用（HTTP " + reply.code + "）");
+            }
+            URI finalUri = reply.finalUri != null ? reply.finalUri : uri;
+            byte[] peek = new byte[4096];
+            int peekLen = readSome(reply.stream, peek);
+            if (peekLen <= 0) {
+                throw new IOException("直播源返回空流");
+            }
+            boolean isHls = isPlaylistContentType(reply.contentType) || startsWithExtM3u(peek, peekLen);
+            if (isHls) {
+                String text = readPlaylistBody(reply.stream, peek, peekLen, () -> !Thread.currentThread().isInterrupted());
+                reply.close();
+                ResolvedHls leaf = unwrapMasterIfNeeded(finalUri, text, ua, ref, () -> !Thread.currentThread().isInterrupted());
+                byte[] rewritten = rewritePlaylist(leaf.playlistText, leaf.mediaUri, id).getBytes(StandardCharsets.UTF_8);
+                LiveSession session = new LiveSession(id, uri, ua, ref, true);
+                session.resolvedMediaUri = leaf.mediaUri;
+                session.initialPlaylist.set(rewritten);
+                SESSIONS.put(id, session);
+                handedOff = true;
+                return new Opened(id, "http://localhost:" + port + "/live/" + id + "/index.m3u8", true);
+            }
+
+            // Reject HTML/JSON/XML error pages disguised as HTTP 200 so multi-line failover runs immediately.
+            if (IptvAutoEngine.looksLikeTextErrorPage(peek, peekLen, reply.contentType)) {
+                throw new IOException("直播源返回无效内容");
+            }
+
+            LiveSession session = new LiveSession(id, uri, ua, ref, false);
+            PrefetchedStream prefetched = new PrefetchedStream(reply, peek, peekLen);
+            session.initialStream.set(prefetched);
+            session.track(prefetched);
+            SESSIONS.put(id, session);
+            handedOff = true;
+            return new Opened(id, "http://localhost:" + port + "/live/" + id + "/stream.ts", false);
+        } finally {
+            if (!handedOff) closeQuietly(reply);
+        }
+    }
+
+    private static synchronized int ensureStarted() throws IOException {
+        start();
+        return listener.getLocalPort();
     }
 
     static void closeSession(String sessionId) {
@@ -210,8 +314,10 @@ final class IptvMediaProxy {
             }
             URI target;
             boolean maybePlaylist;
-            if ("index.m3u8".equals(sub) || "stream.ts".equals(sub) || "stream".equals(sub)) {
-                target = session.entryUrl;
+            boolean isEntryRequest = "index.m3u8".equals(sub) || "stream.ts".equals(sub) || "stream".equals(sub);
+            if (isEntryRequest) {
+                if (serveInitialEntryIfReady(socket, session, head)) return;
+                target = session.isHls ? session.resolvedMediaUri : session.entryUrl;
                 maybePlaylist = true;
             } else if (sub.startsWith("r/")) {
                 String encoded = sub.substring(2);
@@ -228,7 +334,7 @@ final class IptvMediaProxy {
                 return;
             }
             String safeRange = (!maybePlaylist && range != null && RANGE.matcher(range).matches()) ? range : null;
-            proxyUpstream(socket, session, target, head, safeRange, maybePlaylist);
+            proxyUpstream(socket, session, target, head, safeRange, maybePlaylist, isEntryRequest);
         } catch (Exception ignored) {
             closeQuietly(socket);
         } finally {
@@ -236,13 +342,108 @@ final class IptvMediaProxy {
         }
     }
 
+    private static boolean serveInitialEntryIfReady(Socket socket, LiveSession session, boolean head) throws IOException {
+        if (session.isHls) {
+            byte[] cached = head ? session.initialPlaylist.get() : session.initialPlaylist.getAndSet(null);
+            if (cached == null) return false;
+            OutputStream out = socket.getOutputStream();
+            String hdr = "HTTP/1.1 200 OK\r\nContent-Type: application/vnd.apple.mpegurl\r\nContent-Length: "
+                + cached.length + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+            out.write(hdr.getBytes(StandardCharsets.US_ASCII));
+            if (!head) out.write(cached);
+            out.flush();
+            return true;
+        }
+        if (head) {
+            PrefetchedStream peeked = session.initialStream.get();
+            if (peeked == null) return false;
+            OutputStream out = socket.getOutputStream();
+            String mime = normalizeMime(peeked.reply.contentType, false);
+            String hdr = "HTTP/1.1 200 OK\r\nContent-Type: " + mime + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+            out.write(hdr.getBytes(StandardCharsets.US_ASCII));
+            out.flush();
+            return true;
+        }
+        PrefetchedStream prefetched = session.initialStream.getAndSet(null);
+        if (prefetched == null) return false;
+        AutoCloseable socketCloser = () -> closeQuietly(socket);
+        session.track(socketCloser);
+        try {
+            OutputStream out = socket.getOutputStream();
+            String mime = normalizeMime(prefetched.reply.contentType, false);
+            String hdr = "HTTP/1.1 200 OK\r\nContent-Type: " + mime + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+            out.write(hdr.getBytes(StandardCharsets.US_ASCII));
+            out.write(prefetched.peek, 0, prefetched.peekLen);
+            out.flush();
+            if (prefetched.reply.stream != null) {
+                pipeStream(prefetched.reply.stream, out, session);
+            }
+            return true;
+        } finally {
+            session.untrack(prefetched);
+            closeQuietly(prefetched);
+            session.untrack(socketCloser);
+        }
+    }
+
+    private static ResolvedHls unwrapMasterIfNeeded(URI initialUri, String initialText, String ua, String ref,
+                                                    java.util.function.BooleanSupplier alive) throws IOException {
+        URI currentUri = initialUri;
+        String currentText = initialText;
+        for (int depth = 0; depth < MAX_MASTER_DEPTH; depth++) {
+            IptvCastProxy.VariantInfo best = IptvCastProxy.pickBestVariantInfo(currentText, currentUri);
+            if (best == null || best.uri == null) break;
+            try (IptvHttp.Reply sub = openUpstream(best.uri, ua, ref, null, false, OPEN_CONNECT_MS, OPEN_READ_MS, alive)) {
+                if (sub.code < 200 || sub.code >= 300 || sub.stream == null) break;
+                byte[] peek = new byte[4096];
+                int peekLen = readSome(sub.stream, peek);
+                if (peekLen <= 0) break;
+                if (!isPlaylistContentType(sub.contentType) && !startsWithExtM3u(peek, peekLen)) break;
+                currentText = readPlaylistBody(sub.stream, peek, peekLen, alive);
+                currentUri = sub.finalUri != null ? sub.finalUri : best.uri;
+            } catch (IOException ignored) {
+                break;
+            }
+        }
+        return new ResolvedHls(currentUri, currentText);
+    }
+
+    private static String readPlaylistBody(InputStream in, byte[] peek, int peekLen,
+                                           java.util.function.BooleanSupplier alive) throws IOException {
+        ByteArrayOutputStream buf = new ByteArrayOutputStream(Math.max(4096, peekLen));
+        buf.write(peek, 0, peekLen);
+        byte[] chunk = new byte[16384];
+        int n;
+        while ((n = in.read(chunk)) != -1) {
+            if (alive != null && !alive.getAsBoolean()) throw new IOException("直播播放已取消");
+            if (buf.size() + n > MAX_PLAYLIST_BYTES) throw new IOException("直播清单过大");
+            buf.write(chunk, 0, n);
+        }
+        return buf.toString(StandardCharsets.UTF_8.name());
+    }
+
     private static void proxyUpstream(Socket socket, LiveSession session, URI initialTarget,
-                                      boolean head, String rangeHeader, boolean maybePlaylist) {
+                                      boolean head, String rangeHeader, boolean maybePlaylist,
+                                      boolean isEntryRequest) {
         AutoCloseable socketCloser = () -> closeQuietly(socket);
         session.track(socketCloser);
         IptvHttp.Reply reply = null;
         try {
-            reply = IptvHttp.open(initialTarget, session.userAgent, session.referer, rangeHeader, head, session::active);
+            try {
+                reply = openUpstream(initialTarget, session.userAgent, session.referer, rangeHeader, head, 10_000, 15_000, session::active);
+            } catch (IOException firstErr) {
+                // Sticky HLS edge/token URL failed — transparently re-resolve from entryUrl.
+                if (isEntryRequest && session.isHls && !initialTarget.equals(session.entryUrl) && session.active()) {
+                    reply = openUpstream(session.entryUrl, session.userAgent, session.referer, rangeHeader, head, 10_000, 15_000, session::active);
+                } else {
+                    throw firstErr;
+                }
+            }
+            if (isEntryRequest && session.isHls && (reply.code < 200 || reply.code >= 300)
+                    && !initialTarget.equals(session.entryUrl) && session.active()) {
+                closeQuietly(reply);
+                reply = openUpstream(session.entryUrl, session.userAgent, session.referer, rangeHeader, head, 10_000, 15_000, session::active);
+            }
             session.track(reply);
 
             int code = reply.code;
@@ -278,20 +479,15 @@ final class IptvMediaProxy {
                 }
                 boolean isPlaylist = isPlaylistContentType(contentType) || startsWithExtM3u(peek, peekLen);
                 if (isPlaylist) {
-                    ByteArrayOutputStream buf = new ByteArrayOutputStream(Math.max(4096, peekLen));
-                    buf.write(peek, 0, peekLen);
-                    byte[] chunk = new byte[16384];
-                    int n;
-                    while ((n = in.read(chunk)) != -1) {
-                        if (!session.active()) return;
-                        if (buf.size() + n > MAX_PLAYLIST_BYTES) {
-                            sendError(socket, 502, "Playlist Too Large");
-                            return;
-                        }
-                        buf.write(chunk, 0, n);
+                    String playlistText = readPlaylistBody(in, peek, peekLen, session::active);
+                    URI leafUri = current;
+                    if (isEntryRequest && session.isHls) {
+                        ResolvedHls leaf = unwrapMasterIfNeeded(current, playlistText, session.userAgent, session.referer, session::active);
+                        leafUri = leaf.mediaUri;
+                        playlistText = leaf.playlistText;
+                        session.resolvedMediaUri = leafUri;
                     }
-                    String playlistText = buf.toString(StandardCharsets.UTF_8.name());
-                    byte[] rewritten = rewritePlaylist(playlistText, current, session.id).getBytes(StandardCharsets.UTF_8);
+                    byte[] rewritten = rewritePlaylist(playlistText, leafUri, session.id).getBytes(StandardCharsets.UTF_8);
                     String hdr = "HTTP/1.1 200 OK\r\nContent-Type: application/vnd.apple.mpegurl\r\nContent-Length: "
                         + rewritten.length + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
                     out.write(hdr.getBytes(StandardCharsets.US_ASCII));

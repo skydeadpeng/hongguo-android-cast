@@ -61,7 +61,7 @@ final class TvBoxPresets {
             "摸鱼儿",
             "http://我不是.摸鱼儿.top",
             "网盘4K · 需Jar",
-            "热门综合主仓，支持网盘 4K 与弹幕",
+            "热门综合主仓，直连与夸克/阿里网盘 4K 片源",
             false, true, false
         ),
         new Preset(

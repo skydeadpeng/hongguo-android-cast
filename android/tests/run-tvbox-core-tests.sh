@@ -10,7 +10,7 @@ ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
 JSON_JAR="${JSON_JAR:-$HOME/.m2/repository/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar}"
 APP_CLASSES="$ROOT/android/app/build/intermediates/javac/phoneDebug/compilePhoneDebugJavaWithJavac/classes"
 
-if [[ ! -d "$APP_CLASSES" ]] || [[ -n "$(find "$ROOT/android/app/src/tvbox/java" -name '*.java' -newer "$APP_CLASSES" 2>/dev/null | head -n 1)" ]]; then
+if [[ ! -d "$APP_CLASSES" ]] || [[ -n "$(find "$ROOT/android/app/src/tvbox/java" "$ROOT/android/app/src/main/java" -name '*.java' -newer "$APP_CLASSES" 2>/dev/null | head -n 1)" ]]; then
   gradle -p "$ROOT/android" --no-daemon compilePhoneDebugJavaWithJavac
 fi
 

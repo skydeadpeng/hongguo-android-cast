@@ -28,6 +28,10 @@ final class TvBoxHook {
         return "";
     }
 
+    static IptvPlayerSurface createIptvSurface(android.content.Context context) {
+        return null;
+    }
+
     static WebResourceResponse interceptImage(MainActivity activity, Uri url, WebResourceRequest request) {
         return null;
     }

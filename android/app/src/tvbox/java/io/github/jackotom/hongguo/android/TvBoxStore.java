@@ -10,8 +10,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -87,6 +89,28 @@ final class TvBoxStore {
         synchronized (lock) {
             JSONObject idx = readIndexLocked();
             idx.put("configUa", (ua == null || ua.trim().isEmpty()) ? TvBoxHttp.CONFIG_UA : ua.trim());
+            writeIndexLocked(idx);
+        }
+        return getState();
+    }
+
+    String getDanmakuApi() {
+        synchronized (lock) {
+            return readIndexLocked().optString("danmakuApi", "").trim();
+        }
+    }
+
+    JSONObject setDanmakuApi(String rawUrl) throws Exception {
+        String clean = rawUrl == null ? "" : rawUrl.trim();
+        if (!clean.isEmpty()) {
+            String probe = clean.replace("{title}", "test").replace("{name}", "test").replace("{ep}", "1").replace("{url}", "https://example.com");
+            if (TvBoxHttp.validateUri(probe, false) == null) {
+                throw new IOException("弹幕接口格式无效，仅支持 http / https 地址（可使用 {title} 与 {ep} 占位符）");
+            }
+        }
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            idx.put("danmakuApi", clean);
             writeIndexLocked(idx);
         }
         return getState();
@@ -190,6 +214,7 @@ final class TvBoxStore {
             return new JSONObject()
                 .put("allowJar", idx.optBoolean("allowJar", false))
                 .put("configUa", getConfigUserAgent())
+                .put("danmakuApi", idx.optString("danmakuApi", ""))
                 .put("configs", configs)
                 .put("activeConfigId", activeId)
                 .put("activeRepoUrl", activeMeta == null ? "" : activeMeta.optString("activeRepoUrl", ""))
@@ -770,6 +795,130 @@ final class TvBoxStore {
             writeIndexLocked(idx);
         }
         return getState();
+    }
+
+    /** Export non-secret TVBox URL configs, favorites, watch history, and UA (never exports pan cookies/tokens). */
+    JSONObject exportBackup() throws JSONException {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONArray configs = idx.optJSONArray("configs");
+            JSONArray outConfigs = new JSONArray();
+            if (configs != null) {
+                for (int i = 0; i < configs.length(); i++) {
+                    JSONObject c = configs.optJSONObject(i);
+                    if (c == null) continue;
+                    String url = c.optString("url", "").trim();
+                    if (!url.isEmpty() && ("url".equals(c.optString("kind", "")) || url.startsWith("http://") || url.startsWith("https://"))) {
+                        outConfigs.put(new JSONObject()
+                            .put("name", c.optString("name", ""))
+                            .put("url", url));
+                    }
+                }
+            }
+            JSONObject out = new JSONObject();
+            out.put("configs", outConfigs);
+            JSONArray favs = idx.optJSONArray("favorites");
+            out.put("favorites", favs != null ? new JSONArray(favs.toString()) : new JSONArray());
+            JSONArray hist = idx.optJSONArray("history");
+            out.put("history", hist != null ? new JSONArray(hist.toString()) : new JSONArray());
+            out.put("configUa", idx.optString("configUa", TvBoxHttp.CONFIG_UA));
+            out.put("danmakuApi", idx.optString("danmakuApi", ""));
+            return out;
+        }
+    }
+
+    /** Restore non-secret TVBox favorites, watch history, UA, and URL configs (never enables allowJar automatically). */
+    String importBackup(JSONObject data) throws JSONException {
+        if (data == null) return "";
+        int restoredFavs = 0;
+        int restoredHist = 0;
+        int restoredConfigs = 0;
+        List<String[]> pendingConfigs = new ArrayList<>();
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            String ua = data.optString("configUa", "").trim();
+            if (!ua.isEmpty() && ua.length() <= 200 && !ua.contains("\r") && !ua.contains("\n")) {
+                idx.put("configUa", ua);
+            }
+            String dmApi = data.optString("danmakuApi", "").trim();
+            if (!dmApi.isEmpty() && dmApi.length() <= 512) {
+                String probe = dmApi.replace("{title}", "t").replace("{name}", "t").replace("{ep}", "1").replace("{url}", "https://example.com");
+                if (TvBoxHttp.validateUri(probe, false) != null) idx.put("danmakuApi", dmApi);
+            }
+            JSONArray inFavs = data.optJSONArray("favorites");
+            if (inFavs != null && inFavs.length() > 0) {
+                LinkedHashSet<String> seen = new LinkedHashSet<>();
+                JSONArray merged = new JSONArray();
+                JSONArray cur = idx.optJSONArray("favorites");
+                if (cur != null) {
+                    for (int i = 0; i < cur.length(); i++) {
+                        JSONObject f = cur.optJSONObject(i);
+                        if (f != null && !f.optString("id", "").isEmpty() && seen.add(f.optString("id")) && merged.length() < MAX_FAVORITES) {
+                            merged.put(f);
+                        }
+                    }
+                }
+                for (int i = 0; i < inFavs.length() && merged.length() < MAX_FAVORITES; i++) {
+                    JSONObject f = inFavs.optJSONObject(i);
+                    if (f != null && !f.optString("id", "").isEmpty() && seen.add(f.optString("id"))) {
+                        merged.put(f);
+                        restoredFavs++;
+                    }
+                }
+                idx.put("favorites", merged);
+            }
+            JSONArray inHist = data.optJSONArray("history");
+            if (inHist != null && inHist.length() > 0) {
+                LinkedHashSet<String> seen = new LinkedHashSet<>();
+                JSONArray merged = new JSONArray();
+                JSONArray cur = idx.optJSONArray("history");
+                if (cur != null) {
+                    for (int i = 0; i < cur.length(); i++) {
+                        JSONObject h = cur.optJSONObject(i);
+                        if (h != null && !h.optString("id", "").isEmpty() && seen.add(h.optString("id")) && merged.length() < MAX_HISTORY) {
+                            merged.put(h);
+                        }
+                    }
+                }
+                for (int i = 0; i < inHist.length() && merged.length() < MAX_HISTORY; i++) {
+                    JSONObject h = inHist.optJSONObject(i);
+                    if (h != null && !h.optString("id", "").isEmpty() && seen.add(h.optString("id"))) {
+                        merged.put(h);
+                        restoredHist++;
+                    }
+                }
+                idx.put("history", merged);
+            }
+            Set<String> existingUrls = new LinkedHashSet<>();
+            JSONArray curCfgs = idx.optJSONArray("configs");
+            if (curCfgs != null) {
+                for (int i = 0; i < curCfgs.length(); i++) {
+                    JSONObject c = curCfgs.optJSONObject(i);
+                    if (c != null && !c.optString("url", "").isEmpty()) existingUrls.add(c.optString("url").trim());
+                }
+            }
+            JSONArray inCfgs = data.optJSONArray("configs");
+            if (inCfgs != null) {
+                for (int i = 0; i < inCfgs.length() && pendingConfigs.size() < MAX_CONFIGS; i++) {
+                    JSONObject c = inCfgs.optJSONObject(i);
+                    if (c == null) continue;
+                    String u = c.optString("url", "").trim();
+                    if (!u.isEmpty() && !existingUrls.contains(u)) {
+                        pendingConfigs.add(new String[]{c.optString("name", ""), u});
+                        existingUrls.add(u);
+                    }
+                }
+            }
+            writeIndexLocked(idx);
+        }
+        for (String[] pair : pendingConfigs) {
+            try {
+                addConfigUrl(pair[0], pair[1]);
+                restoredConfigs++;
+            } catch (Exception ignored) {}
+        }
+        if (restoredConfigs == 0 && restoredFavs == 0 && restoredHist == 0) return "";
+        return "TVBox +" + restoredConfigs + "仓/+" + restoredFavs + "收藏/+" + restoredHist + "历史";
     }
 
     JSONObject toggleFavorite(JSONObject entry) throws JSONException {

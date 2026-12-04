@@ -193,9 +193,14 @@ public final class MainActivity extends Activity {
                 Uri url = request.getUrl();
                 if (!local(url)) {
                     if (url.getScheme() == null || !url.getScheme().equals("https")) return error(403);
-                    if (!request.isForMainFrame() && "GET".equals(request.getMethod()) && SourceImageLoader.handles(url)) {
-                        WebResourceResponse decoded = SourceImageLoader.load(url);
-                        if (decoded != null) return decoded;
+                    if (!request.isForMainFrame() && "GET".equals(request.getMethod())) {
+                        if (SourceImageLoader.handles(url)) {
+                            WebResourceResponse decoded = SourceImageLoader.load(url);
+                            if (decoded != null) return decoded;
+                        } else if (NativeBridge.handlesCoverProxy(url)) {
+                            WebResourceResponse cover = NativeBridge.loadCoverResponse(url);
+                            if (cover != null) return cover;
+                        }
                     }
                     return null;
                 }
@@ -426,5 +431,7 @@ public final class MainActivity extends Activity {
     }
     /** Video-app back behavior: root back minimizes to the recents stack instead of exiting. */
     private void minimize() { moveTaskToBack(true); }
+    @Override public void onTrimMemory(int level) { super.onTrimMemory(level); NativeBridge.trimCoverCache(level); }
+    @Override public void onLowMemory() { super.onLowMemory(); NativeBridge.trimCoverCache(TRIM_MEMORY_COMPLETE); }
     @Override protected void onDestroy() { if (updates != null) updates.destroy(); AccountSync.get().clearListener(accountChanged); cancelStartupTimeout(); startup.destroy(); PlaybackSources.detach(this); destroyWebView(); super.onDestroy(); }
 }

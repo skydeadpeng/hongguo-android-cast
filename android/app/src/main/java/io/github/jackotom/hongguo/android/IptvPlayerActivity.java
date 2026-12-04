@@ -37,6 +37,7 @@ import android.view.WindowManager;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -46,6 +47,7 @@ import java.io.IOException;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -61,7 +63,13 @@ import org.json.JSONObject;
  *  translucent slide-over channel drawer, TV remote zapping, phone gestures, and DLNA/Browser casting. */
 public final class IptvPlayerActivity extends Activity {
     private static final AtomicInteger LIVE_INSTANCES = new AtomicInteger();
+    private static final String PREFS_FILE = "iptv_player_prefs";
     private static final long PREPARE_TIMEOUT_MS = 10_000L;
+    private static final long FIRST_FRAME_TIMEOUT_MS = 8_000L;
+    private static final long BUFFER_STALL_TIMEOUT_MS = 14_000L;
+    private static final long SINGLE_LINE_RETRY_DELAY_MS = 1_500L;
+    private static final int MAX_SINGLE_LINE_RETRIES = 1;
+    private static final long DIGIT_ZAP_DELAY_MS = 1_600L;
     private static final int RATIO_FIT = 0, RATIO_FILL = 1, RATIO_16_9 = 2, RATIO_4_3 = 3;
     private static final String[] RATIO_LABELS = {"适应", "铺满", "16:9", "4:3"};
 
@@ -75,6 +83,11 @@ public final class IptvPlayerActivity extends Activity {
     });
     private final ExecutorService castDiscoveryWorker = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "iptv-cast-discover");
+        t.setDaemon(true);
+        return t;
+    });
+    private final ExecutorService epgWorker = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "iptv-epg");
         t.setDaemon(true);
         return t;
     });
@@ -92,24 +105,36 @@ public final class IptvPlayerActivity extends Activity {
     private int currentIndex;
     private int currentLine;
     private int triedLines;
+    private int singleLineRetries;
     private int generation;
     private volatile String currentProxySession;
     private Future<?> pendingOpen;
     private Runnable prepareTimeoutTask;
+    private Runnable firstFrameTimeoutTask;
+    private Runnable bufferStallTask;
+    private Runnable singleLineRetryTask;
     private boolean prepared;
+    private boolean firstFrameRendered;
     private int videoWidth, videoHeight;
+    private float videoPixelRatio = 1f;
     private int ratioMode = RATIO_FIT;
+    private final StringBuilder digitBuffer = new StringBuilder();
+    private Runnable digitCommitTask;
 
     // Views
     private FrameLayout root;
-    private VideoView video;
+    private IptvPlayerSurface playerSurface;
     private LinearLayout topBar, bottomBar;
-    private TextView titleView, liveBadge, statusView, osdView, gestureBadge;
-    private Button backBtn, lineBtn, ratioBtn, rotateBtn, castBtn;
-    private Button prevBtn, reloadBtn, nextBtn, drawerBtn, favBtn;
+    private TextView titleView, liveBadge, statusView, osdView, digitOsdView, gestureBadge;
+    private Button backBtn, lineBtn, audioTrackBtn, ratioBtn, pipBtn, rotateBtn, castBtn;
+    private Button prevBtn, reloadBtn, nextBtn, drawerBtn, epgBtn, favBtn, sleepBtn, lockBtn, deleteBtn, unlockBtn;
+    private volatile IptvEpgEngine.EpgSnapshot currentEpg;
+    private Future<?> pendingEpg;
     private PlayerHud hud;
     private int hudDialogs;
-    private Runnable hideOsdTask, hideGestureBadgeTask;
+    private Runnable hideOsdTask, hideGestureBadgeTask, hideUnlockTask, sleepTickTask;
+    private final PlayerSleepTimer sleepTimer = new PlayerSleepTimer();
+    private boolean screenLocked;
     private int safeLeft, safeTop, safeRight, safeBottom;
 
     // Slide-over channel drawer
@@ -192,17 +217,19 @@ public final class IptvPlayerActivity extends Activity {
             View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
 
         store = IptvStore.shared(this);
+        int savedRatio = getSharedPreferences(PREFS_FILE, MODE_PRIVATE).getInt("ratioMode", RATIO_FIT);
+        ratioMode = (savedRatio >= 0 && savedRatio < RATIO_LABELS.length) ? savedRatio : RATIO_FIT;
         sourceId = getIntent().getStringExtra("sourceId");
         String channelId = getIntent().getStringExtra("channelId");
         String requestedGroup = getIntent().getStringExtra("group");
-        int requestedLine = Math.max(0, getIntent().getIntExtra("lineIndex", 0));
+        int requestedLine = getIntent().getIntExtra("lineIndex", -1);
 
         if (savedInstanceState != null) {
             sourceId = savedInstanceState.getString("sourceId", sourceId);
             channelId = savedInstanceState.getString("channelId", channelId);
             requestedGroup = savedInstanceState.getString("group", requestedGroup);
             requestedLine = savedInstanceState.getInt("lineIndex", requestedLine);
-            ratioMode = savedInstanceState.getInt("ratioMode", RATIO_FIT);
+            ratioMode = savedInstanceState.getInt("ratioMode", ratioMode);
         }
 
         if (sourceId == null || sourceId.isEmpty()) {
@@ -228,7 +255,8 @@ public final class IptvPlayerActivity extends Activity {
         }
         currentIndex = found;
         IptvStore.ChannelRecord startCh = channels.get(currentIndex);
-        currentLine = startCh.lines.isEmpty() ? 0 : (requestedLine % startCh.lines.size());
+        int preferredLine = requestedLine >= 0 ? requestedLine : store.preferredLineIndex(sourceId, startCh);
+        currentLine = startCh.lines.isEmpty() ? 0 : (preferredLine % startCh.lines.size());
         castSeriesId = "iptv:" + sourceId;
 
         buildViews();
@@ -283,68 +311,90 @@ public final class IptvPlayerActivity extends Activity {
             });
         }
 
-        video = new VideoView(this);
-        video.setFocusable(false);
+        playerSurface = TvBoxHook.createIptvSurface(this);
+        if (playerSurface == null) {
+            playerSurface = new VideoViewSurface(this);
+        }
+        View videoView = playerSurface.view();
+        videoView.setFocusable(false);
         FrameLayout.LayoutParams vlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER);
-        root.addView(video, vlp);
+        root.addView(videoView, vlp);
 
         // Video event callbacks
-        video.setOnPreparedListener(mp -> {
-            if (destroyed) return;
-            cancelPrepareTimeout();
-            prepared = true;
-            triedLines = 0;
-            videoWidth = mp.getVideoWidth();
-            videoHeight = mp.getVideoHeight();
-            mp.setOnVideoSizeChangedListener((player, w, h) -> {
+        playerSurface.setCallbacks(new IptvPlayerSurface.Callbacks() {
+            @Override public void onPrepared(int w, int h, float sar) {
+                if (destroyed) return;
+                cancelPrepareTimeout();
+                cancelBufferStallTimeout();
+                prepared = true;
+                triedLines = 0;
+                singleLineRetries = 0;
                 if (w > 0 && h > 0) {
                     videoWidth = w;
                     videoHeight = h;
-                    applyAspectRatio();
-                    if (!casting()) {
-                        IptvStore.ChannelRecord ch = currentChannel();
-                        if (ch != null) statusView.setText(channelSubText(ch));
+                    videoPixelRatio = sar > 0f ? sar : 1f;
+                }
+                applyAspectRatio();
+                if (!casting()) {
+                    playerSurface.start();
+                    if (!firstFrameRendered) armFirstFrameTimeout(generation);
+                    IptvStore.ChannelRecord ch = currentChannel();
+                    if (ch != null) {
+                        store.recordWatch(sourceId, ch, currentLine);
+                        statusView.setText(channelSubText(ch));
                     }
                 }
-            });
-            mp.setOnInfoListener((player, what, extra) -> {
-                if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) {
-                    statusView.setText("正在缓冲直播流…");
-                    updateHudEligibility();
-                } else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END || what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                updateHudButtons();
+                updateHudEligibility();
+            }
+
+            @Override public void onVideoSize(int w, int h, float sar) {
+                if (destroyed || w <= 0 || h <= 0) return;
+                videoWidth = w;
+                videoHeight = h;
+                videoPixelRatio = sar > 0f ? sar : 1f;
+                applyAspectRatio();
+                if (!casting()) {
                     IptvStore.ChannelRecord ch = currentChannel();
                     if (ch != null) statusView.setText(channelSubText(ch));
-                    updateHudEligibility();
-                }
-                return false;
-            });
-            applyAspectRatio();
-            if (!casting()) {
-                video.start();
-                IptvStore.ChannelRecord ch = currentChannel();
-                if (ch != null) {
-                    store.recordWatch(sourceId, ch, currentLine);
-                    statusView.setText(channelSubText(ch));
                 }
             }
-            updateHudButtons();
-            updateHudEligibility();
-        });
 
-        video.setOnErrorListener((mp, what, extra) -> {
-            if (destroyed || casting()) return true;
-            onStreamFailure("直播流解码或连接失败");
-            return true;
-        });
+            @Override public void onBuffering(boolean buffering) {
+                if (destroyed || casting()) return;
+                if (buffering) {
+                    statusView.setText("正在缓冲直播流…");
+                    if (prepared) armBufferStallTimeout(generation);
+                } else {
+                    cancelBufferStallTimeout();
+                    IptvStore.ChannelRecord ch = currentChannel();
+                    if (ch != null) statusView.setText(channelSubText(ch));
+                }
+                updateHudEligibility();
+            }
 
-        video.setOnCompletionListener(mp -> {
-            if (destroyed || casting()) return;
-            // Live stream ended unexpectedly — reconnect or fail over.
-            onStreamFailure("直播流已中断");
-        });
+            @Override public void onFirstFrame() {
+                if (destroyed || casting()) return;
+                firstFrameRendered = true;
+                cancelFirstFrameTimeout();
+                cancelBufferStallTimeout();
+                singleLineRetries = 0;
+                IptvStore.ChannelRecord ch = currentChannel();
+                if (ch != null) statusView.setText(channelSubText(ch));
+                updateHudButtons();
+                updateHudEligibility();
+            }
 
-        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) applyAspectRatio();
+            @Override public void onError(String reason) {
+                if (destroyed || casting()) return;
+                onStreamFailure(reason == null || reason.isEmpty() ? "直播流解码或连接失败" : reason);
+            }
+
+            @Override public void onEnded() {
+                if (destroyed || casting()) return;
+                // Live stream ended unexpectedly — reconnect or fail over.
+                onStreamFailure("直播流已中断");
+            }
         });
 
         // Top HUD bar
@@ -393,10 +443,18 @@ public final class IptvPlayerActivity extends Activity {
         lineBtn = makePillButton("线路 1/1", false, v -> showLinePicker());
         topBar.addView(lineBtn, marginStartLp(dp(6)));
 
+        audioTrackBtn = makePillButton("音轨", false, v -> showAudioTrackPicker());
+        audioTrackBtn.setVisibility(View.GONE);
+        topBar.addView(audioTrackBtn, marginStartLp(dp(6)));
+
         ratioBtn = makePillButton(RATIO_LABELS[ratioMode], false, v -> cycleAspectRatio());
         topBar.addView(ratioBtn, marginStartLp(dp(6)));
 
         if (!BuildConfig.IS_TV) {
+            if (PlayerPipHelper.isSupported(this)) {
+                pipBtn = makePillButton("小窗", false, v -> enterPipMode());
+                topBar.addView(pipBtn, marginStartLp(dp(6)));
+            }
             rotateBtn = makePillButton("竖屏", false, v -> toggleOrientation());
             topBar.addView(rotateBtn, marginStartLp(dp(6)));
 
@@ -412,17 +470,35 @@ public final class IptvPlayerActivity extends Activity {
         bottomBar.setGravity(Gravity.CENTER);
         bottomBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xD8000000, 0x00000000}));
 
+        HorizontalScrollView bottomScroll = new HorizontalScrollView(this);
+        bottomScroll.setHorizontalScrollBarEnabled(false);
+        bottomScroll.setFillViewport(true);
+        LinearLayout bottomRow = new LinearLayout(this);
+        bottomRow.setOrientation(LinearLayout.HORIZONTAL);
+        bottomRow.setGravity(Gravity.CENTER);
+
+        int btnGap = dp(BuildConfig.IS_TV ? 8 : 6);
         prevBtn = makePillButton("上一台", false, v -> zap(-1));
         reloadBtn = makePillButton("重连", false, v -> reloadCurrent());
         nextBtn = makePillButton("下一台", false, v -> zap(1));
         drawerBtn = makePillButton("频道列表", true, v -> openChannelDrawer());
+        epgBtn = makePillButton("节目单", false, v -> showEpgScheduleDialog());
         favBtn = makePillButton("收藏", false, v -> toggleCurrentFavorite());
+        sleepBtn = makePillButton("定时", false, v -> showSleepTimerPicker());
+        if (!BuildConfig.IS_TV) lockBtn = makePillButton("锁屏", false, v -> setScreenLocked(true));
+        deleteBtn = makePillButton("删此台", false, v -> confirmDeleteChannel(currentChannel()));
 
-        bottomBar.addView(prevBtn);
-        bottomBar.addView(reloadBtn, marginStartLp(dp(8)));
-        bottomBar.addView(nextBtn, marginStartLp(dp(8)));
-        bottomBar.addView(drawerBtn, marginStartLp(dp(8)));
-        bottomBar.addView(favBtn, marginStartLp(dp(8)));
+        bottomRow.addView(prevBtn);
+        bottomRow.addView(reloadBtn, marginStartLp(btnGap));
+        bottomRow.addView(nextBtn, marginStartLp(btnGap));
+        bottomRow.addView(drawerBtn, marginStartLp(btnGap));
+        bottomRow.addView(epgBtn, marginStartLp(btnGap));
+        bottomRow.addView(favBtn, marginStartLp(btnGap));
+        bottomRow.addView(sleepBtn, marginStartLp(btnGap));
+        if (lockBtn != null) bottomRow.addView(lockBtn, marginStartLp(btnGap));
+        bottomRow.addView(deleteBtn, marginStartLp(btnGap));
+        bottomScroll.addView(bottomRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        bottomBar.addView(bottomScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         root.addView(bottomBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
@@ -442,6 +518,22 @@ public final class IptvPlayerActivity extends Activity {
         osdLp.setMargins(dp(18), dp(64), dp(18), 0);
         root.addView(osdView, osdLp);
 
+        // Top-right numeric channel zapper OSD (TV remote 0-9 direct tuning)
+        digitOsdView = new TextView(this);
+        digitOsdView.setTextColor(0xFFFFFFFF);
+        digitOsdView.setTextSize(BuildConfig.IS_TV ? 28 : 20);
+        digitOsdView.setTypeface(Typeface.DEFAULT_BOLD);
+        digitOsdView.setPadding(dp(18), dp(10), dp(18), dp(10));
+        GradientDrawable digitBg = new GradientDrawable();
+        digitBg.setColor(0xDD15171A);
+        digitBg.setStroke(dp(1), 0x66E8503A);
+        digitBg.setCornerRadius(dp(12));
+        digitOsdView.setBackground(digitBg);
+        digitOsdView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams digitLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+        digitLp.setMargins(dp(18), dp(64), dp(18), 0);
+        root.addView(digitOsdView, digitLp);
+
         // Center gesture OSD pill (brightness / volume)
         gestureBadge = new TextView(this);
         gestureBadge.setTextColor(0xFFFFFFFF);
@@ -454,6 +546,14 @@ public final class IptvPlayerActivity extends Activity {
         gestureBadge.setBackground(gBg);
         gestureBadge.setVisibility(View.GONE);
         root.addView(gestureBadge, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+
+        if (!BuildConfig.IS_TV) {
+            unlockBtn = makePillButton("已锁屏 · 点击解锁", true, v -> setScreenLocked(false));
+            unlockBtn.setVisibility(View.GONE);
+            FrameLayout.LayoutParams uLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL);
+            uLp.setMargins(dp(18), 0, 0, 0);
+            root.addView(unlockBtn, uLp);
+        }
 
         // Slide-over Channel Drawer (hidden by default)
         buildChannelDrawer();
@@ -575,7 +675,9 @@ public final class IptvPlayerActivity extends Activity {
                 rebuildActiveChannels(activeGroup);
                 int idx = findIndexById(channels, chosen.id);
                 if (idx >= 0) currentIndex = idx;
-                currentLine = 0;
+                currentLine = store.preferredLineIndex(sourceId, chosen);
+                triedLines = 0;
+                singleLineRetries = 0;
                 closeChannelDrawer();
                 if (casting()) {
                     castSwitchToCurrent();
@@ -583,6 +685,13 @@ public final class IptvPlayerActivity extends Activity {
                     playCurrent(true);
                 }
             }
+        });
+        drawerChannelList.setOnItemLongClickListener((parent, view, pos, id) -> {
+            if (pos >= 0 && pos < drawerChannels.size()) {
+                confirmDeleteChannel(drawerChannels.get(pos));
+                return true;
+            }
+            return false;
         });
 
         columns.addView(drawerGroupList, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.36f));
@@ -601,20 +710,7 @@ public final class IptvPlayerActivity extends Activity {
 
     private void openChannelDrawer() {
         if (destroyed) return;
-        drawerGroupKeys.clear();
-        drawerGroupLabels.clear();
-        drawerGroupKeys.add("__fav__");
-        drawerGroupLabels.add("★ 收藏");
-        drawerGroupKeys.add("__all__");
-        drawerGroupLabels.add("全部 (" + catalog.channels.size() + ")");
-        for (String g : catalog.groups) {
-            drawerGroupKeys.add(g);
-            drawerGroupLabels.add(g);
-        }
-        drawerGroupAdapter.notifyDataSetChanged();
-
-        String initialGroup = drawerGroupKeys.contains(activeGroup) ? activeGroup : "__all__";
-        selectDrawerGroup(initialGroup);
+        refreshDrawerContents(activeGroup);
 
         drawerOpen = true;
         drawerOverlay.setVisibility(View.VISIBLE);
@@ -631,6 +727,23 @@ public final class IptvPlayerActivity extends Activity {
         } else if (BuildConfig.IS_TV) {
             drawerChannelList.post(() -> drawerChannelList.requestFocus());
         }
+    }
+
+    private void refreshDrawerContents(String preferredGroup) {
+        drawerGroupKeys.clear();
+        drawerGroupLabels.clear();
+        drawerGroupKeys.add("__fav__");
+        drawerGroupLabels.add("★ 收藏");
+        drawerGroupKeys.add("__all__");
+        drawerGroupLabels.add("全部 (" + catalog.channels.size() + ")");
+        for (String g : catalog.groups) {
+            drawerGroupKeys.add(g);
+            drawerGroupLabels.add(g);
+        }
+        drawerGroupAdapter.notifyDataSetChanged();
+
+        String initialGroup = drawerGroupKeys.contains(preferredGroup) ? preferredGroup : "__all__";
+        selectDrawerGroup(initialGroup);
     }
 
     private void selectDrawerGroup(String groupKey) {
@@ -672,10 +785,11 @@ public final class IptvPlayerActivity extends Activity {
         if (ch == null || ch.lines.isEmpty()) return;
         if (currentLine < 0 || currentLine >= ch.lines.size()) currentLine = 0;
 
-        cancelPrepareTimeout();
+        cancelAllStreamTimers();
         if (pendingOpen != null) { pendingOpen.cancel(true); pendingOpen = null; }
         closeActiveProxy();
         prepared = false;
+        firstFrameRendered = false;
         videoWidth = 0;
         videoHeight = 0;
 
@@ -687,8 +801,12 @@ public final class IptvPlayerActivity extends Activity {
         updateHudButtons();
         updateHudEligibility();
         if (showZapperOsd) showOsd(String.format("%03d  %s\n%s", currentIndex + 1, ch.name, channelSubText(ch)));
+        loadEpgForCurrent(token, ch, showZapperOsd);
 
-        try { video.stopPlayback(); } catch (Exception ignored) {}
+        try { playerSurface.stop(); } catch (Exception ignored) {}
+        videoWidth = 0;
+        videoHeight = 0;
+        videoPixelRatio = 1f;
 
         pendingOpen = opener.submit(() -> {
             try {
@@ -701,7 +819,7 @@ public final class IptvPlayerActivity extends Activity {
                     currentProxySession = opened.sessionId;
                     if (casting()) return;
                     armPrepareTimeout(token);
-                    video.setVideoURI(Uri.parse(opened.playbackUrl));
+                    playerSurface.open(opened.playbackUrl, opened.isHls);
                 });
             } catch (IOException error) {
                 main.post(() -> {
@@ -728,9 +846,56 @@ public final class IptvPlayerActivity extends Activity {
         }
     }
 
-    private void onStreamFailure(String reason) {
+    private void armFirstFrameTimeout(int token) {
+        cancelFirstFrameTimeout();
+        firstFrameTimeoutTask = () -> {
+            if (destroyed || token != generation || firstFrameRendered || casting()) return;
+            onStreamFailure("直播无画面，正在尝试切换线路");
+        };
+        main.postDelayed(firstFrameTimeoutTask, FIRST_FRAME_TIMEOUT_MS);
+    }
+
+    private void cancelFirstFrameTimeout() {
+        if (firstFrameTimeoutTask != null) {
+            main.removeCallbacks(firstFrameTimeoutTask);
+            firstFrameTimeoutTask = null;
+        }
+    }
+
+    private void armBufferStallTimeout(int token) {
+        cancelBufferStallTimeout();
+        bufferStallTask = () -> {
+            if (destroyed || token != generation || !prepared || casting()) return;
+            onStreamFailure("直播缓冲卡顿超时");
+        };
+        main.postDelayed(bufferStallTask, BUFFER_STALL_TIMEOUT_MS);
+    }
+
+    private void cancelBufferStallTimeout() {
+        if (bufferStallTask != null) {
+            main.removeCallbacks(bufferStallTask);
+            bufferStallTask = null;
+        }
+    }
+
+    private void cancelSingleLineRetry() {
+        if (singleLineRetryTask != null) {
+            main.removeCallbacks(singleLineRetryTask);
+            singleLineRetryTask = null;
+        }
+    }
+
+    private void cancelAllStreamTimers() {
         cancelPrepareTimeout();
+        cancelFirstFrameTimeout();
+        cancelBufferStallTimeout();
+        cancelSingleLineRetry();
+    }
+
+    private void onStreamFailure(String reason) {
+        cancelAllStreamTimers();
         prepared = false;
+        firstFrameRendered = false;
         IptvStore.ChannelRecord ch = currentChannel();
         if (ch == null) return;
         triedLines++;
@@ -743,6 +908,20 @@ public final class IptvPlayerActivity extends Activity {
             playCurrent(false);
             return;
         }
+        if (ch.lines.size() == 1 && singleLineRetries < MAX_SINGLE_LINE_RETRIES) {
+            singleLineRetries++;
+            int token = generation;
+            String msg = reason + "，正在自动重连…";
+            statusView.setText(msg);
+            showOsd(ch.name + "\n" + msg);
+            singleLineRetryTask = () -> {
+                if (destroyed || token != generation || casting()) return;
+                triedLines = 0;
+                playCurrent(false);
+            };
+            main.postDelayed(singleLineRetryTask, SINGLE_LINE_RETRY_DELAY_MS);
+            return;
+        }
         statusView.setText(reason + " · 点「重连」或切换频道");
         updateHudButtons();
         updateHudEligibility();
@@ -751,6 +930,7 @@ public final class IptvPlayerActivity extends Activity {
 
     private void reloadCurrent() {
         triedLines = 0;
+        singleLineRetries = 0;
         if (casting()) {
             if (browserSelected && browserService != null && castSnapshot != null) browserService.select(castSnapshot.targetCurrent);
             else if (dlnaService != null && castSnapshot != null) dlnaService.select(castSnapshot.targetCurrent);
@@ -761,14 +941,100 @@ public final class IptvPlayerActivity extends Activity {
 
     private void zap(int delta) {
         if (channels.isEmpty()) return;
+        cancelDigitInput();
         currentIndex = (currentIndex + delta + channels.size()) % channels.size();
-        currentLine = 0;
+        currentLine = store.preferredLineIndex(sourceId, currentChannel());
         triedLines = 0;
+        singleLineRetries = 0;
         if (casting()) {
             castSwitchToCurrent();
         } else {
             playCurrent(true);
         }
+    }
+
+    private void showAudioTrackPicker() {
+        if (playerSurface == null) return;
+        List<IptvPlayerSurface.AudioTrackOption> tracks = playerSurface.audioTracks();
+        if (tracks.size() <= 1) {
+            showGestureBadge("当前频道仅 1 条音轨");
+            return;
+        }
+        String[] labels = new String[tracks.size()];
+        int selected = 0;
+        for (int i = 0; i < tracks.size(); i++) {
+            labels[i] = tracks.get(i).label;
+            if (tracks.get(i).selected) selected = i;
+        }
+        showDialog(new AlertDialog.Builder(this)
+            .setTitle("选择音轨")
+            .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                IptvPlayerSurface.AudioTrackOption opt = tracks.get(which);
+                if (playerSurface.selectAudioTrack(opt.groupIndex, opt.trackIndex)) {
+                    showGestureBadge("已切换音轨：" + opt.label);
+                }
+                dialog.dismiss();
+            })
+            .setNegativeButton("取消", null).create());
+    }
+
+    private void appendChannelDigit(int digit) {
+        if (channels.isEmpty() || digit < 0 || digit > 9) return;
+        if (digitBuffer.length() >= 4) digitBuffer.setLength(0);
+        digitBuffer.append(digit);
+        int num = 0;
+        try { num = Integer.parseInt(digitBuffer.toString()); } catch (NumberFormatException ignored) {}
+        String preview;
+        if (num >= 1 && num <= channels.size()) {
+            preview = digitBuffer + "  " + channels.get(num - 1).name;
+        } else {
+            preview = digitBuffer + "  (1-" + channels.size() + ")";
+        }
+        if (digitOsdView != null) {
+            digitOsdView.setText(preview);
+            digitOsdView.setVisibility(View.VISIBLE);
+        }
+        if (digitCommitTask != null) main.removeCallbacks(digitCommitTask);
+        digitCommitTask = this::commitDigitChannel;
+        main.postDelayed(digitCommitTask, DIGIT_ZAP_DELAY_MS);
+    }
+
+    private void commitDigitChannel() {
+        if (digitCommitTask != null) {
+            main.removeCallbacks(digitCommitTask);
+            digitCommitTask = null;
+        }
+        String raw = digitBuffer.toString();
+        digitBuffer.setLength(0);
+        if (digitOsdView != null) digitOsdView.setVisibility(View.GONE);
+        if (raw.isEmpty() || channels.isEmpty()) return;
+        int num;
+        try { num = Integer.parseInt(raw); } catch (NumberFormatException e) { return; }
+        if (num < 1 || num > channels.size()) {
+            showOsd("频道号 " + num + " 超出范围（共 " + channels.size() + " 台）");
+            return;
+        }
+        currentIndex = num - 1;
+        currentLine = store.preferredLineIndex(sourceId, currentChannel());
+        triedLines = 0;
+        singleLineRetries = 0;
+        if (casting()) castSwitchToCurrent();
+        else playCurrent(true);
+    }
+
+    private void cancelDigitInput() {
+        if (digitCommitTask != null) {
+            main.removeCallbacks(digitCommitTask);
+            digitCommitTask = null;
+        }
+        digitBuffer.setLength(0);
+        if (digitOsdView != null) digitOsdView.setVisibility(View.GONE);
+    }
+
+    private static int keyCodeToDigit(int code) {
+        if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9) return code - KeyEvent.KEYCODE_0;
+        if (code >= KeyEvent.KEYCODE_NUMPAD_0 && code <= KeyEvent.KEYCODE_NUMPAD_9) return code - KeyEvent.KEYCODE_NUMPAD_0;
+        return -1;
     }
 
     private void switchNextLine() {
@@ -820,17 +1086,93 @@ public final class IptvPlayerActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
+    private void confirmDeleteChannel(IptvStore.ChannelRecord target) {
+        if (destroyed || target == null) return;
+        showDialog(new AlertDialog.Builder(this)
+            .setTitle("删除频道「" + target.name + "」？")
+            .setMessage("删除后将从当前直播源隐藏，刷新订阅也会保持隐藏；可随时在直播页「已删」中恢复。")
+            .setPositiveButton("删除", (dialog, which) -> deleteChannelNow(target))
+            .setNegativeButton("取消", null)
+            .create());
+    }
+
+    private void deleteChannelNow(IptvStore.ChannelRecord target) {
+        if (destroyed || target == null) return;
+        try {
+            store.hideChannels(sourceId, Collections.singletonList(target.id), "");
+        } catch (Exception error) {
+            Toast.makeText(this, "删除频道失败，请重试", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        IptvStore.ChannelRecord cur = currentChannel();
+        boolean deletingCurrent = cur != null && cur.id.equals(target.id);
+        String keepId = (!deletingCurrent && cur != null) ? cur.id : null;
+        int prevIdx = currentIndex;
+
+        catalog = store.loadCatalog(sourceId);
+        if (catalog.channels.isEmpty()) {
+            Toast.makeText(this, "已删除「" + target.name + "」，当前订阅已无剩余频道", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+        Toast.makeText(this, "已删除「" + target.name + "」，可在直播页「已删」中恢复", Toast.LENGTH_SHORT).show();
+
+        if (!"__all__".equals(activeGroup) && !"__fav__".equals(activeGroup) && !"__recent__".equals(activeGroup)
+                && !catalog.groups.contains(activeGroup)) {
+            activeGroup = "__all__";
+        }
+        rebuildActiveChannels(activeGroup);
+
+        if (deletingCurrent) {
+            currentIndex = Math.max(0, Math.min(prevIdx, channels.size() - 1));
+            currentLine = 0;
+            triedLines = 0;
+            if (drawerOpen) refreshDrawerContents(drawerSelectedGroup);
+            if (casting()) {
+                IptvStore.ChannelRecord next = currentChannel();
+                if (next != null && findIndexById(castQueueChannels, next.id) >= 0) {
+                    castSwitchToCurrent();
+                } else {
+                    updateHudButtons();
+                }
+            } else {
+                playCurrent(true);
+            }
+        } else {
+            int found = findIndexById(channels, keepId);
+            currentIndex = found >= 0 ? found : Math.max(0, Math.min(prevIdx, channels.size() - 1));
+            if (drawerOpen) refreshDrawerContents(drawerSelectedGroup);
+            updateHudButtons();
+        }
+    }
+
     private void cycleAspectRatio() {
         ratioMode = (ratioMode + 1) % RATIO_LABELS.length;
+        getSharedPreferences(PREFS_FILE, MODE_PRIVATE).edit().putInt("ratioMode", ratioMode).apply();
         applyAspectRatio();
         updateHudButtons();
         showGestureBadge("画面比例：" + RATIO_LABELS[ratioMode]);
     }
 
     private void applyAspectRatio() {
-        if (video == null || root == null) return;
+        if (playerSurface == null || root == null) return;
         int cw = root.getWidth(), ch = root.getHeight();
         if (cw <= 0 || ch <= 0) return;
+
+        View view = playerSurface.view();
+        if (playerSurface.usesExplicitSurfaceSizing()) {
+            int[] sz = PlayerGestures.computeSurfaceSize(cw, ch, videoWidth, videoHeight, videoPixelRatio, ratioMode);
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
+            if (lp.width != sz[0] || lp.height != sz[1]) {
+                lp.width = sz[0];
+                lp.height = sz[1];
+                lp.gravity = Gravity.CENTER;
+                view.setLayoutParams(lp);
+            }
+            view.setScaleX(1f);
+            view.setScaleY(1f);
+            return;
+        }
 
         int targetW = ViewGroup.LayoutParams.MATCH_PARENT;
         int targetH = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -852,15 +1194,15 @@ public final class IptvPlayerActivity extends Activity {
             else { targetW = cw; targetH = Math.round(cw / want); }
         }
 
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) video.getLayoutParams();
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
         if (lp.width != targetW || lp.height != targetH) {
             lp.width = targetW;
             lp.height = targetH;
             lp.gravity = Gravity.CENTER;
-            video.setLayoutParams(lp);
+            view.setLayoutParams(lp);
         }
-        video.setScaleX(scale);
-        video.setScaleY(scale);
+        view.setScaleX(scale);
+        view.setScaleY(scale);
     }
 
     private void toggleOrientation() {
@@ -875,13 +1217,83 @@ public final class IptvPlayerActivity extends Activity {
         rotateBtn.setText(land ? "竖屏" : "横屏");
     }
 
+    private void loadEpgForCurrent(int token, IptvStore.ChannelRecord ch, boolean updateOsd) {
+        currentEpg = null;
+        if (pendingEpg != null) { pendingEpg.cancel(true); pendingEpg = null; }
+        if (ch == null || !store.epgEnabled()) return;
+        final String chName = ch.name;
+        final String chTvgId = ch.tvgId;
+        final String srcEpg = store.subscriptionEpgUrl(sourceId);
+        final String customEpg = store.customEpgUrl();
+        pendingEpg = epgWorker.submit(() -> {
+            IptvEpgEngine.EpgSnapshot snap = IptvEpgEngine.shared().lookup(
+                chName, chTvgId, srcEpg, customEpg, true, System.currentTimeMillis());
+            if (snap == null) return;
+            main.post(() -> {
+                if (destroyed || token != generation) return;
+                currentEpg = snap;
+                IptvStore.ChannelRecord cur = currentChannel();
+                if (cur != null && !casting() && prepared) {
+                    statusView.setText(channelSubText(cur));
+                }
+                if (updateOsd && osdView != null && osdView.getVisibility() == View.VISIBLE) {
+                    String epgLine = snap.compactSummary(System.currentTimeMillis());
+                    if (!epgLine.isEmpty() && cur != null) {
+                        showOsd(String.format("%03d  %s\n%s", currentIndex + 1, cur.name, epgLine));
+                    }
+                }
+            });
+        });
+    }
+
+    private void showEpgScheduleDialog() {
+        IptvStore.ChannelRecord ch = currentChannel();
+        if (ch == null) return;
+        if (!store.epgEnabled()) {
+            Toast.makeText(this, "EPG 电子节目单已在直播设置中关闭", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        IptvEpgEngine.EpgSnapshot snap = currentEpg;
+        if (snap == null || snap.schedule.isEmpty()) {
+            Toast.makeText(this, "当前频道暂无可用节目单（或正在加载中）", Toast.LENGTH_SHORT).show();
+            loadEpgForCurrent(generation, ch, false);
+            return;
+        }
+        long now = System.currentTimeMillis();
+        String[] rows = new String[snap.schedule.size()];
+        int activePos = 0;
+        for (int i = 0; i < snap.schedule.size(); i++) {
+            IptvEpgEngine.Programme p = snap.schedule.get(i);
+            boolean isLive = now >= p.startMs && now < p.endMs;
+            if (isLive) activePos = i;
+            String prefix = isLive ? "▶ " : "   ";
+            String pct = isLive ? (" (" + snap.progressPercent(now) + "%)") : "";
+            rows[i] = prefix + p.timeRange(null) + "  " + p.title + pct;
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle(ch.name + " · 今日节目单")
+            .setItems(rows, null)
+            .setNegativeButton("关闭", null)
+            .create();
+        final int scrollTo = Math.max(0, activePos - 1);
+        dialog.setOnShowListener(d -> {
+            if (dialog.getListView() != null) dialog.getListView().setSelection(scrollTo);
+        });
+        showDialog(dialog);
+    }
+
     private String channelSubText(IptvStore.ChannelRecord ch) {
         String grp = ch.group.isEmpty() ? "直播" : ch.group;
-        String base = grp + " · 线路 " + (currentLine + 1) + "/" + Math.max(1, ch.lines.size());
+        StringBuilder base = new StringBuilder();
+        base.append(grp).append(" · 线路 ").append(currentLine + 1).append("/").append(Math.max(1, ch.lines.size()));
         if (videoWidth > 0 && videoHeight > 0) {
-            return base + " · " + videoWidth + "×" + videoHeight;
+            base.append(" · ").append(videoWidth).append('×').append(videoHeight);
         }
-        return base;
+        IptvEpgEngine.EpgSnapshot epg = currentEpg;
+        if (epg != null && epg.current != null && !epg.current.title.isEmpty()) {
+            base.append(" · 正在播出：").append(epg.current.title);
+        }
+        return base.toString();
     }
 
     private void updateHudButtons() {
@@ -894,9 +1306,123 @@ public final class IptvPlayerActivity extends Activity {
             favBtn.setText(fav ? "★ 已收藏" : "☆ 收藏");
         }
         ratioBtn.setText(RATIO_LABELS[ratioMode]);
+        if (audioTrackBtn != null) {
+            boolean multiAudio = !casting() && playerSurface != null && playerSurface.audioTracks().size() > 1;
+            audioTrackBtn.setVisibility(multiAudio ? View.VISIBLE : View.GONE);
+        }
         if (castBtn != null) {
             castBtn.setText(casting() ? "投屏中" : "投屏");
         }
+        if (sleepBtn != null) {
+            sleepBtn.setText(sleepTimer.buttonLabel(android.os.SystemClock.elapsedRealtime()));
+        }
+    }
+
+    private void showSleepTimerPicker() {
+        String[] labels = sleepTimer.menuLabels(false);
+        showDialog(new AlertDialog.Builder(this)
+            .setTitle("定时关闭直播")
+            .setItems(labels, (dialog, which) -> {
+                String msg = sleepTimer.applyMenuSelection(which, false, android.os.SystemClock.elapsedRealtime());
+                updateHudButtons();
+                scheduleSleepTick();
+                showGestureBadge(msg);
+            })
+            .setNegativeButton("取消", null).create());
+    }
+
+    private void scheduleSleepTick() {
+        if (sleepTickTask != null) {
+            main.removeCallbacks(sleepTickTask);
+            sleepTickTask = null;
+        }
+        if (!sleepTimer.isActive() || destroyed) return;
+        sleepTickTask = () -> {
+            if (destroyed || !sleepTimer.isActive()) return;
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (sleepTimer.consumeIfExpired(now)) {
+                updateHudButtons();
+                if (casting()) {
+                    if (browserSelected && browserService != null) browserService.stopCast();
+                    else if (dlnaService != null) dlnaService.stopCast();
+                } else if (playerSurface != null) {
+                    try { playerSurface.pause(); } catch (Exception ignored) {}
+                }
+                Toast.makeText(this, "定时时间到，已暂停直播", Toast.LENGTH_LONG).show();
+                statusView.setText("定时时间到，已暂停 · 点「重连」恢复");
+                if (hud != null) hud.interact();
+                return;
+            }
+            updateHudButtons();
+            main.postDelayed(sleepTickTask, 1000L);
+        };
+        main.postDelayed(sleepTickTask, 1000L);
+    }
+
+    private void setScreenLocked(boolean locked) {
+        if (BuildConfig.IS_TV) return;
+        screenLocked = locked;
+        if (locked) {
+            if (drawerOpen) closeChannelDrawer();
+            if (hud != null) hud.suspend();
+            topBar.setVisibility(View.GONE);
+            bottomBar.setVisibility(View.GONE);
+            showUnlockButtonBriefly();
+            showGestureBadge("已锁屏，点击解锁按钮恢复操控");
+        } else {
+            hideUnlockButton();
+            if (hud != null) hud.interact();
+            showGestureBadge("已解锁");
+        }
+    }
+
+    private void showUnlockButtonBriefly() {
+        if (unlockBtn == null) return;
+        unlockBtn.setVisibility(View.VISIBLE);
+        if (hideUnlockTask != null) main.removeCallbacks(hideUnlockTask);
+        hideUnlockTask = () -> { if (unlockBtn != null) unlockBtn.setVisibility(View.GONE); };
+        main.postDelayed(hideUnlockTask, 3000L);
+    }
+
+    private void hideUnlockButton() {
+        if (hideUnlockTask != null) { main.removeCallbacks(hideUnlockTask); hideUnlockTask = null; }
+        if (unlockBtn != null) unlockBtn.setVisibility(View.GONE);
+    }
+
+    private void enterPipMode() {
+        if (casting()) {
+            Toast.makeText(this, "投屏中无需小窗播放", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!PlayerPipHelper.isSupported(this)) {
+            Toast.makeText(this, "当前设备不支持画中画", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (drawerOpen) closeChannelDrawer();
+        hideUnlockButton();
+        if (hud != null) hud.suspend();
+        topBar.setVisibility(View.GONE);
+        bottomBar.setVisibility(View.GONE);
+        if (!PlayerPipHelper.enter(this, videoWidth, videoHeight)) {
+            if (hud != null) hud.interact();
+            Toast.makeText(this, "无法进入画中画模式", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (isInPictureInPictureMode) {
+            if (drawerOpen) closeChannelDrawer();
+            hideUnlockButton();
+            if (osdView != null) osdView.setVisibility(View.GONE);
+            if (digitOsdView != null) digitOsdView.setVisibility(View.GONE);
+            if (hud != null) hud.suspend();
+            topBar.setVisibility(View.GONE);
+            bottomBar.setVisibility(View.GONE);
+        } else {
+            if (hud != null && !screenLocked) hud.interact();
+        }
+        if (root != null) root.post(this::applyAspectRatio);
     }
 
     private void updateHudEligibility() {
@@ -926,7 +1452,14 @@ public final class IptvPlayerActivity extends Activity {
 
     // Touch gestures on phone
     private boolean onVideoTouch(View view, MotionEvent event) {
-        if (drawerOpen) return false;
+        if (drawerOpen || PlayerPipHelper.isInPip(this)) return false;
+        if (screenLocked) {
+            if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                if (unlockBtn != null && unlockBtn.getVisibility() == View.VISIBLE) hideUnlockButton();
+                else showUnlockButtonBriefly();
+            }
+            return true;
+        }
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             if (isTouchOnHud(event)) return false;
@@ -1007,11 +1540,25 @@ public final class IptvPlayerActivity extends Activity {
         int code = event.getKeyCode();
         if (code == KeyEvent.KEYCODE_BACK) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
+                if (screenLocked) { setScreenLocked(false); return true; }
+                if (digitBuffer.length() > 0) { cancelDigitInput(); return true; }
                 if (drawerOpen) { closeChannelDrawer(); return true; }
                 if (BuildConfig.IS_TV && hud != null && hud.isVisible() && hud.hideNow()) return true;
                 finish();
             }
             return true;
+        }
+
+        if (!drawerOpen && event.getAction() == KeyEvent.ACTION_DOWN) {
+            int digit = keyCodeToDigit(code);
+            if (digit >= 0) {
+                appendChannelDigit(digit);
+                return true;
+            }
+            if (digitBuffer.length() > 0 && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+                commitDigitChannel();
+                return true;
+            }
         }
 
         if (drawerOpen) {
@@ -1085,7 +1632,7 @@ public final class IptvPlayerActivity extends Activity {
                 castWasActive = true;
                 cancelPrepareTimeout();
                 closeActiveProxy();
-                try { video.stopPlayback(); } catch (Exception ignored) {}
+                try { if (playerSurface != null) playerSurface.stop(); } catch (Exception ignored) {}
             }
             int shownQueuePos = snapshot.preparing ? snapshot.targetCurrent : snapshot.current;
             if (shownQueuePos >= 0 && shownQueuePos < castQueueChannels.size()) {
@@ -1185,7 +1732,7 @@ public final class IptvPlayerActivity extends Activity {
         if (pendingOpen != null) { pendingOpen.cancel(true); pendingOpen = null; }
         closeActiveProxy();
         prepared = false;
-        try { video.stopPlayback(); } catch (Exception ignored) {}
+        try { if (playerSurface != null) playerSurface.stop(); } catch (Exception ignored) {}
     }
 
     private void castSwitchToCurrent() {
@@ -1567,37 +2114,97 @@ public final class IptvPlayerActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         active = true;
-        if (!casting() && prepared && video != null && !video.isPlaying()) video.start();
+        if (!casting() && prepared && playerSurface != null && !playerSurface.isPlaying()) playerSurface.start();
         updateHudEligibility();
     }
 
     @Override protected void onPause() {
         active = false;
-        cancelPrepareTimeout();
-        if (hud != null) hud.suspend();
-        if (!casting() && video != null && prepared) {
-            try { video.pause(); } catch (Exception ignored) {}
+        if (!PlayerPipHelper.isInPip(this)) {
+            cancelAllStreamTimers();
+            cancelDigitInput();
+            if (hud != null) hud.suspend();
+            if (!casting() && playerSurface != null && prepared) {
+                try { playerSurface.pause(); } catch (Exception ignored) {}
+            }
         }
         super.onPause();
+    }
+
+    @Override protected void onStop() {
+        cancelAllStreamTimers();
+        if (!casting() && playerSurface != null && prepared) {
+            try { playerSurface.pause(); } catch (Exception ignored) {}
+        }
+        super.onStop();
     }
 
     @Override protected void onDestroy() {
         destroyed = true;
         ++generation;
-        cancelPrepareTimeout();
+        cancelAllStreamTimers();
+        cancelDigitInput();
         if (pendingOpen != null) pendingOpen.cancel(true);
+        if (pendingEpg != null) pendingEpg.cancel(true);
         if (hud != null) hud.destroy();
         main.removeCallbacksAndMessages(null);
         detachCastServices();
-        try { if (video != null) video.stopPlayback(); } catch (Exception ignored) {}
+        try { if (playerSurface != null) playerSurface.release(); } catch (Exception ignored) {}
         closeActiveProxy();
         IptvMediaProxy.shutdownIfIdle();
         opener.shutdownNow();
+        epgWorker.shutdownNow();
         if (registeredInstance) {
             registeredInstance = false;
             LIVE_INSTANCES.decrementAndGet();
             PlayerActivity.exitLivePlayer();
         }
         super.onDestroy();
+    }
+
+    /** Lightweight VideoView fallback used only when Media3 is absent (tvNative flavor). */
+    private static final class VideoViewSurface implements IptvPlayerSurface {
+        private final VideoView video;
+        private Callbacks callbacks;
+
+        VideoViewSurface(Context context) {
+            this.video = new VideoView(context);
+            this.video.setOnPreparedListener(mp -> {
+                Callbacks cb = callbacks;
+                if (cb == null) return;
+                mp.setOnVideoSizeChangedListener((p, w, h) -> {
+                    Callbacks c = callbacks;
+                    if (c != null && w > 0 && h > 0) c.onVideoSize(w, h, 1f);
+                });
+                mp.setOnInfoListener((p, what, extra) -> {
+                    Callbacks c = callbacks;
+                    if (c == null) return false;
+                    if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) c.onBuffering(true);
+                    else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END) c.onBuffering(false);
+                    else if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) c.onFirstFrame();
+                    return false;
+                });
+                cb.onPrepared(mp.getVideoWidth(), mp.getVideoHeight(), 1f);
+            });
+            this.video.setOnErrorListener((mp, what, extra) -> {
+                Callbacks cb = callbacks;
+                if (cb != null) cb.onError("直播流解码或连接失败");
+                return true;
+            });
+            this.video.setOnCompletionListener(mp -> {
+                Callbacks cb = callbacks;
+                if (cb != null) cb.onEnded();
+            });
+        }
+
+        @Override public View view() { return video; }
+        @Override public boolean usesExplicitSurfaceSizing() { return false; }
+        @Override public void setCallbacks(Callbacks callbacks) { this.callbacks = callbacks; }
+        @Override public void open(String playbackUrl, boolean isHls) { video.setVideoURI(Uri.parse(playbackUrl)); }
+        @Override public void start() { video.start(); }
+        @Override public void pause() { video.pause(); }
+        @Override public void stop() { video.stopPlayback(); }
+        @Override public void release() { callbacks = null; video.stopPlayback(); }
+        @Override public boolean isPlaying() { return video.isPlaying(); }
     }
 }

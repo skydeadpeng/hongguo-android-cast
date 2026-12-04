@@ -66,10 +66,16 @@ final class IptvParser {
     static final class Playlist {
         final List<String> groups;
         final List<Channel> channels;
+        final String epgUrl;
 
         Playlist(List<String> groups, List<Channel> channels) {
+            this(groups, channels, "");
+        }
+
+        Playlist(List<String> groups, List<Channel> channels, String epgUrl) {
             this.groups = Collections.unmodifiableList(groups);
             this.channels = Collections.unmodifiableList(channels);
+            this.epgUrl = epgUrl == null ? "" : epgUrl;
         }
     }
 
@@ -101,13 +107,14 @@ final class IptvParser {
         boolean looksM3u = containsM3uMarkers(text);
         LinkedHashMap<String, MutableChannel> byKey = new LinkedHashMap<>();
         LinkedHashSet<String> groups = new LinkedHashSet<>();
+        String[] epgHolder = new String[]{""};
 
         if (looksM3u) {
-            parseM3u(text, byKey, groups);
+            parseM3u(text, byKey, groups, epgHolder);
         } else {
             parseTxt(text, byKey, groups);
             if (byKey.isEmpty()) {
-                parseM3u(text, byKey, groups);
+                parseM3u(text, byKey, groups, epgHolder);
             }
         }
 
@@ -117,7 +124,7 @@ final class IptvParser {
                 channels.add(new Channel(item.id, item.name, item.group, item.logo, item.tvgId, new ArrayList<>(item.lines)));
             }
         }
-        return new Playlist(new ArrayList<>(groups), channels);
+        return new Playlist(new ArrayList<>(groups), channels, epgHolder[0]);
     }
 
     private static boolean containsM3uMarkers(String text) {
@@ -126,7 +133,7 @@ final class IptvParser {
         return head.contains("#EXTM3U") || head.contains("#EXTINF");
     }
 
-    private static void parseM3u(String text, Map<String, MutableChannel> byKey, Set<String> groups) {
+    private static void parseM3u(String text, Map<String, MutableChannel> byKey, Set<String> groups, String[] epgHolder) {
         String pendingName = "";
         String pendingGroup = DEFAULT_GROUP;
         String pendingLogo = "";
@@ -145,7 +152,23 @@ final class IptvParser {
             if (line.isEmpty()) continue;
 
             if (line.startsWith("#")) {
-                if (line.startsWith("#EXTINF")) {
+                if (line.startsWith("#EXTM3U") && epgHolder != null && epgHolder[0].isEmpty()) {
+                    Matcher hm = ATTR.matcher(line);
+                    while (hm.find()) {
+                        String hk = hm.group(1).toLowerCase(Locale.ROOT);
+                        if ("url-tvg".equals(hk) || "x-tvg-url".equals(hk)) {
+                            String rawUrls = hm.group(2).trim();
+                            for (String part : rawUrls.split(",")) {
+                                URI valid = validateStreamUri(part.trim());
+                                if (valid != null) {
+                                    epgHolder[0] = valid.toASCIIString();
+                                    break;
+                                }
+                            }
+                            if (!epgHolder[0].isEmpty()) break;
+                        }
+                    }
+                } else if (line.startsWith("#EXTINF")) {
                     hasExtinf = true;
                     pendingName = "";
                     pendingGroup = DEFAULT_GROUP;
