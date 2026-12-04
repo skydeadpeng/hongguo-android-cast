@@ -200,6 +200,13 @@
 - **三端统一操控、局域网伴侣备份与低内存封面代理**（`PlayerPipHelper`、`PlayerSleepTimer`、`PlayerActivity`、`TvBoxLanPushServer`、`NativeBridge`、`MainActivity`、`App.jsx`、`HongguoApplication`）：三套播放器统一支持画中画（PiP）、锁屏防误触与睡眠定时关闭；局域网伴侣页新增 IPTV 推送、EPG、实时弹幕推送与非敏感数据一键备份/恢复（严禁导出网盘 Cookie/Token 或自动开启 `allowJar`）；红果官方封面改为 WebView 透明 `OkHttp` 流式按需转码代理（`NetworkGuard.sourceAddresses` DoH + 5 分钟域名缓存 + TV 4 MB / 手机 6 MB LRU + `onTrimMemory` 回收）；TV 详情新增 30 集遥控器分组芯片，手机开启 TVBox 时底栏折叠重复「搜索」保持 6 项并常驻顶栏搜索。
 - 手机 / TV WebView **0.13.19 / code 142** 已于 2026-12-04 正式发布（冻结提交 `128aa05`，标签 `v0.13.19`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.19` 带 `abis` 字段，`check:android` 62/62、`IptvTest` 417/417、`TvBoxCoreTest` 113/113、`lintVital*` 全绿并完成静音 `phone36` + `tv34_dpad` 双模拟器真剧/直播/TVBox 实测验收；`tvNative` 维持 `0.1.46` 且 `android/update-tvnative.json` 不变）；发行记录见 `docs/android-release-2026-12-04-0.13.19.md`。
 
+## Media3 兼容解码、IPTV 回看/自动续播、Keystore 网盘加密、字幕进阶、扫码推搜词、WebDAV 同步、原生批量下载与 0.13.20 发行（2026-12-04）
+
+- **红果与 21 源 Media3 兼容解码层与原生后台批量下载**（`Media3VodLayer`、`SoftDecoder`、`PlayerActivity`、`BatchDownloadQueue`、`NativeBridge`、`App.jsx`、`style.css`）：`phone`/`tv` 复用 Media3 ExoPlayer 提供自动/手动兼容解码回退（含 `MEDIA_ERROR_MALFORMED`，`tvNative` 保持零依赖不变）；红果批量下载下沉至进程级后台队列 `BatchDownloadQueue`（离开详情页继续解析入队、单批上限 200 集、支持「下载」页实时进度条与停止，修复批量下载主按钮配色对比度）。
+- **IPTV 标准回看与进直播自动续播**（`IptvParser`、`IptvStore`、`IptvEpgEngine`、`IptvPlayerActivity`、`IptvBridge`、`IptvPage.jsx`）：支持 M3U `catchup` / `catchup-source` / `catchup-days` 解析持久化、多格式时间占位符与默认 `?playseek=` 回看拼装（复用回环 SSRF 拦截），节目单弹窗可直点 `[回看]` 并一键「返回直播」或播毕自动回直播；新增「进直播自动续播上次频道」开关并纳入非敏感备份。
+- **TVBox Keystore 网盘加密、字幕进阶、局域网推搜词与 HTTPS WebDAV 同步**（`TvBoxPanVault`、`TvBoxSubtitleHelper`、`WebDavSyncClient`、`TvBoxStore`、`TvBoxPlayerActivity`、`TvBoxLanPushServer`、`TvBoxPage.jsx`）：网盘 Cookie/Token 与 WebDAV 密码升级为 `AndroidKeyStore` AES-256-GCM 绑定 AAD 加密存储（自动迁移旧明文并清除遗留 `pan/*.txt`）；播放器新增 4 档字幕高度、SRT/VTT/ASS 时间轴偏移重写与 SAF 本地外挂字幕；局域网伴侣页新增第 0 卡推搜词（直搜 TVBox 或红果）；新增强制 `https://`、拦截回环 SSRF 且不外泄凭据的 WebDAV 跨端同步。
+- 手机 / TV WebView **0.13.20 / code 143** 已于 2026-12-04 正式发布（冻结提交 `a7c10e3`，标签 `v0.13.20`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.20` 带 `abis` 字段，`check:android` 62/62、`IptvTest` 434 项、`TvBoxCoreTest` 132 项、`lintVital*` 与 `ANDROID_RELEASE_OK (11/11)` 全绿，完成静音 `phone36` + `tv34_dpad` 双模拟器真剧/直播/TVBox/Keystore/推搜词/后台批下实测验收；`tvNative` 维持 `0.1.46` 且 `android/update-tvnative.json` 不变）；发行记录见 `docs/android-release-2026-12-04-0.13.20.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

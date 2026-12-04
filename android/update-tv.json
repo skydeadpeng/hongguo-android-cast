@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 142,
-  "versionName": "0.13.19",
+  "versionCode": 143,
+  "versionName": "0.13.20",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.19/Hongguo-0.13.19-tv-release-compatible.apk",
-  "size": 8605200,
-  "sha256": "ab141a63f53d2d187f27572c4861ed3476c8e6c5be67a74ae3772586adcbc6f7",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.20/Hongguo-0.13.20-tv-release-compatible.apk",
+  "size": 8637240,
+  "sha256": "abd8f5e785776e99bde57bcdb7bbd47ef2eba5711b05082f85993dfa316afd52",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.19/Hongguo-0.13.19-tv-release-compatible-arm64-v8a.apk",
-      "size": 6693132,
-      "sha256": "c3a195996bafef8622f63fd8f4eb0a7c466b2d867b94cacf141ded400ca5d726"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.20/Hongguo-0.13.20-tv-release-compatible-arm64-v8a.apk",
+      "size": 6725168,
+      "sha256": "d999af1d8666c2371952920b0d2a3e39a86bfd474dba22f0ba0214aab9b15f21"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.19/Hongguo-0.13.19-tv-release-compatible-armeabi-v7a.apk",
-      "size": 6832153,
-      "sha256": "d92f8000ad1017155480a7f894346b349c625526e825a49f8311bc4c1ecfdb8f"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.20/Hongguo-0.13.20-tv-release-compatible-armeabi-v7a.apk",
+      "size": 6864189,
+      "sha256": "dc88f03a48783ce116619e2a1f914afa216607c2011d17181e3f4f3b3dc6ced3"
     }
   },
-  "notes": "- **IPTV 电视直播全面升级**：播放引擎升级至 Media3 ExoPlayer（支持硬解回退、4K HEVC/多音轨切换与原始 `udpxy` MPEG-TS）；新增 8 秒首帧 / 14 秒卡顿看门狗与单线重连、工作线路自动记忆、频道手动隐藏与回收站恢复、TV 遥控器 `0–9` 数字换台 OSD；新增纯 Java **EPG 电子节目单系统**（兼容 DIYP JSON 与 XMLTV `.xml`/`.xml.gz`，支持频道名归一化、顶栏/换台 OSD 正在播出与下个节目进度、播放器内当日完整节目表与自定义 EPG 地址配置）。\n- **TVBox 体验与弹幕升级**：新增 **弹幕系统**（复用弹幕层，支持解析返回地址与自定义 `{title}`/`{ep}` 接口模板，兼容 B 站/弹弹play XML 与 DPlayer/弹弹play JSON，支持开关、字号/透明度、±5 秒时间轴偏移与局域网实时推弹幕）；全站搜索新增本地历史标签与「同名合并」聚合（多站源合并单卡并弹窗选源）；播放器新增解码容错、自动切线容灾、投屏进度条接管、10 秒定期进度保存、偏好持久化与单条观看历史删除。\n- **三端播放器统一能力与局域网伴侣**：红果短剧、IPTV、TVBox 三套播放器统一支持 **画中画（PiP）小窗**、**锁屏防误触** 与 **睡眠定时关闭**（15/30/60 分钟或播完当前集）；局域网伴侣页新增 IPTV 推送、EPG 配置、实时弹幕推送与非敏感数据一键备份/恢复（绝不导出网盘 Cookie/Token 或自动开启 Jar）。\n- **低内存与界面精简**：红果官方封面由阻塞 Base64 内联改为 WebView 透明 `OkHttp` 流式按需转码代理 + 有界 LRU 内存缓存（支持 Fake-IP DoH 与低内存自动回收）；TV 详情页新增遥控器友好的 30 集分组标签；手机端开启 TVBox 时自动折叠重复底栏「搜索」保持 6 项舒适布局并常驻顶栏搜索图标。\n- **兼容性**：同包名同兼容证书覆盖升级，提供 `arm64-v8a` / `armeabi-v7a` 分架构与双架构通用包；原生电视版 `tvNative` 维持 `0.1.46` 不变。\n",
-  "publishedAt": "2026-12-04T03:38:37.298Z"
+  "notes": "## Android 0.13.20（手机版 / TV WebView 版 · code 143）\n\n- **红果与 21 源接入 Media3 兼容解码层**：手机与 TV WebView 复用现有 Media3 ExoPlayer，系统 `MediaPlayer` 遇格式不兼容或异常时支持自动/手动切至「Media3 兼容解码」（倍速、画面比例、遥控器与自动连播完整衔接，零增 APK 体积且原生电视版 `tvNative` 零依赖不变）。\n- **IPTV 标准回看与进直播自动续播**：解析并持久化 M3U `catchup` / `catchup-source` / `catchup-days` 回看标签，节目单弹窗支持点击已播节目直接回看与一键「返回直播」；订阅管理新增「进直播自动续播上次频道」开关。\n- **TVBox 网盘 Keystore 加密存储与字幕进阶调节**：网盘 Cookie/Token 升级为 `AndroidKeyStore` AES-256-GCM 绑定 AAD 加密落盘，自动迁移旧明文并清理磁盘 `pan/*.txt`；播放器「音轨与字幕」新增 4 档字幕高度位置、时间偏移调节（支持 SRT/WebVTT/ASS 时间轴重写）与本地外挂字幕加载。\n- **局域网扫码推搜词与 WebDAV 跨端云同步**：手机扫码伴侣页顶部新增推搜词卡片（直搜 TVBox 全站或红果短剧，免电视遥控器打字）；新增 HTTPS WebDAV 跨端备份与还原（密码经 Keystore 加密存储，绝不上传网盘与账号凭据）。\n- **红果批量下载下沉原生后台队列**：批量下载改由进程级原生队列驱动，离开详情页后仍持续解析并排入系统下载，支持在「下载」页实时查看进度与随时停止，并修复批量下载主按钮配色与 200 集默认上限。\n",
+  "publishedAt": "2026-12-04T05:45:54.497Z"
 }
