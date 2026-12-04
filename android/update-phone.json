@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 141,
-  "versionName": "0.13.18",
+  "versionCode": 142,
+  "versionName": "0.13.19",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.18/Hongguo-0.13.18-phone-release-compatible.apk",
-  "size": 8566836,
-  "sha256": "15612797794fe5a56a65a63cab7eda8d539c5588b6da64d48142e876a922e448",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.19/Hongguo-0.13.19-phone-release-compatible.apk",
+  "size": 8614080,
+  "sha256": "53b014f51dce070c06f5ea02e0f93844fc9f9cfa74d6e02f7cec5411f7c648d8",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.18/Hongguo-0.13.18-phone-release-compatible-arm64-v8a.apk",
-      "size": 6654764,
-      "sha256": "c99959a7d9ebe5fc2cca937f723b87ed17e5cd451cea1bc7ab49fb675c04f5bb"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.19/Hongguo-0.13.19-phone-release-compatible-arm64-v8a.apk",
+      "size": 6702012,
+      "sha256": "181a90848fab30f640bf02a15456418f6c196467ab7d60c7e88f26e825071fd5"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.18/Hongguo-0.13.18-phone-release-compatible-armeabi-v7a.apk",
-      "size": 6793785,
-      "sha256": "4f679394157f550256f5bbb40a0d5b36f3829fd62f17f93cc5434eb1cbe634c9"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.19/Hongguo-0.13.19-phone-release-compatible-armeabi-v7a.apk",
+      "size": 6841029,
+      "sha256": "0d6b741a4fba9e2f862d77ffc7c122b78a4ca5809031d4e97030e841df5ad011"
     }
   },
-  "notes": "- **紧急修复 `0.13.17` 打开「影视来源」报错**：`0.13.17` 干净打包时未自动执行 `build-android-source-modules.cjs`，导致 21 个内置影视来源脚本资源（`assets/source-modules/*`）漏打进安装包；本版已修复 `scripts/build-android.sh` 在每次构建前自动校验并生成全部 21 个影视来源模块资源。\n- **新增发布防回归校验**：`scripts/check-android-release.mjs` 强制逐包校验安装包内必须包含 `assets/source-modules/index.json` 及全部 21 个模块的 `manifest.json` / `main.js` / `runtime.js`，杜绝后续干净构建再漏资源。\n- **保留 `0.13.17` 全部红果热切增强**：内置默认真机 Medusa + `field21 = 369`、点剧/播放报错当场自动并发热刷原地重试、以及「关于 → 播放线路配置 → 更新线路配置」应用内一键热切。\n- **兼容性**：同包名同兼容证书覆盖升级，提供 `arm64-v8a` / `armeabi-v7a` 分架构与双架构通用包；`tvNative` 无影视来源界面，维持 `0.1.46` 不变。\n",
-  "publishedAt": "2026-12-03T15:41:55.681Z"
+  "notes": "- **IPTV 电视直播全面升级**：播放引擎升级至 Media3 ExoPlayer（支持硬解回退、4K HEVC/多音轨切换与原始 `udpxy` MPEG-TS）；新增 8 秒首帧 / 14 秒卡顿看门狗与单线重连、工作线路自动记忆、频道手动隐藏与回收站恢复、TV 遥控器 `0–9` 数字换台 OSD；新增纯 Java **EPG 电子节目单系统**（兼容 DIYP JSON 与 XMLTV `.xml`/`.xml.gz`，支持频道名归一化、顶栏/换台 OSD 正在播出与下个节目进度、播放器内当日完整节目表与自定义 EPG 地址配置）。\n- **TVBox 体验与弹幕升级**：新增 **弹幕系统**（复用弹幕层，支持解析返回地址与自定义 `{title}`/`{ep}` 接口模板，兼容 B 站/弹弹play XML 与 DPlayer/弹弹play JSON，支持开关、字号/透明度、±5 秒时间轴偏移与局域网实时推弹幕）；全站搜索新增本地历史标签与「同名合并」聚合（多站源合并单卡并弹窗选源）；播放器新增解码容错、自动切线容灾、投屏进度条接管、10 秒定期进度保存、偏好持久化与单条观看历史删除。\n- **三端播放器统一能力与局域网伴侣**：红果短剧、IPTV、TVBox 三套播放器统一支持 **画中画（PiP）小窗**、**锁屏防误触** 与 **睡眠定时关闭**（15/30/60 分钟或播完当前集）；局域网伴侣页新增 IPTV 推送、EPG 配置、实时弹幕推送与非敏感数据一键备份/恢复（绝不导出网盘 Cookie/Token 或自动开启 Jar）。\n- **低内存与界面精简**：红果官方封面由阻塞 Base64 内联改为 WebView 透明 `OkHttp` 流式按需转码代理 + 有界 LRU 内存缓存（支持 Fake-IP DoH 与低内存自动回收）；TV 详情页新增遥控器友好的 30 集分组标签；手机端开启 TVBox 时自动折叠重复底栏「搜索」保持 6 项舒适布局并常驻顶栏搜索图标。\n- **兼容性**：同包名同兼容证书覆盖升级，提供 `arm64-v8a` / `armeabi-v7a` 分架构与双架构通用包；原生电视版 `tvNative` 维持 `0.1.46` 不变。\n",
+  "publishedAt": "2026-12-04T03:38:36.667Z"
 }

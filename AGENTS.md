@@ -193,6 +193,13 @@
 - 根因与修复：`scripts/build-android.sh` 此前未自动调用 `node scripts/build-android-source-modules.cjs`，导致 `0.13.17` 在干净工作树构建时遗漏全部 21 个 `assets/source-modules/*` 导致打开「影视来源」报错；已修复 `scripts/build-android.sh` 每次构建前自动生成校验 21 个模块，并在 `scripts/check-android-release.mjs` 新增第 10 项强校验（`aapt list` 核对 `index.json` 与 21 个模块 `manifest.json`/`main.js`/`runtime.js`）。
 - 手机 / TV WebView **0.13.18 / code 141** 已于 2026-12-03 正式发布（冻结提交 `8472632`，标签 `v0.13.18`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.18` 带 `abis` 字段，`ANDROID_RELEASE_OK (10/10)` 与 `lintVital*` 全绿；`tvNative` 无影视来源界面维持 `0.1.46` 且 `android/update-tvnative.json` 不变）；发行记录见 `docs/android-release-2026-12-03-0.13.18.md`。
 
+## IPTV Media3/EPG/隐藏、TVBox 弹幕/同名聚合、三端 PiP/锁屏/定时、封面代理与 0.13.19 发行（2026-12-04）
+
+- **IPTV 电视直播升级与 EPG 电子节目单**（`IptvExoSurface`、`IptvEpgEngine`、`IptvParser`、`IptvStore`、`IptvPlayerActivity`、`IptvPage.jsx`）：直播播放内核升级至 Media3 ExoPlayer（支持硬解回退、多音轨切换与原始 `udpxy` MPEG-TS，维持全局 `usesCleartextTraffic="false"`）；新增 8 秒首帧 / 14 秒卡顿看门狗、单线重连、工作线路自动记忆、频道手动隐藏与回收站恢复、TV 遥控器 `0–9` 数字换台 OSD 与手机端 `sensorLandscape` 预声明；新增纯 Java 双协议 EPG 引擎（支持 DIYP JSON 与 XMLTV `.xml`/`.xml.gz` 自动解压、频道名归一化、128 频道 4h 缓存、M3U `url-tvg`/`x-tvg-url` 提取与自定义模板配置），播放器顶栏/换台 OSD 及「节目单」弹窗展示当前/下个节目与当日节目表。
+- **TVBox 弹幕、跨源同名合并与播放加固**（`TvBoxDanmakuClient`、`DanmakuOverlay`、`TvBoxParserResolver`、`TvBoxPlayerActivity`、`TvBoxStore`、`TvBoxPage.jsx`）：复用 `DanmakuOverlay` 接入 TVBox 弹幕（支持解析返回地址及自定义 `{title}`/`{ep}`/`{url}` 模板，兼容 B 站/弹弹play XML 与 DPlayer/弹弹play JSON，500ms 去重，支持字号/透明度/±5 秒偏移与局域网推弹幕）；全站搜索新增本地历史标签与「同名合并」多站源聚合弹窗；播放器新增解码容错、自动切线容灾、投屏进度条接管、10 秒定期进度保存与单条历史删除。
+- **三端统一操控、局域网伴侣备份与低内存封面代理**（`PlayerPipHelper`、`PlayerSleepTimer`、`PlayerActivity`、`TvBoxLanPushServer`、`NativeBridge`、`MainActivity`、`App.jsx`、`HongguoApplication`）：三套播放器统一支持画中画（PiP）、锁屏防误触与睡眠定时关闭；局域网伴侣页新增 IPTV 推送、EPG、实时弹幕推送与非敏感数据一键备份/恢复（严禁导出网盘 Cookie/Token 或自动开启 `allowJar`）；红果官方封面改为 WebView 透明 `OkHttp` 流式按需转码代理（`NetworkGuard.sourceAddresses` DoH + 5 分钟域名缓存 + TV 4 MB / 手机 6 MB LRU + `onTrimMemory` 回收）；TV 详情新增 30 集遥控器分组芯片，手机开启 TVBox 时底栏折叠重复「搜索」保持 6 项并常驻顶栏搜索。
+- 手机 / TV WebView **0.13.19 / code 142** 已于 2026-12-04 正式发布（冻结提交 `128aa05`，标签 `v0.13.19`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.19` 带 `abis` 字段，`check:android` 62/62、`IptvTest` 417/417、`TvBoxCoreTest` 113/113、`lintVital*` 全绿并完成静音 `phone36` + `tv34_dpad` 双模拟器真剧/直播/TVBox 实测验收；`tvNative` 维持 `0.1.46` 且 `android/update-tvnative.json` 不变）；发行记录见 `docs/android-release-2026-12-04-0.13.19.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。
