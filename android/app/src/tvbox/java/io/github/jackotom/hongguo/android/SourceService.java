@@ -454,6 +454,7 @@ final class SourceService {
     // or path traversal is never accepted as a series identity.
     private static String seriesKey(String source, String value) throws Failure {
         if ("huangguo-video".equals(source) && value.matches("(?:series|video)/[a-zA-Z0-9_-]{1,100}")) return value;
+        if ("chaoliu".equals(source) && value.matches("[A-Za-z0-9-]{1,64}_content/[0-9]{1,16}/[^/\\\\:?#|\"<>\\x00-\\x1f\\x7f]{1,256}") && !value.contains("..")) return value;
         if (value.equals(".") || value.equals("..") || value.getBytes(StandardCharsets.UTF_8).length > 512 ||
             value.matches("(?s).*[/\\\\:?#%|\"<>].*")) throw invalid();
         return value;
@@ -783,6 +784,9 @@ final class SourceService {
             return new Playback(title, media, variants, options, chosenIndex);
         }
         JSONArray categories(Object raw) throws Exception {
+            if (raw instanceof JSONObject && (((JSONObject) raw).isNull("items") || !((JSONObject) raw).has("items"))) {
+                return new JSONArray();
+            }
             JSONArray rows = array(raw instanceof JSONObject ? ((JSONObject) raw).opt("items") : raw), result = new JSONArray();
             Set<String> seen = new HashSet<>();
             for (int i = 0; i < rows.length(); i++) {

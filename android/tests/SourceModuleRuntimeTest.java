@@ -66,8 +66,11 @@ public final class SourceModuleRuntimeTest {
             expect("SOURCE_INVALID", () -> host.invoke("constructor", args(), deadline()));
         }
 
+        JSONObject bundledIndex = new JSONObject(Files.readString(base.resolve("index.json")));
+        JSONArray bundledRows = bundledIndex.getJSONArray("modules");
         int staticCategories=0, terminalCategories=0;
-        for (String id:SourceModuleRuntime.IDS) {
+        for (int idx=0; idx<bundledRows.length(); idx++) {
+            String id = bundledRows.getJSONObject(idx).getString("id");
             int[] calls={0};
             SourceModuleRuntime host=runtime(base,id,(uri,agent,ref,job)->{
                 calls[0]++;
@@ -75,23 +78,33 @@ public final class SourceModuleRuntimeTest {
             });
             try {
                 Object categories=host.invoke("categories",args(),deadline());
-                require(categories instanceof JSONArray && ((JSONArray)categories).length()>0,id+" local categories");
-                require(calls[0]==0,id+" no calls before local categories");
+                boolean emptyObject = categories instanceof JSONObject && ((JSONObject)categories).isNull("items");
+                require(emptyObject || (categories instanceof JSONArray && ((JSONArray)categories).length()>0),id+" local categories");
+                if ("duanju-one".equals(id) || "chaoliu".equals(id)) {
+                    require(calls[0]<=1,id+" bounded fallback categories calls="+calls[0]);
+                } else {
+                    require(calls[0]==0,id+" no calls before local categories");
+                }
                 staticCategories++;
             } catch(SourceModuleRuntime.Failure denied) {
                 require(denied.code.equals("HTTP_403") && calls[0]==1,id+" terminal categories access: "+denied.code+" calls="+calls[0]);
                 terminalCategories++;
             }
         }
-        require(staticCategories+terminalCategories==15,"all signed modules executed categories");
+        require(staticCategories+terminalCategories==bundledRows.length(),"all signed modules executed categories");
 
         int fulfilledCategories=0;
-        for (String id:new String[]{"beabox","dsd","heitao","huangguo-video","huangju","missav"}) {
+        for (String id:new String[]{"beabox","dsd","heitao","huangguo-video","huangguoai","huangju","missav","duanju-one","chaoliu","huangdou"}) {
             SourceModuleRuntime host=runtime(base,id,(uri,agent,ref,job)->{
                 String body;
                 switch(id) {
                     case "beabox":
                         body=new JSONObject().put("code",200).put("data",new JSONObject().put("home_tags","离线")).toString();
+                        break;
+                    case "huangguoai":
+                        require("1".equals(job.request.headers.get("x-hg-public-json")),"huangguoai public header");
+                        body=new JSONObject().put("status",1).put("data",new JSONObject().put("items",
+                            new JSONArray().put(new JSONObject().put("route","ai-duanju").put("name","离线")))).toString();
                         break;
                     case "dsd":
                     case "heitao":
@@ -109,6 +122,15 @@ public final class SourceModuleRuntimeTest {
                             body=new JSONArray().put(new JSONObject().put("slug","offline").put("name","离线")).toString();
                         }
                         break;
+                    case "duanju-one":
+                        body="<div class='tag-strip'><a href='/tag/offline'>离线</a></div>";
+                        break;
+                    case "chaoliu":
+                        require(job.request.headers.getOrDefault("cookie","").contains("YES_Eighteen=IamOverEighteenYearsOld"),"chaoliu age cookie");
+                        body="<a href='/zh/chinese_random/all/index.html'>离线</a>" + " ".repeat(500);
+                        break;
+                    case "huangdou":
+                        throw new AssertionError("huangdou categories should not perform network");
                     default:
                         body="<a href='/cn/genres/offline'>离线</a>";
                 }
@@ -117,7 +139,11 @@ public final class SourceModuleRuntimeTest {
             Object result;
             try { result=host.invoke("categories",args(),deadline()); }
             catch(SourceModuleRuntime.Failure error) { throw new AssertionError(id+" fixture failed: "+error.code,error); }
-            require(result instanceof JSONArray && result.toString().contains("离线"),id+" representative success categories");
+            if ("huangdou".equals(id)) {
+                require(result instanceof JSONObject && ((JSONObject)result).isNull("items"),"huangdou empty-catalog sentinel");
+            } else {
+                require(result instanceof JSONArray && result.toString().contains("离线"),id+" representative success categories");
+            }
             fulfilledCategories++;
         }
 
@@ -126,7 +152,7 @@ public final class SourceModuleRuntimeTest {
             module.exports={categories(){
                 const raw=host.parseHtml('<article data-idx="3">fixture<script type="application/json">{}</script></article>');
                 const tree=JSON.stringify(raw);
-                const data=JSON.parse(host.preserveIntegers('{"id":9007199254740993,"literal":"9007199254740993"}'));
+                const data=JSON.parse(host.preserveIntegers('{"id":9007199254740993,"literal":"9007199254740993","blob":"'+'A'.repeat(24000)+'"}'));
                 const k=host.utf8Encode('0123456789abcdef'),iv=new Uint8Array(16),nonce=new Uint8Array(12);
                 const bytes=host.utf8Encode('secret-envelope!');
                 const sealed=host.aesGcmSeal(k,nonce,bytes,host.utf8Encode("scope"));
@@ -138,10 +164,17 @@ public final class SourceModuleRuntimeTest {
                 const list=host.fetchPlaylist({url:'https://media.example.test/root/master.m3u8'});
                 host.cacheSet("demo","cache",1000);
                 const state=host.exclusive(()=>{ host.saveState("session","fixture-secret"); return host.loadState("session"); });
+                const zipped=host.gzip(bytes);
+                const unzipped=host.utf8Decode(host.gunzip(zipped));
+                host.cacheSet("obj",{items:[1,2]},1000);
+                const cachedObj=host.cacheGet("obj");
+                const binReply=host.fetch({method:'POST',url:'https://api.sorani.cc/offline-bin',body:zipped,binary:true});
                 return [tree.includes('article')&&tree.includes('application/json'), data.id==="9007199254740993"&&data.literal===data.id,
                     host.utf8Decode(opened)==='secret-envelope!'&&host.utf8Decode(cbc)==='secret-envelope!',agree,
                     host.hkdfSha256(k,iv,bytes,42).length===42, reply.status===200&&reply.headers['Content-Type'][0]==='application/json',
-                    list.durationMs===2500&&list.url.indexOf('/root/leaf.m3u8')>=0,host.cacheGet("demo")==="cache",state==="fixture-secret"];
+                    list.durationMs===2500&&list.url.indexOf('/root/leaf.m3u8')>=0,host.cacheGet("demo")==="cache",state==="fixture-secret",
+                    unzipped==='secret-envelope!', cachedObj&&cachedObj.items&&cachedObj.items.length===2,
+                    binReply.status===200&&binReply.body.length===3&&binReply.body[0]===9&&binReply.body[2]===7];
             }};
             """,(uri,agent,ref,job)->{
                 requests.set(requests.get()+1);
@@ -151,6 +184,10 @@ public final class SourceModuleRuntimeTest {
                     require("https://www.sorani.net".equals(job.request.headers.get("origin")),"declared frontend origin");
                     return new SourceModuleRuntime.Page(200,"{}",null,java.util.Collections.singletonMap("content-type",java.util.Collections.singletonList("application/json")));
                 }
+                if (uri.getPath().equals("/offline-bin")) {
+                    require(job.request.method.equals("POST") && job.request.bodyBytes!=null && job.request.bodyBytes.length>2 && job.request.binary,"binary POST");
+                    return new SourceModuleRuntime.Page(200,"",null,java.util.Collections.emptyMap(),new byte[]{9,8,7});
+                }
                 require(!job.request.headers.containsKey("authorization"),"metadata authorization never sent to media");
                 return new SourceModuleRuntime.Page(200,uri.getPath().endsWith("master.m3u8")
                     ? "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nleaf.m3u8"
@@ -158,7 +195,25 @@ public final class SourceModuleRuntimeTest {
             });
         JSONArray covered=(JSONArray)contracts.invoke("categories",args(),deadline());
         for(int i=0;i<covered.length();i++) require(covered.getBoolean(i),"API-1 contract "+i);
-        require(covered.length()==9&&requests.get()==3,"API-1 bridge contracts bounded requests");
+        require(covered.length()==12&&requests.get()==4,"API-1 bridge contracts bounded requests");
+
+        SourceModuleRuntime legacyAuth = new SourceModuleRuntime("huangguo-old", assets(base, "huangguo-old", "manifest.json"),
+            "module.exports={categories(){ const r=host.fetch({method:'GET',url:'https://dr6skssi3nxbk.cloudfront.net/api/test',headers:{Authorization:'rawtok123',temp:'test','X-User-Agent':'BuildID=test'}}); return [r.status===200]; }};",
+            (uri, agent, ref, job) -> {
+                require("rawtok123".equals(job.request.headers.get("authorization")), "huangguo-old raw auth");
+                require("test".equals(job.request.headers.get("temp")), "huangguo-old temp header");
+                require("BuildID=test".equals(job.request.headers.get("x-user-agent")), "huangguo-old x-user-agent header");
+                return new SourceModuleRuntime.Page(200, "{}", null);
+            });
+        require(((JSONArray) legacyAuth.invoke("categories", args(), deadline())).getBoolean(0), "huangguo-old custom auth/headers");
+        SourceModuleRuntime badLegacyAuth = new SourceModuleRuntime("huangguo-old", assets(base, "huangguo-old", "manifest.json"),
+            "module.exports={categories(){ host.fetch({method:'GET',url:'https://dr6skssi3nxbk.cloudfront.net/api/test',headers:{Authorization:'bad token with spaces'}}); return []; }};",
+            (u, a, r, j) -> { throw new AssertionError("unexpected network"); });
+        expect("SOURCE_ACCESS", () -> badLegacyAuth.invoke("categories", args(), deadline()));
+        SourceModuleRuntime badChaoliuCookie = new SourceModuleRuntime("chaoliu", assets(base, "chaoliu", "manifest.json"),
+            "module.exports={categories(){ host.fetch({method:'GET',url:'https://mjv001.com/',headers:{Cookie:'arbitrary=1'}}); return []; }};",
+            (u, a, r, j) -> { throw new AssertionError("unexpected network"); });
+        expect("SOURCE_ACCESS", () -> badChaoliuCookie.invoke("categories", args(), deadline()));
 
         int[] count = {0};
         SourceModuleRuntime denied = runtime(base, "hanxiaoquan", (uri, agent, ref, job) -> {
@@ -239,6 +294,6 @@ public final class SourceModuleRuntimeTest {
         require(!worker.isAlive() && result.get() instanceof SourceModuleRuntime.Failure
             && ((SourceModuleRuntime.Failure) result.get()).code.equals("ABORT_ERR"), "cancelled result discarded");
         require(((JSONArray) cancel.invoke("categories", args(), deadline())).length() > 0, "fresh invocation works after cancel");
-        System.out.println("ANDROID_SOURCE_RUNTIME_PASS modules=15 metadata=offline outbound=0 denial=terminal cancellation=verified staticCategories=" + staticCategories + " terminalCategories=" + terminalCategories + " fixtureCategories=" + fulfilledCategories + " hostContracts=9");
+        System.out.println("ANDROID_SOURCE_RUNTIME_PASS modules=" + bundledRows.length() + " metadata=offline outbound=0 denial=terminal cancellation=verified staticCategories=" + staticCategories + " terminalCategories=" + terminalCategories + " fixtureCategories=" + fulfilledCategories + " hostContracts=12");
     }
 }

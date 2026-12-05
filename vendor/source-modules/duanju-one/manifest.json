@@ -1,0 +1,13 @@
+{
+  "id": "duanju-one",
+  "name": "短剧one",
+  "version": "1.0.0",
+  "description": "AI 短剧 · 分类浏览 · 在线搜索",
+  "runtime": "js",
+  "api": 1,
+  "adult": true,
+  "hosts": ["duanju.one", "*.duanju.one"],
+  "capabilities": ["search"],
+  "aliases": ["duanju", "duanjuone"],
+  "baseUrl": "https://duanju.one"
+}

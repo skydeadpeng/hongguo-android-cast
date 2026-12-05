@@ -37,17 +37,33 @@ import org.mozilla.javascript.Undefined;
 /** Bounded API-1 host for reviewed APK assets. Never evaluates remote JavaScript. */
 final class SourceModuleRuntime {
     static final Set<String> IDS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
-        "beabox", "dsd", "guipian", "hanime1", "hanxiaoquan", "heitao", "hongguo", "huangguo-video",
-        "huangguoai", "huangju", "ikanbot", "jinguoduanju", "missav", "sorani", "yeguo",
-        "lzzy", "bfzy", "ffzy", "jszy", "hnzy", "modu", "zy360")));
+        "beabox", "chaoliu", "dsd", "duanju-one", "guipian", "hanime1", "hanxiaoquan", "heitao", "hongguo",
+        "huangdou", "huangguo-old", "huangguo-video", "huangguoai", "huangju", "ikanbot", "jinguoduanju",
+        "missav", "sorani", "yeguo", "lzzy", "bfzy", "ffzy", "jszy", "hnzy", "modu", "zy360")));
     private static final Set<String> ORDINARY = new HashSet<>(Arrays.asList("guipian","hanxiaoquan","hongguo","ikanbot","sorani","lzzy","bfzy","ffzy","jszy","hnzy","modu","zy360"));
     private static final Set<String> METHODS = new HashSet<>(Arrays.asList("categories","catalogPage","search","detail","resolveMedia","account","mediaAuthorization"));
     private static final Set<String> BEARER = new HashSet<>(Arrays.asList("huangju","jinguoduanju","sorani"));
+    private static final Set<String> STATE_SOURCES = new HashSet<>(Arrays.asList("sorani","beabox","yeguo","missav","huangguo-old","chaoliu"));
     private static final Set<String> REQUEST_HEADERS = new HashSet<>(Arrays.asList("user-agent","accept","accept-language","content-type",
         "referer","origin","authorization","sec-fetch-dest","sec-fetch-mode","sec-fetch-site","x-requested-with"));
+    private static final Map<String, Set<String>> SOURCE_HEADERS = buildSourceHeaders();
     private static final Set<String> RESPONSE_HEADERS = new HashSet<>(Arrays.asList("set-cookie","retry-after","content-type","date","location"));
     /** Synthetic site cookies a source may present: exact value, exact source. */
     private static final Map<String,String> SITE_COOKIES = Collections.singletonMap("heitao","heitao_age_confirmed=1");
+
+    private static Map<String, Set<String>> buildSourceHeaders() {
+        Map<String, Set<String>> map = new HashMap<>();
+        map.put("huangguoai", new HashSet<>(Collections.singletonList("x-hg-public-json")));
+        map.put("huangguo-old", new HashSet<>(Arrays.asList("x-user-agent", "temp")));
+        map.put("huangdou", new HashSet<>(Arrays.asList("version", "devicetype", "requestid", "sessionid", "time", "sign")));
+        map.put("chaoliu", new HashSet<>(Arrays.asList("cache-control", "pragma", "upgrade-insecure-requests")));
+        return Collections.unmodifiableMap(map);
+    }
+
+    private static boolean allowsSourceHeader(String sourceId, String header) {
+        Set<String> extra = SOURCE_HEADERS.get(sourceId);
+        return extra != null && extra.contains(header);
+    }
     private static final String ROOT = "source-modules/";
     private static final int MAX_PAGE_BYTES = 8 * 1024 * 1024;
     private static final int MAX_OUTPUT_CHARS = 4 * 1024 * 1024;
@@ -92,8 +108,9 @@ final class SourceModuleRuntime {
 
     static final class RequestOptions {
         String method="GET", body=null;
+        byte[] bodyBytes=null;
         int maxBytes=MAX_PAGE_BYTES, timeoutMs=15000;
-        boolean redirects, allowStatus;
+        boolean redirects, allowStatus, binary;
         final Map<String,String> headers=new LinkedHashMap<>();
         final Set<Integer> status=new HashSet<>();
     }
@@ -102,9 +119,11 @@ final class SourceModuleRuntime {
         final int status;
         final String body, location;
         final Map<String,List<String>> headers;
-        Page(int status, String body, String location) { this(status,body,location,Collections.emptyMap()); }
-        Page(int status, String body, String location,Map<String,List<String>> headers) {
-            this.status = status; this.body = body; this.location = location; this.headers=headers;
+        final byte[] rawBytes;
+        Page(int status, String body, String location) { this(status,body,location,Collections.emptyMap(),null); }
+        Page(int status, String body, String location,Map<String,List<String>> headers) { this(status,body,location,headers,null); }
+        Page(int status, String body, String location,Map<String,List<String>> headers,byte[] rawBytes) {
+            this.status = status; this.body = body; this.location = location; this.headers=headers; this.rawBytes=rawBytes;
         }
     }
 
@@ -115,7 +134,8 @@ final class SourceModuleRuntime {
         final String value;
         final long until;
         final int size;
-        CacheEntry(String value,long until,int size) { this.value=value; this.until=until; this.size=size; }
+        final boolean json;
+        CacheEntry(String value,long until,int size,boolean json) { this.value=value; this.until=until; this.size=size; this.json=json; }
     }
 
     private final String sourceId, code;
@@ -160,7 +180,7 @@ final class SourceModuleRuntime {
                 value.getBoolean("adult")==ORDINARY.contains(id))
             throw new Failure("SOURCE_INVALID","来源清单无效");
         JSONArray hosts=value.getJSONArray("hosts");
-        if (hosts.length()==0 || hosts.length()>32) throw new Failure("SOURCE_INVALID","来源域名清单无效");
+        if (hosts.length()==0 || hosts.length()>64) throw new Failure("SOURCE_INVALID","来源域名清单无效");
         Set<String> seen=new HashSet<>();
         for (int i=0;i<hosts.length();i++) {
             String host=hosts.getString(i).toLowerCase(Locale.ROOT);
@@ -274,8 +294,8 @@ final class SourceModuleRuntime {
             job.exclusive=true;
             try { return ((Function)i[0]).call(c,s,s,new Object[0]); } finally { job.exclusive=false; }
         });
-        hostFunction(host, scope, "cacheGet", (c,s,i) -> cacheGet(param(i,0)));
-        hostFunction(host, scope, "cacheSet", (c,s,i) -> { cacheSet(param(i,0),first(i,1),first(i,2)); return null; });
+        hostFunction(host, scope, "cacheGet", (c,s,i) -> cacheGet(c,s,param(i,0)));
+        hostFunction(host, scope, "cacheSet", (c,s,i) -> { cacheSet(c,s,param(i,0),first(i,1),first(i,2)); return null; });
         hostFunction(host, scope, "loadState", (c,s,i) -> loadState(stateName(i)));
         hostFunction(host, scope, "saveState", (c,s,i) -> { saveState(stateName(i),param(i,1)); return null; });
         hostFunction(host, scope, "catalogContext", (c,s,i) -> parseJson(c,s,"{\"more\":false,\"background\":false}"));
@@ -292,6 +312,8 @@ final class SourceModuleRuntime {
         hostFunction(host, scope, "base64Decode", (c,s,i) -> SourceRuntimeSupport.typed(c,s,SourceRuntimeSupport.unbase64(param(i,0))));
         hostFunction(host, scope, "md5", (c,s,i) -> SourceRuntimeSupport.typed(c,s,SourceRuntimeSupport.digest("MD5",bytes(i,0))));
         hostFunction(host, scope, "sha256", (c,s,i) -> SourceRuntimeSupport.typed(c,s,SourceRuntimeSupport.digest("SHA-256",bytes(i,0))));
+        hostFunction(host, scope, "gzip", (c,s,i) -> SourceRuntimeSupport.typed(c,s,SourceRuntimeSupport.gzip(bytes(i,0))));
+        hostFunction(host, scope, "gunzip", (c,s,i) -> SourceRuntimeSupport.typed(c,s,SourceRuntimeSupport.gunzip(bytes(i,0))));
         hostFunction(host, scope, "randomBytes", (c,s,i) -> SourceRuntimeSupport.typed(c,s,SourceRuntimeSupport.random(SourceRuntimeSupport.intValue(first(i,0),1024))));
         hostFunction(host, scope, "aesCbcEncrypt", (c,s,i) -> SourceRuntimeSupport.typed(c,s,SourceRuntimeSupport.cbc(true,bytes(i,0),bytes(i,1),bytes(i,2))));
         hostFunction(host, scope, "aesCbcDecrypt", (c,s,i) -> SourceRuntimeSupport.typed(c,s,SourceRuntimeSupport.cbc(false,bytes(i,0),bytes(i,1),bytes(i,2))));
@@ -361,8 +383,7 @@ final class SourceModuleRuntime {
 
     private String stateName(Object[] args) throws Failure {
         String value=param(args,0);
-        if (value.length()<1 || value.length()>256 ||
-                !("sorani".equals(sourceId) || "beabox".equals(sourceId)))
+        if (value.length()<1 || value.length()>256 || !STATE_SOURCES.contains(sourceId))
             throw new Failure("SOURCE_INVALID","来源状态字段无效");
         return value;
     }
@@ -378,24 +399,37 @@ final class SourceModuleRuntime {
         else fixtureState.put(key,value);
     }
 
-    private Object cacheGet(String key) {
+    private Object cacheGet(org.mozilla.javascript.Context cx, Scriptable scope, String key) {
         CacheEntry value=cache.get(key);
         if (value==null) return null;
         if (value.until>0 && value.until<=System.currentTimeMillis()) {
             cache.remove(key); cacheBytes-=value.size; return null;
         }
-        return value.value;
+        return value.json ? parseJson(cx, scope, value.value) : value.value;
     }
 
-    private void cacheSet(String key,Object raw,Object ttl) throws Failure {
-        int size=raw instanceof CharSequence?raw.toString().getBytes(StandardCharsets.UTF_8).length:0;
-        if (key.isEmpty() || key.length()>1024 || size>1024*1024 || (raw!=null && !(raw instanceof CharSequence) && !Undefined.isUndefined(raw)))
-            throw new Failure("SOURCE_INVALID","来源缓存数据无效");
+    private void cacheSet(org.mozilla.javascript.Context cx, Scriptable scope, String key, Object raw, Object ttl) throws Failure {
+        if (key.isEmpty() || key.length()>1024) throw new Failure("SOURCE_INVALID","来源缓存数据无效");
         CacheEntry old=cache.remove(key);
         if (old!=null) cacheBytes-=old.size;
         if (raw==null || Undefined.isUndefined(raw)) return;
+        final String encoded;
+        final boolean isJson;
+        if (raw instanceof CharSequence) {
+            encoded = raw.toString();
+            isJson = false;
+        } else if (raw instanceof Scriptable) {
+            Object serialized = NativeJSON.stringify(cx, scope, raw, null, null);
+            if (!(serialized instanceof CharSequence)) throw new Failure("SOURCE_INVALID","来源缓存数据无效");
+            encoded = serialized.toString();
+            isJson = true;
+        } else {
+            throw new Failure("SOURCE_INVALID","来源缓存数据无效");
+        }
+        int size = encoded.getBytes(StandardCharsets.UTF_8).length;
+        if (size > 1024*1024) throw new Failure("SOURCE_INVALID","来源缓存数据无效");
         long time=ttl instanceof Number?Math.max(0,Math.min(86400000L,((Number)ttl).longValue())):0;
-        cache.put(key,new CacheEntry(raw.toString(),time>0?System.currentTimeMillis()+time:0,size));
+        cache.put(key,new CacheEntry(encoded,time>0?System.currentTimeMillis()+time:0,size,isJson));
         cacheBytes+=size;
         while (cache.size()>128 || cacheBytes>4*1024*1024) {
             Iterator<CacheEntry> oldest=cache.values().iterator();
@@ -447,7 +481,7 @@ final class SourceModuleRuntime {
         // Retain only the structured result fields consumed by the native player;
         // it independently checks transport authorization on every resource.
         Scriptable output = cx.newObject(scope);
-        for (String key:new String[]{"referer","userAgent","credentials","variants","playlist","durationMs","quality","width","height","mediaAuth"})
+        for (String key:new String[]{"referer","userAgent","credentials","variants","playlist","durationMs","quality","width","height","mediaAuth","hlsKey"})
             if (input.has(key,input)) output.put(key,output,input.get(key,input));
         output.put("url", output, raw);
         output.put("format", output, format);
@@ -493,16 +527,27 @@ final class SourceModuleRuntime {
     private RequestOptions options(Scriptable input,boolean text) throws Exception {
         RequestOptions opts=new RequestOptions();
         Object rawBody=ScriptableObject.getProperty(input,"body");
-        if (rawBody!=Scriptable.NOT_FOUND && !Undefined.isUndefined(rawBody) && rawBody!=null && !(rawBody instanceof CharSequence))
-            throw new Failure("SOURCE_INVALID","来源请求正文无效");
-        String body=property(input,"body","");
-        opts.method=property(input,"method",body.isEmpty()?"GET":"POST").toUpperCase(Locale.ROOT);
-        if (!Arrays.asList("GET","HEAD","POST").contains(opts.method) || (!body.isEmpty() && !"POST".equals(opts.method)))
+        String body="";
+        byte[] bodyBytes=null;
+        if (rawBody!=Scriptable.NOT_FOUND && !Undefined.isUndefined(rawBody) && rawBody!=null) {
+            if (rawBody instanceof CharSequence) body=rawBody.toString();
+            else if (rawBody instanceof Scriptable) {
+                bodyBytes=SourceRuntimeSupport.bytes(rawBody);
+                if (bodyBytes.length>1024*1024) throw new Failure("SOURCE_SIZE","来源请求正文过大");
+            } else throw new Failure("SOURCE_INVALID","来源请求正文无效");
+        }
+        boolean hasBody=!body.isEmpty() || (bodyBytes!=null && bodyBytes.length>0);
+        opts.method=property(input,"method",hasBody?"POST":"GET").toUpperCase(Locale.ROOT);
+        if (!Arrays.asList("GET","HEAD","POST").contains(opts.method) || (hasBody && !"POST".equals(opts.method)))
             throw new Failure("SOURCE_INVALID","来源请求方法无效");
         if (body.getBytes(StandardCharsets.UTF_8).length>1024*1024) throw new Failure("SOURCE_SIZE","来源请求正文过大");
-        if ("POST".equals(opts.method)) opts.body=body;
+        if ("POST".equals(opts.method)) {
+            if (bodyBytes!=null) opts.bodyBytes=bodyBytes;
+            else opts.body=body;
+        }
         opts.redirects=text||Boolean.TRUE.equals(ScriptableObject.getProperty(input,"followRedirects"));
         opts.allowStatus=Boolean.TRUE.equals(ScriptableObject.getProperty(input,"anyStatus"));
+        opts.binary=!text&&Boolean.TRUE.equals(ScriptableObject.getProperty(input,"binary"));
         Object limit=ScriptableObject.getProperty(input,"limit"), timeout=ScriptableObject.getProperty(input,"timeoutMs");
         if (limit instanceof Number) opts.maxBytes=Math.max(1024,Math.min(MAX_PAGE_BYTES,((Number)limit).intValue()));
         if (timeout instanceof Number) opts.timeoutMs=Math.max(1000,Math.min(30000,((Number)timeout).intValue()));
@@ -514,6 +559,7 @@ final class SourceModuleRuntime {
         opts.headers.put("user-agent",NetworkGuard.UA);
         opts.headers.put("accept",text?"text/html,application/xml,text/xml;q=0.9,*/*;q=0.8":"application/json, */*");
         if (opts.body!=null) opts.headers.put("content-type","application/json");
+        else if (opts.bodyBytes!=null) opts.headers.put("content-type","application/octet-stream");
         Object headers=ScriptableObject.getProperty(input,"headers");
         if (headers instanceof Scriptable) {
             Scriptable map=(Scriptable)headers;
@@ -521,8 +567,15 @@ final class SourceModuleRuntime {
             if(ids.length>24) throw new Failure("SOURCE_INVALID","来源请求头过多");
             for (Object key:ids) if (key instanceof String) {
                 String name=((String)key).toLowerCase(Locale.ROOT);
-                if ("cookie".equals(name)) throw new Stopped("SOURCE_ACCESS");
-                if (REQUEST_HEADERS.contains(name)) addHeader(opts,name,property(map,(String)key,""));
+                if ("cookie".equals(name)) {
+                    String value=property(map,(String)key,"");
+                    if ("chaoliu".equals(sourceId) && value.length()<=4096 && value.matches("[ -~]+")
+                            && value.contains("YES_Eighteen=IamOverEighteenYearsOld")) {
+                        opts.headers.put("cookie",value);
+                    } else throw new Stopped("SOURCE_ACCESS");
+                } else if (REQUEST_HEADERS.contains(name) || allowsSourceHeader(sourceId, name)) {
+                    addHeader(opts,name,property(map,(String)key,""));
+                }
             }
         }
         String user=property(input,"userAgent","");
@@ -545,8 +598,12 @@ final class SourceModuleRuntime {
     private void addHeader(RequestOptions opts,String key,String value) throws Exception {
         if (value.isEmpty()) return;
         if (value.length()>8192 || !value.matches("[ -~]+")) throw new Failure("SOURCE_INVALID","来源请求头无效");
-        if ("authorization".equals(key) && (!BEARER.contains(sourceId)||!value.matches("Bearer [!-~]+")))
-            throw new Stopped("SOURCE_ACCESS");
+        if ("authorization".equals(key)) {
+            boolean allowed = "huangguo-old".equals(sourceId)
+                ? value.length()<=4096 && value.matches("[!-~]+")
+                : BEARER.contains(sourceId) && value.matches("Bearer [!-~]+");
+            if (!allowed) throw new Stopped("SOURCE_ACCESS");
+        }
         if ("referer".equals(key)||"origin".equals(key)) value=allowedReferrer(value,"origin".equals(key));
         if (!value.isEmpty()) opts.headers.put(key,value);
     }
@@ -577,7 +634,19 @@ final class SourceModuleRuntime {
             for(int attempt=0;attempt<3;attempt++) {
                 try {
                     URI target=checkedSite(url);
-                    Result result=fetchChecked(target,options(input,text),job,false);
+                    RequestOptions opts=options(input,text);
+                    Result result=fetchChecked(target,opts,job,false);
+                    if (opts.binary) {
+                        Scriptable out=cx.newObject(scope);
+                        byte[] raw=result.page.rawBytes!=null?result.page.rawBytes:result.page.body.getBytes(StandardCharsets.UTF_8);
+                        out.put("body",out,SourceRuntimeSupport.typed(cx,scope,raw));
+                        out.put("url",out,result.address.toString());
+                        out.put("status",out,result.page.status);
+                        out.put("headers",out,parseJson(cx,scope,jsonHeaders(result.page.headers).toString()));
+                        out.put("blocked",out,false);
+                        out.put("oversized",out,false);
+                        return out;
+                    }
                     JSONObject json=new JSONObject().put("body",result.page.body).put("url",result.address.toString());
                     if (!text) json.put("status",result.page.status).put("headers",jsonHeaders(result.page.headers))
                         .put("blocked",false).put("oversized",false);
@@ -597,7 +666,7 @@ final class SourceModuleRuntime {
         JSONObject result=new JSONObject();
         for (Map.Entry<String,List<String>> entry:values.entrySet()) {
             String key=entry.getKey().toLowerCase(Locale.ROOT);
-            if (!RESPONSE_HEADERS.contains(key) || ("set-cookie".equals(key)&&!"huangju".equals(sourceId))) continue;
+            if (!RESPONSE_HEADERS.contains(key) || ("set-cookie".equals(key)&&!("huangju".equals(sourceId)||"chaoliu".equals(sourceId)))) continue;
             StringBuilder title=new StringBuilder();
             for(int i=0;i<key.length();i++) title.append(i==0||key.charAt(i-1)=='-'?Character.toUpperCase(key.charAt(i)):key.charAt(i));
             JSONArray rows=new JSONArray();
@@ -641,7 +710,7 @@ final class SourceModuleRuntime {
                     opts.headers.remove("authorization"); opts.headers.remove("cookie"); opts.headers.remove("origin"); opts.headers.remove("referer");
                 }
                 if(page.status==303 || ((page.status==301||page.status==302)&&"POST".equals(opts.method))) {
-                    opts.method="GET"; opts.body=null; opts.headers.remove("content-type");
+                    opts.method="GET"; opts.body=null; opts.bodyBytes=null; opts.headers.remove("content-type");
                 }
                 address=target; continue;
             }
@@ -736,7 +805,8 @@ final class SourceModuleRuntime {
                 if(!uri.getHost().equalsIgnoreCase(host)) throw new UnknownHostException("来源网络地址变更");
                 return Arrays.asList(addresses);
             }).build();
-        RequestBody body=options.body==null?null:RequestBody.create(options.body, (okhttp3.MediaType)null);
+        RequestBody body=options.bodyBytes!=null?RequestBody.create(options.bodyBytes, (okhttp3.MediaType)null)
+            :options.body==null?null:RequestBody.create(options.body, (okhttp3.MediaType)null);
         Request.Builder request=new Request.Builder().url(uri.toASCIIString()).method(options.method,body);
         for(Map.Entry<String,String> header:options.headers.entrySet()) request.header(header.getKey(),header.getValue());
         Call call=client.newCall(request.build());
@@ -747,6 +817,7 @@ final class SourceModuleRuntime {
                 int status=response.code();
                 ResponseBody responseBody=response.body();
                 String text="";
+                byte[] rawBytes=null;
                 boolean accessError=status==401||status==403||status==429;
                 // Preserve terminal access status even with a huge challenge
                 // response. Only the exact ordinary session refresh path may
@@ -759,9 +830,10 @@ final class SourceModuleRuntime {
                     catch(IOException unusableErrorBody) { text=""; }
                 } else if (responseBody!=null && !accessError && !(status>=300&&status<400)) {
                     if(responseBody.contentLength()>options.maxBytes) throw new Failure("SOURCE_SIZE","来源网页内容过大");
-                    text=readText(responseBody.byteStream(),options.maxBytes,job);
+                    if (options.binary) rawBytes=readBytes(responseBody.byteStream(),options.maxBytes,job);
+                    else text=readText(responseBody.byteStream(),options.maxBytes,job);
                 }
-                return new Page(status,text,response.header("Location"),response.headers().toMultimap());
+                return new Page(status,text,response.header("Location"),response.headers().toMultimap(),rawBytes);
             }
         } finally {
             job.inFlight.compareAndSet(call,null);
@@ -769,7 +841,7 @@ final class SourceModuleRuntime {
         }
     }
 
-    private static String readText(InputStream input, int maxBytes, Job job) throws IOException {
+    private static byte[] readBytes(InputStream input, int maxBytes, Job job) throws IOException {
         try (InputStream stream = input; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[8192];
             int total = 0, count;
@@ -778,8 +850,12 @@ final class SourceModuleRuntime {
                 if ((total += count) > maxBytes) throw new Failure("SOURCE_SIZE", "来源网页内容过大");
                 output.write(buffer, 0, count);
             }
-            return new String(output.toByteArray(), StandardCharsets.UTF_8);
+            return output.toByteArray();
         }
+    }
+
+    private static String readText(InputStream input, int maxBytes, Job job) throws IOException {
+        return new String(readBytes(input, maxBytes, job), StandardCharsets.UTF_8);
     }
 
     private static byte[] readAsset(Context context, String filename, int maxBytes) throws IOException {

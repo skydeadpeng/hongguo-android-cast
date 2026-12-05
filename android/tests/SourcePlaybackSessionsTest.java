@@ -84,6 +84,13 @@ public final class SourcePlaybackSessionsTest {
         rejected("expired scoped cookie", () -> SourcePlaybackSessions.open("huangguo-video", "测试", authorized, manifest));
         rejected("manifest mismatch", () -> SourcePlaybackSessions.open("a-different-source", "测试", media("mp4"), manifest));
 
+        String staticKeyId = SourcePlaybackSessions.open("guipian", "密钥集", media("m3u8").put("hlsKey", "MDEyMzQ1Njc4OWFiY2RlZg=="));
+        SourcePlaybackSessions.Session keyed = SourcePlaybackSessions.take(staticKeyId, () -> {});
+        check(keyed != null && keyed.hlsKey != null && keyed.hlsKey.length == 16, "valid 16-byte base64 hlsKey accepted");
+        SourcePlaybackSessions.close(staticKeyId);
+        rejected("short hlsKey", () -> SourcePlaybackSessions.open("guipian", "短密钥", media("m3u8").put("hlsKey", "MTIzNA==")));
+        rejected("invalid base64 hlsKey", () -> SourcePlaybackSessions.open("guipian", "坏密钥", media("m3u8").put("hlsKey", "!!!not-base64!!!")));
+
         URI base = new URI("https://media.example.com/path/index.m3u8?sig=fixture");
         check(SourcePlaybackSessions.redirect(base, "../next.m3u8").equals(new URI("https://media.example.com/next.m3u8")), "relative redirects");
         check(SourcePlaybackSessions.redirect(base, "?sig=updated").equals(new URI("https://media.example.com/path/index.m3u8?sig=updated")), "query-only redirects");

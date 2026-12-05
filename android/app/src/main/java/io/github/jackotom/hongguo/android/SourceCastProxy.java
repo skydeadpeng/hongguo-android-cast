@@ -208,6 +208,9 @@ final class SourceCastProxy {
         }
 
         byte[] fetchKey(URI keyUri, long deadlineNanos, BooleanSupplier alive) throws IOException {
+            if (session.hlsKey != null && session.hlsKey.length == 16) {
+                return session.hlsKey.clone();
+            }
             String cacheKey = keyUri.toASCIIString();
             byte[] cached = keyCache.get(cacheKey);
             if (cached != null) return cached;

@@ -1,11 +1,11 @@
-const baseUrl = "https://attract.ozfhbaep.cc";
-const transitUrl = "https://ygdj15.com";
-const backupSites = ["https://as.ozfhbaep.cc", "https://anyway.ozfhbaep.cc", "https://attract.vgbyziuz.cc", "https://as.vgbyziuz.cc", "https://analyze.buxefaex.cc"];
-const aliases = ["yeguo", "ygdj7.com", "www.ygdj7.com", "ygdj15.com", "www.ygdj15.com", "attract.ozfhbaep.cc", "analyze.buxefaex.cc", "attract.vgbyziuz.cc", "delta.ygrwdsgt.cc", "yeguodj.com", "www.yeguodj.com"];
-const activeSuffixes = [".ozfhbaep.cc", ".buxefaex.cc", ".fzchosdi.cc", ".lwblvxvy.cc", ".vgbyziuz.cc"];
+const baseUrl = "https://attract.mwfygywc.cc";
+const transitUrl = "https://ygdj32.com";
+const backupSites = ["https://as.mwfygywc.cc", "https://anyway.mwfygywc.cc", "https://analyze.mwfygywc.cc", "https://attract.wgssxzmb.cc", "https://as.wgssxzmb.cc", "https://anyway.wgssxzmb.cc", "https://analyze.wgssxzmb.cc"];
+const aliases = ["yeguo", "attract.mwfygywc.cc", "as.mwfygywc.cc", "anyway.mwfygywc.cc", "analyze.mwfygywc.cc", "attract.wgssxzmb.cc", "as.wgssxzmb.cc", "anyway.wgssxzmb.cc", "analyze.wgssxzmb.cc", "yeguodj.com", "www.yeguodj.com", "ygdj32.com"];
+const activeSuffixes = [".mwfygywc.cc", ".wgssxzmb.cc", ".ukbitjmg.cc"];
 const userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1";
 const filterFields = ["theme", "setting", "background", "time", "recommend"];
-const accessTtlMs = 60 * 60 * 1000;
+const accessTtlMs = 12 * 60 * 60 * 1000;
 const channel = "野果";
 const decodeFailure = "野果接口响应校验或解码失败";
 
@@ -573,6 +573,9 @@ function discoverConfigurationAt(site) {
   if (apiBase === "") {
     apiBase = scriptApiBase(entryBody, siteOrigin);
   }
+  if (apiBase === "" && siteOrigin !== "") {
+    apiBase = validApiBase(siteOrigin + "/api.php").base;
+  }
   const imports = allMatches(moduleImportPattern, entryBody, 64)
     .map((match, index) => ({ match, index }))
     .sort((left, right) => (left.match[1].includes(",") ? 1 : 0) - (right.match[1].includes(",") ? 1 : 0) || left.index - right.index)
@@ -652,10 +655,46 @@ function discoverConfiguration() {
   throw joinedError("野果线路暂不可用，请稍后重试", lastError);
 }
 
+function storedAccess() {
+  let raw;
+  try {
+    raw = host.loadState("access");
+  } catch (error) {
+    return null;
+  }
+  if (typeof raw !== "string" || raw === "") {
+    return null;
+  }
+  try {
+    const value = JSON.parse(raw);
+    if (!isRecord(value) || typeof value.savedAt !== "number" || !isRecord(value.access)) {
+      return null;
+    }
+    const age = Date.now() - value.savedAt;
+    return age < 0 || age >= accessTtlMs ? null : value.access;
+  } catch (error) {
+    return null;
+  }
+}
+
+function rememberAccess(access) {
+  host.cacheSet("access", JSON.stringify(access), accessTtlMs);
+  try {
+    host.saveState("access", JSON.stringify({ savedAt: Date.now(), access }));
+  } catch (error) {
+    return;
+  }
+}
+
 function configuration() {
   const cached = host.cacheGet("access");
   if (cached !== null) {
     return JSON.parse(cached);
+  }
+  const stored = storedAccess();
+  if (stored !== null) {
+    host.cacheSet("access", JSON.stringify(stored), accessTtlMs);
+    return stored;
   }
   return host.exclusive(() => {
     const current = host.cacheGet("access");
@@ -663,15 +702,19 @@ function configuration() {
       return JSON.parse(current);
     }
     const access = discoverConfiguration();
-    host.cacheSet("access", JSON.stringify(access), accessTtlMs);
+    rememberAccess(access);
     return access;
   });
 }
 
 function siteUrl() {
   const cached = host.cacheGet("access");
-  const access = cached === null ? null : JSON.parse(cached);
-  return access !== null && access.site !== "" ? access.site : baseUrl;
+  if (cached !== null) {
+    const access = JSON.parse(cached);
+    return access !== null && access.site !== "" ? access.site : baseUrl;
+  }
+  const stored = storedAccess();
+  return stored !== null && stored.site !== "" ? stored.site : baseUrl;
 }
 
 function decodeObject(text) {
@@ -771,6 +814,10 @@ function call(route, parameters) {
       if (attempt === 0) {
         if (host.cacheGet("access") === JSON.stringify(access)) {
           host.cacheSet("access", null, 0);
+          try {
+            host.saveState("access", "");
+          } catch (error) {
+          }
         }
         continue;
       }

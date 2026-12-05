@@ -1,9 +1,13 @@
 package io.github.jackotom.hongguo.android;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 import java.security.AlgorithmParameters;
 import java.security.KeyFactory;
 import java.security.KeyPair;
@@ -20,8 +24,6 @@ import java.security.spec.ECPublicKeySpec;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Deque;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import javax.crypto.Cipher;
 import javax.crypto.KeyAgreement;
 import javax.crypto.Mac;
@@ -44,23 +46,66 @@ import org.mozilla.javascript.ScriptableObject;
 final class SourceRuntimeSupport {
     static final int MAX_BYTES = 2 * 1024 * 1024;
     static final SecureRandom RANDOM = new SecureRandom();
-    private static final Pattern JSON_NUMBER = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"|(?<![\\w$])-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?");
     private static final char[] HEX = "0123456789abcdef".toCharArray();
     private SourceRuntimeSupport() {}
 
     static String preserveIntegers(String json) throws IOException {
-        if (json.length() > 8 * 1024 * 1024) throw new IOException("来源 JSON 内容过大");
-        StringBuffer result = new StringBuffer(json.length());
-        Matcher tokens = JSON_NUMBER.matcher(json);
-        while (tokens.find()) {
-            String value = tokens.group();
-            if (value.charAt(0) != '"' && value.length() >= 16 && value.indexOf('.') < 0 && value.indexOf('e') < 0
-                    && value.indexOf('E') < 0 && (value.length() > 17 || Math.abs(Double.parseDouble(value)) > 9007199254740991d))
-                value = '"' + value + '"';
-            tokens.appendReplacement(result, Matcher.quoteReplacement(value));
+        int len = json.length();
+        if (len > 8 * 1024 * 1024) throw new IOException("来源 JSON 内容过大");
+        StringBuilder out = new StringBuilder(len + 64);
+        int i = 0;
+        while (i < len) {
+            char c = json.charAt(i);
+            if (c == '"') {
+                int start = i++;
+                while (i < len) {
+                    char ch = json.charAt(i++);
+                    if (ch == '\\' && i < len) i++;
+                    else if (ch == '"') break;
+                }
+                out.append(json, start, i);
+                continue;
+            }
+            if ((c == '-' && i + 1 < len && isDigit(json.charAt(i + 1))) || isDigit(c)) {
+                boolean precededByIdent = i > 0 && isIdentChar(json.charAt(i - 1));
+                int start = i;
+                if (c == '-') i++;
+                while (i < len && isDigit(json.charAt(i))) i++;
+                boolean hasFloat = false;
+                if (i < len && json.charAt(i) == '.' && i + 1 < len && isDigit(json.charAt(i + 1))) {
+                    hasFloat = true;
+                    i++;
+                    while (i < len && isDigit(json.charAt(i))) i++;
+                }
+                if (i < len && (json.charAt(i) == 'e' || json.charAt(i) == 'E')) {
+                    int exp = i + 1;
+                    if (exp < len && (json.charAt(exp) == '+' || json.charAt(exp) == '-')) exp++;
+                    if (exp < len && isDigit(json.charAt(exp))) {
+                        hasFloat = true;
+                        i = exp + 1;
+                        while (i < len && isDigit(json.charAt(i))) i++;
+                    }
+                }
+                int tokenLen = i - start;
+                if (!precededByIdent && !hasFloat && tokenLen >= 16) {
+                    String num = json.substring(start, i);
+                    if (tokenLen > 17 || Math.abs(Double.parseDouble(num)) > 9007199254740991d) {
+                        out.append('"').append(num).append('"');
+                        continue;
+                    }
+                }
+                out.append(json, start, i);
+                continue;
+            }
+            out.append(c);
+            i++;
         }
-        tokens.appendTail(result);
-        return result.toString();
+        return out.toString();
+    }
+
+    private static boolean isDigit(char c) { return c >= '0' && c <= '9'; }
+    private static boolean isIdentChar(char c) {
+        return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || c == '$';
     }
 
     static JSONObject htmlTree(String text, SourceModuleRuntime.Job job) throws Exception {
@@ -176,6 +221,27 @@ final class SourceRuntimeSupport {
     }
 
     static byte[] digest(String method, byte[] value) throws Exception { return MessageDigest.getInstance(method).digest(value); }
+    static byte[] gzip(byte[] data) throws IOException {
+        if (data.length > MAX_BYTES) throw new IOException("来源压缩数据过大");
+        ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(64, data.length / 2));
+        try (GZIPOutputStream gz = new GZIPOutputStream(out)) { gz.write(data); }
+        byte[] result = out.toByteArray();
+        if (result.length > MAX_BYTES) throw new IOException("来源压缩结果过大");
+        return result;
+    }
+    static byte[] gunzip(byte[] data) throws IOException {
+        if (data.length > MAX_BYTES) throw new IOException("来源解压数据过大");
+        try (GZIPInputStream gz = new GZIPInputStream(new ByteArrayInputStream(data));
+             ByteArrayOutputStream out = new ByteArrayOutputStream(Math.min(MAX_BYTES, Math.max(256, data.length * 2)))) {
+            byte[] buf = new byte[8192];
+            int n, total = 0;
+            while ((n = gz.read(buf)) != -1) {
+                if ((total += n) > MAX_BYTES) throw new IOException("来源解压结果过大");
+                out.write(buf, 0, n);
+            }
+            return out.toByteArray();
+        }
+    }
     static byte[] cbc(boolean encrypt, byte[] key, byte[] iv, byte[] data) throws Exception {
         if (iv.length!=16) throw new IOException("来源加密参数无效");
         Cipher cipher=Cipher.getInstance("AES/CBC/NoPadding");

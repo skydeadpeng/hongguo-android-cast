@@ -18,15 +18,15 @@
     {
       "id": "huangguoai",
       "name": "黄果 AI",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "AI 短剧",
       "api": 1,
       "adult": true,
       "repo": "guoapp-modules/huangguoai",
-      "tag": "v1.0.1",
+      "tag": "v1.0.2",
       "sha256": {
-        "manifest.json": "fee8db8502fd6713df812491ec6719ebfde8b003efab044fcd712c6dba73eb0f",
-        "main.js": "aa206ddc68ecdc41e765dc5e76eb4e4f9b64e87c3236cc7a00b4f3e9bfa66d0b"
+        "manifest.json": "78d116e320599f38927f4560a0ce951aaf4a36c93dc0f30961c949f8f999f238",
+        "main.js": "44f507c5b642cedab8e6224fcabfbe4265e5fb31373d118cd514d4ea79fa5088"
       }
     },
     {
@@ -74,15 +74,15 @@
     {
       "id": "sorani",
       "name": "青空",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "番剧 · 剧场动画 · 特摄",
       "api": 1,
       "adult": false,
       "repo": "guoapp-modules/sorani",
-      "tag": "v1.0.1",
+      "tag": "v1.0.2",
       "sha256": {
-        "manifest.json": "2a7ad59c3396a894b6a1829034e40bc226208678e770dafe6f50eb0edf9bdf9b",
-        "main.js": "1281e5b325c12407e1e438556ad63251d95e71c137501d52e2d2f919a37d4eaf"
+        "manifest.json": "819479010feb90051c5b1904113c1eb538c242653e0ad2d9e12f975d48f7cdce",
+        "main.js": "bf3ec8646db2b1d8c3bc9cc1ac774dc530018401a6d60b979b6c92219c79cb50"
       }
     },
     {
@@ -130,15 +130,15 @@
     {
       "id": "yeguo",
       "name": "野果",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "分类短剧 · 在线搜索",
       "api": 1,
       "adult": true,
       "repo": "guoapp-modules/yeguo",
-      "tag": "v1.0.1",
+      "tag": "v1.0.2",
       "sha256": {
-        "manifest.json": "3ed94fda7f015e14cbac7be447d3b9d74cbf2ad14ee27ef8f7842f4ad54874d4",
-        "main.js": "93b9fe002ac2ba61bbdb08cddef98da8de62a989e2e20442db15021585b132e8"
+        "manifest.json": "0935b6445216150a4f7bd04388661ae5fa2771594a29f9d6dd406661819de698",
+        "main.js": "b77f6a65cbeb6f8867d5974f985b36b863a7965fe6ace62317a09cd494d63bc3"
       }
     },
     {
@@ -186,15 +186,71 @@
     {
       "id": "missav",
       "name": "MissAV",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "分类视频 · 在线搜索",
       "api": 1,
       "adult": true,
       "repo": "guoapp-modules/missav",
-      "tag": "v1.0.1",
+      "tag": "v1.0.2",
       "sha256": {
-        "manifest.json": "a3c81f5188a0c9ef00e46f0a30a045beab5b39493ba357d94b80718cb808e524",
-        "main.js": "06774ff7d89489bdd200efd1a224b82e750eca83da25a52ad12f6b8f95134681"
+        "manifest.json": "dfde85817039ea20d390a55ad4905234e4953c4effba6034b4ab7f6dbb582457",
+        "main.js": "ab1932a66b1c931f5847d37338e59b68352b458d6990aa22c30a3192780f6e0d"
+      }
+    },
+    {
+      "id": "huangguo-old",
+      "name": "黄果旧版",
+      "version": "1.0.0",
+      "description": "旧 API 剧库",
+      "api": 1,
+      "adult": true,
+      "repo": "guoapp-modules/huangguo-old",
+      "tag": "v1.0.0",
+      "sha256": {
+        "manifest.json": "4453792710e2a8d661de20cd6cf869ed31daba993b594e7e66784bc95b6c75ca",
+        "main.js": "7cb1e3431c6dcb2371627b761ae1de4da87478f2d6cc0cf86098c77d4a1d94f0"
+      }
+    },
+    {
+      "id": "duanju-one",
+      "name": "短剧one",
+      "version": "1.0.0",
+      "description": "AI 短剧 · 分类浏览 · 在线搜索",
+      "api": 1,
+      "adult": true,
+      "repo": "guoapp-modules/duanju-one",
+      "tag": "v1.0.0",
+      "sha256": {
+        "manifest.json": "551a90ba157ecccc2cd4954dc1ad6a447266e00913fa3e5129beb7bb8dc8f581",
+        "main.js": "12689c3a4e2f8ffb444767033f322373800c2ec57aaeaffc26d006de74bd4f40"
+      }
+    },
+    {
+      "id": "huangdou",
+      "name": "黄豆",
+      "version": "1.0.0",
+      "description": "精选短剧",
+      "api": 1,
+      "adult": true,
+      "repo": "guoapp-modules/huangdou",
+      "tag": "v1.0.0",
+      "sha256": {
+        "manifest.json": "d58c2a7f69b764ebfef265cdd3693a5fd96b261c3938ad6c040d233bd27605d1",
+        "main.js": "c1c0aa9d54e1825acfd4411b58e634d58e131a1f0a7266df6d52fce7324aac26"
+      }
+    },
+    {
+      "id": "chaoliu",
+      "name": "潮流AV",
+      "version": "1.0.9",
+      "description": "分类视频 · 在线搜索 · 1080P/720P",
+      "api": 1,
+      "adult": true,
+      "repo": "guoapp-modules/chaoliu",
+      "tag": "v1.0.9",
+      "sha256": {
+        "manifest.json": "c515430b6c0dd8adb80b275d86f78b4cf8f3b0a98d5fad3b887726e95bd810b1",
+        "main.js": "5170db1d7c33875dd9db0239645111b6c17ed8e3b69ac1b4a150dea1e7e75d79"
       }
     },
     {

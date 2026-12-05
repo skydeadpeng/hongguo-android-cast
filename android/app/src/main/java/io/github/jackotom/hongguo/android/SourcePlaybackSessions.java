@@ -8,6 +8,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -49,6 +50,7 @@ final class SourcePlaybackSessions {
         final String sourceId, title, userAgent, referer, mimeType;
         final URI url;
         final boolean hls;
+        final byte[] hlsKey;
         final List<VariantOption> moduleVariants;
         final int activeModuleVariant;
         private volatile List<HlsVariantSelector.Variant> hlsVariants = Collections.emptyList();
@@ -79,9 +81,22 @@ final class SourcePlaybackSessions {
             this.activeModuleVariant = activeModuleVariant >= 0 && activeModuleVariant < this.moduleVariants.size()
                 ? activeModuleVariant : 0;
             this.metadataHosts = hosts(manifest);
-            for (String field : new String[]{"cookie", "headers", "authorization", "contentKey", "cencKey", "hlsKey"}) {
+            for (String field : new String[]{"cookie", "headers", "authorization", "contentKey", "cencKey"}) {
                 if (media.has(field) && !media.isNull(field)) throw new IOException("该来源媒体授权格式尚未适配");
             }
+            byte[] parsedHlsKey = null;
+            if (media.has("hlsKey") && !media.isNull("hlsKey")) {
+                String rawKey = string(media, "hlsKey");
+                if (!rawKey.isEmpty()) {
+                    try {
+                        parsedHlsKey = Base64.getDecoder().decode(rawKey);
+                    } catch (IllegalArgumentException badKey) {
+                        throw new IOException("来源媒体密钥格式无效");
+                    }
+                    if (parsedHlsKey.length != 16) throw new IOException("来源媒体密钥长度无效");
+                }
+            }
+            hlsKey = parsedHlsKey;
             url = mediaAddress(string(media, "url"));
             JSONObject credentials = media.optJSONObject("credentials");
             if (media.has("credentials") && !media.isNull("credentials") && credentials == null) throw new IOException("来源媒体凭据无效");

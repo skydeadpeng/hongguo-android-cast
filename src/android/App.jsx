@@ -1057,7 +1057,7 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
     {sourcesSettings && <section className="about-section" aria-label="影视来源设置">
       <h2>影视来源</h2>
       <div className="playback-setting">
-        <div><strong>显示影视来源</strong><p id="sources-entry-description">开启后可浏览 21 个外部影视来源。</p></div>
+        <div><strong>显示影视来源</strong><p id="sources-entry-description">开启后可浏览 25 个外部影视来源。</p></div>
         <button className="setting-switch" type="button" role="switch" aria-label="显示影视来源" aria-describedby="sources-entry-description" aria-checked={sourcesSettings.enabled} onClick={() => sourcesSettings.onToggle(!sourcesSettings.enabled)}>{sourcesSettings.enabled ? '开启' : '关闭'}</button>
       </div>
       {sourcesSettings.enabled && <div className="about-links"><button type="button" className="button" onClick={sourcesSettings.onOpen}><Film size={16} />打开影视来源</button></div>}

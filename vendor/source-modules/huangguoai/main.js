@@ -2,23 +2,12 @@ const siteBaseUrl = "https://huangguoai.com";
 const userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1";
 const channel = "huangguoai.com";
 const searchPageSize = 20;
-const edgeProtocol = "dx150-edge-v1";
-const edgePublic = "public";
-const edgeDynamic = "dynamic";
-const edgePlayback = "playback";
-const edgeMaxSequence = 16384;
-const edgeMaxLifetime = 600;
-const edgeSessionFailure = "黄果播放会话已失效";
 // baseMirrors 首位是官方 API 的 CF Worker 反代（/api/* 同路径透传）：直连 huangguoai.com
 // 在国内经常超时耗尽单次调用预算，优先走反代，失败后再回落主站与镜像域。
 const baseMirrors = ["https://huoguo.skydeadpeng.online", "https://huangguoai.com", "https://thu.lbvrhyir.cc", "https://pku.xxbgwypx.cc", "https://ttvoij.ediayikma.cc", "https://thu.ediayikma.cc", "https://pku.ediayikma.cc", "https://fdu.ediayikma.cc", "https://thu.agdkczeyx.cc"];
 const mirrorDomains = ["lbvrhyir.cc", "xxbgwypx.cc", "ediayikma.cc", "agdkczeyx.cc"];
-const categories = [
-  { id: "ai-duanju", name: "AI 短剧" },
-  { id: "ai-manju", name: "AI 漫剧" },
-  { id: "ai-huanlian", name: "AI 换脸" },
-  { id: "ai-mogai", name: "AI 魔改" },
-];
+const categoryCacheKey = "categories";
+const categoryCacheTtlMs = 10 * 60 * 1000;
 const rankingBoards = {
   "huangguo-hot": { name: "热播榜", path: "hot" },
   "huangguo-recommend": { name: "推荐榜", path: "recommend" },
@@ -284,21 +273,6 @@ function encodeQuery(params) {
     .join("&");
 }
 
-function base64UrlEncode(data) {
-  return host.base64Encode(data).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function base64UrlDecode(text) {
-  if (typeof text !== "string" || !/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) {
-    return null;
-  }
-  try {
-    return host.base64Decode(text.replace(/-/g, "+").replace(/_/g, "/"));
-  } catch (error) {
-    return null;
-  }
-}
-
 function episodeIndex(text, fallback) {
   const match = text.match(episodeNumberPattern);
   if (match) {
@@ -492,15 +466,10 @@ function urlCandidates(raw) {
       found.push(candidate);
     }
   };
-  baseMirrors.forEach((mirror, index) => {
-    // 生成镜像排在反代（index 1）之后：直连与反代都失败才轮到镜像系列。
-    if (index === 2) {
-      for (const generated of generatedMirrors(raw, 8)) {
-        add(rehost(raw, generated));
-      }
-    }
-    add(rehost(raw, mirror));
-  });
+  baseMirrors.forEach((mirror) => add(rehost(raw, mirror)));
+  for (const generated of generatedMirrors(raw, 8)) {
+    add(rehost(raw, generated));
+  }
   return found.length === 0 ? [raw] : found;
 }
 
@@ -523,26 +492,109 @@ function apiReply(text) {
   return reply.data === undefined ? null : reply.data;
 }
 
-function apiPublic(path) {
-  const defaultUrl = siteBaseUrl + path;
-  const preferredBase = firstNonEmpty(host.preferredSite(), "").replace(/\/+$/, "");
-  const mirrors = urlCandidates(defaultUrl);
-  const startUrl = preferredBase ? preferredBase + path : mirrors[0];
+function publicCall(method, path, body) {
+  const address = siteBaseUrl + path;
+  const headers = {
+    "User-Agent": userAgent,
+    Accept: "application/json, text/plain, */*",
+    "X-HG-Public-JSON": "1",
+    Referer: siteBaseUrl + "/",
+  };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  let lastError = null;
+  for (const candidate of urlCandidates(address)) {
+    const request = { method, url: candidate, headers, limit: 8 << 20, timeoutMs: 15000, followRedirects: true, anyStatus: true };
+    if (body !== undefined) {
+      request.body = goJson(body);
+    }
+    let response;
+    try {
+      response = host.fetch(request);
+    } catch (error) {
+      lastError = error;
+      continue;
+    }
+    if (response.status >= 200 && response.status < 300) {
+      return apiReply(response.body);
+    }
+    if (response.status === 410 || response.status === 404) {
+      try {
+        const parsed = JSON.parse(response.body);
+        if (isRecord(parsed) && parsed.status === 0) {
+          throw new Error("黄果接口返回失败：" + firstNonEmpty(parsed.msg || "", "HTTP " + response.status));
+        }
+      } catch (err) {
+        if (err && String(err.message || "").startsWith("黄果接口返回失败：")) {
+          throw err;
+        }
+      }
+    }
+    lastError = new Error("黄果接口请求失败：HTTP " + response.status);
+  }
+  throw lastError || new Error("黄果接口请求失败");
+}
+
+function api(path) {
+  return publicCall("GET", path);
+}
+
+function cachedCategories() {
+  const raw = host.cacheGet(categoryCacheKey);
+  if (raw === null) {
+    return null;
+  }
   try {
-    const response = host.fetchText({
-      url: startUrl,
-      referer: siteBaseUrl + "/",
-      headers: { Accept: "application/json, */*", "User-Agent": userAgent },
-      mirrors,
-    });
-    return apiReply(response.body);
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? list : null;
   } catch (error) {
-    return edgeCall(edgePublic, "GET", path, "", "");
+    return null;
   }
 }
 
-function apiDynamic(path) {
-  return edgeCall(edgeDynamic, "GET", path, "", "");
+function categoryList(force) {
+  if (!force) {
+    const cached = cachedCategories();
+    if (cached !== null) {
+      return cached;
+    }
+  }
+  let result;
+  try {
+    result = api("/api/site/categories/video");
+  } catch (error) {
+    const cached = cachedCategories();
+    if (cached !== null) {
+      return cached;
+    }
+    throw error;
+  }
+  if (result !== null && !isRecord(result)) {
+    throw dataShapeError("分类类型不符");
+  }
+  const rows = (isRecord(result) && Array.isArray(result.items) ? result.items : []).slice().sort((left, right) => {
+    const ls = isRecord(left) && Number.isFinite(Number(left.sort)) ? Number(left.sort) : 0;
+    const rs = isRecord(right) && Number.isFinite(Number(right.sort)) ? Number(right.sort) : 0;
+    return rs - ls;
+  });
+  const list = [];
+  const seen = new Set();
+  for (const value of rows) {
+    const row = isRecord(value) ? value : {};
+    const id = mapString(row, "route");
+    const name = mapString(row, "name");
+    if (id === "" || name === "" || !sourceIdPattern.test(id) || seen.has(id)) {
+      continue;
+    }
+    seen.add(id);
+    list.push({ id, name });
+  }
+  if (list.length === 0) {
+    throw new Error("黄果暂未返回分类");
+  }
+  host.cacheSet(categoryCacheKey, JSON.stringify(list), categoryCacheTtlMs);
+  return list;
 }
 
 function dataShapeError(message) {
@@ -578,30 +630,6 @@ function uniqueChapters(chapters) {
   });
 }
 
-function edgePost(base, scope, body) {
-  return host.fetch({
-    method: "POST",
-    url: base + "/api/" + scope + "/request",
-    body: goJson(body),
-    headers: { "Content-Type": "application/json", "User-Agent": userAgent, Origin: base, Referer: base + "/", "Accept-Language": "zh-CN,zh;q=0.9" },
-    limit: 2 << 20,
-    timeoutMs: 12000,
-    anyStatus: true,
-  });
-}
-
-function originOf(raw, fallback) {
-  const parsed = parseAddress(raw);
-  if (parsed && parsed.scheme && parsed.host) {
-    return parsed.scheme + "://" + parsed.host;
-  }
-  return fallback;
-}
-
-function nowSeconds() {
-  return Math.floor(Date.now() / 1000);
-}
-
 function stringFields(value, keys) {
   return keys.every((key) => value[key] === undefined || value[key] === null || typeof value[key] === "string");
 }
@@ -610,174 +638,11 @@ function integerFields(value, keys) {
   return keys.every((key) => value[key] === undefined || value[key] === null || Number.isInteger(value[key]));
 }
 
-function openEdgeSession(preferredBase, scope) {
-  const failure = new Error("黄果会话握手失败，请稍后重试");
-  const pair = host.ecdhP256KeyPair();
-  const endpointPath = "/api/" + scope + "/request";
-  const defaultUrl = siteBaseUrl + endpointPath;
-  const mirrors = urlCandidates(defaultUrl);
-  const startUrl = preferredBase ? preferredBase + endpointPath : mirrors[0];
-  const response = host.fetchText({
-    method: "POST",
-    url: startUrl,
-    body: goJson({ client_pub: base64UrlEncode(pair.publicKey), type: "hello", v: 1 }),
-    headers: { "Content-Type": "application/json", Accept: "application/json, */*", Origin: originOf(startUrl, siteBaseUrl), "User-Agent": userAgent, "Accept-Language": "zh-CN,zh;q=0.9" },
-    referer: siteBaseUrl + "/",
-    mirrors,
-    limit: 2 << 20,
-    timeoutMs: 12000,
-  });
-  const base = originOf(response.url || startUrl, preferredBase || siteBaseUrl);
-  let hello;
-  try {
-    hello = JSON.parse(response.body);
-  } catch (error) {
-    throw failure;
-  }
-  if (hello === null) {
-    hello = {};
-  }
-  if (
-    !isRecord(hello) ||
-    !stringFields(hello, ["type", "kid", "sid", "site", "server_pub", "salt"]) ||
-    !integerFields(hello, ["server_time", "expires_at"]) ||
-    hello.type !== "hello" ||
-    !hello.kid ||
-    !hello.sid ||
-    !hello.site ||
-    (hello.expires_at || 0) <= (hello.server_time || 0)
-  ) {
-    throw failure;
-  }
-  const serverPublic = base64UrlDecode(hello.server_pub || "");
-  const salt = base64UrlDecode(hello.salt || "");
-  if (serverPublic === null || salt === null || salt.length !== 32) {
-    throw failure;
-  }
-  let secret;
-  try {
-    secret = host.ecdhP256(pair.privateKey, serverPublic);
-  } catch (error) {
-    throw failure;
-  }
-  const info = [edgeProtocol, scope, hello.site, hello.kid, hello.sid].join("\n");
-  const lifetime = Math.min(hello.expires_at - (hello.server_time || 0), edgeMaxLifetime);
-  return {
-    base,
-    scope,
-    info,
-    kid: hello.kid,
-    sid: hello.sid,
-    offset: (hello.server_time || 0) - nowSeconds(),
-    expires: Date.now() + lifetime * 1000,
-    sequence: 0,
-    requestKey: host.hexEncode(host.hkdfSha256(secret, salt, info + "\nreq", 32)),
-    responseKey: host.hexEncode(host.hkdfSha256(secret, salt, info + "\nres", 32)),
-  };
-}
-
-function sessionUsable(session, preferredBase, scope) {
-  if (session === null || session.scope !== scope || session.sequence >= edgeMaxSequence || Date.now() + 5000 >= session.expires) {
-    return false;
-  }
-  return !preferredBase || session.base === preferredBase;
-}
-
-function edgeExchange(session, method, path, body, contentType) {
-  const cacheKey = "edge-session:" + session.scope;
-  session.sequence++;
-  host.cacheSet(cacheKey, JSON.stringify(session), 0);
-  const sequence = session.sequence;
-  const stamp = nowSeconds() + session.offset;
-  const nonce = new Uint8Array(12);
-  nonce[8] = (sequence >>> 24) & 255;
-  nonce[9] = (sequence >>> 16) & 255;
-  nonce[10] = (sequence >>> 8) & 255;
-  nonce[11] = sequence & 255;
-  const associated = (direction) => [session.info, direction, String(sequence), String(stamp)].join("\n");
-  const packet = goJson({ request: { body: host.base64Encode(body), content_type: contentType, method, path } });
-  const sealed = host.aesGcmSeal(host.hexDecode(session.requestKey), nonce, packet, associated("req"));
-  const response = edgePost(session.base, session.scope, { ciphertext: base64UrlEncode(sealed), kid: session.kid, seq: sequence, sid: session.sid, ts: stamp, type: "call", v: 1 });
-  const expired = new Error(edgeSessionFailure);
-  expired.session = true;
-  let result;
-  try {
-    result = JSON.parse(response.body);
-  } catch (error) {
-    throw expired;
-  }
-  if (result === null) {
-    result = {};
-  }
-  if (
-    response.status !== 200 ||
-    !isRecord(result) ||
-    !stringFields(result, ["type", "sid", "ciphertext"]) ||
-    !(result.seq === undefined || result.seq === null || (Number.isInteger(result.seq) && result.seq >= 0 && result.seq <= 4294967295)) ||
-    result.type !== "result" ||
-    result.sid !== session.sid ||
-    result.seq !== sequence
-  ) {
-    throw expired;
-  }
-  const encrypted = base64UrlDecode(result.ciphertext || "");
-  if (encrypted === null) {
-    throw expired;
-  }
-  let plain;
-  try {
-    plain = host.aesGcmOpen(host.hexDecode(session.responseKey), nonce, encrypted, associated("res"));
-  } catch (error) {
-    throw expired;
-  }
-  let inner;
-  try {
-    inner = JSON.parse(host.utf8Decode(plain));
-  } catch (error) {
-    throw new Error("黄果接口返回格式无效：" + error.message);
-  }
-  if (inner === null) {
-    inner = {};
-  }
-  if (!isRecord(inner) || !integerFields(inner, ["status"]) || !stringFields(inner, ["body"])) {
-    throw new Error("黄果接口返回格式无效：字段类型不符");
-  }
-  const status = inner.status || 0;
-  if (status < 200 || status >= 300) {
-    throw new Error("黄果接口返回失败：HTTP " + status);
-  }
-  return host.utf8Decode(host.base64Decode(inner.body || ""));
-}
-
-function edgeCall(scope, method, path, body, contentType) {
-  const preferredBase = firstNonEmpty(host.preferredSite(), "").replace(/\/+$/, "");
-  const cacheKey = "edge-session:" + scope;
-  const data = host.exclusive(() => {
-    for (let attempt = 0; ; attempt++) {
-      const cached = host.cacheGet(cacheKey);
-      let session = cached === null ? null : JSON.parse(cached);
-      if (!sessionUsable(session, preferredBase, scope)) {
-        session = openEdgeSession(preferredBase, scope);
-        host.cacheSet(cacheKey, JSON.stringify(session), 0);
-      }
-      try {
-        return edgeExchange(session, method, path, body, contentType);
-      } catch (error) {
-        host.cacheSet(cacheKey, null, 0);
-        if (!error.session || attempt > 0) {
-          throw error;
-        }
-      }
-    }
-  });
-  return apiReply(data);
-}
-
 function playUrl(sourceId, episode) {
   if (!sourceIdPattern.test(sourceId) || episode < 1) {
     throw new Error("黄果集数无效");
   }
-  const play = edgeCall(edgePlayback, "POST", "/api/videos/" + encodeURIComponent(sourceId) + "/episodes/" + episode + "/playback", "{}", "application/json");
+  const play = publicCall("POST", "/api/videos/" + encodeURIComponent(sourceId) + "/episodes/" + episode + "/playback", {});
   const streams = isRecord(play) ? play.streams : null;
   if (streams !== undefined && streams !== null && (!isRecord(streams) || !stringFields(streams, ["main", "hevc"]))) {
     throw dataShapeError("播放地址字段类型不符");
@@ -832,36 +697,43 @@ function parseRanking(rows, pageUrl) {
 
 module.exports = {
   validCategory(category) {
-    return categories.some((entry) => entry.id === category);
+    const cached = cachedCategories();
+    if (cached !== null) {
+      return cached.some((entry) => entry.id === category);
+    }
+    return sourceIdPattern.test(category);
   },
 
-  categories() {
-    return categories.slice();
+  categories(force) {
+    return categoryList(force === true);
   },
 
   catalogPage(page, category) {
-    let selected = categories;
-    if (category !== "") {
-      const found = categories.find((entry) => entry.id === category);
-      if (found) {
-        selected = [found];
+    if (category === "") {
+      const result = api("/api/videos?" + encodeQuery({ sort: "hot", page: String(page), size: "24" }));
+      if (result !== null && !isRecord(result)) {
+        throw dataShapeError("目录类型不符");
       }
+      const pagination = result === null ? null : result.pagination;
+      if (pagination !== undefined && pagination !== null && (!isRecord(pagination) || !integerFields(pagination, ["pages"]))) {
+        throw dataShapeError("分页字段类型不符");
+      }
+      const pages = isRecord(pagination) ? pagination.pages || 0 : 0;
+      const items = parseCards(result === null ? null : result.items, siteBaseUrl + "/", "");
+      return { items, hasMore: pages > 0 ? page < pages : items.length >= 24 };
+    }
+    const entry = categoryList(false).find((item) => item.id === category);
+    if (!entry) {
+      throw new Error("黄果分类无效");
     }
     let items = [];
-    const failures = [];
-    let more = false;
-    for (const entry of selected) {
-      let found = [];
-      try {
-        const body = apiPublic("/api/videos/category/" + encodeURIComponent(entry.id) + "?sort=hot&page=" + page + "&size=24");
-        found = parseCards(body, siteBaseUrl + "/", entry.name);
-      } catch (error) {
-        failures.push(entry.name + ": " + error.message);
-      }
-      items = items.concat(found);
-      more = more || found.length >= 24;
+    try {
+      const body = api("/api/videos/category/" + encodeURIComponent(entry.id) + "?sort=hot&page=" + page + "&size=24");
+      items = parseCards(body, siteBaseUrl + "/", entry.name);
+    } catch (error) {
+      return { items: [], hasMore: false, warning: entry.name + ": " + error.message };
     }
-    return { items, hasMore: more || failures.length > 0, warning: failures.join("\n") };
+    return { items, hasMore: items.length >= 24 };
   },
 
   search(page, query) {
@@ -869,7 +741,7 @@ module.exports = {
     if (query === "" || byteLength(query) > 256) {
       throw new Error("黄果搜索关键词无效");
     }
-    const result = apiDynamic("/api/search?" + encodeQuery({ q: query, page: String(page), size: String(searchPageSize) }));
+    const result = api("/api/search?" + encodeQuery({ q: query, page: String(page), size: String(searchPageSize) }));
     if (result !== null && !isRecord(result)) {
       throw dataShapeError("搜索结果类型不符");
     }
@@ -890,7 +762,7 @@ module.exports = {
     if (!sourceIdPattern.test(sourceId)) {
       throw new Error("无效的黄果剧集 ID");
     }
-    const detail = apiDynamic("/api/videos/" + encodeURIComponent(sourceId));
+    const detail = api("/api/videos/" + encodeURIComponent(sourceId));
     if (detail !== null && !isRecord(detail)) {
       throw dataShapeError("详情类型不符");
     }
@@ -934,7 +806,7 @@ module.exports = {
     if (page !== 1) {
       throw new Error("该榜单只有一页");
     }
-    const ranking = apiPublic("/api/ranks/" + board.path);
+    const ranking = api("/api/ranks/" + board.path);
     if (ranking !== null && !isRecord(ranking)) {
       throw dataShapeError("榜单类型不符");
     }

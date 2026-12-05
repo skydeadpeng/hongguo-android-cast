@@ -24,7 +24,8 @@ for id in $(node -p 'require("./vendor/source-modules/index.json").modules.map(m
     cmp "$ROOT/vendor/source-modules/$id/$name" "$TMP/source-modules/$id/$name"
   done
 done
-[[ "$(find "$TMP/source-modules" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')" == 15 ]]
+EXPECTED_COUNT="$(node -p 'require("./vendor/source-modules/index.json").modules.length')"
+[[ "$(find "$TMP/source-modules" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')" == "$EXPECTED_COUNT" ]]
 node - "$ROOT" "$TMP" <<'NODE'
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -34,7 +35,8 @@ const { build, SOURCE_IDS } = require(path.join(repo, 'scripts/build-android-sou
 const tampered = path.join(dir, 'tampered');
 fs.mkdirSync(tampered);
 fs.copyFileSync(path.join(repo, 'vendor/source-modules/index.json'), path.join(tampered, 'index.json'));
-for (const id of SOURCE_IDS) fs.cpSync(path.join(repo, 'vendor/source-modules', id), path.join(tampered, id), { recursive: true });
+const index = JSON.parse(fs.readFileSync(path.join(repo, 'vendor/source-modules/index.json'), 'utf8'));
+for (const entry of index.modules) fs.cpSync(path.join(repo, 'vendor/source-modules', entry.id), path.join(tampered, entry.id), { recursive: true });
 fs.appendFileSync(path.join(tampered, 'guipian/main.js'), '\n// Modified fixture\n');
 assert.throws(() => build(dir, tampered), /Android source SHA-256 mismatch: guipian\/main\.js/);
 assert.equal(fs.existsSync(path.join(dir, 'source-modules/index.json')), true);

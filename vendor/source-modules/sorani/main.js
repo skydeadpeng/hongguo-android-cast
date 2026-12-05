@@ -5,16 +5,18 @@ const sourceName = "青空次元";
 const defaultLineCode = "anime_jp_m3u8";
 const pageSize = 24;
 const sessionState = "session";
-const captchaScene = "login";
+const loginScene = "login";
+const registerScene = "register";
 const renewBeforeMs = 5 * 60 * 1000;
 const captchaIdPattern = /^[A-Za-z0-9_-]{1,128}$/;
-const loginRequiredMessage = "青空次元需要登录后才能播放，请在 设置 > 站源 > 站源账号 中登录青空账号";
-const loginExpiredMessage = "青空次元登录已失效，请在 设置 > 站源 > 站源账号 中重新登录";
+const loginRequiredMessage = "青空次元需要登录后才能播放，请在 模块 页登录青空账号";
+const loginExpiredMessage = "青空次元登录已失效，请在 模块 页重新登录";
 
 const categories = [
   { id: "1", name: "TV番剧" },
   { id: "2", name: "剧场动画" },
   { id: "5", name: "特摄剧场" },
+  { id: "7", name: "国漫" },
 ];
 
 function loginError(message) {
@@ -206,7 +208,14 @@ function call(method, route, query, body, bearer, limit) {
     Referer: siteBaseUrl + "/",
     Origin: siteBaseUrl,
   };
-  const request = { method, url, headers, limit: limit || 4 << 20, timeoutMs: 15000 };
+  const request = {
+    method,
+    url,
+    headers,
+    limit: limit || 4 << 20,
+    timeoutMs: 15000,
+    acceptStatus: [400, 401, 403, 409],
+  };
   if (body !== null && body !== undefined) {
     request.body = JSON.stringify(body);
     headers["Content-Type"] = "application/json";
@@ -226,6 +235,13 @@ function call(method, route, query, body, bearer, limit) {
     if (code !== "" && code !== "200") {
       throw apiError(code, truncate(mapString(decoded, "message", "msg") || "上游返回错误码 " + code, 120));
     }
+    if (response.status >= 400) {
+      const statusCode = String(response.status);
+      throw apiError(statusCode, truncate(mapString(decoded, "message", "msg") || "上游返回错误码 " + statusCode, 120));
+    }
+  } else if (response.status >= 400) {
+    const statusCode = String(response.status);
+    throw apiError(statusCode, "上游返回错误码 " + statusCode);
   }
   return decoded;
 }
@@ -414,7 +430,7 @@ function sessionFromLogin(value, name) {
 function refresh(session) {
   let value;
   try {
-    value = call("POST", "/auth/refresh", null, null, session.refreshToken, 256 << 10);
+    value = call("POST", "/auth/refresh", null, {}, session.refreshToken, 256 << 10);
   } catch (failure) {
     if (failure.apiCode === "401" || failure.apiCode === "403") {
       saveSession({ refreshToken: "" });
@@ -449,11 +465,18 @@ function renew(rejected) {
 
 function accountStatus() {
   const session = host.exclusive(loadSession);
-  return { loggedIn: session.refreshToken !== "", name: session.name };
+  return {
+    loggedIn: session.refreshToken !== "",
+    name: session.name,
+    captcha: "slider",
+    guest: true,
+    registerUrl: siteBaseUrl + "/",
+  };
 }
 
-function captcha() {
-  const row = payloadOf(call("POST", "/auth/behavior-captcha/generate", { scene: captchaScene }, {}, "", 2 << 20));
+function captcha(scene) {
+  const sceneName = scene === registerScene ? registerScene : loginScene;
+  const row = payloadOf(call("POST", "/auth/behavior-captcha/generate", { scene: sceneName }, {}, "", 2 << 20));
   const kind = mapString(row, "type");
   if (kind !== "SLIDER") {
     throw new Error("青空次元返回了暂不支持的验证方式（" + truncate(kind, 32) + "），请稍后重试");
@@ -498,21 +521,13 @@ function validTrack(track) {
   return track.trackList.every((point) => isRecord(point) && ["down", "move", "up"].includes(point.type) && point.t >= 0);
 }
 
-function login(input) {
-  const identifier = String(input.identifier || "").trim();
-  const password = String(input.password || "");
-  if (identifier === "" || identifier.length > 128) {
-    throw new Error("请输入青空次元用户名或邮箱");
-  }
-  if (password === "" || password.length > 128) {
-    throw new Error("请输入青空次元密码");
-  }
+function verifiedCaptcha(input, scene) {
   if (!captchaIdPattern.test(String(input.captchaId || "")) || !validTrack(input.track)) {
     throw new Error("安全验证数据无效，请重新拖动滑块");
   }
   let verified;
   try {
-    verified = call("POST", "/auth/behavior-captcha/verify", { scene: captchaScene }, { id: input.captchaId, data: input.track }, "", 64 << 10);
+    verified = call("POST", "/auth/behavior-captcha/verify", { scene }, { id: input.captchaId, data: input.track }, "", 64 << 10);
   } catch (failure) {
     if (failure.apiCode) {
       throw new Error("安全验证未通过（" + failure.apiMessage + "），请重新拖动滑块");
@@ -523,10 +538,53 @@ function login(input) {
   if (captchaToken === "" || captchaToken.length > 4096) {
     throw new Error("安全验证未通过，请重新拖动滑块");
   }
+  return captchaToken;
+}
+
+function login(input) {
+  const identifier = String(input.identifier || "").trim();
+  const password = String(input.password || "");
+  if (identifier === "" || identifier.length > 128) {
+    throw new Error("请输入青空次元用户名或邮箱");
+  }
+  if (password === "" || password.length > 128) {
+    throw new Error("请输入青空次元密码");
+  }
+  const captchaToken = verifiedCaptcha(input, loginScene);
   const value = call("POST", "/auth/login", null, { identifier, password, captchaToken }, "", 256 << 10);
   const session = sessionFromLogin(value, identifier);
   host.exclusive(() => saveSession(session));
   return { loggedIn: true, name: session.name };
+}
+
+function register(input) {
+  const identifier = String(input.identifier || "").trim();
+  const password = String(input.password || "");
+  if (!/^[A-Za-z0-9_.-]{3,50}$/.test(identifier)) {
+    throw new Error("游客账号标识无效");
+  }
+  if (password.length < 6 || password.length > 100) {
+    throw new Error("游客账号密码无效");
+  }
+  const captchaToken = verifiedCaptcha(input, registerScene);
+  const value = call("POST", "/auth/register", null, {
+    username: identifier,
+    email: identifier + "@qq.com",
+    password,
+    confirmPassword: password,
+    captchaToken,
+  }, "", 256 << 10);
+  const row = payloadOf(value);
+  if (
+    isRecord(row) &&
+    tokenExpiryMs(mapString(row, "token")) > 0 &&
+    tokenExpiryMs(mapString(row, "refreshToken")) > 0
+  ) {
+    const session = sessionFromLogin(value, identifier);
+    host.exclusive(() => saveSession(session));
+    return { registered: true, loggedIn: true, name: session.name };
+  }
+  return { registered: true, loggedIn: false, name: identifier };
 }
 
 function logout() {
@@ -537,7 +595,7 @@ function logout() {
   });
   if (access !== "") {
     try {
-      call("POST", "/auth/logout", null, null, access, 64 << 10);
+      call("POST", "/auth/logout", null, {}, access, 64 << 10);
     } catch (failure) {
       host.log("退出登录请求失败：" + failure.message);
     }
@@ -641,16 +699,24 @@ module.exports = {
       const message = mapString(row, "message");
       throw new Error(message !== "" ? "青空次元：" + truncate(message, 120) : "青空次元该分集暂不可播放");
     }
-    const address = mapString(row, "playUrl", "url");
+    const hlsValue = row.hls;
+    let address = mapString(row, "playUrl", "url");
+    let fromHls = false;
+    if (address === "" && typeof hlsValue === "string" && hlsValue.trim() !== "") {
+      address = hlsValue.trim();
+      fromHls = true;
+    }
     if (address === "") {
-      throw new Error("青空次元该分集暂无可用播放地址（线路 " + defaultLineCode + "）");
+      const notice = mapString(row, "advertisingIncompleteMessage");
+      throw new Error(notice !== "" ? "青空次元：" + truncate(notice, 120) : "青空次元该分集暂无可用播放地址（线路 " + defaultLineCode + "）");
     }
     const parsed = httpUrl(address);
     if (!parsed) {
       throw new Error("青空次元播放地址无效");
     }
     const media = { url: address, referer: siteBaseUrl + "/" };
-    if (parsed.path.toLowerCase().endsWith(".m3u8")) {
+    const hls = hlsValue === true || fromHls || /\.(m3u8|hls)$/i.test(parsed.path);
+    if (hls) {
       let fetched;
       try {
         fetched = host.fetchPlaylist({ url: media.url, referer: media.referer });
@@ -672,7 +738,9 @@ module.exports = {
       case "":
         return accountStatus();
       case "captcha":
-        return captcha();
+        return captcha(isRecord(input) && input.scene === registerScene ? registerScene : loginScene);
+      case "register":
+        return register(isRecord(input) ? input : {});
       case "login":
         return login(isRecord(input) ? input : {});
       case "logout":

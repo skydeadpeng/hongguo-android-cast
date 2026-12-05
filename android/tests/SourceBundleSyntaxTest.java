@@ -32,15 +32,24 @@ public final class SourceBundleSyntaxTest {
         host.dramaId = function (id) { return host.source + ":" + id; };
         host.chapterId = function (id, part) { return host.source + ":" + id + ":" + part; };
         host.randomBytes = function (count) { return new Uint8Array(count); };
+        host.sha256 = function () { return new Uint8Array(32); };
         host.cacheGet = function (key) {
           if (host.source === "yeguo" && key === "access") {
             return JSON.stringify({base: "https://fixture.invalid", site: "https://fixture.invalid", identifier: "fixture"});
+          }
+          if (host.source === "huangguo-old" && key === "access") {
+            return JSON.stringify({interfaceKey: "0123456789abcdef", paramKey: "0123456789abcdef", paramIV: "0123456789abcdef", token: "fixture", deviceId: "00000000000000001700000000000", anonymous: true});
+          }
+          if (host.source === "huangguo-old" && key === "apiBase") {
+            return "https://fixture.invalid";
           }
           return Object.prototype.hasOwnProperty.call(fixtureCache, key) ? fixtureCache[key] : null;
         };
         host.cacheSet = function (key, body) { fixtureCache[key] = body; };
         host.loadState = function () { return ""; };
         host.saveState = function () {};
+        host.log = function () {};
+        host.retries = function () { return 1; };
         host.exclusive = function (callback) { return callback(); };
         host.preserveIntegers = function (value) { return value; };
         host.parseUrl = function (value) {
@@ -57,6 +66,8 @@ public final class SourceBundleSyntaxTest {
         host.fetchText = function (request) {
           var body = "";
           if (host.source === "huangguo-video") body = '<a href="https://fixture.invalid/videos?category=1">' + categoryFixture + '</a>';
+          else if (host.source === "missav") body = '<a href="https://fixture.invalid/cn/genres/fixture">' + categoryFixture + '</a>';
+          else if (request.url.indexOf("/api.php/provide/vod/") !== -1) body = JSON.stringify({code: 1, "class": [{type_id: 1, type_name: categoryFixture}]});
           return {status: 200, body: body, url: request.url};
         };
         host.parseHtml = function () {
@@ -71,6 +82,14 @@ public final class SourceBundleSyntaxTest {
           var data;
           if (host.source === "beabox" && request.url.indexOf("/configs?") !== -1) {
             data = {code: 200, data: {home_tags: categoryFixture}};
+          } else if (host.source === "huangguoai" && request.url.indexOf("/api/site/categories/video") !== -1) {
+            data = {status: 1, data: {items: [{route: "ai-duanju", name: categoryFixture}]}};
+          } else if (host.source === "huangguo-old" && request.url.indexOf("/api/app/playlet-tab/all") !== -1) {
+            data = {code: 200, hash: false, data: [{id: "1", name: categoryFixture}]};
+          } else if (host.source === "duanju-one") {
+            return {status: 200, url: request.url, body: "<html></html>", headers: {}};
+          } else if (host.source === "chaoliu") {
+            return {status: 200, url: request.url, body: "<html></html>", headers: {}};
           } else if (host.source === "huangju" && /\\/auth\\/guest$/.test(request.url)) {
             data = {token: "offline-fixture"};
           } else if (host.source === "huangju" && /\\/categories$/.test(request.url)) {
@@ -133,6 +152,9 @@ public final class SourceBundleSyntaxTest {
                         return typeof api[key] !== "function";
                       })) return -1;
                       var response = api.categories(false);
+                      if (response && !Array.isArray(response) && response.items === null && response.incomplete === true) {
+                        return 1;
+                      }
                       var categories = Array.isArray(response) ? response : response.items;
                       if (!Array.isArray(categories) || !categories.length || !categories.every(function (row) {
                         return typeof row.id === "string" && typeof row.name === "string" && row.name.length > 0;

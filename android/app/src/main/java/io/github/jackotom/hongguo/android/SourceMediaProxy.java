@@ -186,7 +186,12 @@ final class SourceMediaProxy {
             SourcePlaybackSessions.Session session = SESSIONS.get(sessionId);
             if (session == null) { respondError(socket, 404, "gone"); return; }
             if (!session.active()) { SESSIONS.remove(sessionId); respondError(socket, 410, "gone"); return; }
-            URI target = decodeTarget(stripVariantPrefix(segments[3]));
+            String encodedPart = stripVariantPrefix(segments[3]);
+            if ("hlskey".equals(encodedPart) && session.hlsKey != null && session.hlsKey.length == 16) {
+                writeResponse(socket, 200, "application/octet-stream", session.hlsKey, null);
+                return;
+            }
+            URI target = decodeTarget(encodedPart);
             boolean entry = session.hls && target.equals(session.url);
             boolean playlist = entry || (target.getPath() != null && target.getPath().toLowerCase(Locale.ROOT).endsWith(".m3u8"));
             String rangeHeader = range != null && RANGE.matcher(range).matches() && !playlist ? range : null;
@@ -305,7 +310,7 @@ final class SourceMediaProxy {
                         }
                     }
                 }
-                byte[] rewritten = rewritePlaylist(playlistText, current, sessionId);
+                byte[] rewritten = rewritePlaylist(playlistText, current, sessionId, session.hlsKey != null && session.hlsKey.length == 16);
                 writeResponse(socket, 200, "application/vnd.apple.mpegurl", rewritten, null);
                 return;
             }
@@ -336,26 +341,30 @@ final class SourceMediaProxy {
     }
 
     /** Point every playlist URI back at this proxy so the player's own fetches stay session-gated. */
-    private static byte[] rewritePlaylist(String text, URI base, String sessionId) throws IOException {
+    private static byte[] rewritePlaylist(String text, URI base, String sessionId, boolean hasStaticKey) throws IOException {
         if (text.startsWith("\uFEFF")) text = text.substring(1);
         StringBuilder result = new StringBuilder(text.length() + 1024);
         for (String rawLine : text.split("\r?\n", -1)) {
             String line = rawLine.trim();
             if (line.isEmpty()) { result.append('\n'); continue; }
-            if (line.charAt(0) == '#') result.append(rewriteAttributes(line, base, sessionId)).append('\n');
+            if (line.charAt(0) == '#') result.append(rewriteAttributes(line, base, sessionId, hasStaticKey)).append('\n');
             else result.append(mapUri(line, base, sessionId)).append('\n');
         }
         return result.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    private static String rewriteAttributes(String line, URI base, String sessionId) throws IOException {
+    private static String rewriteAttributes(String line, URI base, String sessionId, boolean hasStaticKey) throws IOException {
+        boolean isKeyTag = line.startsWith("#EXT-X-KEY:") || line.startsWith("#EXT-X-SESSION-KEY:");
         Matcher matcher = URI_ATTRIBUTE.matcher(line);
         StringBuilder result = new StringBuilder(line.length());
         int cursor = 0;
         while (matcher.find()) {
             String raw = matcher.group(2);
             if (raw.isEmpty()) continue;
-            result.append(line, cursor, matcher.start(2)).append(mapUri(raw, base, sessionId));
+            String mapped = (isKeyTag && hasStaticKey)
+                ? "http://localhost:" + listener.getLocalPort() + "/s/" + sessionId + "/hlskey"
+                : mapUri(raw, base, sessionId);
+            result.append(line, cursor, matcher.start(2)).append(mapped);
             cursor = matcher.end(2);
         }
         result.append(line.substring(Math.min(cursor, line.length())));
