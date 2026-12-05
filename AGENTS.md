@@ -214,6 +214,12 @@
 - **`tvNative 0.1.47` 依赖瘦身与红果对齐**（`android/app/build.gradle`、`src/tvNative/java/.../SourceService.java`、`TvUi`、`TvNativeActivity`、`TvDetailActivity`）：多源运行时与 Rhino/Jsoup 仅编入 `phone`/`tv`，清理未用 `assets/(web|source-modules|receiver|third-party)`（`unused_assets=0`、runtime 零冗余依赖、单包缩减 >1.05 MB）；发现页对齐 4 大热播榜（金/银/铜名次角标 + 热度）+ 真人/漫剧/AI/近7天 + 最热/最新/动态题材，详情页新增 30 集遥控器分段芯片与「更多 → 热门短评」。
 - 手机 / TV WebView **0.13.21 / code 144** 与原生 TV **0.1.47 / code 48** 已于 2026-12-04 同步正式发布（冻结提交 `eb753c1`，标签 `v0.13.21` 与 `v0.1.47`，全部 8 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 8/8 一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 均已更新带 `abis` 字段，全部离线测试与静音 `phone36` + `tv34_dpad` 双模拟器实测零崩溃通过）；发行记录见 `docs/android-release-2026-12-04-0.13.21.md`。
 
+## `tvNative` 修复 Issue #16、兼容 Android 4.2+ (`minSdk 17`) 与 0.1.48 发行（2026-12-05）
+
+- **Issue #16 四项兼容修复**（`LegacyFiles`、`TvDownloads`、`LibraryStore`、`TvDetailActivity`、`MediaProvider`、`PlayerOptions`、`PlayerActivity`）：全链路移除 `java.nio.file` 改用 `java.io` 原子替换；下载与离线播放补齐存储权限申请及无权限（`EACCES`）自动降级应用私有目录；修复小米 MiPlayer 等严格状态机暂停态改倍速报 `-38`（`API < 23` 跳过 `PlaybackParams`）；`tvNative` 与 `API < 26` 切清晰度改走 `singleDecoderSwitch()` 先停旧再启新，消除单解码器并发 `error 100`。
+- **Android 4.2+（`minSdk 17`）运行栈与多版本模拟器实测加固**（`android/app/build.gradle`、`LegacyTlsCompat`、`res/raw/legacy_root_cas.pem`、`HongguoApplication`、`OfficialAccountVault`、`AccountTokenVault`、`AppUpdater`、`SoftDecoder`、`VlcSoftLayer`）：仅对 `tvNative` 引入 `OkHttp 3.12.13` + `Conscrypt 2.5.3` + `MultiDex 2.0.1` + 41 个内置现代公开根证书（`phone`/`tv` 维持 `minSdk 26` 与 `OkHttp 4.12.0` 不变），新增无 NEON ARMv7 防 `SIGILL` 探测、Android 4.2–4.4 裸 `SSLSocket` SNI 补齐、`Theme.Holo.NoActionBar` pre-21 主题、`API < 23` Encrypt-then-MAC 保险箱与 `API < 24` `file://` 更新交接；并修复实测发现的 Android 4.4 `onPrepared` 同步释放 `IllegalStateException`、Android 5.0–5.1 `NuPlayer` `(1, -38)` `stopPlayback()` 主线程 ANR 死锁（`SoftDecoder.detachBrokenNuPlayer` + 自动无缝回落软解）及 `VlcSoftLayer` 未同步 `setWindowSize` 导致画面仅占左下角 1/4 问题。
+- 原生 TV 版 **0.1.48 / code 49**（`minSdk = 17`）已于 2026-12-05 正式发布（冻结提交 `d54163f`，标签 `v0.1.48`，`arm64-v8a` 23.59 MB 与 `armeabi-v7a` 23.23 MB 经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 2/2 一致，`android/update-tvnative.json` 已切至 `0.1.48` 且 `minSdk = 17` 带 `abis` 字段，全部离线单测、三端 Release/`lintVital`、`tvNative` 零 `NewApi` 与静音 Android 4.2/4.4/5.0/6.0/14 多版本模拟器实测通过，临时 AVD 与新装镜像已清理；手机 / TV WebView 维持 `0.13.21` 不变）；发行记录见 `docs/android-release-2026-12-05-0.1.48.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

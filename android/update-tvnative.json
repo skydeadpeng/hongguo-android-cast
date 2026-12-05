@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 48,
-  "versionName": "0.1.47",
-  "minSdk": 23,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.47/HongguoNative-0.1.47-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 47155521,
-  "sha256": "fe9b4018e83f1a3fcad38445dd09b951b455501ac7694f95e587e04553458ffb",
+  "versionCode": 49,
+  "versionName": "0.1.48",
+  "minSdk": 17,
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.48/HongguoNative-0.1.48-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 23587190,
+  "sha256": "7be64ee95a3ef56f6c78f4dea02285c21389a141d857ac60030badcc0b610142",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.47/HongguoNative-0.1.47-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 47155521,
-      "sha256": "fe9b4018e83f1a3fcad38445dd09b951b455501ac7694f95e587e04553458ffb"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.48/HongguoNative-0.1.48-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 23587190,
+      "sha256": "7be64ee95a3ef56f6c78f4dea02285c21389a141d857ac60030badcc0b610142"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.47/HongguoNative-0.1.47-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 43394972,
-      "sha256": "fbb7217535a5f9167080e0a93d8a528460dfd787dadeff756d45c23ce2ac6d32"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.48/HongguoNative-0.1.48-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 23231969,
+      "sha256": "ed28bc57433a977a5e66e8efb54d660dae63896b21e0026c61600d5a1c929905"
     }
   },
-  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.47`（code 48）\n\n### 核心升级\n- **无冗余依赖与资源彻底瘦身（单包缩减 >1.05 MB）**：\n  - 彻底移除 `tvNative` 不使用的多源运行时、Rhino 与 Jsoup 运行期依赖（runtime classpath 零 Rhino / Jsoup / Media3 / QuickJS / ZXing / Gson），并自动清理构建产物中未使用的 WebView/多源/投屏静态资源（`unused_assets=0`）。\n- **发现页全面对齐红果最新热播榜与题材筛选**：\n  - 新增「热播榜（综合热播 / 真人榜 / 漫剧榜 / AI榜）· 真人剧 · 漫剧 · AI剧 · 近7天新剧」5 个频道标签，热播卡片展示金/银/铜名次角标（`#1`/`#2`/`#3`）与实时热度。\n  - 分类页新增「最热 / 最新」排序切换与动态题材筛选标签。\n- **遥控器 30 集分组选集与公开热门短评**：\n  - 剧集详情页新增按 30 集分段芯片（`1–30 集 / 31–60 集 / ...`），彻底告别百集短剧遥控器长滚动。\n  - 详情页「更多」菜单新增只读官网「热门短评」查看（支持评分与评论数展示及路由兜底）。\n- **Fake-IP 环境下红果官方国内 DoH 优先**：\n  - 路由器开启 Fake-IP 时优先走国内 DoH 解析红果官方接口，显著提升电视端首次加载速度与稳定性。\n\n### 安装包选择（分架构兼容签名版）\n- **64 位 Android TV / 盒子（推荐）**：`HongguoNative-0.1.47-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子**：`HongguoNative-0.1.47-tvNative-release-compatible-armeabi-v7a.apk`\n",
-  "publishedAt": "2026-12-04T11:56:45.751Z"
+  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.48`（code 49）\n\n### 核心升级与修复（Issue #16 + Android 4.2+ 兼容）\n- **全面兼容老旧电视与盒子（最低支持 Android 4.2 / API 17）**：\n  - `tvNative` 独立引入 `OkHttp 3.12.13` + `Conscrypt 2.5.3` + `MultiDex` + 41 个内置现代公开根证书（`ISRG Root X1` / `DigiCert` / `GlobalSign` 等），为 Android 4.2–6.0 老电视补齐 TLS 1.2/1.3、ALPN `h2`、旧版 `SSLSocket` SNI 与现代 HTTPS 证书链；无 NEON 的早期 ARMv7 设备自动安全退化不触发 `SIGILL`。\n  - 补齐 Android 4.x Holo 无标题栏暗色主题、`API < 23` 账号凭据加密保险箱（AES-CBC + HMAC-SHA256）与 `API < 24` 更新安装 `file://` 交接；安装包因压缩原生库体积减半至约 **23 MB**。\n- **修复 Issue #16 反馈的 4 项兼容性问题**：\n  - **移除 `java.nio.file`**：全链路改为 `LegacyFiles`（`java.io` 原子替换），修复 Android 6.0 / 7.x 老电视设备注册与缓存落盘失败。\n  - **下载存储权限与内部目录自动兜底**：下载与播放前自动申请读写权限，遇老电视外置存储无权限（`EACCES`）时无缝落盘应用私有目录并保证本地可读可播。\n  - **修复暂停态调倍速报错 `-38`**：兼容小米 MiPlayer 等老设备状态机（不向 `PREPARED` 状态误发 `pause()`），`API < 23` 不调用 `PlaybackParams`。\n  - **修复单解码器电视切清晰度卡死 / `error 100`**：`tvNative` 与 `API < 26` 切清晰度先彻底停止释放旧实例再按原进度与倍速加载新流。\n- **Android 4.4 / 5.0 播放器实测稳定性加固**：\n  - 修复 Android 4.4 `VideoView.onPrepared` 同步停播导致的 `IllegalStateException`。\n  - 修复 Android 5.0–5.1 `NuPlayer` 解码报错 `(1, -38)` 后 `stopPlayback()` 引发的主线程 ANR 死锁，并在默认「自动」模式下无缝回落内置 `libVLC` 软解。\n  - 修复内置 `libVLC` 软解未同步窗口尺寸导致的画面缩在左下角问题，恢复全屏等比渲染。\n\n### 安装包选择（分架构兼容签名版）\n- **64 位 Android TV / 盒子（推荐）**：`HongguoNative-0.1.48-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子（含 Android 4.2–6.0 老电视）**：`HongguoNative-0.1.48-tvNative-release-compatible-armeabi-v7a.apk`\n",
+  "publishedAt": "2026-12-05T08:32:14.944Z"
 }
