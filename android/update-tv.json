@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 144,
-  "versionName": "0.13.21",
+  "versionCode": 145,
+  "versionName": "0.13.22",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.21/Hongguo-0.13.21-tv-release-compatible.apk",
-  "size": 8662416,
-  "sha256": "d78be4df79e2131e1a24b7706f2f160fb1365e44b9fbc03cc4bcaf722a4757d1",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.22/Hongguo-0.13.22-tv-release-compatible.apk",
+  "size": 8737967,
+  "sha256": "a400309fb4103598fae293dd76ca28a3ec51d55ec6490c24e7b5e75cd6588b49",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.21/Hongguo-0.13.21-tv-release-compatible-arm64-v8a.apk",
-      "size": 6750344,
-      "sha256": "2b9707f943c0e46e29fc43f78aa445bfaa3d52cef58411cb823557c17cdc8888"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.22/Hongguo-0.13.22-tv-release-compatible-arm64-v8a.apk",
+      "size": 6825899,
+      "sha256": "1ee5e425005d9b05c5bba29153438459119fd8456a38945f4ed414fdf1c76444"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.21/Hongguo-0.13.21-tv-release-compatible-armeabi-v7a.apk",
-      "size": 6889365,
-      "sha256": "c097d61042dbf5b85d09dd29226308b6ceb04fedad832d7c56616c3787ae38aa"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.22/Hongguo-0.13.22-tv-release-compatible-armeabi-v7a.apk",
+      "size": 6964920,
+      "sha256": "dbd72650699b9fe00c8d05a5797608b4d7c19c0865d68a559cbf0a26e205772a"
     }
   },
-  "notes": "## 红果短剧 Android 手机 / TV WebView 版 `0.13.21`（code 144）\n\n### 核心升级\n- **IPTV 免费 HTTPS EPG 智能多源、频道列表/抽屉节目单与回看进度条**：\n  - 替换失效默认源，内置实测可用的国内直连免费 HTTPS EPG 体系（`112114` / `老张 51zmt` Gitee `.xml.gz` 压缩包 + `epg.51zmt.top:8001` / `epg.112114.xyz` HTTPS DIYP 兜底 + `范明明 XMLTV`），并在订阅设置页提供 **6 个内置免费 EPG 源一键切换**。\n  - 修复默认「免费智能多源」被订阅自带明文 HTTP 旧源阻塞的问题，优化中文频道名 + `4K/HD` 归一化（如 `东方卫视4K`），开箱即在手机与 TV 频道网格及播放器左侧 2 行频道抽屉展示「正在播 + 播放进度条」。\n  - 直播回看（Catch-up）新增独立进度条、暂停/继续、已播/总时长与 TV 遥控器左右键 ±15 秒快进/退回。\n- **TVBox 流式全站并发搜索**：\n  - 全站搜改为边搜边出（`searchAllStream`），实时递增合并同名片源并展示进度与站源数，支持随时点击「停止搜索」或返回键取消。\n- **红果手机息屏听剧、公开热门短评与 Media3 优先偏好**：\n  - 手机播放器新增「听剧」模式（`BackgroundAudioService` 前台 `mediaPlayback` 服务 + 锁屏/蓝牙上一集、暂停/播放、下一集、停止控制 + 定时关闭联动），切后台或锁屏持续播放。\n  - 剧集详情与红果播放器内新增只读官网「评分与热门短评」（含 `/detail` → `/player` 自动兜底）。\n  - 详情页「播放设置」新增「播放解码引擎」选项，支持直接首选 Media3（支持 0.5×–3.0× 倍速与强兼容解码）。\n- **WebDAV 全量备份升级（`schemaVersion: 2`）与启动更新检测**：\n  - WebDAV 备份纳入 21 个外部影视来源观看历史（严禁明文泄露网盘 Cookie/Token 或 WebDAV 密码），新增「启动自动检查」远程更新提醒横幅。\n- **Fake-IP 环境下红果官方国内 DoH 优先**：\n  - 路由器 Fake-IP 回落 DoH 时，对红果官方国内域名优先使用国内 DoH（`223.5.5.5` / `1.12.12.12`），21 个外部源保持原 DoH 顺序不变。\n\n### 安装包选择（分架构兼容签名版）\n- **64 位手机 / 电视（推荐）**：下载 `*-arm64-v8a.apk`\n- **32 位老旧电视 / 盒子**：下载 `*-armeabi-v7a.apk`（内置 32 位 64 位内核子进程 SDK 取源）\n- **双架构通用包**：不确定设备架构时下载不带 ABI 后缀的通用包\n",
-  "publishedAt": "2026-12-04T11:56:44.725Z"
+  "notes": "## 红果短剧 Android 手机 / TV WebView 版 `0.13.22`（code 145）\n\n### 核心升级\n- **影视来源上游同步与新增 4 个源（21 → 25 个）**：\n  - **黄果 AI（`v1.0.2`）**：切至上游公开接口（移除停用的 `dx150-edge-v1` 加密通道，动态拉取分类），保留自建反代优先；按服务端 `sort` 倒序排列让「短剧 / 漫剧」默认优先展示，并对已下线分类（HTTP `410`）即时终止，彻底消除首开 25 秒超时。\n  - **野果（`v1.0.2`）**：同步上游配置持久化与 `ygdj32.com` / `*.wgssxzmb.cc` / `*.ukbitjmg.cc`，并跟进最新 301 活跃域 `attract.mwfygywc.cc`（`*.mwfygywc.cc`）。\n  - **MissAV（`v1.0.2`）**：切换主域至 `missav.ai`，接入 5 域轮换与改版页面解析。\n  - **青空（`v1.0.2`）**：同步游客注册流程、播放地址兼容并新增「国漫」分类。\n  - **新增 4 个限制级源（默认关闭，可在「管理来源」按需开启）**：**黄果旧版**（`huangguo-old`）、**短剧one**（`duanju-one`）、**黄豆**（`huangdou`）、**潮流AV**（`chaoliu`）。\n- **外部源运行时与代理加固**：\n  - 修复 `SourceRuntimeSupport.preserveIntegers()` 递归正则在长 JSON 字符串上的 `StackOverflowError`（改写为线性非递归扫描器，修复野果大体积加密响应崩栈）。\n  - `SourceModuleRuntime` 新增有界 `gzip`/`gunzip`、二进制 `fetch`（`Uint8Array` 请求体与 `binary` 响应）、JSON 对象缓存、各源最小权限请求头/Cookie 隔离及 `hosts` 上限扩至 64。\n  - 本地播放代理（`SourceMediaProxy`）与投屏代理（`SourceCastProxy`）全链路支持 16 字节静态 `hlsKey` 密钥解密，支持无分类直出片单（黄豆）与多段路径 ID（潮流AV）。\n\n### 安装包选择（分架构兼容签名版）\n- **64 位手机 / 电视（推荐）**：下载 `*-arm64-v8a.apk`\n- **32 位老旧电视 / 盒子**：下载 `*-armeabi-v7a.apk`（内置 32 位 64 位内核子进程 SDK 取源）\n- **双架构通用包**：不确定设备架构时下载不带 ABI 后缀的通用包\n",
+  "publishedAt": "2026-12-05T11:49:56.025Z"
 }
