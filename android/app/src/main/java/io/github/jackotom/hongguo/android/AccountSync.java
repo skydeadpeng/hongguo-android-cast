@@ -41,7 +41,7 @@ final class AccountSync {
     AccountSync(OfficialAccountFlow flow,OfficialLibrary library,CloudClients clients,boolean periodic)throws Exception {this(flow,library,clients,periodic,null);}
     AccountSync(OfficialAccountFlow flow,OfficialLibrary library,CloudClients clients,boolean periodic,OfficialWebAccount web)throws Exception {
         this.flow=flow;this.library=library;this.cloudClients=clients;this.web=web;
-        syncWorker.setRemoveOnCancelPolicy(true);
+        if (android.os.Build.VERSION.SDK_INT >= 21) syncWorker.setRemoveOnCancelPolicy(true);
         flow.setListener(this::notifyChanged);library.setOnDirty(()->schedule(2000));
         selectLibrary();
         LibraryStore.setHistoryFactory(()->{

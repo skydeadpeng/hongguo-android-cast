@@ -153,7 +153,7 @@ public final class PlayerActivity extends Activity {
         LIVE_PLAYERS.incrementAndGet(); registeredPlayer = true;
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
             WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        applyImmersiveUi();
         try {
             store = new LibraryStore(this); cache = PlaybackCache.get(this);
             series = LibraryStore.series(new JSONObject(getIntent().getStringExtra("series"))); queueSeries = series;
@@ -206,11 +206,19 @@ public final class PlayerActivity extends Activity {
             finish();
         }
     }
+    private void applyImmersiveUi() {
+        int flags = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+        if (Build.VERSION.SDK_INT >= 19) flags |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+        getWindow().getDecorView().setSystemUiVisibility(flags);
+    }
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private Button button(String text, Runnable action) {
         Button b = new Button(this); b.setText(text); b.setTextColor(0xffffffff); b.setTextSize(BuildConfig.IS_TV ? 17 : 12);
         b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(dp(BuildConfig.IS_TV ? 48 : 32)); b.setPadding(dp(BuildConfig.IS_TV ? 8 : 6), 0, dp(BuildConfig.IS_TV ? 8 : 6), 0);
-        if (!BuildConfig.IS_TV) { b.setAllCaps(false); b.setIncludeFontPadding(false); b.setStateListAnimator(null); b.setElevation(0f); }
+        if (!BuildConfig.IS_TV) {
+            b.setAllCaps(false); b.setIncludeFontPadding(false);
+            if (Build.VERSION.SDK_INT >= 21) { b.setStateListAnimator(null); b.setElevation(0f); }
+        }
         b.setContentDescription(text); b.setOnClickListener(view -> { showControls(); action.run(); }); return b;
     }
     private TextView label(int size) { TextView v = new TextView(this); v.setTextColor(0xffffffff); v.setTextSize(size); return v; }
@@ -279,11 +287,13 @@ public final class PlayerActivity extends Activity {
         if (commentsButton != null) stylePhonePill(commentsButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
         if (listenButton != null) stylePhonePill(listenButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
         if (sleepButton != null) stylePhonePill(sleepButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
-        seek.setSplitTrack(false);
+        if (Build.VERSION.SDK_INT >= 21) {
+            seek.setSplitTrack(false);
+            seek.setProgressTintList(ColorStateList.valueOf(0xffe8503a));
+            seek.setProgressBackgroundTintList(ColorStateList.valueOf(0x4dffffff));
+            seek.setSecondaryProgressTintList(ColorStateList.valueOf(0x66ffffff));
+        }
         seek.setPadding(dp(8), dp(4), dp(8), dp(4));
-        seek.setProgressTintList(ColorStateList.valueOf(0xffe8503a));
-        seek.setProgressBackgroundTintList(ColorStateList.valueOf(0x4dffffff));
-        seek.setSecondaryProgressTintList(ColorStateList.valueOf(0x66ffffff));
         GradientDrawable thumb = new GradientDrawable();
         thumb.setShape(GradientDrawable.OVAL);
         thumb.setSize(dp(12), dp(12));
@@ -461,7 +471,8 @@ public final class PlayerActivity extends Activity {
         top.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             if (bottom - top != oldBottom - oldTop) applyPhoneLayout();
         });
-        applyPhoneLayout(); playerRoot.requestApplyInsets();
+        applyPhoneLayout();
+        if (Build.VERSION.SDK_INT >= 20) playerRoot.requestApplyInsets();
     }
     private void setPhoneSafeArea(int left, int top, int right, int bottom) {
         safeLeft = Math.max(0, left); safeTop = Math.max(0, top); safeRight = Math.max(0, right); safeBottom = Math.max(0, bottom);
@@ -783,8 +794,8 @@ public final class PlayerActivity extends Activity {
     }
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        if (!BuildConfig.IS_TV && playerRoot != null) { applyPhoneLayout(); playerRoot.requestApplyInsets(); }
+        applyImmersiveUi();
+        if (!BuildConfig.IS_TV && playerRoot != null) { applyPhoneLayout(); if (Build.VERSION.SDK_INT >= 20) playerRoot.requestApplyInsets(); }
     }
     private void installVideoTouch(VideoView view) {
         // Consume the reveal tap so it never also pauses/seeks or activates a newly shown button.
@@ -1024,6 +1035,7 @@ public final class PlayerActivity extends Activity {
         protectedQuality = media.quality; protectedCeiling = media.ceiling; protectedCurrent = media.protectedKey;
         protectedEpisode = media.episode; protectedSeriesId = media.seriesId; protectedWindow = media.window; media.protectedKey = false;
         actualQuality = media.quality; automaticCeiling = media.ceiling;
+        adoptedMedia = media;
     }
     private PreparedMedia prepareMedia(JSONObject target, String stageQuality, String initialUrl, boolean recovering, boolean failedWeb, boolean allowDownloads, int maximumEdge, PlaybackCache.QueueWindow window, int token, boolean boundedRefetch) throws Exception {
         int ceiling=stageCeiling(stageQuality, maximumEdge);
@@ -1266,7 +1278,7 @@ public final class PlayerActivity extends Activity {
                     attachPreparedListener(targetView, token, targetSeries, target, media, playedQuality);
                     Map<String, String> headers = new HashMap<>();
                     headers.put("User-Agent", media.plan == null ? NetworkGuard.UA : media.plan.userAgent); headers.put("Referer", media.plan == null ? NetworkGuard.REFERER : media.plan.referer);
-                    try { armPreparationTimeout(token, targetView); targetView.setVideoURI(media.uri, headers); }
+                    try { armPreparationTimeout(token, targetView); setVideoUri(targetView, media.uri, headers); }
                     catch (RuntimeException error) { failCurrentMedia(token, "设备打开视频未成功：" + error.getMessage(), false); }
                 });
             } catch (Exception error) { main.post(() -> playbackError(token, recovering ? "自动恢复未成功：" + error.getMessage() + "；原错误：" + lastMediaError : error.getMessage())); }
@@ -1283,7 +1295,11 @@ public final class PlayerActivity extends Activity {
             videoWidth = player.getVideoWidth(); videoHeight = player.getVideoHeight();
             if (!offline && !externalSource && !media.manual && (!MediaQuality.meets(videoWidth, videoHeight, playedQuality)
                     || media.ceiling > 0 && (videoWidth <= 0 || videoHeight <= 0 || Math.min(videoWidth, videoHeight) > media.ceiling))) {
-                failCurrentMedia(token, "当前片源实际分辨率不符合 " + qualityLabel(playedQuality) + " 播放档位", false); return;
+                final String reason = "当前片源实际分辨率不符合 " + qualityLabel(playedQuality) + " 播放档位";
+                // Android 4.x VideoView$2.onPrepared calls mp.getVideoWidth() AFTER our listener returns;
+                // stopping/releasing VideoView synchronously here throws IllegalStateException on API 17-20.
+                main.post(() -> { if (!destroyed && token == generation && video == targetView) failCurrentMedia(token, reason, false); });
+                return;
             }
             mediaPlayer = player; prepared = true; completed = false;
             adoptedMedia = media;
@@ -1353,7 +1369,14 @@ public final class PlayerActivity extends Activity {
         view.setOnErrorListener((player, what, extra) -> {
             if (token == generation && !destroyed && video == view) {
                 String reason = "当前片源或设备解码暂不可用（" + what + "/" + extra + "）";
-                if ((what == -38 || what == MediaPlayer.MEDIA_ERROR_UNSUPPORTED || extra == MediaPlayer.MEDIA_ERROR_UNSUPPORTED || extra == MediaPlayer.MEDIA_ERROR_MALFORMED) && !"hw".equals(decoderMode()) && launchSoftDecoder(token, adoptedMedia)) return true;
+                boolean decoderError = what == -38 || extra == -38 || extra == Integer.MIN_VALUE
+                    || what == MediaPlayer.MEDIA_ERROR_UNSUPPORTED
+                    || extra == MediaPlayer.MEDIA_ERROR_UNSUPPORTED
+                    || extra == MediaPlayer.MEDIA_ERROR_MALFORMED;
+                if (decoderError) {
+                    SoftDecoder.detachBrokenNuPlayer(view, player);
+                    if (!"hw".equals(decoderMode()) && launchSoftDecoder(token, adoptedMedia)) return true;
+                }
                 failCurrentMedia(token, reason, what == MediaPlayer.MEDIA_ERROR_UNSUPPORTED || extra == MediaPlayer.MEDIA_ERROR_UNSUPPORTED);
             }
             return true;
@@ -1604,7 +1627,7 @@ public final class PlayerActivity extends Activity {
         Map<String, String> headers = new HashMap<>();
         headers.put("User-Agent", media.plan == null ? NetworkGuard.UA : media.plan.userAgent);
         headers.put("Referer", media.plan == null ? NetworkGuard.REFERER : media.plan.referer);
-        try { armPreparationTimeout(token, targetView); targetView.setVideoURI(nextUri, headers); }
+        try { armPreparationTimeout(token, targetView); setVideoUri(targetView, nextUri, headers); }
         catch (RuntimeException error) { failCurrentMedia(token, "切换清晰度未成功：" + error.getMessage(), false); }
     }
     private void switchExternalModuleVariant(int variantIndex) {
@@ -1620,9 +1643,39 @@ public final class PlayerActivity extends Activity {
         externalPreferredHlsHeight = 0;
         loadAtInternal(current, null, pos, wasPaused, false, false);
     }
+    private void setVideoUri(VideoView view, Uri uri, Map<String, String> headers) {
+        if (Build.VERSION.SDK_INT >= 21) view.setVideoURI(uri, headers);
+        else view.setVideoURI(uri);
+    }
+    /** Single-instance hardware decoders (e.g. Amlogic VDEC_TYPE_SINGLE on Android 4–7 TVs)
+     *  crash mediaserver (error 100/0) when a second VideoView prepares concurrently. */
+    private boolean singleDecoderSwitch() {
+        return BuildConfig.NATIVE_UI || Build.VERSION.SDK_INT < 26;
+    }
     private void switchQuality(String requested) {
         if (!prepared || offline || destroyed) return;
         cancelQualitySwitch(); cancelPlaybackWatchdogs(); if (requested.equals(quality) && requested.equals(actualQuality)) { renderStatus(); updateButtons(); return; }
+        if (singleDecoderSwitch()) {
+            int position = completed ? 0 : Math.max(0, lastGoodPosition);
+            if (!completed) {
+                try { int cur = video.getCurrentPosition(); if (cur > 0) position = cur; } catch (RuntimeException ignored) { }
+            }
+            float confirmed = mediaPlayer == null ? Float.NaN : PlayerOptions.observedSpeed(mediaPlayer);
+            if (!Float.isFinite(confirmed)) confirmed = actualSpeed;
+            if (Float.isFinite(confirmed)) requestedSpeed = confirmed;
+            boolean wasPaused = userPaused;
+            try { PlayerOptions.update(this, new JSONObject().put("quality", requested)); }
+            catch (Exception error) {
+                Toast.makeText(this, "清晰度设置保存未成功：" + error.getMessage(), Toast.LENGTH_LONG).show();
+                renderStatus(); updateButtons(); showControls();
+                return;
+            }
+            quality = requested;
+            actualQuality = requested;
+            automaticCeiling = 0;
+            loadAtInternal(current, null, position, wasPaused, false, false);
+            return;
+        }
         final QualitySwitch job = new QualitySwitch(generation, ++qualitySerial, requested, episode, localWindow); qualitySwitch = job;
         status.setText(currentKind + " · 后台准备 " + qualityLabel(requested) + "；当前播放保持"); updateButtons();
         resolveQualitySwitch(job, requested);
@@ -1675,7 +1728,7 @@ public final class PlayerActivity extends Activity {
         Map<String, String> headers = new HashMap<>();
         headers.put("User-Agent", job.media.plan == null ? NetworkGuard.UA : job.media.plan.userAgent);
         headers.put("Referer", job.media.plan == null ? NetworkGuard.REFERER : job.media.plan.referer);
-        candidate.setVideoURI(uri, headers);
+        setVideoUri(candidate, uri, headers);
     }
     private boolean validCandidate(QualitySwitch job, VideoView candidate, PreparedMedia stageMedia) {
         return validSwitch(job) && job.view == candidate && job.media == stageMedia;
@@ -1704,7 +1757,7 @@ public final class PlayerActivity extends Activity {
         try {
             boolean shouldPlay = active && !userPaused && !completed;
             float accepted = Float.isFinite(actualSpeed) ? PlayerOptions.setVerifiedSpeed(job.player, actualSpeed, shouldPlay) : PlayerOptions.observedSpeed(job.player);
-            if (shouldPlay) job.view.start(); else job.view.pause();
+            if (shouldPlay) job.view.start(); else if (job.view.isPlaying()) job.view.pause();
             PlayerOptions.update(this, new JSONObject().put("quality", job.quality));
             VideoView old = video; old.stopPlayback(); adoptMedia(job.media); playerRoot.removeView(old);
             video = job.view; mediaPlayer = job.player; quality = job.quality;
@@ -1729,7 +1782,7 @@ public final class PlayerActivity extends Activity {
             JSONObject row = records.optJSONObject(i); if (row == null) continue;
             JSONObject s = row.optJSONObject("series"), e = row.optJSONObject("episode");
             if (s == null || e == null || !s.optString("seriesId").equals(owner(target).optString("seriesId")) || !e.optString("vid").equals(target.optString("vid"))) continue;
-            File preparedFile = LibraryStore.preparedFile(this, row);
+            File preparedFile = TvDownloads.preparedFile(this, row);
             if (preparedFile != null) return Uri.fromFile(preparedFile);
             if (row.has("preparedFile")) continue;
             long id = row.optLong("id", -1);
@@ -2321,16 +2374,18 @@ public final class PlayerActivity extends Activity {
         });
     }
     private String castWifiAddress() throws java.io.IOException {
-        android.net.ConnectivityManager manager = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
-        if (manager != null) for (android.net.Network network : manager.getAllNetworks()) {
-            android.net.NetworkCapabilities capabilities = manager.getNetworkCapabilities(network);
-            if (capabilities == null || !capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
-                || capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) continue;
-            android.net.LinkProperties properties = manager.getLinkProperties(network);
-            if (properties == null) continue;
-            for (android.net.LinkAddress row : properties.getLinkAddresses()) {
-                java.net.InetAddress address = row.getAddress();
-                if (address instanceof java.net.Inet4Address && DlnaNetwork.isPrivateIpv4(address.getHostAddress())) return address.getHostAddress();
+        if (Build.VERSION.SDK_INT >= 21) {
+            android.net.ConnectivityManager manager = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (manager != null) for (android.net.Network network : manager.getAllNetworks()) {
+                android.net.NetworkCapabilities capabilities = manager.getNetworkCapabilities(network);
+                if (capabilities == null || !capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+                    || capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) continue;
+                android.net.LinkProperties properties = manager.getLinkProperties(network);
+                if (properties == null) continue;
+                for (android.net.LinkAddress row : properties.getLinkAddresses()) {
+                    java.net.InetAddress address = row.getAddress();
+                    if (address instanceof java.net.Inet4Address && DlnaNetwork.isPrivateIpv4(address.getHostAddress())) return address.getHostAddress();
+                }
             }
         }
         throw new java.io.IOException("请连接有局域网 IPv4 地址的 Wi-Fi 后重试投屏");
@@ -2389,7 +2444,7 @@ public final class PlayerActivity extends Activity {
                 SoftDecoder.setPlaying(softLayer, false);
             } else if (prepared && video != null) {
                 userPaused = true;
-                try { video.pause(); } catch (RuntimeException ignored) {}
+                try { if (video.isPlaying()) video.pause(); } catch (RuntimeException ignored) {}
             }
             if (listenMode) syncListenNotification(false);
             currentKind = "定时时间到 · 已自动暂停";
@@ -2463,7 +2518,7 @@ public final class PlayerActivity extends Activity {
                 if (destroyed) return;
                 userPaused = true;
                 if (softActive && softLayer != null) SoftDecoder.setPlaying(softLayer, false);
-                else if (prepared && video != null) video.pause();
+                else if (prepared && video != null && video.isPlaying()) video.pause();
                 saveProgress();
                 updateButtons();
                 syncListenNotification(false);
@@ -2490,7 +2545,7 @@ public final class PlayerActivity extends Activity {
                 updateListenButton();
                 userPaused = true;
                 if (softActive && softLayer != null) SoftDecoder.setPlaying(softLayer, false);
-                else if (prepared && video != null) video.pause();
+                else if (prepared && video != null && video.isPlaying()) video.pause();
                 saveProgress();
                 updateButtons();
             });
@@ -2640,14 +2695,14 @@ public final class PlayerActivity extends Activity {
         if (key == KeyEvent.KEYCODE_MEDIA_NEXT) { move(1); return true; }
         if (key == KeyEvent.KEYCODE_MEDIA_PREVIOUS) { move(-1); return true; }
         if (key == KeyEvent.KEYCODE_MEDIA_PLAY) { if (!castCommand("play", 0) && prepared) { userPaused = false; video.start(); updateButtons(); } return true; }
-        if (key == KeyEvent.KEYCODE_MEDIA_PAUSE) { if (!castCommand("pause", 0) && prepared) { userPaused = true; video.pause(); saveProgress(); updateButtons(); } return true; }
+        if (key == KeyEvent.KEYCODE_MEDIA_PAUSE) { if (!castCommand("pause", 0) && prepared) { userPaused = true; if (video.isPlaying()) video.pause(); saveProgress(); updateButtons(); } return true; }
         if (key == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || key == KeyEvent.KEYCODE_MEDIA_REWIND) { seekBy(key == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ? 30000 : -10000); return true; }
         if (video.hasFocus() && (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT)) { seekBy(key == KeyEvent.KEYCODE_DPAD_LEFT ? -10000 : 10000); return true; }
         if (video.hasFocus() && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN)) { showControls(); toggle.requestFocus(); return true; }
         return super.onKeyDown(key, event);
     }
-    @Override protected void onPause() { active = false; cancelPlaybackWatchdogs(); cancelRichGestures(); if (danmaku != null) danmaku.suspend(); touchingControls = false; controlsVisibleAtDown = false; videoTouchActive = false; videoTapHideRequested = false; wakeKey = KeyEvent.KEYCODE_UNKNOWN; if (controlsHud != null) controlsHud.suspend(); flushProgress(); if (!casting() && !isInPipMode() && !listenMode && video != null && prepared) video.pause(); if (listenMode) syncListenNotification(true); super.onPause(); }
-    @Override protected void onStop() { flushProgress(); if (!casting() && !listenMode && video != null && prepared) video.pause(); if (listenMode) syncListenNotification(false); super.onStop(); }
+    @Override protected void onPause() { active = false; cancelPlaybackWatchdogs(); cancelRichGestures(); if (danmaku != null) danmaku.suspend(); touchingControls = false; controlsVisibleAtDown = false; videoTouchActive = false; videoTapHideRequested = false; wakeKey = KeyEvent.KEYCODE_UNKNOWN; if (controlsHud != null) controlsHud.suspend(); flushProgress(); if (!casting() && !isInPipMode() && !listenMode && video != null && prepared && video.isPlaying()) video.pause(); if (listenMode) syncListenNotification(true); super.onPause(); }
+    @Override protected void onStop() { flushProgress(); if (!casting() && !listenMode && video != null && prepared && video.isPlaying()) video.pause(); if (listenMode) syncListenNotification(false); super.onStop(); }
     @Override protected void onResume() { super.onResume(); active = true; if (decoderPreparing && !casting() && !castWasActive) armPreparationTimeout(generation, video); updateBufferingWatchdog(generation, video); if (!casting() && prepared && !completed && !userPaused) video.start(); showControls(); }
     @Override protected void onSaveInstanceState(Bundle state) { savePlaybackState(state); super.onSaveInstanceState(state); }
     @Override protected void onDestroy() {

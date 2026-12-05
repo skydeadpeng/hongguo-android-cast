@@ -14,7 +14,7 @@ import java.util.zip.GZIPOutputStream;
 import org.json.*;
 
 /** Anonymous registered playback identity, isolated from account sessions. */
-final class RegisteredPlaybackModel implements AutoCloseable {
+final class RegisteredPlaybackModel implements Closeable {
     static final String API = "https://api5-normal-sinfonlineb.fqnovel.com/novel/player/multi_video_model/v1/";
     // Per-episode recovery endpoint: the legacy POST can earn a persistent empty 200.
     static final String VIDEO_TAB_API = "https://api5-normal-sinfonlineb.fqnovel.com/reading/bookapi/video_tab/multi_video_model/v1/";
@@ -83,14 +83,14 @@ final class RegisteredPlaybackModel implements AutoCloseable {
             JSONObject record = new JSONObject().put("device_id", identity[0]).put("install_id", identity[1]);
             if (identity.length > 2 && identity[2] != null) record.put("cdid", identity[2]);
             if (identity.length > 3 && identity[3] != null && !identity[3].isEmpty()) record.put("cookies", identity[3]);
-            java.nio.file.Files.write(file.toPath(), record.toString().getBytes(StandardCharsets.UTF_8));
+            LegacyFiles.writeAllBytes(file, record.toString().getBytes(StandardCharsets.UTF_8));
         } catch (Exception ignored) { }
     }
     private static String[] loadPersistedIdentity() {
         java.io.File file = identityFile;
         if (file == null || !file.isFile()) return null;
         try {
-            JSONObject record = OfficialApiClient.parse(java.nio.file.Files.readAllBytes(file.toPath()));
+            JSONObject record = OfficialApiClient.parse(LegacyFiles.readAllBytes(file));
             String did = record.optString("device_id", ""), iid = record.optString("install_id", ""), cdid = record.optString("cdid", ""), cookies = record.optString("cookies", "");
             if (OfficialApiClient.validID(did) && OfficialApiClient.validID(iid)) return new String[]{did, iid, cdid, cookies};
         } catch (Exception ignored) { }
@@ -730,7 +730,7 @@ final class RegisteredPlaybackModel implements AutoCloseable {
          * empty 200s while others serve; the engine pins each request to one node from the
          * pool (system answer when unavailable) and the fetch ladder rotates the node. */
         private OfficialApiClient.Response productionOkhttpCall(URI uri, OfficialApiClient.Request request, int timeoutMs, java.net.InetAddress pin) throws Exception {
-            okhttp3.OkHttpClient.Builder client = SHARED_CLIENT.newBuilder()
+            okhttp3.OkHttpClient.Builder client = sharedClient().newBuilder()
                 .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS).readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                 .callTimeout(timeoutMs, TimeUnit.MILLISECONDS);
             if (pin != null) {
@@ -740,7 +740,7 @@ final class RegisteredPlaybackModel implements AutoCloseable {
                 });
             }
             okhttp3.Request.Builder builder = new okhttp3.Request.Builder().url(uri.toURL());
-            if (request.method.equals("POST")) builder.post(okhttp3.RequestBody.create(request.body));
+            if (request.method.equals("POST")) builder.post(okhttp3.RequestBody.create((okhttp3.MediaType) null, request.body));
             else builder.get();
             for (Map.Entry<String, String> header : request.headers.entrySet()) builder.header(header.getKey(), header.getValue());
             builder.header("Accept-Encoding", "gzip");
@@ -767,12 +767,24 @@ final class RegisteredPlaybackModel implements AutoCloseable {
                 } else call.cancel();
             }
         }
-        private static final okhttp3.OkHttpClient SHARED_CLIENT = new okhttp3.OkHttpClient.Builder()
-            .followRedirects(false).followSslRedirects(false).protocols(java.util.Arrays.asList(okhttp3.Protocol.HTTP_2, okhttp3.Protocol.HTTP_1_1))
-            .build();
+        private static volatile okhttp3.OkHttpClient sharedHttpClient;
         /** The registration and the model must share one client so the identity and its
-         * model request ride the same pooled h2 connections, like the working TV clients. */
-        static okhttp3.OkHttpClient sharedClient() { return SHARED_CLIENT; }
+         * model request ride the same pooled h2 connections, like the working TV clients.
+         * Built lazily so LegacyTlsCompat (Conscrypt + modern Root CAs on API < 26) is active first. */
+        static okhttp3.OkHttpClient sharedClient() {
+            okhttp3.OkHttpClient existing = sharedHttpClient;
+            if (existing != null) return existing;
+            synchronized (ModelHttpTransport.class) {
+                if (sharedHttpClient == null) {
+                    okhttp3.OkHttpClient.Builder b = new okhttp3.OkHttpClient.Builder()
+                        .followRedirects(false).followSslRedirects(false)
+                        .protocols(java.util.Arrays.asList(okhttp3.Protocol.HTTP_2, okhttp3.Protocol.HTTP_1_1));
+                    LegacyTlsCompat.configure(b);
+                    sharedHttpClient = b.build();
+                }
+                return sharedHttpClient;
+            }
+        }
         private static OfficialApiClient.Response consume(okhttp3.Response response, OfficialApiClient.Request request) throws Exception {
             try {
                 int status = response.code();

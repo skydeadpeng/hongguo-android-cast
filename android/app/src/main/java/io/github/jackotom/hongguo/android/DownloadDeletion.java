@@ -3,7 +3,6 @@ package io.github.jackotom.hongguo.android;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
-import java.nio.file.Files;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;

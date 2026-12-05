@@ -7,7 +7,7 @@ class Uri {
  final String value;Uri(String s){value=s;}static Uri parse(String s){return new Uri(s);}static Uri fromFile(File f){return new Uri("file:"+f.getPath());}String getScheme(){return value.split(":")[0];}String getPath(){try{return new java.net.URI(value).getPath();}catch(Exception e){return null;}}
 }
 class MediaPlayer {
- static final int MEDIA_ERROR_UNSUPPORTED=-1010,MEDIA_INFO_BUFFERING_START=701,MEDIA_INFO_BUFFERING_END=702;
+ static final int MEDIA_ERROR_UNSUPPORTED=-1010,MEDIA_ERROR_MALFORMED=-1007,MEDIA_INFO_BUFFERING_START=701,MEDIA_INFO_BUFFERING_END=702;
  interface Size {void changed(MediaPlayer p,int w,int h);}interface Seek {void complete(MediaPlayer p);}
  int width=1080,height=1920;float rate=1;boolean playing;Size size;Seek seek;
  int getVideoWidth(){return width;}int getVideoHeight(){return height;}void setOnVideoSizeChangedListener(Size s){size=s;}void setOnSeekCompleteListener(Seek s){seek=s;}boolean isPlaying(){return playing;}void pause(){playing=false;}void setVolume(float l,float r){}
@@ -61,7 +61,18 @@ class PlaybackCache {
  void invalidate(String sid,String vid,int i,String q){invalidatedOwners.add(ownerKey(sid,vid,i,q));invalidations.add(key(vid,q));hits.remove(key(vid,q));}
 }
 class NetworkGuard {static final String UA="fixture-ua",REFERER="https://fixture.invalid/";interface TransferProgress {void onProgress(long bytes,long totalBytes);}}
-class RegisteredPlaybackLookup {static JSONObject resolve(String sid,String vid,String quality,int ceiling,long timeoutMs){throw new AssertionError("lookup is owned by the source boundary in this fixture");}}
+class SoftDecoder {static void stop(Object layer){}static void detachBrokenNuPlayer(Object view,Object player){}}
+class SourcePlaybackSessions {
+ static final class Session {
+  final List<Object> moduleVariants=Collections.emptyList();int activeModuleVariant=-1;
+  void setPreferredHlsHeight(int h){}int lockedHlsVariant(){return -1;}void setOnHlsVariantsChanged(Runnable r){}
+ }
+}
+class SourceMediaProxy {static SourcePlaybackSessions.Session sessionForUrl(String u){return null;}}
+class RegisteredPlaybackLookup {
+ static final PlaybackSources.NativeLookup SPECULATIVE=RegisteredPlaybackLookup::resolve;
+ static JSONObject resolve(String sid,String vid,String quality,int ceiling,long timeoutMs){throw new AssertionError("lookup is owned by the source boundary in this fixture");}
+}
 class PlaybackSources {
  static void requireCurrentSource(String sid,String vid)throws IOException {if(sid!=null&&sid.matches("99[0-9]{8}")||vid!=null&&vid.matches("99[0-9]{12}"))throw new IOException("原黄果来源已移除");}
  interface NativeLookup {JSONObject lookup(String sid,String vid,String quality,int ceiling,long timeoutMs)throws Exception;}
@@ -74,6 +85,7 @@ class PlaybackSources {
  static Plan recover(String sid,String vid,String q,boolean web)throws Exception{int index=calls.size();try{return resolve(sid,vid,q);}finally{if(calls.size()>index)calls.set(index,"recover:"+vid+":"+q);}}
  static Plan resolvePlayback(String sid,String vid,String q,int ceiling,boolean fresh,boolean failedWeb)throws Exception{playbackRequests.add(q+":"+ceiling+":"+fresh+":"+failedWeb);Plan p=fresh?recover(sid,vid,q,failedWeb):resolve(sid,vid,q);p.playbackCeiling=ceiling;p.width=pixelEdges.getOrDefault(q,0);p.height=p.width*2;ceilings.put(q,ceiling);if(fresh&&onResolvedRetry!=null)onResolvedRetry.run();return p;}
  static Plan resolvePlayback(String sid,String vid,String q,int ceiling,boolean fresh,boolean failedWeb,NativeLookup lookup)throws Exception{if(lookup==null)throw new AssertionError("explicit registered playback strategy is required");return resolvePlayback(sid,vid,q,ceiling,fresh,failedWeb);}
+ static Plan resolvePlayback(String sid,String vid,String q,int ceiling,boolean fresh,boolean failedWeb,NativeLookup lookup,int extVar)throws Exception{return resolvePlayback(sid,vid,q,ceiling,fresh,failedWeb,lookup);}
  static boolean canRecoverPlayback(Exception e){return !(e instanceof java.io.InterruptedIOException)&&!(e instanceof javax.net.ssl.SSLException)&&canLowerQuality(e)||e instanceof java.net.SocketTimeoutException;}
  static Plan find(String u,String q){return null;}static Plan register(JSONObject info,String vid,boolean checked){return new Plan();}
  static boolean canLowerQuality(Exception e){return e instanceof QualityUnavailableException||e instanceof UnknownHostException||e instanceof SocketTimeoutException||e instanceof IOException&&"片源响应 HTTP 403".equals(e.getMessage());}

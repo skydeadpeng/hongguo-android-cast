@@ -31,7 +31,7 @@ modern='AdaptiveQuality.prepare(' in source
 playlist='PlaybackPlaylist.' in source
 names=['selectEpisode']
 if modern:
-    names+=['releaseCurrent','reserveMedia','releasePrepared','discardPendingMedia','adoptMedia','prepareMedia','stageProgress','loadAt','loadAtInternal','bindPlayback','recoverMedia','lowerCurrentMedia','validSwitch','releaseSwitch','cancelQualitySwitch','failQualitySwitch','selectQuality','switchQuality','resolveQualitySwitch','prepareQualitySwitch','validCandidate','lowerQualitySwitch','finishQualitySwitch','schedulePrefetch','renderStatus','qualityLabel']
+    names+=['releaseCurrent','reserveMedia','releasePrepared','discardPendingMedia','adoptMedia','prepareMedia','stageProgress','loadAt','loadAtInternal','attachPreparedListener','bindPlayback','recoverMedia','lowerCurrentMedia','validSwitch','releaseSwitch','cancelQualitySwitch','failQualitySwitch','selectQuality','switchQuality','resolveQualitySwitch','prepareQualitySwitch','validCandidate','lowerQualitySwitch','finishQualitySwitch','schedulePrefetch','renderStatus','qualityLabel']
 for extra in ['resetDownloadMarks','reportDownloadProgress','stageCeiling','prepareStage','resolveRetry','logRefetch','cancelPlaybackWatchdogs','validPlaybackCallback','armPreparationTimeout','updateBufferingWatchdog','observedShortEdge','failCurrentMedia','restoreAutomaticCeiling','cacheEpisode']:
     if re.search(r'\b'+extra+r'\(',source): names.append(extra)
 if playlist: names+=['owner','mediaKey','closeLocalWindow','pruneReleasedWindow','saveProgress','restoreSelection','savePlaybackState']
@@ -57,7 +57,17 @@ final class AdaptiveActivityHarness {
  final Label title=new Label(),status=new Label(),time=new Label();final SeekBar seek=new SeekBar();
  JSONObject series,episode,queueSeries,protectedEpisode;String protectedSeriesId="",queueIdentity="";PlaybackCache.QueueWindow localWindow,protectedWindow;boolean cleanup=true;final List<JSONObject>queue=new ArrayList<>();int current,generation=7,resumeAt,lastGoodPosition,qualitySerial,videoWidth,videoHeight,sourceShortEdge,automaticCeiling,protectedCeiling;Runnable playbackPrepareTimeout,bufferingTimeout;boolean decoderPreparing;
  boolean destroyed,offline,autoplay,prepared,completed,userPaused,active=true,protectedCurrent,currentManual,currentCache,currentWeb,buffering,castWasActive;
- long lastProgressSavedAt,downloadMarkNano,downloadMarkBytes;
+ long lastProgressSavedAt,downloadMarkNano,downloadMarkBytes,lastKnownDuration;
+ int pendingSeekTarget=-1,externalModuleVariant=-1,externalHlsVariant=-1,externalPreferredHlsHeight;
+ boolean externalSource,softActive;Object softLayer;PreparedMedia adoptedMedia;SourcePlaybackSessions.Session activeExternalSession;
+ final SleepTimerStub sleepTimer=new SleepTimerStub();
+ static final class SleepTimerStub{boolean consumeEndOfEpisode(){return false;}}
+ String decoderMode(){return "hw";}boolean launchSoftDecoder(int token,PreparedMedia media){return false;}
+ void applyAspectRatio(){}void updateSleepButton(){}void selectExternalQuality(){}String externalQualitySummary(){return "";}
+ long safeDuration(){int d=video==null?0:video.getDuration();return d>0?d:lastKnownDuration;}
+ int safeCurrentPosition(){int p=video==null?0:video.getCurrentPosition();return p>=0?p:lastGoodPosition;}
+ void persistProgress(JSONObject s,JSONObject e,long pos,long dur,boolean flush){store.history(s,e,pos,dur);saves++;}
+ void flushProgress(){saveProgress();}
  int loads,loadedAt,loadedPosition,errors,updates,saves,prunes;Uri manualFile;AlertDialog dialog;
  // Danmaku is an independent display boundary, certified by DanmakuControllerTest.
  DanmakuLayer danmaku;static final class DanmakuLayer{void suspend(){}}
@@ -68,6 +78,8 @@ final class AdaptiveActivityHarness {
  // local playback. Dedicated DlnaUi tests execute the real cast methods.
  boolean casting(){return false;}boolean castCommand(String command,long value){return false;}
  boolean renderCastControls(){return false;}void detachCast(){}
+ boolean singleDecoderMode;boolean singleDecoderSwitch(){return singleDecoderMode;}
+ void setVideoUri(VideoView v,Uri u,Map<String,String> h){v.setVideoURI(u,h);}
  void showPlayerDialog(AlertDialog d){dialog=d;}void showControls(){}void updateControlsState(){}void installVideoTouch(VideoView v){}
  void updateButtons(){updates++;}void pruneCache(){prunes++;}void saveProgress(){saves++;}
  Uri downloaded(JSONObject e){return manualFile;}void playbackError(int token,String message){if(token==generation&&!destroyed){errors++;status.setText(message);}}

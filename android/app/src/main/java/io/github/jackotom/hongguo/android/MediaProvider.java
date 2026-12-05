@@ -5,6 +5,7 @@ import android.content.ContentValues;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import java.io.File;
@@ -37,7 +38,7 @@ public final class MediaProvider extends ContentProvider {
         File value;
         try {
             JSONObject row = new LibraryStore(getContext()).download(Long.parseLong(id));
-            value = row == null ? null : LibraryStore.preparedFile(getContext(), row);
+            value = row == null ? null : TvDownloads.preparedFile(getContext(), row);
         } catch (Exception invalid) { value = null; }
         if (value == null || value.length() <= 0) throw new FileNotFoundException("本集下载已失效，请重新下载后再用外部播放器打开");
         return value;
@@ -52,7 +53,7 @@ public final class MediaProvider extends ContentProvider {
                 JSONObject row = records.optJSONObject(i);
                 if (row == null || row.optBoolean("deleting") || row.optJSONObject("series") == null || row.optJSONObject("episode") == null) continue;
                 if (!sid.equals(row.optJSONObject("series").optString("seriesId"))) continue;
-                if (LibraryStore.preparedFile(getContext(), row) == null) continue;
+                if (TvDownloads.preparedFile(getContext(), row) == null) continue;
                 rows.add(row);
             }
         } catch (Exception invalid) { throw new FileNotFoundException("外部播放列表读取未完成"); }
@@ -69,20 +70,25 @@ public final class MediaProvider extends ContentProvider {
         List<JSONObject> rows = seriesPlaylist(uri.getQueryParameter("sid"));
         StringBuilder m3u = new StringBuilder("#EXTM3U\n");
         String title = rows.get(0).optJSONObject("series") == null ? "红果短剧" : rows.get(0).optJSONObject("series").optString("title", "红果短剧");
-        File directory = getContext().getExternalFilesDir("Download");
         for (int i = rows.size() - 1; i >= 0; i--) {
             JSONObject row = rows.get(i);
-            JSONObject series = row.optJSONObject("series"), episode = row.optJSONObject("episode");
+            JSONObject episode = row.optJSONObject("episode");
             m3u.append("#EXTINF:-1,").append(title).append(" · 第 ").append(episode == null ? 0 : episode.optInt("index")).append(" 集\n");
-            File value = LibraryStore.preparedFile(directory, row);
+            File value = TvDownloads.preparedFile(getContext(), row);
             m3u.append(value == null ? "" : Uri.fromFile(value).toString()).append('\n');
         }
         byte[] payload = m3u.toString().getBytes(StandardCharsets.UTF_8);
         try {
-            ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
-            ParcelFileDescriptor reader = pipe[0];
-            new Thread(() -> { try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])) { out.write(payload); } catch (IOException ignored) { } }, "MediaProvider-m3u").start();
-            return reader;
+            if (Build.VERSION.SDK_INT >= 19) {
+                ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
+                ParcelFileDescriptor reader = pipe[0];
+                new Thread(() -> { try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])) { out.write(payload); } catch (IOException ignored) { } }, "MediaProvider-m3u").start();
+                return reader;
+            }
+            File dir = new File(getContext().getCacheDir(), "playlists");
+            File outFile = new File(dir, "series_" + uri.getQueryParameter("sid") + ".m3u");
+            LegacyFiles.writeAllBytes(outFile, payload);
+            return ParcelFileDescriptor.open(outFile, ParcelFileDescriptor.MODE_READ_ONLY);
         } catch (IOException failed) { throw new FileNotFoundException("外部播放列表未生成"); }
     }
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {

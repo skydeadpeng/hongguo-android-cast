@@ -23,14 +23,14 @@ final class NetworkGuard {
     private static final ScheduledThreadPoolExecutor SOCKET_TIMEOUT = socketTimer();
     private static ScheduledThreadPoolExecutor socketTimer() {
         ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(1, runnable -> { Thread thread = new Thread(runnable, "hongguo-source-timeout"); thread.setDaemon(true); return thread; });
-        timer.setRemoveOnCancelPolicy(true);
+        if (android.os.Build.VERSION.SDK_INT >= 21) timer.setRemoveOnCancelPolicy(true);
         return timer;
     }
     static SocketGuard guardSocket(Socket socket, long deadline) throws IOException {
         remaining(deadline, Integer.MAX_VALUE);
         return new SocketGuard(socket, deadline);
     }
-    static final class SocketGuard implements AutoCloseable {
+    static final class SocketGuard implements Closeable {
         private final ScheduledFuture<?> task;
         SocketGuard(Socket socket, long deadline) {
             Thread owner = Thread.currentThread();
@@ -440,13 +440,16 @@ final class NetworkGuard {
                 Socket raw = connectPublic(addresses,deadline);
                 try (SocketGuard ignored = guardSocket(raw, deadline)) {
                     raw.setSoTimeout(remaining(deadline, 15_000));
-                    try (SSLSocket socket = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault()).createSocket(raw, uri.getHost(), 443, true)) {
+                    try (SSLSocket socket = (SSLSocket) HttpsURLConnection.getDefaultSSLSocketFactory().createSocket(raw, uri.getHost(), 443, true)) {
                         if (android.os.Build.VERSION.SDK_INT >= 24) {
                             SSLParameters ssl = socket.getSSLParameters();
                             ssl.setEndpointIdentificationAlgorithm("HTTPS");
                             socket.setSSLParameters(ssl);
                         }
                         socket.startHandshake();
+                        if (android.os.Build.VERSION.SDK_INT < 24 && !HttpsURLConnection.getDefaultHostnameVerifier().verify(uri.getHost(), socket.getSession())) {
+                            throw new SSLPeerUnverifiedException("HTTPS 证书主机名校验失败");
+                        }
                         writeMediaRequest(socket.getOutputStream(),uri,userAgent,referer);
                         InputStream input = new DeadlineInputStream(new BufferedInputStream(socket.getInputStream()), socket, deadline);
                         String statusLine = line(input, 8192);
@@ -595,13 +598,16 @@ final class NetworkGuard {
             Socket raw = connectPublic(addresses, deadline);
             try (SocketGuard ignored = guardSocket(raw, deadline)) {
                 raw.setSoTimeout(remaining(deadline, 15_000));
-                try (SSLSocket socket = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault()).createSocket(raw, uri.getHost(), 443, true)) {
+                try (SSLSocket socket = (SSLSocket) HttpsURLConnection.getDefaultSSLSocketFactory().createSocket(raw, uri.getHost(), 443, true)) {
                     if (android.os.Build.VERSION.SDK_INT >= 24) {
                         SSLParameters ssl = socket.getSSLParameters();
                         ssl.setEndpointIdentificationAlgorithm("HTTPS");
                         socket.setSSLParameters(ssl);
                     }
                     socket.startHandshake();
+                    if (android.os.Build.VERSION.SDK_INT < 24 && !HttpsURLConnection.getDefaultHostnameVerifier().verify(uri.getHost(), socket.getSession())) {
+                        throw new SSLPeerUnverifiedException("HTTPS 证书主机名校验失败");
+                    }
                     String path = uri.getRawPath();
                     if (path == null || path.isEmpty()) path = "/";
                     if (uri.getRawQuery() != null) path += "?" + uri.getRawQuery();

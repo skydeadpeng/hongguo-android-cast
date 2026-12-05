@@ -20,7 +20,7 @@ final class PlaybackCache {
         if (instance == null) instance = new PlaybackCache(context);
         return instance;
     }
-    static final class CastWindow implements AutoCloseable {
+    static final class CastWindow implements java.io.Closeable {
         private final PlaybackCachePolicy.CastWindow lease;
         private CastWindow(PlaybackCachePolicy.CastWindow lease) { this.lease = lease; }
         void moveTo(int currentIndex) { lease.moveTo(currentIndex); }
@@ -28,7 +28,7 @@ final class PlaybackCache {
     }
     CastWindow openCastWindow(String sid, int currentIndex) { return new CastWindow(policy.openCastWindow(sid, currentIndex)); }
     CastWindow openCastWindow(String sid, int currentIndex, boolean cleanup) { return new CastWindow(policy.openCastWindow(sid, currentIndex, cleanup)); }
-    static final class QueueWindow implements AutoCloseable {
+    static final class QueueWindow implements java.io.Closeable {
         private final PlaybackCachePolicy.QueueWindow lease;
         private QueueWindow(PlaybackCachePolicy.QueueWindow lease) { this.lease=lease; }
         void moveTo(int position) { lease.moveTo(position); }

@@ -10,11 +10,11 @@ import java.util.*;
 import org.json.*;
 
 /** Full fixed-host Hongguo account protocol. Sessions never leave native code; caller owns business success and persistence. */
-final class OfficialApiClient implements AutoCloseable {
+final class OfficialApiClient implements Closeable {
     static final String API="https://api5-normal-lq.fqnovel.com",REGISTER="https://log.snssdk.com/service/2/device_register/";
     static final int MAX_BYTES=4*1024*1024;
     static final String UA=DanmakuSigner.USER_AGENT;
-    interface Transport extends AutoCloseable {Response execute(Request request)throws Exception;@Override default void close(){} }
+    interface Transport extends Closeable {Response execute(Request request)throws Exception;@Override default void close(){} }
     static final class Request {
         final String url,method;final Map<String,String>headers;final byte[]body;final long deadlineNanos;
         Request(String url,String method,Map<String,String>headers,byte[]body,long deadline){this.url=url;this.method=method;this.headers=Collections.unmodifiableMap(new LinkedHashMap<>(headers));this.body=body.clone();deadlineNanos=deadline;}

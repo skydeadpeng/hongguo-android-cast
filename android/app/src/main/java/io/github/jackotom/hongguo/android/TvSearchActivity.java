@@ -106,7 +106,7 @@ public class TvSearchActivity extends Activity {
         LinearLayout stateRow = TvUi.row(this);
         stateRow.setPadding(0, TvUi.dp(this, 4), 0, TvUi.dp(this, 2));
         status = TvUi.text(this, "输入剧名，或选择最近搜索。", 13, TvUi.MUTED);
-        status.setMaxLines(2); status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        status.setMaxLines(2); if (android.os.Build.VERSION.SDK_INT >= 19) status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         stateRow.addView(status, new LinearLayout.LayoutParams(0, -2, 1f));
         retry = TvUi.button(this, "重试"); retry.setTextSize(13); retry.setVisibility(View.GONE);
         retry.setOnClickListener(view -> { if (retryAction != null) retryAction.run(); });

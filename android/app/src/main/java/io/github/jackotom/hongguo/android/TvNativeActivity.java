@@ -132,7 +132,7 @@ public class TvNativeActivity extends Activity {
         busyIndicator = new ProgressBar(this);
         stateRow.addView(busyIndicator, new LinearLayout.LayoutParams(dp(20), dp(20)));
         status = TvUi.text(this, "", 15, TvUi.MUTED);
-        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        if (android.os.Build.VERSION.SDK_INT >= 19) status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setMaxLines(2); status.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(0, -2, 1f);
         statusParams.leftMargin = dp(8); stateRow.addView(status, statusParams);

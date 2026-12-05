@@ -36,9 +36,9 @@ final class UpdatePolicy {
         // The independent native TV line owns its package suffix and HongguoNative asset prefix.
         String expected = installedPackage.endsWith(".tvnative") ? "tvnative" : installedPackage.endsWith(".tv") ? "tv" : "phone";
         String expectedPackage = "io.github.jackotom.hongguo.android" + (expected.equals("tvnative") ? ".tvnative" : expected.equals("tv") ? ".tv" : "");
-        // tvNative supports Android 6.0 (minSdk 23) since 0.1.22; verify() still pins the
-        // manifest minSdk to the APK's real value, so this floor is just a sanity bound.
-        int minSdkFloor = expected.equals("tvnative") ? 23 : 26;
+        // tvNative supports Android 4.2+ (minSdk 17) since the Android 4 compat pass; verify()
+        // still pins the manifest minSdk to the APK's real value, so this floor is a sanity bound.
+        int minSdkFloor = expected.equals("tvnative") ? 17 : 26;
         if (schema != 1 || !"android-compatible".equals(channel) || !expected.equals(flavor)
                 || !installedPackage.equals(pkg) || !expectedPackage.equals(pkg)
                 || code <= 0 || name == null || !name.matches("[0-9]+\\.[0-9]+\\.[0-9]+")

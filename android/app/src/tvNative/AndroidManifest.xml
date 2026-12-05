@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <uses-feature android:name="android.software.leanback" android:required="true" />
+    <!-- Android 4.x/5.x and legacy Android 6.0 sdcardfs ROMs (e.g. Xiaomi/Amlogic) need
+         storage group membership (sdcard_rw) to write app-private external downloads. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <!-- Keep leanback optional so Android 4.x TVs/boxes (pre-API 21) can install cleanly. -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <application android:label="红果原生版" tools:replace="android:label">
         <activity android:name=".TvNativeActivity" android:exported="true"

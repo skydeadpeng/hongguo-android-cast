@@ -67,8 +67,10 @@ final class PublicPlaybackVerifier {
                 extractor.setDataSource(input.getFD(), 0, length);
             }
             guard.check();
-            Map<?, ?> pssh = extractor.getPsshInfo();
-            if (pssh != null && !pssh.isEmpty()) throw failure("官网视频含 DRM 信息");
+            if (android.os.Build.VERSION.SDK_INT >= 18) {
+                Map<?, ?> pssh = extractor.getPsshInfo();
+                if (pssh != null && !pssh.isEmpty()) throw failure("官网视频含 DRM 信息");
+            }
             int count = extractor.getTrackCount();
             if (count != container.tracks.size() || count < 1 || count > 2)
                 throw failure("官网视频轨道结构无效");

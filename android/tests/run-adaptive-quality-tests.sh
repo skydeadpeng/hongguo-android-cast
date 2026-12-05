@@ -16,7 +16,14 @@ TMP="$(mktemp -d -t hongguo-adaptive-quality.XXXXXX)"
 trap 'python3 -c "import shutil,sys;shutil.rmtree(sys.argv[1])" "$TMP"' EXIT
 mkdir -p "$TMP/sdk35" "$TMP/io/github/jackotom/hongguo/android"
 printf '%s\n' 'package io.github.jackotom.hongguo.android; public final class BuildConfig {public static final boolean NATIVE_UI=false,IS_TV=false,DEBUG=true;public static final String VERSION_NAME="fixture";}' > "$TMP/io/github/jackotom/hongguo/android/BuildConfig.java"
-"$JAVA_HOME/bin/javac" -encoding UTF-8 -source 17 -target 17 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$TMP/sdk35" "$TMP/io/github/jackotom/hongguo/android/BuildConfig.java" "$SRC/"*.java
+GRADLE_CACHE="${GRADLE_CACHE:-$HOME/.gradle/caches/modules-2/files-2.1}"
+OKHTTP_CP=''
+for module in com.squareup.okhttp3/okhttp com.squareup.okio/okio-jvm org.jetbrains.kotlin/kotlin-stdlib org.jetbrains/annotations; do
+ jar="$(find "$GRADLE_CACHE/$module" -type f -name '*-[0-9]*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-metadata.jar' -print -quit 2>/dev/null || true)"
+ [[ -f "$jar" ]] && OKHTTP_CP="$OKHTTP_CP:$jar"
+done
+TVNATIVE_SRC="$SOURCE_ROOT/android/app/src/tvNative/java/io/github/jackotom/hongguo/android"
+"$JAVA_HOME/bin/javac" -encoding UTF-8 -source 17 -target 17 -cp "$ANDROID_HOME/platforms/android-35/android.jar:$OKHTTP_CP" -d "$TMP/sdk35" "$TMP/io/github/jackotom/hongguo/android/BuildConfig.java" "$TVNATIVE_SRC/TvBoxHook.java" "$TVNATIVE_SRC/SourceService.java" "$SRC/"*.java
 echo 'PASS AdaptiveQuality SDK35 allProductionCompile=true deviceUntouched=true'
 python3 "$TEST_ROOT/adaptive-activity-harness.py" "$SRC/PlayerActivity.java" "$TMP/AdaptiveActivityHarness.java"
 SOURCES=("$TEST_ROOT/AdaptiveActivityDoubles.java" "$TMP/AdaptiveActivityHarness.java")

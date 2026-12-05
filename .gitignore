@@ -48,6 +48,7 @@ settings.json
 .env
 .env.*
 *.pem
+!android/app/src/tvNative/res/raw/legacy_root_cas.pem
 *.key
 *.p12
 *.pfx

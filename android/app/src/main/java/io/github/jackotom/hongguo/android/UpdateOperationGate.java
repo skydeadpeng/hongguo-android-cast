@@ -17,7 +17,7 @@ final class UpdateOperationGate {
         installOwner = owner;
     }
     synchronized void release(Object owner) { if (installOwner == owner) installOwner = null; }
-    final class Lease implements AutoCloseable {
+    final class Lease implements java.io.Closeable {
         private boolean closed;
         @Override public void close() {
             synchronized (UpdateOperationGate.this) {

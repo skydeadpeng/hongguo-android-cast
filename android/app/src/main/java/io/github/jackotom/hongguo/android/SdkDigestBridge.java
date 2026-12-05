@@ -7,7 +7,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -33,11 +32,13 @@ final class SdkDigestBridge {
         if (state == 0) {
             boolean loaded = false;
             try {
-                for (String abi : android.os.Build.SUPPORTED_ABIS) {
-                    if ("arm64-v8a".equals(abi)) {
-                        try { System.loadLibrary("hongguo_sdk"); state = 1; loaded = true; }
-                        catch (Throwable ignored) { }
-                        break;
+                if (android.os.Build.VERSION.SDK_INT >= 21) {
+                    for (String abi : android.os.Build.SUPPORTED_ABIS) {
+                        if ("arm64-v8a".equals(abi)) {
+                            try { System.loadLibrary("hongguo_sdk"); state = 1; loaded = true; }
+                            catch (Throwable ignored) { }
+                            break;
+                        }
                     }
                 }
             } catch (Throwable ignored) { }
@@ -178,7 +179,7 @@ final class SdkDigestBridge {
             resetProcess();
             File file = cachedImageFile;
             try {
-                byte[] image = Files.readAllBytes(file.toPath());
+                byte[] image = LegacyFiles.readAllBytes(file);
                 if (image.length != IMAGE_SIZE) return false;
                 byte[] expected = DanmakuSigner.unhex(SdkAssets.IMAGE_SHA256);
                 byte[] actual = MessageDigest.getInstance("SHA-256").digest(image);

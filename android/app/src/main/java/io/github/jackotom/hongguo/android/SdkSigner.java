@@ -315,9 +315,16 @@ final class SdkSigner {
         if (token == null || status == null) throw new IOException("SDK 会话字段不完整");
         long zigzag = status; int result = (int) ((zigzag >>> 1) ^ -(zigzag & 1));
         String text = new String(token, StandardCharsets.UTF_8);
-        if (text.length() == 0 || text.length() > 256 || !text.chars().allMatch(c -> c >= 33 && c <= 127) || result != 200 && result != 202)
+        if (text.length() == 0 || text.length() > 256 || !isTokenAscii(text) || result != 200 && result != 202)
             throw new IOException("SDK 会话令牌无效");
         return new Session(text, result);
+    }
+    private static boolean isTokenAscii(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c < 33 || c > 127) return false;
+        }
+        return true;
     }
 
     private static byte[] md5(byte[] data) {

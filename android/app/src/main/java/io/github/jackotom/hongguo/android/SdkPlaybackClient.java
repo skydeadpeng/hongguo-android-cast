@@ -250,10 +250,17 @@ final class SdkPlaybackClient {
                     String name = cookie.getName();
                     if (!"odin_tt".equals(name) && !"ttreq".equals(name) && !"store-region".equals(name) && !"store-region-src".equals(name)) continue;
                     String value = cookie.getValue();
-                    if (!value.isEmpty() && value.length() < 8192 && value.chars().allMatch(c -> c >= 32 && c < 127 && c != ';')) out.put(name, value);
+                    if (!value.isEmpty() && value.length() < 8192 && isCleanCookieValue(value)) out.put(name, value);
                 }
             }
             return out;
+        }
+        private static boolean isCleanCookieValue(String value) {
+            for (int i = 0; i < value.length(); i++) {
+                char c = value.charAt(i);
+                if (c < 32 || c >= 127 || c == ';') return false;
+            }
+            return true;
         }
 
         private File identityFile() { return new File(directory, "device.json"); }
@@ -263,7 +270,7 @@ final class SdkPlaybackClient {
             File file = identityFile();
             if (!file.isFile() || file.length() > 128 * 1024) return null;
             try {
-                JSONObject saved = OfficialApiClient.parse(java.nio.file.Files.readAllBytes(file.toPath()));
+                JSONObject saved = OfficialApiClient.parse(LegacyFiles.readAllBytes(file));
                 JSONObject params = saved.optJSONObject("params"), jar = saved.optJSONObject("cookies");
                 if (params == null || !"8662".equals(params.optString("aid")) || !OfficialApiClient.validID(params.optString("device_id"))
                     || !OfficialApiClient.validID(params.optString("iid"))) return null;
@@ -329,7 +336,7 @@ final class SdkPlaybackClient {
             int timeout = (int) Math.max(1, Math.min(6000, TimeUnit.NANOSECONDS.toMillis(remaining)));
             okhttp3.OkHttpClient client = RegisteredPlaybackModel.modelSharedClient().newBuilder()
                 .connectTimeout(timeout, TimeUnit.MILLISECONDS).readTimeout(timeout, TimeUnit.MILLISECONDS).callTimeout(timeout, TimeUnit.MILLISECONDS).build();
-            okhttp3.Request.Builder builder = new okhttp3.Request.Builder().url(url).post(okhttp3.RequestBody.create(body));
+            okhttp3.Request.Builder builder = new okhttp3.Request.Builder().url(url).post(okhttp3.RequestBody.create((okhttp3.MediaType) null, body));
             // Accept-Encoding is left to OkHttp so it also inflates a gzip answer itself, as the reference client does.
             for (Map.Entry<String, String> header : headers.entrySet())
                 if (!header.getKey().equalsIgnoreCase("Content-Length") && !header.getKey().equalsIgnoreCase("Accept-Encoding")) builder.header(header.getKey(), header.getValue());

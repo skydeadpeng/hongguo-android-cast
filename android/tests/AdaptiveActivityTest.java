@@ -68,6 +68,15 @@ public final class AdaptiveActivityTest {
 
   AdaptiveActivityHarness manual=fresh();manual.offline=true;manual.manualFile=Uri.parse("file:manual-download.mp4");manual.loadAt(0,manual.manualFile.value,0);ready(manual,480);check(manual.currentManual&&manual.cache.fetches.isEmpty()&&PlaybackSources.calls.isEmpty(),"offline/manual source uses original file without quality stages or new downloads");manual.video.fail(-1010,-1010);manual.pump();check(manual.actualQuality.equals("1080p")&&manual.errors==1&&manual.cache.invalidations.isEmpty(),"manual decoder error never lowers, invalidates or removes manual file");
   AdaptiveActivityHarness selection=fresh();selection.selectEpisode();check(selection.resolver.pending.isEmpty(),"opening native episode list/focus does not start playback");selection.dialog.click(0);selection.pump();check(selection.video.uri!=null&&selection.current==0,"confirm current selected episode directly retries playback in native TV list");
-  System.out.println("PASS AdaptiveActivityTest checks="+checks+" actualActivityMethods=true stageCacheKeyExact=true preferredPreserved=true decoderFallback=true tvConfirm=true generationGuard=true manualUntouched=true networkRequests=0 emulator=not_used");
+  // Issue #16 Bug 4 (Amlogic single-instance VDEC_TYPE_SINGLE): singleDecoderSwitch stops old decoder first instead of creating a second concurrent VideoView.
+  AdaptiveActivityHarness singleDec=fresh();singleDec.singleDecoderMode=true;singleDec.quality="1080p";singleDec.actualQuality="1080p";singleDec.requestedSpeed=1.5f;singleDec.loadAt(0,null,0);ready(singleDec,1080);singleDec.video.position=54000;singleDec.userPaused=true;singleDec.video.pause();
+  int stopsBefore=singleDec.video.stops;VideoView singleOld=singleDec.video;
+  singleDec.switchQuality("720p");
+  check(singleDec.qualitySwitch==null&&singleDec.playerRoot.views.isEmpty(),"single-decoder switch never creates a concurrent candidate VideoView");
+  check(singleOld.stops>stopsBefore,"single-decoder switch stops old decoder before loading new quality");
+  singleDec.pump();singleDec.video.complete(720,1280);
+  check(singleDec.quality.equals("720p")&&singleDec.actualQuality.equals("720p")&&PlayerOptions.saved.equals(Collections.singletonList("720p")),"single-decoder switch commits preferred quality and adopts 720p");
+  check(singleDec.video.position==54000&&singleDec.userPaused&&!singleDec.video.playing&&singleDec.actualSpeed==1.5f,"single-decoder switch preserves paused position and speed");
+  System.out.println("PASS AdaptiveActivityTest checks="+checks+" actualActivityMethods=true stageCacheKeyExact=true preferredPreserved=true decoderFallback=true tvConfirm=true generationGuard=true manualUntouched=true singleDecoderSwitch=true networkRequests=0 emulator=not_used");
  }
 }

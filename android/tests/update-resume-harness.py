@@ -80,11 +80,13 @@ public final class UpdateResumeHarness {
     }
   }
   static final class PackageManager { boolean permission = true; boolean canRequestPackageInstalls() { return permission; } }
+  static final class Build { static final class VERSION { static int SDK_INT = 35; } }
+  Uri installUri() throws IOException { return Uri.parse("content://" + host.getPackageName() + ".updates/apk"); }
   static final class Uri { static Uri parse(String value) { return new Uri(); } }
   static final class ClipData { static ClipData newUri(Object resolver,String label,Uri uri) { return new ClipData(); } }
   static final class Intent {
     static final String ACTION_VIEW = "view";
-    static final int FLAG_GRANT_READ_URI_PERMISSION = 1;
+    static final int FLAG_GRANT_READ_URI_PERMISSION = 1, FLAG_ACTIVITY_NEW_TASK = 2;
     final String action;
     Intent(String action) { this.action = action; }
     Intent(String action, Uri uri) { this.action = action; }

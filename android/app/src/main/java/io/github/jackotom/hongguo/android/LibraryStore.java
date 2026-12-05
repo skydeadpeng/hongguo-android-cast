@@ -7,7 +7,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.net.URI;
-import java.nio.file.Files;
 import org.json.*;
 import java.util.*;
 
@@ -253,8 +252,12 @@ final class LibraryStore {
         addDownload(id,series,episode,new JSONObject().put("downloadFile",filename));
     }
     void addPreparedDownload(long id, JSONObject series, JSONObject episode, File directory, File target) throws Exception {
+        addPreparedDownload(id, series, episode, directory, target, false);
+    }
+    void addPreparedDownload(long id, JSONObject series, JSONObject episode, File directory, File target, boolean internalStorage) throws Exception {
         JSONObject row = new JSONObject().put("series",series).put("episode",episode);
         JSONObject metadata = preparedMetadata(directory,row,target);
+        if (internalStorage) metadata.put("storage", "internal");
         addDownload(id,series,episode,metadata);
     }
     private void addDownload(long id, JSONObject series, JSONObject episode, JSONObject prepared) throws JSONException {
@@ -262,8 +265,10 @@ final class LibraryStore {
             JSONArray old = read("downloads"), next = new JSONArray();
             if (old.length() >= 200) throw new JSONException("下载记录已达 200 条上限");
             JSONObject row = new JSONObject().put("id", id).put("title", series.getString("title")).put("index", episode.getInt("index")).put("series", series).put("episode", episode);
-            if (prepared != null && prepared.has("preparedFile")) row.put("preparedFile",prepared.getString("preparedFile")).put("preparedBytes",prepared.getLong("preparedBytes"));
-            else if (prepared != null) row.put("downloadFile",prepared.getString("downloadFile"));
+            if (prepared != null && prepared.has("preparedFile")) {
+                row.put("preparedFile",prepared.getString("preparedFile")).put("preparedBytes",prepared.getLong("preparedBytes"));
+                if ("internal".equals(prepared.optString("storage"))) row.put("storage", "internal");
+            } else if (prepared != null) row.put("downloadFile",prepared.getString("downloadFile"));
             next.put(row);
             for (int i = 0; i < old.length(); i++) next.put(old.get(i));
             if (!preferences.edit().putString("downloads", next.toString()).commit()) throw new JSONException("下载记录保存未成功");

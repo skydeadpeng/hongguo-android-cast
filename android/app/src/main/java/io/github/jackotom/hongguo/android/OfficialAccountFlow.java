@@ -8,7 +8,7 @@ import org.json.*;
 /** Native-only login state. OTP/challenges never enter a preference or public account projection. */
 final class OfficialAccountFlow {
     interface Store { JSONObject load() throws Exception; void save(JSONObject value) throws Exception; }
-    interface Client extends AutoCloseable {
+    interface Client extends java.io.Closeable {
         void registerDevice() throws Exception;
         JSONObject session() throws Exception;
         JSONObject sendCode(String phone) throws Exception;

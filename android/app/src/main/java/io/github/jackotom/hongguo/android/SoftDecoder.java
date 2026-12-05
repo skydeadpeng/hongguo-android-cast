@@ -19,8 +19,10 @@ final class SoftDecoder {
     }
     private SoftDecoder() {}
     private static Class<?> resolveLayerClass() {
-        try { return Class.forName("io.github.jackotom.hongguo.android.VlcSoftLayer"); }
-        catch (Throwable ignored) {}
+        if (LegacyTlsCompat.hasArmNeon()) {
+            try { return Class.forName("io.github.jackotom.hongguo.android.VlcSoftLayer"); }
+            catch (Throwable ignored) {}
+        }
         try { return Class.forName("io.github.jackotom.hongguo.android.Media3VodLayer"); }
         catch (Throwable ignored) {}
         return null;
@@ -76,5 +78,33 @@ final class SoftDecoder {
         if (layer == null) return 0L;
         try { Object v = layer.getClass().getMethod("durationMs").invoke(layer); return v instanceof Number ? ((Number) v).longValue() : 0L; }
         catch (Throwable ignored) { return 0L; }
+    }
+    /** Android 5.0–5.1 AOSP NuPlayer can deadlock inside mediaserver's NuPlayerDriver::reset()
+     *  after an OMX decoder flush error (1/-38). Detaching VideoView's mMediaPlayer and releasing
+     *  it on a daemon thread keeps fallback, stopPlayback(), and surfaceDestroyed() ANR-free. */
+    static void detachBrokenNuPlayer(android.widget.VideoView view, android.media.MediaPlayer errored) {
+        if (android.os.Build.VERSION.SDK_INT < 21 || android.os.Build.VERSION.SDK_INT > 22 || view == null) return;
+        android.media.MediaPlayer target = errored;
+        try {
+            java.lang.reflect.Field mpField = android.widget.VideoView.class.getDeclaredField("mMediaPlayer");
+            mpField.setAccessible(true);
+            Object held = mpField.get(view);
+            if (held instanceof android.media.MediaPlayer) target = (android.media.MediaPlayer) held;
+            mpField.set(view, null);
+            try {
+                java.lang.reflect.Field cur = android.widget.VideoView.class.getDeclaredField("mCurrentState");
+                cur.setAccessible(true); cur.setInt(view, 0);
+                java.lang.reflect.Field tgt = android.widget.VideoView.class.getDeclaredField("mTargetState");
+                tgt.setAccessible(true); tgt.setInt(view, 0);
+            } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { return; }
+        if (target != null) {
+            final android.media.MediaPlayer doomed = target;
+            Thread releaser = new Thread(() -> {
+                try { doomed.release(); } catch (Throwable ignored) { }
+            }, "nuplayer-release");
+            releaser.setDaemon(true);
+            releaser.start();
+        }
     }
 }

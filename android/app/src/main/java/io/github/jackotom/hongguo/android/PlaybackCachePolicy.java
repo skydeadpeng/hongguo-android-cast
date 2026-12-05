@@ -4,9 +4,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -42,7 +39,7 @@ final class PlaybackCachePolicy {
     private boolean trimAfterRelease;
 
     /** A bounded retention lease, not a file reader; protectedKeys still owns reader safety. */
-    final class CastWindow implements AutoCloseable {
+    final class CastWindow implements java.io.Closeable {
         private final String series;
         private final boolean cleanup;
         private int currentIndex;
@@ -85,7 +82,7 @@ final class PlaybackCachePolicy {
         final Set<Integer> indexes = new HashSet<>();
         QueueRetention(boolean cleanup) { this.cleanup = cleanup; }
     }
-    final class QueueWindow implements AutoCloseable {
+    final class QueueWindow implements java.io.Closeable {
         private final List<QueueEntry> entries;
         private final Set<String> scope = new HashSet<>();
         private final Map<String,QueueRetention> ownRetention = new HashMap<>(), latestRetention = new HashMap<>();

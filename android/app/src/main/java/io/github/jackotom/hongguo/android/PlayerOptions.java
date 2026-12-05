@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.media.MediaPlayer;
 import android.media.PlaybackParams;
+import android.os.Build;
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -37,6 +38,8 @@ final class PlayerOptions {
     }
     static void validateSpeed(double input) { speed(input); }
     static float observedSpeed(MediaPlayer player) {
+        if (player == null) return Float.NaN;
+        if (Build.VERSION.SDK_INT < 23) return 1f;
         try {
             float result = player.getPlaybackParams().getSpeed();
             if (Float.isFinite(result) && result > 0) { confirmedSpeeds.put(player, result); return result; }
@@ -50,15 +53,32 @@ final class PlayerOptions {
             confirmedSpeeds.remove(player); return Float.NaN;
         } catch (RuntimeException error) { confirmedSpeeds.remove(player); return Float.NaN; }
     }
-    /** setPlaybackParams may start a paused player; always restore the transport state. */
+    /** setPlaybackParams may start a paused player; always restore the transport state safely
+     *  without calling pause() in MEDIA_PLAYER_PREPARED (state 8, which triggers -38 on MiPlayer). */
     static float setVerifiedSpeed(MediaPlayer player, float requested, boolean playing) throws Exception {
         requested = speed(requested);
+        if (Build.VERSION.SDK_INT < 23) {
+            if (Math.abs(requested - 1f) <= .001f) {
+                if (playing) { if (!player.isPlaying()) player.start(); }
+                else if (player.isPlaying()) player.pause();
+                return 1f;
+            }
+            throw new IllegalStateException("当前系统不支持硬件倍速（需 Android 6.0 及以上）");
+        }
         float previous = observedSpeed(player);
+        float raw = player.getPlaybackParams().getSpeed();
         if (!Float.isFinite(previous)) {
             // A fresh prepared/paused decoder may also report 0 before its first rate
             // setting. Try the requested rate, but accept it only after positive readback.
-            float raw = player.getPlaybackParams().getSpeed();
             if (raw != 0 || player.isPlaying()) throw new IllegalStateException("设备未返回实际倍速");
+        }
+        // When already paused/prepared and the decoder's live positive speed already matches
+        // requested (e.g. default 1.0x in onPrepared), skip redundant setPlaybackParams & pause()
+        // so strict OEM players (Xiaomi MiPlayer on Android 6.0) never hit state-8 error -38.
+        if (!playing && Float.isFinite(raw) && raw > 0 && Math.abs(raw - requested) <= .001f) {
+            confirmedSpeeds.put(player, raw);
+            if (player.isPlaying()) player.pause();
+            return raw;
         }
         try {
             player.setPlaybackParams(new PlaybackParams().allowDefaults().setSpeed(requested));
@@ -66,11 +86,11 @@ final class PlayerOptions {
             float actual = player.getPlaybackParams().getSpeed();
             if (!Float.isFinite(actual) || actual <= 0 || Math.abs(actual - requested) > .001f) throw new IllegalStateException("设备未接受此倍速");
             confirmedSpeeds.put(player, actual);
-            if (playing) { if (!player.isPlaying()) player.start(); } else player.pause();
+            if (playing) { if (!player.isPlaying()) player.start(); } else if (player.isPlaying()) player.pause();
             return actual;
         } catch (RuntimeException error) {
             if (Float.isFinite(previous)) try { player.setPlaybackParams(new PlaybackParams().allowDefaults().setSpeed(previous)); observedSpeed(player); } catch (RuntimeException ignored) { }
-            try { if (playing) { if (!player.isPlaying()) player.start(); } else player.pause(); } catch (RuntimeException ignored) { }
+            try { if (playing) { if (!player.isPlaying()) player.start(); } else if (player.isPlaying()) player.pause(); } catch (RuntimeException ignored) { }
             throw new IllegalStateException("设备未接受此倍速", error);
         }
     }

@@ -22,7 +22,7 @@ final class TvPosterLoader {
         Thread thread = new Thread(r, "hongguo-poster-timeout"); thread.setDaemon(true); return thread;
     });
     private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(8 * 1024 * 1024) {
-        @Override protected int sizeOf(String key, Bitmap value) { return value.getAllocationByteCount(); }
+        @Override protected int sizeOf(String key, Bitmap value) { return android.os.Build.VERSION.SDK_INT >= 19 ? value.getAllocationByteCount() : value.getByteCount(); }
     };
     // Only touched on the main thread. Recycled views are checked by URL before delivery.
     private static final Map<String, List<WeakReference<ImageView>>> WAITING = new HashMap<>();

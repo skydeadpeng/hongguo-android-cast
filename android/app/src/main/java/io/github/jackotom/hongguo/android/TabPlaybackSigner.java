@@ -80,7 +80,7 @@ final class TabPlaybackSigner {
     }
     /** Only registration's routing cookies, never an account or generic cookie jar. */
     static String registrationCookies(String raw) {
-        if (raw == null || raw.length() > 16384 || raw.chars().anyMatch(c -> c < 32 || c == 127)) return "";
+        if (raw == null || raw.length() > 16384 || hasControlChar(raw)) return "";
         Map<String,String> allowed = new LinkedHashMap<>();
         for (String part : raw.split(";")) {
             int at = part.indexOf('='); if (at < 1) continue;
@@ -93,5 +93,12 @@ final class TabPlaybackSigner {
             if (out.length() > 0) out.append("; "); out.append(entry.getKey()).append('=').append(entry.getValue());
         }
         return out.toString();
+    }
+    private static boolean hasControlChar(String raw) {
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c < 32 || c == 127) return true;
+        }
+        return false;
     }
 }

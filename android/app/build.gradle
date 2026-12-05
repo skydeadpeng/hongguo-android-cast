@@ -22,10 +22,10 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId 'io.github.jackotom.hongguo.android'
-        // tvNative's Android 6.0 envelope; phone/tv override to their shipped API26.
-        // AGP reads this value at configuration time for the desugaring check, so
-        // it must stay a plain number here rather than moving fully to flavors.
-        minSdk 23
+        // tvNative's Android 4.2 (API 17) envelope (libVLC's native floor); phone/tv
+        // override to their shipped API 26. AGP reads this value at configuration time
+        // for the desugaring check, so it must stay a plain number here.
+        minSdk 17
         targetSdk 35
         versionCode 144
         versionName '0.13.21'
@@ -33,16 +33,17 @@ android {
     }
     flavorDimensions 'device'
     productFlavors {
-        // WebView lines keep their shipped API26 envelope; minSdk 23 belongs to
-        // the tvNative Android 6.0 compat line only.
+        // WebView lines keep their shipped API26 envelope; minSdk 17 belongs to
+        // the tvNative Android 4.2+ compat line only.
         phone { dimension 'device'; minSdk 26; buildConfigField 'boolean', 'IS_TV', 'false'; buildConfigField 'boolean', 'NATIVE_UI', 'false' }
         tv { dimension 'device'; minSdk 26; applicationIdSuffix '.tv'; buildConfigField 'boolean', 'IS_TV', 'true'; buildConfigField 'boolean', 'NATIVE_UI', 'false' }
         // Independent WebView-free TV line: own applicationId and version series.
         tvNative {
             dimension 'device'
             applicationIdSuffix '.tvnative'
-            versionCode 48
-            versionName '0.1.47'
+            multiDexEnabled true
+            versionCode 49
+            versionName '0.1.48'
             buildConfigField 'boolean', 'IS_TV', 'true'
             buildConfigField 'boolean', 'NATIVE_UI', 'true'
         }
@@ -53,6 +54,9 @@ android {
     // ladder. The choice is made there and not with ndk.abiFilters, which would also drop the
     // prebuilt libraries the other ABIs depend on (libVLC in the 32-bit tvNative APK).
     ndkVersion '28.2.13676358'
+    // CMakeLists.txt only compiles libhongguo_sdk.so for arm64-v8a (API 21+); 32-bit armeabi-v7a
+    // ships prebuilt libvlc (API 17) and libconscrypt_jni (API 16) with no NDK CMake output.
+    experimentalProperties['android.ndk.suppressMinSdkVersionError'] = 21
     externalNativeBuild { cmake { path file('src/main/cpp/CMakeLists.txt'); version '3.22.1' } }
     // libhongguo_sdkx.so is a static arm64 executable (see buildSdkExec below), already stripped;
     // keep the per-ABI strip step away from it.
@@ -107,11 +111,19 @@ dependencies { tvNativeImplementation 'org.videolan.android:libvlc-all:3.6.2' }
 
 // The v5 model endpoint (player/v1) fingerprints its HTTP client and hollows plain
 // HttpURLConnection requests (HTTP/1.1, no ALPN) with empty 200s; OkHttp negotiates
-// h2 like the working clients. Used only by the registered model transport.
-dependencies { implementation 'com.squareup.okhttp3:okhttp:4.12.0' }
+// h2 like the working clients. OkHttp 4.x requires API 21+, so tvNative uses OkHttp
+// 3.12.13 (API 9+) plus Conscrypt 2.5.3 (TLS 1.2/1.3 + ALPN h2 on Android 4.x-6.0)
+// and MultiDex (required by coreLibraryDesugaring secondary dex on Dalvik).
+dependencies {
+    phoneImplementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    tvImplementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    tvNativeImplementation 'com.squareup.okhttp3:okhttp:3.12.13'
+    tvNativeImplementation 'org.conscrypt:conscrypt-android:2.5.3'
+    tvNativeImplementation 'androidx.multidex:multidex:2.0.1'
+}
 
 // Full WebView / 21-source / TVBox subsystem dependencies: strictly scoped to the phone/tv
-// WebView flavors so the standalone tvNative line (minSdk 23) stays free of Rhino, Jsoup,
+// WebView flavors so the standalone tvNative line (minSdk 17) stays free of Rhino, Jsoup,
 // Media3, QuickJS, Gson, and ZXing.
 def tvboxDeps = [
     'org.mozilla:rhino:1.8.1',

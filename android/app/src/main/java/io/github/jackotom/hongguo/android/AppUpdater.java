@@ -288,13 +288,46 @@ final class AppUpdater {
             catch (ActivityNotFoundException missing) { prefs.edit().remove("waiting_permission").apply(); throw new IOException("这台设备没有安装来源设置入口，请在系统设置中操作"); }
             return;
         }
-        Uri uri = Uri.parse("content://" + host.getPackageName() + ".updates/apk");
+        Uri uri = installUri();
         Intent installer = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive");
-        installer.setClipData(ClipData.newUri(host.getContentResolver(), "Hongguo update", uri));
-        installer.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if (Build.VERSION.SDK_INT >= 24) {
+            installer.setClipData(ClipData.newUri(host.getContentResolver(), "Hongguo update", uri));
+            installer.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } else {
+            installer.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
         state = "installing"; message = "请在系统界面确认安装；当前记录已保存"; publish();
         try { host.startActivity(installer); }
         catch (ActivityNotFoundException missing) { throw new IOException("这台设备没有可用的APK安装器，更新包已保留"); }
+    }
+    private Uri installUri() throws IOException {
+        if (Build.VERSION.SDK_INT >= 24) {
+            return Uri.parse("content://" + host.getPackageName() + ".updates/apk");
+        }
+        // Android 4.x-6.0 PackageInstaller requires a world-readable file:// URI.
+        File extCache = host.getExternalCacheDir();
+        if (extCache != null) {
+            File stageDir = new File(extCache, "updates");
+            if (stageDir.isDirectory() || stageDir.mkdirs()) {
+                File staged = new File(stageDir, "verified.apk");
+                try {
+                    LegacyFiles.copy(apk, staged, true);
+                    staged.setReadable(true, false);
+                    return Uri.fromFile(staged);
+                } catch (IOException ignored) {
+                    staged.delete();
+                }
+            }
+        }
+        // Fallback when external cache is absent: make the app-private verified APK readable to PackageInstaller.
+        File parent = apk.getParentFile();
+        if (parent != null) {
+            parent.setExecutable(true, false);
+            File grand = parent.getParentFile();
+            if (grand != null) grand.setExecutable(true, false);
+        }
+        apk.setReadable(true, false);
+        return Uri.fromFile(apk);
     }
     private void maybePrompt() {
         if (destroyed || !foreground || !pageReady || !pageAlive() || busy || candidate == null || prompt != null) return;
@@ -522,7 +555,7 @@ final class AppUpdater {
             JSONObject variants = value.optJSONObject("abis");
             if (variants != null) {
                 boolean picked = false;
-                for (String abi : Build.SUPPORTED_ABIS) {
+                for (String abi : supportedAbis()) {
                     JSONObject pick = variants.optJSONObject(abi);
                     if (pick == null) continue;
                     url = pick.getString("apkUrl"); bytes = integer(pick, "size"); hash = pick.getString("sha256").toLowerCase(Locale.ROOT);
@@ -535,5 +568,13 @@ final class AppUpdater {
             return new Candidate(new JSONObject(value.toString()), code, name, min, bytes, url, hash, notes);
         }
         boolean same(Candidate other) { return other != null && code == other.code && name.equals(other.name) && hash.equals(other.hash) && bytes == other.bytes && url.equals(other.url); }
+    }
+    @SuppressWarnings("deprecation")
+    private static String[] supportedAbis() {
+        if (Build.VERSION.SDK_INT >= 21) return Build.SUPPORTED_ABIS;
+        if (Build.CPU_ABI2 != null && !Build.CPU_ABI2.isEmpty() && !"unknown".equals(Build.CPU_ABI2)) {
+            return new String[]{ Build.CPU_ABI, Build.CPU_ABI2 };
+        }
+        return Build.CPU_ABI != null && !Build.CPU_ABI.isEmpty() ? new String[]{ Build.CPU_ABI } : new String[]{ "armeabi-v7a" };
     }
 }

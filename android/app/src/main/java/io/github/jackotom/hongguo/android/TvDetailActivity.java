@@ -1,8 +1,11 @@
 package io.github.jackotom.hongguo.android;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.graphics.drawable.GradientDrawable;
 import android.app.AlertDialog;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -21,12 +24,15 @@ public class TvDetailActivity extends Activity {
     private JSONArray episodes;
     private TextView title, meta, description, status;
     private static final int EPISODE_GROUP_SIZE = 30;
+    private static final int REQ_STORAGE_PERMISSION = 409;
     private Button resume, favorite, download, more, retry;
     private LinearLayout seasons, episodeGroups, posterSlot, chips;
     private HorizontalScrollView seasonScroll, episodeGroupScroll;
     private GridView grid;
     private BaseAdapter adapter;
-    private boolean favoriteOn, favoriteBusy, downloadBusy, libraryReady;
+    private boolean favoriteOn, favoriteBusy, downloadBusy, libraryReady, storagePermissionAsked;
+    private JSONObject pendingDownloadItem, pendingDownloadEpisode;
+    private String pendingDownloadQuality;
     private int generation, selectedPosition, episodeGroupIndex, libraryGeneration;
     private Future<?> detailTask, seasonTask, downloadTask;
 
@@ -323,6 +329,32 @@ public class TvDetailActivity extends Activity {
         } catch (Exception error) { TvUi.error(this, TvUi.message(error), null); }
     }
     private void startDownload(JSONObject item, JSONObject episode, String quality) {
+        if (downloadBusy || detail != item || episode == null) return;
+        // On Android 6.0–9.0 ROMs (e.g. Xiaomi sdcardfs), external app-private dirs may return
+        // EACCES until WRITE_EXTERNAL_STORAGE is granted; request once, then fall back to internal storage.
+        if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 28 && !storagePermissionAsked
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+                && !TvDownloads.isExternalDownloadsWritable(this)) {
+            storagePermissionAsked = true;
+            pendingDownloadItem = item;
+            pendingDownloadEpisode = episode;
+            pendingDownloadQuality = quality;
+            requestPermissions(new String[]{ Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE }, REQ_STORAGE_PERMISSION);
+            return;
+        }
+        startDownloadNow(item, episode, quality);
+    }
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQ_STORAGE_PERMISSION) return;
+        JSONObject item = pendingDownloadItem, ep = pendingDownloadEpisode;
+        String q = pendingDownloadQuality;
+        pendingDownloadItem = null; pendingDownloadEpisode = null; pendingDownloadQuality = null;
+        if (item != null && ep != null && q != null && detail == item && !isFinishing() && !isDestroyed()) {
+            startDownloadNow(item, ep, q);
+        }
+    }
+    private void startDownloadNow(JSONObject item, JSONObject episode, String quality) {
         if (downloadBusy || detail != item || episode == null) return;
         final int ticket = generation; final String target = seriesId;
         downloadBusy = true; updateDownloadLabel(); setActions(); status.setText("正在准备本集下载，完成前请保留此页面…");

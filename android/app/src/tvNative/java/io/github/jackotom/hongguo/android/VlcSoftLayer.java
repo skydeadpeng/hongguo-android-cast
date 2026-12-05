@@ -38,6 +38,7 @@ public final class VlcSoftLayer {
     private long lastReport;
     private Runnable watchdog;
     private android.os.Handler watchdogHandler;
+    private View.OnLayoutChangeListener surfaceLayoutListener;
 
     /** Builds the overlay and starts playback. Returns false (and cleans up) when libVLC cannot start. */
     public boolean start(SoftDecoder.Host host, Activity activity, Uri uri, String userAgent, String referer, long startAtMs, String title) {
@@ -111,6 +112,15 @@ public final class VlcSoftLayer {
             }));
             player.getVLCVout().setVideoView(surface);
             player.getVLCVout().attachViews();
+            android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+            int initW = surface.getWidth() > 0 ? surface.getWidth() : dm.widthPixels;
+            int initH = surface.getHeight() > 0 ? surface.getHeight() : dm.heightPixels;
+            syncWindowSize(initW, initH);
+            surfaceLayoutListener = (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                int w = right - left, h = bottom - top;
+                if (w > 0 && h > 0 && (w != oldRight - oldLeft || h != oldBottom - oldTop)) syncWindowSize(w, h);
+            };
+            surface.addOnLayoutChangeListener(surfaceLayoutListener);
             player.setVideoScale(MediaPlayer.ScaleType.SURFACE_BEST_FIT);
             player.play();
             return true;
@@ -151,10 +161,19 @@ public final class VlcSoftLayer {
         currentHost.onSoftProgress(lastKnownTimeMs, Math.max(0L, length));
     }
 
+    private void syncWindowSize(int width, int height) {
+        if (ended || player == null || width <= 0 || height <= 0) return;
+        try { player.getVLCVout().setWindowSize(width, height); } catch (Throwable ignored) { }
+    }
+
     /** Removes the overlay and frees the decoder. Safe to call twice. */
     public void stop() {
         if (!ended) flushProgress();
         ended = true;
+        if (surface != null && surfaceLayoutListener != null) {
+            try { surface.removeOnLayoutChangeListener(surfaceLayoutListener); } catch (Throwable ignored) { }
+            surfaceLayoutListener = null;
+        }
         try { if (watchdogHandler != null && watchdog != null) watchdogHandler.removeCallbacks(watchdog); } catch (Throwable ignored) { }
         try { if (player != null) { player.setEventListener(null); player.stop(); player.getVLCVout().detachViews(); } } catch (Throwable ignored) { }
         releaseEngine();

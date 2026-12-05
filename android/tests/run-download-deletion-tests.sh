@@ -27,7 +27,7 @@ JAVA
  "$JAVA_HOME/bin/java" -cp "$TMP/classes:$JSON_JAR:$SDK" MissingDeletion
  exit 1
 fi
-"$JAVA_HOME/bin/javac" --release 17 -encoding UTF-8 -cp "$JSON_JAR:$SDK" -d "$TMP/classes" "$TMP/stubs/android/content/Context.java" "$TMP/stubs/android/content/SharedPreferences.java" "$SRC/LibraryStore.java" "$SRC/DownloadDeletion.java" "$ROOT/android/tests/SearchHistoryStoreTest.java" "$ROOT/android/tests/DownloadDeletionTest.java"
+"$JAVA_HOME/bin/javac" --release 17 -encoding UTF-8 -cp "$JSON_JAR:$SDK" -d "$TMP/classes" "$TMP/stubs/android/content/Context.java" "$TMP/stubs/android/content/SharedPreferences.java" "$SRC/LegacyFiles.java" "$SRC/LibraryStore.java" "$SRC/DownloadDeletion.java" "$ROOT/android/tests/SearchHistoryStoreTest.java" "$ROOT/android/tests/DownloadDeletionTest.java"
 "$JAVA_HOME/bin/java" -cp "$TMP/classes:$JSON_JAR:$SDK" io.github.jackotom.hongguo.android.DownloadDeletionTest
 python3 - "$SRC/NativeBridge.java" <<'PY'
 import pathlib,sys
@@ -40,5 +40,5 @@ assert '(method.equals("download") || method.equals("playDownload")) ? UpdateIns
 assert '.setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, downloadFilename)' in s
 print('PASS NativeBridge deletion RPC worker=ordinary confirmedId=required gate=exclusive release=finally playDownloadReadLease=true futureManagedMapping=true')
 PY
-"$JAVA_HOME/bin/javac" --release 17 -encoding UTF-8 -cp "$SDK" -d "$TMP/sdk35" "$SRC/LibraryStore.java" "$SRC/DownloadDeletion.java"
+"$JAVA_HOME/bin/javac" --release 17 -encoding UTF-8 -cp "$SDK" -d "$TMP/sdk35" "$SRC/LegacyFiles.java" "$SRC/LibraryStore.java" "$SRC/DownloadDeletion.java"
 echo 'PASS DownloadDeletion SDK35 productionCompile=true files=2 deviceUntouched=true'

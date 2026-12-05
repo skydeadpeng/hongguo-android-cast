@@ -17,14 +17,14 @@ final class AppTransport {
     private static final ScheduledThreadPoolExecutor SOCKET_TIMEOUT = socketTimer();
     private static ScheduledThreadPoolExecutor socketTimer() {
         ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(1, runnable -> { Thread thread = new Thread(runnable, "hongguo-app-timeout"); thread.setDaemon(true); return thread; });
-        timer.setRemoveOnCancelPolicy(true);
+        if (android.os.Build.VERSION.SDK_INT >= 21) timer.setRemoveOnCancelPolicy(true);
         return timer;
     }
     static SocketGuard guardSocket(Socket socket, long deadline) throws IOException {
         remaining(deadline, Integer.MAX_VALUE);
         return new SocketGuard(socket, deadline);
     }
-    static final class SocketGuard implements AutoCloseable {
+    static final class SocketGuard implements Closeable {
         private final ScheduledFuture<?> task;
         SocketGuard(Socket socket, long deadline) {
             Thread owner = Thread.currentThread();
@@ -165,8 +165,9 @@ final class AppTransport {
             if (raw == null) throw new IOException("App服务连接未成功", last);
             try (SocketGuard ignored = guardSocket(raw, deadline)) {
                 raw.setSoTimeout(remaining(deadline, 12_000));
-                try (SSLSocket socket = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault()).createSocket(raw, uri.getHost(), 443, true)) {
+                try (SSLSocket socket = (SSLSocket) HttpsURLConnection.getDefaultSSLSocketFactory().createSocket(raw, uri.getHost(), 443, true)) {
                     if (android.os.Build.VERSION.SDK_INT >= 24) { SSLParameters ssl = socket.getSSLParameters(); ssl.setEndpointIdentificationAlgorithm("HTTPS"); socket.setSSLParameters(ssl); } socket.startHandshake();
+                    if (android.os.Build.VERSION.SDK_INT < 24 && !HttpsURLConnection.getDefaultHostnameVerifier().verify(uri.getHost(), socket.getSession())) throw new SSLPeerUnverifiedException("App服务证书主机名校验失败");
                     String path = uri.getRawPath(); if (path == null || path.isEmpty()) path = "/"; if (uri.getRawQuery() != null) path += "?" + uri.getRawQuery();
                     StringBuilder request = new StringBuilder(method + " " + path + " HTTP/1.1\r\nHost: " + uri.getHost() + "\r\nAccept-Encoding: identity\r\nConnection: close\r\n");
                     for (Map.Entry<String, String> header : requestHeaders.entrySet()) request.append(header.getKey()).append(": ").append(header.getValue()).append("\r\n");

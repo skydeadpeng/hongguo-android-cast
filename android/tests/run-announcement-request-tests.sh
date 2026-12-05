@@ -9,8 +9,10 @@ JSON_JAR="${JSON_JAR:-$HOME/.m2/repository/com/vaadin/external/google/android-js
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 SOURCE="$SOURCE_ROOT/android/app/src/main/java/io/github/jackotom/hongguo/android"
+mkdir -p "$TMP/stubs/android/os"
+printf 'package android.os; public final class Build { public static final class VERSION { public static final int SDK_INT = 35; } }\n' > "$TMP/stubs/android/os/Build.java"
 "$JAVA_HOME/bin/javac" --release 17 -encoding UTF-8 -cp "$JSON_JAR" -d "$TMP" \
- "$SOURCE/AnnouncementRequests.java" "$SOURCE/AnnouncementClient.java" "$SOURCE/UpdatePolicy.java" "$HERE/AnnouncementRequestsTest.java"
+ "$TMP/stubs/android/os/Build.java" "$SOURCE/AnnouncementRequests.java" "$SOURCE/AnnouncementClient.java" "$SOURCE/UpdatePolicy.java" "$HERE/AnnouncementRequestsTest.java"
 "$JAVA_HOME/bin/java" -cp "$TMP:$JSON_JAR" io.github.jackotom.hongguo.android.AnnouncementRequestsTest
 python3 - "$SOURCE/NativeBridge.java" <<'PY'
 import pathlib, sys

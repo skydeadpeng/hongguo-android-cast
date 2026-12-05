@@ -22,7 +22,7 @@ final class OfficialWebPassport {
     static final int MAX_REDIRECTS=5;
     static final long TIMEOUT_NANOS=20_000_000_000L;
 
-    interface Transport extends AutoCloseable {
+    interface Transport extends Closeable {
         Reply execute(String url, Map<String,String> headers, long deadline) throws Exception;
         @Override default void close(){}
     }
@@ -160,9 +160,10 @@ final class OfficialWebPassport {
                     connected=true;
                 }catch(IOException error){candidate.close();last=error;if(!connected)continue;}
                 try(NetworkGuard.SocketGuard ignored=NetworkGuard.guardSocket(candidate,deadline);
-                    SSLSocket tls=(SSLSocket)((SSLSocketFactory)SSLSocketFactory.getDefault()).createSocket(candidate,uri.getHost(),443,true)){
+                    SSLSocket tls=(SSLSocket)HttpsURLConnection.getDefaultSSLSocketFactory().createSocket(candidate,uri.getHost(),443,true)){
                     if(android.os.Build.VERSION.SDK_INT>=24){SSLParameters parameters=tls.getSSLParameters();parameters.setEndpointIdentificationAlgorithm("HTTPS");tls.setSSLParameters(parameters);}
                     tls.setSoTimeout(NetworkGuard.remaining(deadline,15000));tls.startHandshake();
+                    if(android.os.Build.VERSION.SDK_INT<24&&!HttpsURLConnection.getDefaultHostnameVerifier().verify(uri.getHost(),tls.getSession()))throw new SSLPeerUnverifiedException("红果官网证书主机名校验失败");
                     String path=uri.getRawPath();if(path==null||path.isEmpty())path="/";if(uri.getRawQuery()!=null)path+="?"+uri.getRawQuery();
                     StringBuilder message=new StringBuilder("GET ").append(path).append(" HTTP/1.1\r\nHost: ").append(uri.getHost()).append("\r\n");
                     int headerBytes=0;

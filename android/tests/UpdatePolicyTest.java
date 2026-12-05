@@ -49,7 +49,9 @@ public final class UpdatePolicyTest {
   validate(pkg+".tvnative","tvnative",24,"0.1.23",23,46578374L,hash,nativeAbiUrl("0.1.23","arm64-v8a"),23,"0.1.22"); checks++;
   validate(pkg+".tvnative","tvnative",24,"0.1.23",23,42850776L,hash,nativeAbiUrl("0.1.23","armeabi-v7a"),23,"0.1.22"); checks++;
   validate(pkg+".tvnative","tvnative",24,"0.1.23",23,100,hash,nativeAbiUrl("0.1.23","arm64-v8a").replace("-compatible",""),23,"0.1.22"); checks++;
-  bad(()->validate(pkg+".tvnative","tvnative",24,"0.1.23",22,100,hash,nativeAbiUrl("0.1.23","arm64-v8a"),23,"0.1.22"));
+  validate(pkg+".tvnative","tvnative",49,"0.1.48",17,42850776L,hash,nativeAbiUrl("0.1.48","armeabi-v7a"),48,"0.1.47"); checks++;
+  UpdatePolicy.validate(1,"android-compatible","tvnative",pkg+".tvnative",49,"0.1.48",17,42850776L,hash,nativeAbiUrl("0.1.48","armeabi-v7a"),pkg+".tvnative",48,"0.1.47",17); checks++;
+  bad(()->validate(pkg+".tvnative","tvnative",24,"0.1.23",16,100,hash,nativeAbiUrl("0.1.23","arm64-v8a"),23,"0.1.22"));
   yes(UpdatePolicy.downloadSources(nativeAbiUrl("0.1.23","arm64-v8a")).size()==5);
   yes(UpdatePolicy.downloadSources(nativeAbiUrl("0.1.23","armeabi-v7a")).size()==5);
   // Phone/TV per-ABI assets (0.12.91+ libhongguo_sdk.so is arm64-only; 32-bit needs armeabi-v7a).

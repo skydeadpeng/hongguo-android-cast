@@ -46,7 +46,7 @@ final class DramaRadarRequests {
     private static ScheduledThreadPoolExecutor timer() {
         ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(1,
             runnable -> daemon(runnable, "HongguoDramaRadarDeadline"));
-        timer.setRemoveOnCancelPolicy(true);
+        if (android.os.Build.VERSION.SDK_INT >= 21) timer.setRemoveOnCancelPolicy(true);
         return timer;
     }
 

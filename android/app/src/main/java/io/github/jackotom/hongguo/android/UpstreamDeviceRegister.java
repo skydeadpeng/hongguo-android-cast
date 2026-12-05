@@ -160,7 +160,7 @@ final class UpstreamDeviceRegister {
             .connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).callTimeout(10, TimeUnit.SECONDS)
             .followRedirects(false).followSslRedirects(false).build();
         okhttp3.Request.Builder builder = new okhttp3.Request.Builder().url(url)
-            .post(okhttp3.RequestBody.create(body));
+            .post(okhttp3.RequestBody.create((okhttp3.MediaType) null, body));
         for (Map.Entry<String, String> header : headers.entrySet()) builder.header(header.getKey(), header.getValue());
         try (okhttp3.Response response = client.newCall(builder.build()).execute()) {
             trace("register http=" + response.code() + " bytes=" + (response.body() == null ? 0 : response.body().contentLength()));

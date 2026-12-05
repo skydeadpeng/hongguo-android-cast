@@ -128,6 +128,22 @@ public final class PlayerOptionsTest {
         check(PlayerOptions.observedSpeed(stale)==2,"stale-test decoder first confirms positive actual 2x");stale.pause();stale.ignoreAllSets=true;
         rejects(()->PlayerOptions.setVerifiedSpeed(stale,2,false),"paused cached confirmation cannot fake a fresh positive setting readback");
         check(!stale.playing&&PlayerOptions.observedSpeed(stale)==2,"failed unchanged request preserves previous confirmed paused state without reporting success");
+        // Issue #16 Bug 3 (Xiaomi/Amlogic MiPlayer state-8 pause() -> error -38):
+        // Prepared player not yet started (playing=false, raw speed=1.0) asking for 1.0x must not call setPlaybackParams or pause().
+        MediaPlayer miState8=new MediaPlayer();miState8.playing=false;miState8.rate=1f;miState8.forbidPauseWhenStopped=true;
+        check(PlayerOptions.setVerifiedSpeed(miState8,1f,false)==1f,"MiPlayer state-8 1x short-circuits cleanly");
+        check(miState8.setCalls==0&&miState8.pauseCalls==0&&!miState8.playing,"MiPlayer state-8 never triggers setPlaybackParams or pause(-38)");
+        // Android 4.x / 5.x (API < 23): PlaybackParams does not exist; 1x succeeds without pause(), non-1x rejects cleanly.
+        android.os.Build.VERSION.SDK_INT=19;
+        try {
+            MediaPlayer kitkat=new MediaPlayer();kitkat.playing=false;kitkat.readUnsupported=true;kitkat.forbidPauseWhenStopped=true;
+            check(PlayerOptions.observedSpeed(kitkat)==1f,"API < 23 reports 1x without calling getPlaybackParams");
+            check(PlayerOptions.setVerifiedSpeed(kitkat,1f,false)==1f,"API < 23 accepts 1x cleanly");
+            check(kitkat.setCalls==0&&kitkat.pauseCalls==0,"API < 23 never calls setPlaybackParams or pause on stopped player");
+            rejects(()->PlayerOptions.setVerifiedSpeed(kitkat,1.5f,true),"API < 23 rejects non-1x speed cleanly");
+        } finally {
+            android.os.Build.VERSION.SDK_INT=35;
+        }
         System.out.println("PASS PlayerOptionsTest checks="+checks+" preferenceCommit=true failedCommitMemoryRestored=true speedReadback=true pausePreserved=true mediaPlayerDouble=true networkRequests=0 deviceOperations=0");
     }
 }

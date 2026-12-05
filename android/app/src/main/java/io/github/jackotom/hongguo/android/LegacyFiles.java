@@ -7,18 +7,27 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-/** File helpers with no java.nio.file dependency so every download/cache path runs on Android 6.0. */
+/** File helpers with no java.nio.file dependency so every download/cache path runs on Android 4.2+. */
 final class LegacyFiles {
     private LegacyFiles() {}
 
-    /** True when the path itself is a symbolic link; lstat never follows it. FUSE mounts
-     *  (Android 6.0 /storage views) canonicalize differently, so path comparison would
-     *  misjudge them — the kernel lstat verdict is the only faithful one. */
+    /** True when the path itself is a symbolic link; lstat never follows it on API 21+. FUSE mounts
+     *  (Android 6.0 /storage views) canonicalize differently, so path comparison would misjudge them
+     *  on API 21+ — kernel lstat is authoritative there, with a canonical-path fallback on API < 21. */
     static boolean isSymbolicLink(File file) {
+        if (file == null) return false;
+        if (android.os.Build.VERSION.SDK_INT >= 21) {
+            try {
+                return (android.system.Os.lstat(file.getAbsolutePath()).st_mode
+                    & android.system.OsConstants.S_IFMT) == android.system.OsConstants.S_IFLNK;
+            } catch (Throwable unavailable) { return false; }
+        }
         try {
-            return (android.system.Os.lstat(file.getAbsolutePath()).st_mode
-                & android.system.OsConstants.S_IFMT) == android.system.OsConstants.S_IFLNK;
-        } catch (Exception unavailable) { return false; }
+            if (!file.exists()) return false;
+            File parent = file.getParentFile();
+            File resolved = parent == null ? file : new File(parent.getCanonicalFile(), file.getName());
+            return !resolved.getCanonicalFile().equals(resolved.getAbsoluteFile());
+        } catch (Throwable unavailable) { return false; }
     }
 
     /** Delete when present; false means the file was already gone. */
@@ -46,6 +55,15 @@ final class LegacyFiles {
             byte[] buffer = new byte[64 * 1024];
             for (int n; (n = input.read(buffer)) != -1; ) out.write(buffer, 0, n);
             return out.toByteArray();
+        }
+    }
+
+    static void writeAllBytes(File file, byte[] data) throws IOException {
+        File parent = file.getParentFile();
+        if (parent != null && !parent.isDirectory()) parent.mkdirs();
+        try (FileOutputStream output = new FileOutputStream(file)) {
+            output.write(data);
+            output.getFD().sync();
         }
     }
 }
