@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Film, Heart, Play, RefreshCw, Search, Settings, Tv } from '../components/icons.jsx';
 import { hasAndroidTvBox, subscribeTvBoxEvents, tvboxCall } from './tvbox-bridge.mjs';
+import TvSelect from './TvSelect.jsx';
 import './tvbox.css';
 
 const ENGINE_LABELS = {
@@ -1212,15 +1213,25 @@ export default function TvBoxPage({ isTv, notify }) {
               {parses.length > 0 && (
                 <label className="tvbox-field">
                   默认解析接口
-                  <select
+                  <TvSelect
+                    isTv={isTv}
+                    ariaLabel="默认解析接口"
+                    title="选择默认解析接口"
                     value={state?.activeParseName || ''}
-                    onChange={async e => {
-                      try { setState(await tvboxCall('selectParse', { parseName: e.target.value })); } catch {}
+                    onChange={async val => {
+                      try { setState(await tvboxCall('selectParse', { parseName: val })); } catch {}
                     }}
-                  >
-                    <option value="">自动匹配</option>
-                    {parses.map((p, i) => <option key={p.name + i} value={p.name}>{p.name} ({p.type === 1 ? 'JSON' : '嗅探'})</option>)}
-                  </select>
+                    options={[
+                      { value: '', label: '自动匹配', pinned: parses.length > 6 },
+                      ...parses.map(p => ({
+                        value: p.name,
+                        label: p.name,
+                        note: p.type === 1 ? 'JSON' : '嗅探',
+                        optionLabel: `${p.name} (${p.type === 1 ? 'JSON' : '嗅探'})`,
+                        triggerLabel: `${p.name} (${p.type === 1 ? 'JSON' : '嗅探'})`,
+                      })),
+                    ]}
+                  />
                 </label>
               )}
 
@@ -1486,6 +1497,7 @@ export default function TvBoxPage({ isTv, notify }) {
                 <input
                   value={keyword}
                   onChange={e => setKeyword(e.target.value)}
+                  aria-label="搜索片名"
                   placeholder={isTv ? '按确认键输入片名' : '搜索片名'}
                 />
                 <button type="button" className="button" disabled={searchBusy} onClick={() => runSearch('single')}>搜本站</button>

@@ -35,7 +35,7 @@ final class NativeBridge {
     private final ThreadPoolExecutor searchWorker = new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
     // Login/cloud control never occupies source or media request workers.
     private final ThreadPoolExecutor accountWorker = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
-    private static final Set<String> METHODS = new HashSet<>(Arrays.asList("getInfo", "httpGet", "cancelHttp", "appRequest", "appDeviceIdentity", "appEpisodeList", "appRegisteredModel", "appResolveResult", "getLibrary", "getSeriesHistory", "removeHistory", "clearHistory", "toggleFavorite", "play", "download", "downloadBatch", "getBatchDownloadStatus", "cancelBatchDownload", "getDownloads", "deleteDownload", "playDownload", "getPlaybackCache", "clearPlaybackCache", "getPlaybackConfig", "refreshPlaybackConfig", "getPlaybackOptions", "setPlaybackOptions", "getSearchHistory", "addSearchHistory", "removeSearchHistory", "clearSearchHistory", "searchQuery", "openExternal", "resetPlaybackIdentity", "getAccount", "officialSendCode", "officialLoginSMS", "officialVerifyMFA", "officialCancelLogin", "officialLogout", "officialSync", "officialImportGuest", "officialWebQrcode", "officialWebPoll", "officialWebLogout", "officialWebCancel", "getAnnouncements", "getDramaRadar", "searchNewReleases", "homeFeed", "seriesReviews", "mergeDownloads", "getMergedVideos", "deleteMergedVideo", "playMergedVideo", "sourceService"));
+    private static final Set<String> METHODS = new HashSet<>(Arrays.asList("getInfo", "httpGet", "cancelHttp", "appRequest", "appDeviceIdentity", "appEpisodeList", "appRegisteredModel", "appResolveResult", "getLibrary", "getSeriesHistory", "removeHistory", "clearHistory", "toggleFavorite", "play", "download", "downloadBatch", "getBatchDownloadStatus", "cancelBatchDownload", "getDownloads", "deleteDownload", "playDownload", "getPlaybackCache", "clearPlaybackCache", "getPlaybackConfig", "refreshPlaybackConfig", "getPlaybackOptions", "setPlaybackOptions", "getSearchHistory", "addSearchHistory", "removeSearchHistory", "clearSearchHistory", "searchQuery", "openExternal", "resetPlaybackIdentity", "getAccount", "officialSendCode", "officialLoginSMS", "officialVerifyMFA", "officialCancelLogin", "officialLogout", "officialSync", "officialImportGuest", "officialWebQrcode", "officialWebPoll", "officialWebLogout", "officialWebCancel", "getAnnouncements", "getDramaRadar", "searchNewReleases", "homeFeed", "seriesReviews", "mergeDownloads", "getMergedVideos", "deleteMergedVideo", "playMergedVideo", "sourceService", "showKeyboard", "hideKeyboard", "promptTextInput"));
     private final BatchDownloadQueue.Listener batchListener = this::emitBatchDownloadStatus;
     NativeBridge(MainActivity activity) {
         this.activity = activity;
@@ -726,6 +726,37 @@ final class NativeBridge {
             }
             case "showKeyboard": activity.showSoftKeyboard(); respond(id, new JSONObject().put("shown", true), null); break;
             case "hideKeyboard": activity.hideSoftKeyboard(); respond(id, new JSONObject().put("hidden", true), null); break;
+            case "promptTextInput": {
+                String title = params.optString("title", "").trim();
+                if (title.length() > 80) title = title.substring(0, 80);
+                if (title.isEmpty()) title = "输入内容";
+                String value = params.optString("value", "");
+                if (value.length() > 65536) value = value.substring(0, 65536);
+                String placeholder = params.optString("placeholder", "").trim();
+                if (placeholder.length() > 160) placeholder = placeholder.substring(0, 160);
+                String inputType = params.optString("inputType", "text").trim().toLowerCase(Locale.ROOT);
+                if (!("text".equals(inputType) || "search".equals(inputType) || "url".equals(inputType)
+                        || "password".equals(inputType) || "number".equals(inputType)
+                        || "email".equals(inputType) || "multiline".equals(inputType))) {
+                    inputType = "text";
+                }
+                int maxLength = params.optInt("maxLength", 0);
+                if (maxLength < 0) maxLength = 0;
+                if (maxLength > 65536) maxLength = 65536;
+                String submitLabel = params.optString("submitLabel", "").trim();
+                if (submitLabel.length() > 24) submitLabel = submitLabel.substring(0, 24);
+                if (submitLabel.isEmpty()) submitLabel = "search".equals(inputType) ? "搜索" : "确定";
+                activity.promptTextInput(title, value, placeholder, inputType, maxLength, submitLabel, (confirmed, text) -> {
+                    try {
+                        JSONObject out = new JSONObject().put("confirmed", confirmed);
+                        if (confirmed) out.put("value", text == null ? "" : text);
+                        respond(id, out, null);
+                    } catch (Exception ignored) {
+                        respond(id, null, "输入结果返回失败");
+                    }
+                });
+                break;
+            }
             default: throw new Exception("操作无效");
         }
     }

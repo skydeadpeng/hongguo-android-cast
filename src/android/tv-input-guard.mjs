@@ -1,13 +1,14 @@
-// TV D-pad input focus-vs-edit separation.
+// TV D-pad input focus-vs-edit separation & native prompt helpers.
 //
 // On Android TV WebView, focusing an editable <input> or <textarea> pops up
-// the IME and swallows D-pad Up/Down/Left/Right keys, trapping remote users
-// whenever they scroll past a search bar or form.
+// the IME inconsistently and swallows D-pad Up/Down/Left/Right keys, trapping
+// remote users whenever they scroll past a search bar or form.
 //
 // Guarded text inputs stay readOnly while navigating so Up/Down/Left/Right
-// glide over them cleanly. Pressing OK (Enter / click) explicitly enters edit
-// mode and opens the soft keyboard; Back (Escape / __androidBack) or Up/Down
-// on single-line inputs exits edit mode and restores seamless D-pad travel.
+// glide over them cleanly. Pressing OK (Enter / DPAD_CENTER / click) opens
+// MainActivity's native EditText prompt on Android TV (reliable IME, voice
+// input, non-occluded card) or falls back to explicit WebView edit mode when
+// no native bridge exists or when typing directly on a hardware keyboard.
 
 const NON_TEXT_TYPES = new Set([
   'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'hidden', 'range', 'color', 'image',
@@ -22,6 +23,7 @@ export const TV_GRID_SELECTORS = [
   '.section-tabs',
   '.iptv-grid',
   '.iptv-import-tabs',
+  '.iptv-geo-row',
   '.tvbox-grid',
   '.tvbox-chips',
   '.tvbox-filters',
@@ -29,10 +31,13 @@ export const TV_GRID_SELECTORS = [
   '.tvbox-site-grid',
   '.tvbox-preset-grid',
   '.tvbox-search-form',
+  '.tvbox-pan-manual',
   '.search-controls',
   '.iptv-search-bar',
   '.iptv-pool-add',
   '.iptv-rename-row',
+  '.batch-range',
+  '.tv-select-grid',
 ].join(',');
 
 export function isTextInputControl(element) {
@@ -92,11 +97,164 @@ export function exitTvEditMode(element, onKeyboard) {
   return wasEditing;
 }
 
+/** Normalize Android TV remote / WebView key variants; returns '' during IME composition. */
+export function normalizeTvKey(event) {
+  if (!event) return '';
+  if (event.isComposing || event.keyCode === 229) return '';
+  const key = String(event.key || '');
+  if (event.keyCode === 23 || key === 'Accept' || key === 'Select') return 'Enter';
+  if (key === 'GoBack' || key === 'BrowserBack') return 'Escape';
+  return key;
+}
+
+/** True when a hardware/Bluetooth keyboard sends a direct typing key on a guarded input. */
+export function isPrintableTypingKey(event) {
+  if (!event || event.isComposing || event.keyCode === 229) return false;
+  if (event.ctrlKey || event.metaKey || event.altKey) return false;
+  const key = String(event.key || '');
+  return key === 'Backspace' || (key.length === 1 && key !== ' ');
+}
+
+function cleanLabelText(raw) {
+  return String(raw || '').replace(/\s+/g, ' ').trim();
+}
+
+function resolveLabelText(element) {
+  if (!element) return '';
+  const explicit = cleanLabelText(element.getAttribute?.('data-tv-title') || element.getAttribute?.('aria-label'));
+  if (explicit) return explicit;
+  const doc = element.ownerDocument;
+  if (element.id && doc?.querySelector) {
+    try {
+      const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(element.id) : String(element.id).replace(/"/g, '\\"');
+      const byFor = doc.querySelector(`label[for="${escaped}"]`);
+      if (byFor) {
+        const text = extractOwnLabelText(byFor);
+        if (text) return text;
+      }
+    } catch { /* ignore invalid selector */ }
+  }
+  const wrapping = element.closest?.('label');
+  if (wrapping) {
+    const text = extractOwnLabelText(wrapping);
+    if (text) return text;
+  }
+  const placeholder = cleanLabelText(element.placeholder)
+    .replace(/^按确认键(?:输入|筛选)?\s*/, '')
+    .trim();
+  return placeholder || '输入内容';
+}
+
+function extractOwnLabelText(label) {
+  if (!label) return '';
+  if (label.childNodes && label.childNodes.length) {
+    const parts = [];
+    for (let i = 0; i < label.childNodes.length; i++) {
+      const child = label.childNodes[i];
+      if (child.nodeType === 3) {
+        parts.push(child.textContent || '');
+      } else if (child.nodeType === 1) {
+        const tag = String(child.tagName || '').toUpperCase();
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && tag !== 'BUTTON') {
+          parts.push(child.textContent || '');
+        }
+      }
+    }
+    const joined = cleanLabelText(parts.join(' '));
+    if (joined) return joined;
+  }
+  return cleanLabelText(label.textContent);
+}
+
+/** Build native promptTextInput config from any HTML <input> or <textarea>. */
+export function extractInputPromptConfig(element) {
+  if (!isTextInputControl(element)) return null;
+  const tag = String(element.tagName || '').toUpperCase();
+  const rawType = String(element.type || 'text').toLowerCase();
+  const inputType = tag === 'TEXTAREA'
+    ? 'multiline'
+    : (['search', 'url', 'password', 'number', 'email'].includes(rawType) ? rawType : 'text');
+  const title = resolveLabelText(element).slice(0, 80);
+  const rawPlaceholder = cleanLabelText(element.placeholder || '');
+  const placeholder = rawPlaceholder.replace(/^按确认键(?:输入|筛选)?\s*/, '').trim() || rawPlaceholder;
+  const value = typeof element.value === 'string' ? element.value : '';
+  const maxLength = typeof element.maxLength === 'number' && element.maxLength > 0
+    ? Math.min(65536, element.maxLength)
+    : 0;
+
+  let singleInputForm = false;
+  const form = element.form || null;
+  if (form && inputType !== 'multiline' && typeof form.querySelectorAll === 'function') {
+    const formInputs = [...form.querySelectorAll('input:not(:disabled),textarea:not(:disabled)')]
+      .filter(node => isTextInputControl(node) && (!node.getClientRects || node.getClientRects().length > 0));
+    singleInputForm = formInputs.length === 1 && formInputs[0] === element;
+  }
+
+  const enterHint = String(element.getAttribute?.('enterkeyhint') || '').toLowerCase();
+  const isSearchLike = inputType === 'search' || enterHint === 'search'
+    || (singleInputForm && /(?:搜索|片名|剧名|频道)/.test(title + ' ' + rawPlaceholder));
+  const shouldAutoSubmit = Boolean(form && inputType !== 'multiline' && (isSearchLike || singleInputForm));
+  const submitLabel = isSearchLike ? '搜索' : '确定';
+
+  return {
+    title,
+    value,
+    placeholder: placeholder.slice(0, 160),
+    inputType: isSearchLike && inputType === 'text' ? 'search' : inputType,
+    maxLength,
+    submitLabel,
+    shouldAutoSubmit,
+  };
+}
+
+/** Update a React-controlled <input> or <textarea> value and notify listeners reliably. */
+export function applyInputValue(element, nextValue) {
+  if (!isTextInputControl(element)) return false;
+  const valueStr = String(nextValue ?? '');
+  const restoreReadOnly = Boolean(element.readOnly && !isTvEditing(element));
+  if (restoreReadOnly) element.readOnly = false;
+  try {
+    const isTextarea = String(element.tagName).toUpperCase() === 'TEXTAREA';
+    const proto = isTextarea
+      ? (typeof HTMLTextAreaElement !== 'undefined' ? HTMLTextAreaElement.prototype : null)
+      : (typeof HTMLInputElement !== 'undefined' ? HTMLInputElement.prototype : null);
+    const setter = proto ? Object.getOwnPropertyDescriptor(proto, 'value')?.set : null;
+    if (setter) setter.call(element, valueStr);
+    else element.value = valueStr;
+    if (typeof Event === 'function' && typeof element.dispatchEvent === 'function') {
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+      element.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  } finally {
+    if (restoreReadOnly) element.readOnly = true;
+  }
+  return true;
+}
+
+/** Submit the owning <form> of an input element if present. */
+export function submitParentForm(element) {
+  const form = element?.form;
+  if (!form) return false;
+  const submitBtn = form.querySelector?.('button[type="submit"]:not(:disabled), input[type="submit"]:not(:disabled)');
+  if (submitBtn) {
+    submitBtn.click();
+    return true;
+  }
+  if (typeof form.requestSubmit === 'function') {
+    try { form.requestSubmit(); return true; } catch { /* fall through */ }
+  }
+  if (typeof Event === 'function' && typeof form.dispatchEvent === 'function') {
+    form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    return true;
+  }
+  return false;
+}
+
 /**
  * Pure key decision for a focused text input on TV.
  *
  * Returns one of:
- * - 'enter_edit'      : Enter/OK on a guarded (non-editing) input -> enter edit mode
+ * - 'enter_edit'      : Enter/OK on a guarded (non-editing) input -> enter edit mode / native prompt
  * - 'navigate'        : D-pad navigation away from input (exiting edit mode if needed)
  * - 'exit_edit'       : Escape/Back while editing -> leave edit mode, keep focus
  * - 'submit_and_exit' : Enter on an editing single-line input -> exit edit & submit form

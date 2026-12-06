@@ -10,6 +10,7 @@ const METHODS = new Set([
   'getSearchHistory', 'addSearchHistory', 'removeSearchHistory', 'clearSearchHistory', 'searchQuery',
   'resetPlaybackIdentity',
   'sourceService',
+  'showKeyboard', 'hideKeyboard', 'promptTextInput',
 ]);
 const pending = new Map();
 let sequence = 0;

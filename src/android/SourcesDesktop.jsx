@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronRight, Film, Search } from '../components/icons.jsx';
+import TvSelect from './TvSelect.jsx';
 import './sources-desktop.css';
 
 const failureText = error => error?.message?.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '').replace(/^\[[A-Z][A-Z0-9_]{0,63}\]\s+/, '') || '请求未完成，请重试。';
@@ -216,7 +217,7 @@ function AndroidSourceCover({ url }) {
   }</span>;
 }
 
-function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android = false, initialItem = null, onCloseInitial, historyByKey, onPlaybackLaunched }) {
+function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android = false, isTv = false, initialItem = null, onCloseInitial, historyByKey, onPlaybackLaunched }) {
   const sourceId = source.id;
   const detailOnly = !!initialItem;
   const [categories, setCategories] = useState({ busy: !detailOnly, items: [], error: '' });
@@ -393,7 +394,7 @@ function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android
           <section className="episode-section" aria-label="选集"><header><h2>选集</h2><p>{android && detail.data.episodes.some(episode => !episode.playable) ? '部分分集暂不可播' : '在线播放'}</p></header>
             {!!play.episodeId && <p className="episode-note" role="status">{android ? "正在读取分集片源，随后打开播放器…" : "正在打开播放器…"}</p>}
             {play.error && <p className="text-error episode-note" role="alert">{play.error}</p>}
-            {lineChoices.length > 1 && <div className="sources-variants"><label htmlFor="desktop-source-variant">播放线路<select id="desktop-source-variant" value={play.variant} disabled={!!play.episodeId} onChange={event => setPlay(previous => ({ ...previous, variant: event.target.value }))}><option value="">{publicLines.length ? '站点默认线路' : '自动'}</option>{lineChoices.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>{play.lastEpisodeId && <button type="button" className="button" disabled={!!play.episodeId} onClick={() => { const episode = detail.data.episodes.find(item => item.episodeId === play.lastEpisodeId); if (episode) playEpisode(episode); }}>切换线路并播放</button>}</div>}
+            {lineChoices.length > 1 && <div className="sources-variants"><label htmlFor="desktop-source-variant">播放线路<TvSelect isTv={isTv} id="desktop-source-variant" ariaLabel="播放线路" title="选择播放线路" value={play.variant} disabled={!!play.episodeId} onChange={val => setPlay(previous => ({ ...previous, variant: val }))} options={[{ value: '', label: publicLines.length ? '站点默认线路' : '自动', pinned: lineChoices.length > 6 }, ...lineChoices.map(item => ({ value: item.id, label: item.label }))]} /></label>{play.lastEpisodeId && <button type="button" className="button" disabled={!!play.episodeId} onClick={() => { const episode = detail.data.episodes.find(item => item.episodeId === play.lastEpisodeId); if (episode) playEpisode(episode); }}>切换线路并播放</button>}</div>}
             {detail.data.episodes.length ? <div className="episode-grid">{detail.data.episodes.map(episode => {
               const isResume = resumeEpisode && resumeEpisode.episodeId === episode.episodeId;
               return <button type="button" key={episode.episodeId} className={isResume ? 'episode-resume' : undefined} aria-current={isResume ? 'true' : undefined} title={episode.title || `第 ${episode.index} 集`} aria-label={`${episode.title || `第 ${episode.index} 集`}${isResume ? '（上次看到）' : ''}${episode.playable ? '' : '（暂不可播）'}`} disabled={episode.playable !== true || !!play.episodeId} onClick={() => playEpisode(episode)}>{episode.index}</button>;
@@ -404,7 +405,7 @@ function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android
   </div>;
 }
 
-export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenNativeHongguo, sourceButtons = false }) {
+export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenNativeHongguo, sourceButtons = false, isTv = false }) {
   const [sources, setSources] = useState({ busy: true, items: [], error: '' });
   const [selectedId, setSelectedId] = useState('');
   const [lastSourceId, setLastSourceId] = useState(readLastSourceId);
@@ -614,7 +615,7 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
           {agg.active && !agg.busy && <button type="button" className="button" onClick={clearAggregate}>清除</button>}
         </div>
       </form>}
-      {aggTarget ? <SourceBrowser key={`agg:${aggTarget.source.id}:${aggTarget.item.seriesId}`} api={api} source={aggTarget.source} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={onOpenHongguo} android={sourceButtons} initialItem={aggTarget.item} historyByKey={historyByKey} onPlaybackLaunched={refreshHistory} onCloseInitial={() => { setAggTarget(null); refreshHistory(); requestAnimationFrame(() => lastAggFocus.current?.isConnected && lastAggFocus.current.focus()); }} /> : <>
+      {aggTarget ? <SourceBrowser key={`agg:${aggTarget.source.id}:${aggTarget.item.seriesId}`} api={api} source={aggTarget.source} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={onOpenHongguo} android={sourceButtons} isTv={isTv} initialItem={aggTarget.item} historyByKey={historyByKey} onPlaybackLaunched={refreshHistory} onCloseInitial={() => { setAggTarget(null); refreshHistory(); requestAnimationFrame(() => lastAggFocus.current?.isConnected && lastAggFocus.current.focus()); }} /> : <>
         {agg.active && !selected && <section className="sources-agg-results" aria-label="全源搜索结果">
           <header className="source-results-heading">
             <h3>「{agg.query}」全源搜索结果</h3>
@@ -654,7 +655,7 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
           </div>
         </div> : <div className="sources-toolbar"><label htmlFor="desktop-source-select">当前来源<select id="desktop-source-select" value={selectedId} onChange={event => chooseSource(event.target.value)}><option value="">请选择来源</option>{sources.items.map(item => <option key={item.id} value={item.id}>{item.name}{item.adult === true ? ' · 限制级' : ''}{item.enabled ? '' : '（未启用）'}</option>)}</select></label>{managementButton}</div>}
         {managing && <section id={sourceButtons ? "android-source-management" : undefined} className="sources-management" aria-label="来源管理"><h2>来源管理</h2>{sources.items.map(item => <div className="playback-setting" key={item.id}><div><strong>{item.name}</strong><p>{item.adult === true ? '限制级 · ' : ''}{item.description || '分类、搜索与在线播放'}{item.version ? ` · v${item.version}` : ''}</p></div>{builtIn(item) ? <span>内置</span> : <button type="button" className="setting-switch" role="switch" aria-label={`启用${item.name}`} aria-checked={item.enabled === true} disabled={!!updating} onClick={() => update(item)}>{updating === item.id ? '处理中…' : item.enabled ? '开启' : '关闭'}</button>}</div>)}</section>}
-        {selected ? builtIn(selected) ? <div className="state-panel"><h2>红果</h2><p>使用现有的红果发现、搜索和播放。</p><button type="button" className={sourceButtons ? "button primary" : "button"} onClick={onOpenNativeHongguo}>打开红果发现页</button></div> : selected.enabled ? <SourceBrowser key={selected.id} api={api} source={selected} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={onOpenHongguo} android={sourceButtons} historyByKey={historyByKey} onPlaybackLaunched={refreshHistory} /> : <div className="state-panel"><h2>{selected.name}未启用</h2><p>{selected.adult === true ? '此来源包含限制级内容，单独启用后才会请求内容。' : '启用后才会向该来源请求内容。'}</p><button className="button" type="button" disabled={!!updating} onClick={() => update(selected)}>启用{selected.name}</button></div> : !sourceButtons && <p className="sources-note">请选择一个来源开始浏览。</p>}
+        {selected ? builtIn(selected) ? <div className="state-panel"><h2>红果</h2><p>使用现有的红果发现、搜索和播放。</p><button type="button" className={sourceButtons ? "button primary" : "button"} onClick={onOpenNativeHongguo}>打开红果发现页</button></div> : selected.enabled ? <SourceBrowser key={selected.id} api={api} source={selected} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={onOpenHongguo} android={sourceButtons} isTv={isTv} historyByKey={historyByKey} onPlaybackLaunched={refreshHistory} /> : <div className="state-panel"><h2>{selected.name}未启用</h2><p>{selected.adult === true ? '此来源包含限制级内容，单独启用后才会请求内容。' : '启用后才会向该来源请求内容。'}</p><button className="button" type="button" disabled={!!updating} onClick={() => update(selected)}>启用{selected.name}</button></div> : !sourceButtons && <p className="sources-note">请选择一个来源开始浏览。</p>}
       </>}
     </Status>
   </section>;

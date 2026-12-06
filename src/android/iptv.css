@@ -189,6 +189,7 @@
 .tv-layout .iptv-auto-title-wrap h3{font-size:19px}
 .tv-layout .iptv-auto-desc,.tv-layout .iptv-auto-summary{font-size:15px}
 .tv-layout .iptv-auto-actions .button{min-height:48px;font-size:16px}
-.tv-layout .iptv-geo-row select,.tv-layout .iptv-pool-add input{min-height:48px;height:48px;font-size:16px}
+.tv-layout .iptv-geo-row select,.tv-layout .iptv-geo-row .tv-select-trigger,.tv-layout .iptv-pool-add input{min-height:48px;height:48px;font-size:16px}
+.tv-layout .iptv-geo-row .tv-select-trigger{flex:1 1 200px}
 .tv-layout .iptv-progress-banner-text{font-size:15px}
 .tv-layout .iptv-progress-stop{min-height:44px;font-size:15px;padding:6px 16px}

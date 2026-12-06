@@ -9,6 +9,11 @@ import {
   exitTvEditMode,
   isTvEditing,
   decideTvInputKeyAction,
+  normalizeTvKey,
+  isPrintableTypingKey,
+  extractInputPromptConfig,
+  applyInputValue,
+  submitParentForm,
 } from '../src/android/tv-input-guard.mjs';
 
 // Geometry mirrors the tv-layout: 208px sidebar, five poster columns, 44px-wide
@@ -242,4 +247,104 @@ test('TV search row navigates horizontally between input, buttons and left sideb
   // Wide search bar's center (x=460) lands on the directly aligned poster column p01 (x=530) and retraces back up.
   assert.equal(pickSpatialCandidate(rowPage, at('searchInput'), 'ArrowDown')?.element, 'p01');
   assert.equal(pickSpatialCandidate(rowPage, at('p01'), 'ArrowUp')?.element, 'searchInput');
+});
+
+test('normalizeTvKey maps Android TV DPAD_CENTER / Back variants and ignores IME composition', () => {
+  assert.equal(normalizeTvKey({ key: 'Unidentified', keyCode: 23 }), 'Enter');
+  assert.equal(normalizeTvKey({ key: 'Accept', keyCode: 0 }), 'Enter');
+  assert.equal(normalizeTvKey({ key: 'Select', keyCode: 0 }), 'Enter');
+  assert.equal(normalizeTvKey({ key: 'GoBack', keyCode: 0 }), 'Escape');
+  assert.equal(normalizeTvKey({ key: 'BrowserBack', keyCode: 0 }), 'Escape');
+  assert.equal(normalizeTvKey({ key: 'Enter', isComposing: true }), '');
+  assert.equal(normalizeTvKey({ key: 'Enter', keyCode: 229 }), '');
+  assert.equal(isPrintableTypingKey({ key: 'a' }), true);
+  assert.equal(isPrintableTypingKey({ key: 'Backspace' }), true);
+  assert.equal(isPrintableTypingKey({ key: ' ' }), false);
+  assert.equal(isPrintableTypingKey({ key: 'ArrowLeft' }), false);
+  assert.equal(isPrintableTypingKey({ key: 'c', ctrlKey: true }), false);
+  assert.equal(isPrintableTypingKey({ key: 'a', isComposing: true }), false);
+});
+
+test('extractInputPromptConfig builds accurate native prompt metadata for search, multi-field forms, password and textarea', () => {
+  const searchEl = fakeInput('INPUT', 'search', '庆余年');
+  searchEl.placeholder = '按确认键输入剧名';
+  searchEl.maxLength = 100;
+  searchEl.setAttribute('aria-label', '搜索短剧名称');
+  searchEl.form = { querySelectorAll: () => [searchEl] };
+  const searchCfg = extractInputPromptConfig(searchEl);
+  assert.equal(searchCfg.title, '搜索短剧名称');
+  assert.equal(searchCfg.placeholder, '剧名');
+  assert.equal(searchCfg.inputType, 'search');
+  assert.equal(searchCfg.submitLabel, '搜索');
+  assert.equal(searchCfg.shouldAutoSubmit, true);
+  assert.equal(searchCfg.maxLength, 100);
+
+  const urlEl = fakeInput('INPUT', 'url', 'https://example.com/a.m3u');
+  const nameEl = fakeInput('INPUT', 'text', '');
+  urlEl.placeholder = '按确认键输入 https://...';
+  urlEl.form = { querySelectorAll: () => [urlEl, nameEl] };
+  const multiCfg = extractInputPromptConfig(urlEl);
+  assert.equal(multiCfg.inputType, 'url');
+  assert.equal(multiCfg.submitLabel, '确定');
+  assert.equal(multiCfg.shouldAutoSubmit, false);
+
+  const pwEl = fakeInput('INPUT', 'password', '');
+  pwEl.placeholder = '应用密码 / Token';
+  const pwCfg = extractInputPromptConfig(pwEl);
+  assert.equal(pwCfg.inputType, 'password');
+  assert.equal(pwCfg.title, '应用密码 / Token');
+  assert.equal(pwCfg.shouldAutoSubmit, false);
+
+  const taEl = fakeInput('TEXTAREA', '', '#EXTM3U');
+  taEl.placeholder = '粘贴 M3U 内容';
+  taEl.form = { querySelectorAll: () => [taEl] };
+  const taCfg = extractInputPromptConfig(taEl);
+  assert.equal(taCfg.inputType, 'multiline');
+  assert.equal(taCfg.submitLabel, '确定');
+  assert.equal(taCfg.shouldAutoSubmit, false);
+});
+
+test('applyInputValue updates guarded readOnly input, dispatches input+change, and preserves guard state', () => {
+  const events = [];
+  const inp = fakeInput('INPUT', 'search', '');
+  inp.dispatchEvent = (ev) => events.push(ev.type);
+  guardTextInput(inp);
+  assert.equal(inp.readOnly, true);
+
+  assert.equal(applyInputValue(inp, '广东卫视'), true);
+  assert.equal(inp.value, '广东卫视');
+  assert.equal(inp.readOnly, true);
+  assert.deepEqual(events, ['input', 'change']);
+
+  let clicked = false;
+  inp.form = { querySelector: () => ({ click() { clicked = true; } }) };
+  assert.equal(submitParentForm(inp), true);
+  assert.equal(clicked, true);
+});
+
+test('IPTV province TvSelect modal grid traps D-pad focus and moves cleanly between pinned auto and 5-column provinces', () => {
+  assert.match(TV_GRID_SELECTORS, /\.iptv-geo-row/);
+  assert.match(TV_GRID_SELECTORS, /\.tv-select-grid/);
+  const GRID = {};
+  const prov = (row, col, name) => ({
+    element: name,
+    boundary: GRID,
+    nav: false,
+    rect: rect(240 + col * 160, 260 + row * 62, 148, 50),
+  });
+  const modal = [
+    { element: 'close', boundary: null, nav: false, rect: rect(940, 120, 96, 44) },
+    { element: 'auto', boundary: null, nav: false, rect: rect(240, 190, 796, 50) },
+    prov(0, 0, '北京'), prov(0, 1, '天津'), prov(0, 2, '河北'), prov(0, 3, '山西'), prov(0, 4, '内蒙古'),
+    prov(1, 0, '辽宁'), prov(1, 1, '吉林'), prov(1, 2, '黑龙江'), prov(1, 3, '上海'), prov(1, 4, '江苏'),
+  ];
+  const at = name => modal.find(c => c.element === name);
+  assert.equal(pickSpatialCandidate(modal, at('auto'), 'ArrowDown')?.element, '河北');
+  assert.equal(pickSpatialCandidate(modal, at('河北'), 'ArrowUp')?.element, 'auto');
+  assert.equal(pickSpatialCandidate(modal, at('auto'), 'ArrowUp')?.element, 'close');
+  assert.equal(pickSpatialCandidate(modal, at('北京'), 'ArrowLeft'), null);
+  assert.equal(pickSpatialCandidate(modal, at('北京'), 'ArrowRight')?.element, '天津');
+  assert.equal(pickSpatialCandidate(modal, at('内蒙古'), 'ArrowRight'), null);
+  assert.equal(pickSpatialCandidate(modal, at('北京'), 'ArrowDown')?.element, '辽宁');
+  assert.equal(pickSpatialCandidate(modal, at('江苏'), 'ArrowUp')?.element, '内蒙古');
 });

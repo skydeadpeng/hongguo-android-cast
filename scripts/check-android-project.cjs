@@ -73,6 +73,13 @@ try {
   for (const m of jsMainMethods) {
     assert.ok(javaMainMethods.has(m), `NativeBridge.java missing JS bridge method: ${m}`);
   }
+  const appSrc = read('src/android/App.jsx');
+  for (const m of appSrc.matchAll(/nativeCall\(\s*['"]([A-Za-z0-9_]+)['"]/g)) {
+    assert.ok(jsMainMethods.has(m[1]), `App.jsx calls unregistered NativeBridge method: ${m[1]}`);
+  }
+  for (const requiredMethod of ['showKeyboard', 'hideKeyboard', 'promptTextInput']) {
+    assert.ok(jsMainMethods.has(requiredMethod), `bridge.mjs missing TV input method: ${requiredMethod}`);
+  }
 
   const jsIptvMethods = extractSetLiterals(
     read('src/android/iptv-bridge.mjs'),

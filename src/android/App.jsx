@@ -11,6 +11,7 @@ import AccountPanel from './AccountPanel.jsx';
 import UpdatePanel from './UpdatePanel.jsx';
 import IptvPage from './IptvPage.jsx';
 import TvBoxPage from './TvBoxPage.jsx';
+import TvSelect from './TvSelect.jsx';
 import { hasAndroidTvBox } from './tvbox-bridge.mjs';
 import { JuguoPage, JuguoSettings, useJuguoSettings } from './JuguoDesktop.jsx';
 import { SourcesDesktop } from './SourcesDesktop.jsx';
@@ -30,6 +31,11 @@ import {
   enterTvEditMode,
   exitTvEditMode,
   decideTvInputKeyAction,
+  normalizeTvKey,
+  isPrintableTypingKey,
+  extractInputPromptConfig,
+  applyInputValue,
+  submitParentForm,
 } from './tv-input-guard.mjs';
 
 const source = createSource(requestHtml, { fallback: fetchAppPlayUrl,
@@ -1610,9 +1616,9 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
       <div className="episode-browser" hidden={!grouped}>{isTv ? <div className="filter-chips episode-group-chips" role="group" aria-label="分集范围">{Array.from({ length: groupCount }, (_, group) => <button key={group} type="button" aria-pressed={episodeGroup === group} onClick={() => setEpisodeGroup(group)}>{group * 30 + 1}–{Math.min((group + 1) * 30, episodes.length)} 集</button>)}</div> : <label htmlFor="episode-range"><select id="episode-range" aria-label="分集范围" value={episodeGroup} onChange={(event) => setEpisodeGroup(Number(event.target.value))}>{Array.from({ length: groupCount }, (_, group) => <option key={group} value={group}>第 {group * 30 + 1}–{Math.min((group + 1) * 30, episodes.length)} 集</option>)}</select></label>}<button className="button" type="button" disabled={!episode} onClick={locateEpisode}>定位第 {episode?.index || '—'} 集</button></div><div ref={episodeGrid} className="episode-grid" role="group" aria-label="选择剧集">{visibleEpisodes.map((entry) => <button key={`${entry.index}-${entry.vid}`} disabled={operation === 'download' || mediaBusy || playDispatched} title={`播放第 ${entry.index} 集`} aria-label={`播放第 ${entry.index} 集`} aria-pressed={String(entry.vid) === String(selectedVid)} onClick={() => playEpisode(entry)}><span>{entry.index}</span></button>)}</div>{!state.item?.episodes?.length && <p className="empty-episodes">当前没有剧集。</p>}</section>
       <details className="detail-settings" open={isTv ? true : undefined}><summary>播放设置<ChevronRight size={16} /></summary>
       <section className="playback-settings" aria-label="清晰度与倍速">
-        <div className="playback-setting"><div><h2>清晰度</h2><p>播放失败时自动尝试较低清晰度，缓存仍按所选清晰度。</p></div><select aria-label="清晰度" value={mediaOptions.quality} disabled={!!operation || mediaBusy} onChange={event => changeMediaOption('quality', event.target.value)}><option value="auto">自动</option><option value="720p">720p 及以上</option><option value="1080p">1080p 及以上</option></select></div>
-        <div className="playback-setting"><div><h2>播放倍速</h2><p>仅影响播放，不改变缓存文件。</p></div><select aria-label="播放倍速" value={mediaOptions.speed} disabled={!!operation || mediaBusy} onChange={event => changeMediaOption('speed', Number(event.target.value))}>{[0.75, 1, 1.25, 1.5, 2].map(speed => <option key={speed} value={speed}>{speed}×</option>)}</select></div>
-        <div className="playback-setting"><div><h2>播放解码引擎</h2><p>默认优先系统播放、异常切 Media3；可选直接优先 Media3（支持 0.5×–3.0× 与强兼容解码）。</p></div><select aria-label="播放解码引擎" value={mediaOptions.decoder || 'auto'} disabled={!!operation || mediaBusy} onChange={event => changeMediaOption('decoder', event.target.value)}><option value="auto">自动（系统优先）</option><option value="media3">优先 Media3 播放</option><option value="hw">仅系统硬解</option></select></div>
+        <div className="playback-setting"><div><h2>清晰度</h2><p>播放失败时自动尝试较低清晰度，缓存仍按所选清晰度。</p></div><TvSelect isTv={isTv} ariaLabel="清晰度" title="选择清晰度" value={mediaOptions.quality} disabled={!!operation || mediaBusy} onChange={val => changeMediaOption('quality', val)} options={[{ value: 'auto', label: '自动' }, { value: '720p', label: '720p 及以上' }, { value: '1080p', label: '1080p 及以上' }]} /></div>
+        <div className="playback-setting"><div><h2>播放倍速</h2><p>仅影响播放，不改变缓存文件。</p></div><TvSelect isTv={isTv} ariaLabel="播放倍速" title="选择播放倍速" value={mediaOptions.speed} disabled={!!operation || mediaBusy} onChange={val => changeMediaOption('speed', Number(val))} options={[0.75, 1, 1.25, 1.5, 2].map(speed => ({ value: speed, label: `${speed}×` }))} /></div>
+        <div className="playback-setting"><div><h2>播放解码引擎</h2><p>默认优先系统播放、异常切 Media3；可选直接优先 Media3（支持 0.5×–3.0× 与强兼容解码）。</p></div><TvSelect isTv={isTv} ariaLabel="播放解码引擎" title="选择播放解码引擎" value={mediaOptions.decoder || 'auto'} disabled={!!operation || mediaBusy} onChange={val => changeMediaOption('decoder', val)} options={[{ value: 'auto', label: '自动（系统优先）' }, { value: 'media3', label: '优先 Media3 播放' }, { value: 'hw', label: '仅系统硬解' }]} /></div>
         {mediaError && <p className="text-error" role="alert">{mediaError}</p>}
       </section>
       <section className="playback-settings" aria-label="播放设置"><div className="playback-setting"><div><h2>自动连播</h2><p>自动播放本季下一集，不跨季。</p></div><button className="setting-switch" type="button" role="switch" aria-checked={preferences.autoplay} aria-label="自动连播" disabled={!!operation} onClick={() => changePreference('autoplay')}>{preferences.autoplay ? '开启' : '关闭'}</button></div><div className="playback-setting"><div><h2>清理已看播放缓存</h2><p>保留当前集和前一集，手动下载不受影响。</p></div><button className="setting-switch" type="button" role="switch" aria-checked={preferences.cleanupPlaybackCache} aria-label="清理已看播放缓存" disabled={!!operation} onClick={() => changePreference('cleanupPlaybackCache')}>{preferences.cleanupPlaybackCache ? '开启' : '关闭'}</button></div></section>
@@ -1681,17 +1687,58 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
   </div>;
 }
 
-/** Spatial D-pad navigation with focus-vs-edit separation for TV text inputs.
+/** Spatial D-pad navigation with focus-vs-edit separation & native prompt for TV text inputs.
  * Geometry and edge rules live in tv-navigation.mjs and tv-input-guard.mjs.
  * Guarded text inputs stay readOnly while navigating so Up/Down/Left/Right
  * glide across search bars and forms without popping up the IME or trapping
- * focus; pressing OK/Enter opens edit mode and Back/Escape exits it cleanly. */
+ * focus; pressing OK/Enter opens the reliable native EditText dialog on Android TV
+ * (or falls back to WebView edit mode), while modal dialogs trap spatial focus cleanly. */
 function useTvNavigation(isTv) {
   useEffect(() => {
     if (!isTv) return;
+    let prompting = false;
+    let lastPromptClosedAt = 0;
     const toggleKeyboard = (dir) => {
       nativeCall(dir === 'show' ? 'showKeyboard' : 'hideKeyboard').catch(() => {});
     };
+    const openNativePrompt = (element) => {
+      if (!isTextInputControl(element) || element.disabled || element.getAttribute?.('data-tv-native-readonly') === '1') return;
+      if (prompting) return;
+      const canNativePrompt = typeof window !== 'undefined' && typeof window.AndroidBridge?.postMessage === 'function';
+      if (!canNativePrompt) {
+        enterTvEditMode(element, toggleKeyboard);
+        return;
+      }
+      const config = extractInputPromptConfig(element);
+      if (!config) return;
+      prompting = true;
+      nativeCall('promptTextInput', {
+        title: config.title,
+        value: config.value,
+        placeholder: config.placeholder,
+        inputType: config.inputType,
+        maxLength: config.maxLength,
+        submitLabel: config.submitLabel,
+      }, 10 * 60 * 1000).then((result) => {
+        prompting = false;
+        lastPromptClosedAt = Date.now();
+        if (result?.confirmed && element.isConnected) {
+          const nextValue = String(result.value ?? '');
+          applyInputValue(element, nextValue);
+          element.focus?.();
+          if (config.shouldAutoSubmit && nextValue.trim()) {
+            setTimeout(() => { if (element.isConnected) submitParentForm(element); }, 0);
+          }
+        } else if (element.isConnected) {
+          element.focus?.();
+        }
+      }).catch(() => {
+        prompting = false;
+        lastPromptClosedAt = Date.now();
+        if (element.isConnected) enterTvEditMode(element, toggleKeyboard);
+      });
+    };
+
     guardAllTextInputs(document);
     const observer = typeof MutationObserver === 'function' ? new MutationObserver((records) => {
       for (const rec of records) {
@@ -1719,16 +1766,28 @@ function useTvNavigation(isTv) {
     const onClick = (event) => {
       const target = event.target;
       if (isTextInputControl(target) && !isTvEditing(target)) {
-        enterTvEditMode(target, toggleKeyboard);
+        if (prompting || Date.now() - lastPromptClosedAt < 250) {
+          event.preventDefault();
+          return;
+        }
+        event.preventDefault();
+        openNativePrompt(target);
       }
     };
 
     const keydown = (event) => {
-      if (event.defaultPrevented) return;
-      if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape'].includes(event.key)) return;
+      if (event.defaultPrevented || prompting) return;
+      const key = normalizeTvKey(event);
+      if (!key) return;
       const focused = document.activeElement;
       if (isTextInputControl(focused)) {
         const editing = isTvEditing(focused);
+        // Hardware/Bluetooth keyboard: direct typing unlocks edit mode immediately.
+        if (!editing && isPrintableTypingKey(event)) {
+          enterTvEditMode(focused, toggleKeyboard);
+          return;
+        }
+        if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape', ' '].includes(key)) return;
         const valueLength = typeof focused.value === 'string' ? focused.value.length : 0;
         let selectionStart = 0;
         let selectionEnd = 0;
@@ -1739,7 +1798,7 @@ function useTvNavigation(isTv) {
         const action = decideTvInputKeyAction({
           tagName: focused.tagName,
           type: focused.type,
-          key: event.key,
+          key,
           isEditing: editing,
           selectionStart,
           selectionEnd,
@@ -1747,7 +1806,7 @@ function useTvNavigation(isTv) {
         });
         if (action === 'enter_edit') {
           event.preventDefault();
-          enterTvEditMode(focused, toggleKeyboard);
+          openNativePrompt(focused);
           return;
         }
         if (action === 'exit_edit') {
@@ -1758,41 +1817,44 @@ function useTvNavigation(isTv) {
         if (action === 'submit_and_exit') {
           event.preventDefault();
           exitTvEditMode(focused, toggleKeyboard);
-          const form = focused.form;
-          if (form) {
-            const submitBtn = form.querySelector('button[type="submit"]:not(:disabled), input[type="submit"]:not(:disabled)');
-            if (submitBtn) submitBtn.click();
-            else form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-          }
+          setTimeout(() => { if (focused.isConnected) submitParentForm(focused); }, 0);
           return;
         }
         if (action === 'passthrough') return;
         // action === 'navigate': leave edit mode if needed and continue to spatial navigation
         if (editing) exitTvEditMode(focused, toggleKeyboard);
       }
-      if (event.key === 'Escape') return;
-      if (event.key === 'Enter') {
-        if (focused?.matches('button, [role="button"], summary, input[type="checkbox"]')) { event.preventDefault(); focused.click(); }
+      if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape'].includes(key)) return;
+      if (key === 'Escape') return;
+      if (key === 'Enter') {
+        if (focused?.matches('button, [role="button"], [role="option"], [role="switch"], [role="tab"], summary, a[href], input[type="checkbox"]')) {
+          event.preventDefault();
+          focused.click();
+        }
         return;
       }
       // Strictly single-column login forms step vertically in DOM order.
       const accountForm = focused?.closest('.account-form, .sources-login');
-      if (accountForm && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+      if (accountForm && ['ArrowUp', 'ArrowDown'].includes(key)) {
         const fields = [...accountForm.querySelectorAll('input:not(:disabled),textarea:not(:disabled),select:not(:disabled),button:not(:disabled)')].filter(element => element.getClientRects().length);
-        const at = fields.indexOf(focused), next = at + (event.key === 'ArrowDown' ? 1 : -1);
+        const at = fields.indexOf(focused), next = at + (key === 'ArrowDown' ? 1 : -1);
         if (at >= 0 && next >= 0 && next < fields.length) {
           event.preventDefault(); fields[next].focus(); fields[next].scrollIntoView({ block: 'nearest', inline: 'nearest' }); return;
         }
       }
-      if (focused?.matches('.license-text') && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
-        const down = event.key === 'ArrowDown';
+      if (focused?.matches('.license-text') && ['ArrowUp', 'ArrowDown'].includes(key)) {
+        const down = key === 'ArrowDown';
         if (down ? focused.scrollTop + focused.clientHeight < focused.scrollHeight - 1 : focused.scrollTop > 0) {
           event.preventDefault();
           focused.scrollTop += (down ? 1 : -1) * focused.clientHeight * 0.7;
           return;
         }
       }
-      const controls = [...document.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]')]
+      // Trap D-pad navigation inside the topmost open modal dialog when one is visible.
+      const dialogs = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+        .filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+      const scope = dialogs.length ? dialogs[dialogs.length - 1] : document;
+      const controls = [...scope.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,a[href],[tabindex="0"]')]
         .filter((element) => element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden'
           && (!element.matches('.season-choice[role="tab"]') || element.tabIndex >= 0 || element === focused))
         .map((element) => ({ element, rect: element.getBoundingClientRect(), boundary: element.closest(TV_GRID_SELECTORS),
@@ -1800,7 +1862,7 @@ function useTvNavigation(isTv) {
       if (!controls.length) { event.preventDefault(); return; }
       event.preventDefault();
       const current = controls.find((control) => control.element === focused);
-      const target = current ? pickSpatialCandidate(controls, current, event.key) : pickInitialControl(controls);
+      const target = current ? pickSpatialCandidate(controls, current, key) : pickInitialControl(controls);
       if (target) { target.element.focus(); target.element.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     };
     document.addEventListener('focusin', onFocusIn, true);
@@ -2043,6 +2105,7 @@ export default function App() {
         exitTvEditMode(document.activeElement, dir => nativeCall(dir === 'show' ? 'showKeyboard' : 'hideKeyboard').catch(() => {}));
         return true;
       }
+      if (!window.dispatchEvent(new CustomEvent('tvdialogback', { cancelable: true }))) return true;
       if (!window.dispatchEvent(new CustomEvent('androiddownloadback', { cancelable: true }))) return true;
       if (tab === 'iptv' && !window.dispatchEvent(new CustomEvent('iptvback', { cancelable: true }))) return true;
       if (tab === 'tvbox' && !window.dispatchEvent(new CustomEvent('tvboxback', { cancelable: true }))) return true;
@@ -2100,7 +2163,7 @@ export default function App() {
         {tab === 'discover' && <Discover onOpen={openDetail} library={library} onSearch={() => navigate('search')} onUpdates={() => navigate('about')} onSources={mobileSourcesShortcut ? () => navigate('sources') : undefined} sourceEntry={sourceEntry} polishUi={polishUi} />}
         {tab === 'iptv' && <IptvPage isTv={!!info.isTv} notify={notify} />}
         {tab === 'tvbox' && tvboxSupported && tvboxEntryEnabled && <TvBoxPage isTv={!!info.isTv} notify={notify} />}
-        {tab === 'sources' && sourcesApi && sourcesEntryEnabled && <>{mobileSourcesShortcut && <button type="button" className="back-button source-discover-back" autoFocus onClick={closeSources}><ChevronRight />返回发现</button>}<SourcesDesktop api={sourcesApi} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={openDetail} onOpenNativeHongguo={() => navigate('discover')} sourceButtons={!!androidSourcesApi} /></>}
+        {tab === 'sources' && sourcesApi && sourcesEntryEnabled && <>{mobileSourcesShortcut && <button type="button" className="back-button source-discover-back" autoFocus onClick={closeSources}><ChevronRight />返回发现</button>}<SourcesDesktop api={sourcesApi} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={openDetail} onOpenNativeHongguo={() => navigate('discover')} sourceButtons={!!androidSourcesApi} isTv={!!info.isTv} /></>}
         {tab === 'juguo' && juguoEnabled && <JuguoPage api={juguoApi} PosterGrid={PosterGrid} Status={Status} />}
         {tab === 'search' && <SearchPage onOpen={openDetail} isTv={!!info.isTv} />}
         {tab === 'library' && <Library library={library} error={libraryError} busy={libraryBusy} onRetry={loadLibrary} onOpen={openDetail} onAccount={() => { navigate('about'); setAccountFocus(value => value + 1); }} onLibrary={replaceLibrary} notify={notify} />}

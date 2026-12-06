@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Tv, Search, RefreshCw, Plus, Star, ChevronRight, Folder, Trash2, Edit3, Play, Zap, Settings, Check } from '../components/icons.jsx';
 import { hasAndroidIptv, iptvCall, subscribeAutoProgress } from './iptv-bridge.mjs';
+import TvSelect from './TvSelect.jsx';
 import './iptv.css';
 
 const PAGE_STEP = 120;
@@ -754,21 +755,57 @@ export default function IptvPage({ isTv, notify }) {
 
           <div className="iptv-geo-block">
             <div className="iptv-geo-row">
-              <select aria-label="归属省份" value={geoProvinceDraft} disabled={working || provinceLoading || autoRunning} onChange={e => handleGeoChange(e.target.value, pickProvinceIsp(e.target.value), provinceOnlyDraft)}>
-                <option value="">省份：自动检测（使用公开源）</option>
-                {provinces.map(p => {
-                  const list = provinceIsps[p];
-                  const missing = Array.isArray(list) && list.length === 0;
-                  return <option key={p} value={p}>{missing ? `${p}（暂未收录）` : p}</option>;
-                })}
-              </select>
-              <select aria-label="运营商" value={geoIspDraft} disabled={working || provinceLoading || autoRunning || !geoProvinceDraft} onChange={e => handleGeoChange(e.target.value ? geoProvinceDraft : '', e.target.value, provinceOnlyDraft)}>
-                {ISP_OPTIONS.map(o => {
+              <TvSelect
+                isTv={isTv}
+                ariaLabel="归属省份"
+                title="选择归属省份"
+                columns="grid"
+                value={geoProvinceDraft}
+                disabled={working || provinceLoading || autoRunning}
+                onChange={nextProv => handleGeoChange(nextProv, pickProvinceIsp(nextProv), provinceOnlyDraft)}
+                options={[
+                  {
+                    value: '',
+                    label: '自动检测（使用公开源）',
+                    optionLabel: '省份：自动检测（使用公开源）',
+                    triggerLabel: '省份：自动检测（使用公开源）',
+                    pinned: true,
+                  },
+                  ...provinces.map(p => {
+                    const list = provinceIsps[p];
+                    const missing = Array.isArray(list) && list.length === 0;
+                    return {
+                      value: p,
+                      label: p,
+                      note: missing ? '暂未收录' : '',
+                      muted: missing,
+                      optionLabel: missing ? `${p}（暂未收录）` : p,
+                      triggerLabel: missing ? `省份：${p}（暂未收录）` : `省份：${p}`,
+                    };
+                  }),
+                ]}
+              />
+              <TvSelect
+                isTv={isTv}
+                ariaLabel="运营商"
+                title="选择运营商"
+                columns="list"
+                value={geoIspDraft}
+                disabled={working || provinceLoading || autoRunning || !geoProvinceDraft}
+                onChange={nextIsp => handleGeoChange(nextIsp ? geoProvinceDraft : '', nextIsp, provinceOnlyDraft)}
+                options={ISP_OPTIONS.map(o => {
                   const isFallback = Boolean(o.value && availIsps && availIsps.length > 0 && !availIsps.includes(o.value));
-                  const label = !o.value ? '运营商：自动' : isFallback ? `运营商：${o.label}（同省兜底）` : `运营商：${o.label}`;
-                  return <option key={o.value} value={o.value}>{label}</option>;
+                  const optionLabel = !o.value ? '运营商：自动' : isFallback ? `运营商：${o.label}（同省兜底）` : `运营商：${o.label}`;
+                  return {
+                    value: o.value,
+                    label: o.value ? o.label : '自动识别',
+                    note: isFallback ? '同省兜底' : '',
+                    muted: isFallback,
+                    optionLabel,
+                    triggerLabel: optionLabel,
+                  };
                 })}
-              </select>
+              />
             </div>
             <p className="iptv-auto-desc">
               {provinceUnavailable
@@ -1035,7 +1072,7 @@ export default function IptvPage({ isTv, notify }) {
                   </p>
                   {isRenaming ? (
                     <div className="iptv-rename-row">
-                      <input type="text" maxLength={40} value={renameText} onChange={e => setRenameText(e.target.value)} autoFocus />
+                      <input type="text" maxLength={40} aria-label="订阅名称" placeholder="输入新的订阅名称" value={renameText} onChange={e => setRenameText(e.target.value)} autoFocus />
                       <button type="button" className="button primary" disabled={working} onClick={() => handleRenameSubmit(sub.id)}>保存</button>
                       <button type="button" className="button" onClick={() => setRenamingId('')}>取消</button>
                     </div>
