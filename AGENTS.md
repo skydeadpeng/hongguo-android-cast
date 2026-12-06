@@ -226,6 +226,12 @@
 - **外部源运行时与代理加固**（`SourceRuntimeSupport`、`SourceModuleRuntime`、`SourceService`、`SourcePlaybackSessions`、`SourceMediaProxy`、`SourceCastProxy`）：`preserveIntegers()` 改写为线性非递归扫描器修复长 JSON 字符串正则 `StackOverflowError`；新增有界 `gzip`/`gunzip`、二进制 `fetch`、JSON 对象型缓存、`hosts` 上限扩至 64、按源最小权限请求头与 `chaoliu` 年龄 Cookie/`Set-Cookie`、`chaoliu` 三段路径 `seriesKey`、`huangdou` 空分类直出片单，以及本地播放与投屏代理全链路 16 字节静态 `hlsKey` 支持。
 - 手机 / TV WebView **0.13.22 / code 145** 已于 2026-12-05 正式发布（冻结提交 `1194e0c`，标签 `v0.13.22`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 6/6 一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.22` 带 `abis` 字段，全部离线单测、`lintVital*`、`ANDROID_RELEASE_OK (11/11)` 及实网端到端验证通过；`tvNative` 无影视来源界面维持 `0.1.48` 且 `android/update-tvnative.json` 不变）；发行记录见 `docs/android-release-2026-12-05-0.13.22.md`。
 
+## TV WebView 原生大屏输入弹窗、IPTV 省份网格选择器与 0.13.23 发行（2026-12-06）
+
+- **TV 输入框根因修复与原生输入弹窗**（`src/android/bridge.mjs`、`NativeBridge.java`、`MainActivity.java`、`src/android/tv-input-guard.mjs`、`src/android/App.jsx`、`scripts/check-android-project.cjs`）：修复 `bridge.mjs` 与 `NativeBridge.java` 此前漏注册 `showKeyboard` / `hideKeyboard` 导致 TV 按确认键始终唤不出软键盘的问题，新增 `App.jsx` `nativeCall` 白名单静态校验；在 `MainActivity` 新增兼容 `minSdk 17` 零 `NewApi` 的顶部居中暗色原生 `EditText` 弹窗 `promptTextInput`（可靠呼起电视输入法/语音输入、不被软键盘遮挡、内置「搜索/确定」「清空」「取消」按钮并自动适配输入类型）；前端保持浏览态只读防卡死、单搜索框自动提交、多字段表单精准回填不误提交、实体键盘直输及 IME 组合键/`DPAD_CENTER` 归一化。
+- **TV 大屏选择器 `TvSelect` 全面替换 TV 端原生 `<select>`**（`src/android/TvSelect.jsx`、`IptvPage.jsx`、`App.jsx`、`TvBoxPage.jsx`、`SourcesDesktop.jsx`、`style.css`、`iptv.css`）：手机端保留原生 `<select>` 不变；TV 端改用触发按钮 + 居中暗色模态浮层（IPTV 归属省份为「自动检测」置顶 + 5 列 31 省大卡片网格，运营商为 5 项列表，同步覆盖详情页清晰度/倍速/解码引擎、TVBox 解析接口与影视来源播放线路），配合 `useTvNavigation` 模态焦点陷阱与 `tvdialogback` 返回键优先拦截及焦点还原。
+- TV WebView 版 **0.13.23 / code 146** 已于 2026-12-06 正式发布（冻结提交 `5a67a88`，标签 `v0.13.23`，3 个分架构与双架构通用 TV 包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 3/3 一致，`android/update-tv.json` 已切至 `0.13.23` 带 `abis` 字段，`npm run check:android` 66/66、更新清单单测 37/37、三端 `lintVital*`、`ANDROID_RELEASE_OK (11/11)` 与静音 `tv34_dpad` 模拟器端到端实测通过；手机版无行为变更维持 `0.13.22` 且 `android/update-phone.json` 不变，`tvNative` 维持 `0.1.48`）；发行记录见 `docs/android-release-2026-12-06-0.13.23.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。
