@@ -1,7 +1,7 @@
 # 全国省运营商 IPTV 直播源自动同步报告
 
 - 仓库：`skydeadpeng/hongguo-android-cast@main`
-- 最近内容变更时间：2026-12-05T02:16:13.684Z
+- 最近内容变更时间：2026-12-06T01:29:41.424Z
 - 覆盖省份：**29** 省 · **55** 份省运营商播放列表 · **16472** 条直连 HTTP/HLS 线路（IPv4: 14782 / IPv6: 1690）
 - 说明：仅收录公开 GitHub 仓库中手机/电视可直接播放的 `http://` / `https://` 纯单播/OTT 源，已无条件剔除所有组播协议（`rtp://` / `udp://` / `igmp://`）、`rtsp://`、公网/局域网 `udpxy` 组播转发（`/rtp/` / `/udp/` / `224-239.x.x.x`）及失效占位地址；具体能否在当前宽带下秒开由手机/电视端「智能测速精选」实时判定。
 
@@ -36,7 +36,7 @@
 | 江西 | 电信 | 3 | 5 (5 / 0) | sumingyd | [iptv/isp/jiangxi-telecom.m3u](isp/jiangxi-telecom.m3u) |
 | 江西 | 移动 | 259 | 294 (294 / 0) | sumingyd, myiptv-cdn | [iptv/isp/jiangxi-mobile.m3u](isp/jiangxi-mobile.m3u) |
 | 江西 | 广电 | 99 | 100 (100 / 0) | myiptv-gd | [iptv/isp/jiangxi-broadcast.m3u](isp/jiangxi-broadcast.m3u) |
-| 山东 | 电信 | 255 | 271 (271 / 0) | sumingyd | [iptv/isp/shandong-telecom.m3u](isp/shandong-telecom.m3u) |
+| 山东 | 电信 | 256 | 271 (271 / 0) | sumingyd | [iptv/isp/shandong-telecom.m3u](isp/shandong-telecom.m3u) |
 | 山东 | 联通 | 33 | 33 (33 / 0) | laobaitv-jn, laobaitv-zb | [iptv/isp/shandong-unicom.m3u](isp/shandong-unicom.m3u) |
 | 山东 | 移动 | 418 | 435 (435 / 0) | sumingyd, sumingyd-taian, laobaitv, myiptv-snm | [iptv/isp/shandong-mobile.m3u](isp/shandong-mobile.m3u) |
 | 河南 | 电信 | 70 | 94 (94 / 0) | sumingyd | [iptv/isp/henan-telecom.m3u](isp/henan-telecom.m3u) |
