@@ -30,7 +30,8 @@ final class IptvBridge {
     private static final Set<String> METHODS = new HashSet<>(Arrays.asList(
         "getState", "addUrl", "addText", "pickFile", "refresh", "rename", "remove",
         "selectSource", "toggleFavorite", "playChannel",
-        "hideChannels", "restoreChannels", "saveEpgConfig", "savePlaybackPrefs",
+        "hideChannels", "restoreChannels", "getChannelLines", "blockLines", "restoreLines",
+        "saveEpgConfig", "savePlaybackPrefs",
         "getChannelEpgBatch",
         "seedDefault", "startAutoFetch", "cancelAutoFetch",
         "saveAutoSources", "resetAutoSources", "saveGeoOverride", "loadProvinceDirect"
@@ -39,12 +40,15 @@ final class IptvBridge {
     private final MainActivity activity;
     private final IptvStore store;
     private final IptvAutoEngine.ProgressListener autoListener;
-    private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 2, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(8));
+    private final ThreadPoolExecutor worker = new ThreadPoolExecutor(2, 4, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16));
+    private final ThreadPoolExecutor epgWorker = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(4));
     private volatile boolean closed;
 
     IptvBridge(MainActivity activity) {
         this.activity = activity;
         this.store = IptvStore.shared(activity);
+        this.worker.allowCoreThreadTimeOut(true);
+        this.epgWorker.allowCoreThreadTimeOut(true);
         this.autoListener = (snapshot, completed) -> emitAutoProgress(snapshot, completed);
         this.store.autoEngine().addListener(this.autoListener);
     }
@@ -77,7 +81,7 @@ final class IptvBridge {
                         try { respond(id, new JSONObject().put("cancelled", true), null); } catch (JSONException ignored) {}
                         return;
                     }
-                    runAsync(id, () -> importDocumentUri(uri, preferredName));
+                    runAsync(worker, id, () -> importDocumentUri(uri, preferredName));
                 });
                 if (!launched) respond(id, null, "当前设备未找到可用的系统文件选择器，请改用订阅链接或粘贴内容导入");
                 return;
@@ -101,7 +105,11 @@ final class IptvBridge {
                 }
                 return;
             }
-            runAsync(id, () -> handle(method, params));
+            if ("getChannelEpgBatch".equals(method)) {
+                runAsync(epgWorker, id, () -> handle(method, params));
+                return;
+            }
+            runAsync(worker, id, () -> handle(method, params));
         });
     }
 
@@ -109,9 +117,9 @@ final class IptvBridge {
         JSONObject run() throws Exception;
     }
 
-    private void runAsync(Object id, Task task) {
+    private void runAsync(ThreadPoolExecutor pool, Object id, Task task) {
         try {
-            worker.execute(() -> {
+            pool.execute(() -> {
                 if (closed) return;
                 try {
                     respond(id, task.run(), null);
@@ -154,6 +162,23 @@ final class IptvBridge {
                 return store.restoreChannels(
                     params.optString("sourceId", ""),
                     readStringList(params.optJSONArray("channelIds")),
+                    params.optBoolean("all", false)
+                );
+            case "getChannelLines":
+                return store.getChannelLines(
+                    params.optString("sourceId", ""),
+                    params.optString("channelId", "")
+                );
+            case "blockLines":
+                return store.blockLines(
+                    params.optString("sourceId", ""),
+                    readStringList(params.optJSONArray("urls")),
+                    params.optString("channelName", ""),
+                    params.optString("label", "")
+                );
+            case "restoreLines":
+                return store.restoreLines(
+                    readStringList(params.optJSONArray("urls")),
                     params.optBoolean("all", false)
                 );
             case "saveEpgConfig":
@@ -283,5 +308,6 @@ final class IptvBridge {
         closed = true;
         store.autoEngine().removeListener(autoListener);
         worker.shutdownNow();
+        epgWorker.shutdownNow();
     }
 }

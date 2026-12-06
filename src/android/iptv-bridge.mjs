@@ -7,7 +7,8 @@ let sequence = 0;
 const METHODS = new Set([
   'getState', 'addUrl', 'addText', 'pickFile', 'refresh',
   'rename', 'remove', 'selectSource', 'toggleFavorite', 'playChannel',
-  'hideChannels', 'restoreChannels', 'saveEpgConfig', 'savePlaybackPrefs',
+  'hideChannels', 'restoreChannels', 'getChannelLines', 'blockLines', 'restoreLines',
+  'saveEpgConfig', 'savePlaybackPrefs',
   'getChannelEpgBatch',
   'seedDefault', 'startAutoFetch', 'cancelAutoFetch',
   'saveAutoSources', 'resetAutoSources', 'saveGeoOverride', 'loadProvinceDirect',

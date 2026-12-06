@@ -38,6 +38,7 @@ export const TV_GRID_SELECTORS = [
   '.iptv-rename-row',
   '.batch-range',
   '.tv-select-grid',
+  '.iptv-line-actions',
 ].join(',');
 
 export function isTextInputControl(element) {

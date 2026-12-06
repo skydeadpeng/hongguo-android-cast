@@ -44,6 +44,7 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -133,7 +134,7 @@ public final class IptvPlayerActivity extends Activity {
     private TextView titleView, liveBadge, statusView, osdView, digitOsdView, gestureBadge, catchupPosView, catchupDurView;
     private SeekBar catchupSeekBar;
     private Button backBtn, backToLiveBtn, lineBtn, audioTrackBtn, ratioBtn, pipBtn, rotateBtn, castBtn, catchupToggleBtn;
-    private Button prevBtn, reloadBtn, nextBtn, drawerBtn, epgBtn, favBtn, sleepBtn, lockBtn, deleteBtn, unlockBtn;
+    private Button prevBtn, reloadBtn, nextBtn, drawerBtn, epgBtn, favBtn, sleepBtn, lockBtn, deleteLineBtn, deleteBtn, unlockBtn;
     private volatile IptvEpgEngine.EpgSnapshot currentEpg;
     private Future<?> pendingEpg, drawerEpgTask;
     private boolean playingCatchup, catchupSeeking;
@@ -560,6 +561,7 @@ public final class IptvPlayerActivity extends Activity {
         favBtn = makePillButton("收藏", false, v -> toggleCurrentFavorite());
         sleepBtn = makePillButton("定时", false, v -> showSleepTimerPicker());
         if (!BuildConfig.IS_TV) lockBtn = makePillButton("锁屏", false, v -> setScreenLocked(true));
+        deleteLineBtn = makePillButton("删此线", false, v -> confirmDeleteLine(currentChannel(), currentLine));
         deleteBtn = makePillButton("删此台", false, v -> confirmDeleteChannel(currentChannel()));
 
         bottomRow.addView(prevBtn);
@@ -570,6 +572,7 @@ public final class IptvPlayerActivity extends Activity {
         bottomRow.addView(favBtn, marginStartLp(btnGap));
         bottomRow.addView(sleepBtn, marginStartLp(btnGap));
         if (lockBtn != null) bottomRow.addView(lockBtn, marginStartLp(btnGap));
+        bottomRow.addView(deleteLineBtn, marginStartLp(btnGap));
         bottomRow.addView(deleteBtn, marginStartLp(btnGap));
         bottomScroll.addView(bottomRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         bottomBar.addView(bottomScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1307,25 +1310,200 @@ public final class IptvPlayerActivity extends Activity {
     private void showLinePicker() {
         IptvStore.ChannelRecord ch = currentChannel();
         if (ch == null || ch.lines.isEmpty()) return;
-        String[] labels = new String[ch.lines.size()];
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(dp(14), dp(10), dp(14), dp(10));
+        scroll.addView(list, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle(ch.name + (casting() ? " · 投屏切换/删除线路" : " · 线路切换与删除"))
+            .setView(scroll)
+            .setNegativeButton("关闭", null)
+            .create();
+
         for (int i = 0; i < ch.lines.size(); i++) {
-            IptvParser.Line l = ch.lines.get(i);
+            final int lineIdx = i;
+            final IptvParser.Line l = ch.lines.get(i);
+            final boolean selected = i == currentLine;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) rowLp.topMargin = dp(8);
+
             String extra = l.label.isEmpty() ? "" : (" · " + l.label);
-            labels[i] = "线路 " + (i + 1) + extra;
-        }
-        showDialog(new AlertDialog.Builder(this)
-            .setTitle(ch.name + (casting() ? " · 投屏切换线路" : " · 选择线路"))
-            .setSingleChoiceItems(labels, currentLine, (dialog, which) -> {
-                currentLine = which;
+            String host = IptvStore.summarizeLineHost(l.url);
+            String text = (selected ? "✓ " : "") + "线路 " + (i + 1) + extra
+                + (host.isEmpty() ? "" : ("\n" + host));
+
+            Button selectBtn = makePillButton(text, selected, v -> {
+                currentLine = lineIdx;
                 triedLines = 0;
                 dialog.dismiss();
                 if (casting()) {
-                    castSwitchLine(ch, which);
+                    castSwitchLineByUrl(ch, l.url, lineIdx);
                 } else {
                     playCurrent(true);
                 }
-            })
-            .setNegativeButton("取消", null).create());
+            });
+            selectBtn.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            selectBtn.setSingleLine(false);
+            selectBtn.setMaxLines(2);
+            selectBtn.setEllipsize(TextUtils.TruncateAt.END);
+            selectBtn.setPadding(dp(12), dp(8), dp(12), dp(8));
+            selectBtn.setBackground(makeLineRowBg(selected));
+            row.addView(selectBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            Button delBtn = makePillButton("删除", false, v -> {
+                dialog.dismiss();
+                confirmDeleteLine(ch, lineIdx);
+            });
+            delBtn.setTextColor(0xFFFF8A80);
+            delBtn.setPadding(dp(12), dp(8), dp(12), dp(8));
+            delBtn.setBackground(makeLineRowBg(false));
+            row.addView(delBtn, marginStartLp(dp(8)));
+
+            list.addView(row, rowLp);
+        }
+        showDialog(dialog);
+    }
+
+    private android.graphics.drawable.StateListDrawable makeLineRowBg(boolean accent) {
+        GradientDrawable normalBg = new GradientDrawable();
+        normalBg.setColor(accent ? 0xE6E8503A : 0xCC242830);
+        normalBg.setStroke(dp(1), accent ? 0xFFFF7A66 : 0x44FFFFFF);
+        normalBg.setCornerRadius(dp(10));
+        GradientDrawable focusedBg = new GradientDrawable();
+        focusedBg.setColor(accent ? 0xFFF25C46 : 0xEE353B47);
+        focusedBg.setStroke(dp(3), 0xFFFFFFFF);
+        focusedBg.setCornerRadius(dp(10));
+        android.graphics.drawable.StateListDrawable stateBg = new android.graphics.drawable.StateListDrawable();
+        stateBg.addState(new int[]{android.R.attr.state_focused}, focusedBg);
+        stateBg.addState(new int[]{}, normalBg);
+        return stateBg;
+    }
+
+    private void confirmDeleteLine(IptvStore.ChannelRecord target, int lineIdx) {
+        if (destroyed || target == null || target.lines.isEmpty()) return;
+        int safeIdx = Math.max(0, Math.min(target.lines.size() - 1, lineIdx));
+        IptvParser.Line line = target.lines.get(safeIdx);
+        boolean lastLine = target.lines.size() <= 1;
+        String host = IptvStore.summarizeLineHost(line.url);
+        String lineTitle = "线路 " + (safeIdx + 1) + (line.label.isEmpty() ? "" : ("（" + line.label + "）"));
+        String msg = (lastLine
+            ? "这是「" + target.name + "」的最后一条线路，删除后将屏蔽该线路并隐藏本频道；"
+            : "删除后将永久屏蔽「" + target.name + "」的" + lineTitle + "（刷新订阅与重测速后仍保持屏蔽），并自动切换下一条线路；")
+            + "随时可在直播页「已删」中恢复。"
+            + (host.isEmpty() ? "" : ("\n\n地址：" + host));
+        showDialog(new AlertDialog.Builder(this)
+            .setTitle("删除" + lineTitle + "？")
+            .setMessage(msg)
+            .setPositiveButton("删除线路", (dialog, which) -> deleteLineNow(target, safeIdx))
+            .setNegativeButton("取消", null)
+            .create());
+    }
+
+    private void deleteLineNow(IptvStore.ChannelRecord target, int lineIdx) {
+        if (destroyed || target == null || lineIdx < 0 || lineIdx >= target.lines.size()) return;
+        IptvParser.Line removedLine = target.lines.get(lineIdx);
+        try {
+            store.blockLines(sourceId, Collections.singletonList(removedLine.url), target.name, removedLine.label);
+        } catch (Exception error) {
+            Toast.makeText(this, "删除线路失败，请重试", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        IptvStore.ChannelRecord cur = currentChannel();
+        boolean affectingCurrentChannel = cur != null && cur.id.equals(target.id);
+        boolean deletingPlayingLine = affectingCurrentChannel && lineIdx == currentLine;
+        String keepId = cur != null ? cur.id : null;
+        int prevIdx = currentIndex;
+
+        catalog = store.loadCatalog(sourceId);
+        if (catalog.channels.isEmpty()) {
+            Toast.makeText(this, "已删除污染线路，当前订阅已无剩余可用频道", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+        if (!"__all__".equals(activeGroup) && !"__fav__".equals(activeGroup) && !"__recent__".equals(activeGroup)
+                && !catalog.groups.contains(activeGroup)) {
+            activeGroup = "__all__";
+        }
+        rebuildActiveChannels(activeGroup);
+
+        int updatedIdx = findIndexById(channels, target.id);
+        if (updatedIdx >= 0) {
+            // Channel still has surviving clean lines
+            IptvStore.ChannelRecord updated = channels.get(updatedIdx);
+            if (affectingCurrentChannel) {
+                currentIndex = updatedIdx;
+                if (deletingPlayingLine) {
+                    currentLine = Math.max(0, Math.min(lineIdx, updated.lines.size() - 1));
+                    triedLines = 0;
+                    Toast.makeText(this, "已删除污染线路，切换至线路 " + (currentLine + 1) + "/" + updated.lines.size(), Toast.LENGTH_SHORT).show();
+                    if (drawerOpen) refreshDrawerContents(drawerSelectedGroup);
+                    if (casting()) {
+                        castSwitchLineByUrl(updated, updated.lines.get(currentLine).url, currentLine);
+                    } else {
+                        playCurrent(true);
+                    }
+                } else {
+                    if (lineIdx < currentLine) currentLine = Math.max(0, currentLine - 1);
+                    if (currentLine >= updated.lines.size()) currentLine = updated.lines.size() - 1;
+                    Toast.makeText(this, "已删除污染线路（剩余 " + updated.lines.size() + " 条）", Toast.LENGTH_SHORT).show();
+                    if (drawerOpen) refreshDrawerContents(drawerSelectedGroup);
+                    updateHudButtons();
+                }
+            } else {
+                int keepFound = findIndexById(channels, keepId);
+                currentIndex = keepFound >= 0 ? keepFound : Math.max(0, Math.min(prevIdx, channels.size() - 1));
+                Toast.makeText(this, "已删除污染线路", Toast.LENGTH_SHORT).show();
+                if (drawerOpen) refreshDrawerContents(drawerSelectedGroup);
+                updateHudButtons();
+            }
+            return;
+        }
+
+        // Last line of the channel was deleted -> channel is now hidden; move smoothly to neighbor channel
+        Toast.makeText(this, "已删除最后一条线路并隐藏「" + target.name + "」，可在直播页「已删」中恢复", Toast.LENGTH_SHORT).show();
+        if (affectingCurrentChannel) {
+            currentIndex = Math.max(0, Math.min(prevIdx, channels.size() - 1));
+            currentLine = 0;
+            triedLines = 0;
+            if (drawerOpen) refreshDrawerContents(drawerSelectedGroup);
+            if (casting()) {
+                IptvStore.ChannelRecord next = currentChannel();
+                if (next != null && findIndexById(castQueueChannels, next.id) >= 0) {
+                    castSwitchToCurrent();
+                } else {
+                    updateHudButtons();
+                }
+            } else {
+                playCurrent(true);
+            }
+        } else {
+            int keepFound = findIndexById(channels, keepId);
+            currentIndex = keepFound >= 0 ? keepFound : Math.max(0, Math.min(prevIdx, channels.size() - 1));
+            if (drawerOpen) refreshDrawerContents(drawerSelectedGroup);
+            updateHudButtons();
+        }
+    }
+
+    private void castSwitchLineByUrl(IptvStore.ChannelRecord ch, String targetUrl, int fallbackIndex) {
+        int pos = findIndexById(castQueueChannels, ch.id);
+        int castIdx = fallbackIndex;
+        if (pos >= 0 && pos < castQueueChannels.size() && targetUrl != null) {
+            IptvStore.ChannelRecord snapshot = castQueueChannels.get(pos);
+            for (int i = 0; i < snapshot.lines.size(); i++) {
+                if (targetUrl.equals(snapshot.lines.get(i).url)) {
+                    castIdx = i;
+                    break;
+                }
+            }
+        }
+        castSwitchLine(ch, castIdx);
     }
 
     private void toggleCurrentFavorite() {
@@ -1582,7 +1760,8 @@ public final class IptvPlayerActivity extends Activity {
         if (ch != null) {
             titleView.setText(playingCatchup ? (ch.name + " · 回看") : ch.name);
             lineBtn.setText("线路 " + (currentLine + 1) + "/" + Math.max(1, ch.lines.size()));
-            lineBtn.setEnabled(!playingCatchup && ch.lines.size() > 1);
+            lineBtn.setEnabled(!playingCatchup && !ch.lines.isEmpty());
+            if (deleteLineBtn != null) deleteLineBtn.setEnabled(!playingCatchup && !ch.lines.isEmpty());
             boolean fav = store.isFavorite(ch.name);
             favBtn.setText(fav ? "★ 已收藏" : "☆ 收藏");
         }

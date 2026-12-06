@@ -390,8 +390,18 @@ final class IptvAutoEngine {
                 return new RunResult(false, false, 0, 0, 0, fetched.okSources, allSources.size(), geoText, "", msg);
             }
 
-            // 3. Dedupe candidate lines by (url, ua, referer) and pre-skip IPv6 literals on IPv4-only networks
+            // 3. Dedupe candidate lines by (url, ua, referer) and drop user-blocked polluted URLs
             List<RawCandidate> deduped = dedupeCandidates(fetched.candidates);
+            Set<String> blockedUrls = store != null ? store.blockedLineUrlSet() : Collections.emptySet();
+            if (!blockedUrls.isEmpty()) {
+                List<RawCandidate> unblocked = new ArrayList<>(deduped.size());
+                for (RawCandidate c : deduped) {
+                    if (c.line.url != null && !blockedUrls.contains(c.line.url.trim())) {
+                        unblocked.add(c);
+                    }
+                }
+                deduped = unblocked;
+            }
             if (!alive.getAsBoolean()) return finishCancelled(geoText);
 
             // 4. Load 24h probe cache unless forceReprobe

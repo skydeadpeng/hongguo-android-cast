@@ -45,6 +45,7 @@ final class IptvStore {
     private static final int MAX_RECENT = 24;
     private static final int MAX_FAVORITES = 200;
     private static final int MAX_HIDDEN_PER_SOURCE = 5000;
+    private static final int MAX_BLOCKED_LINES = 2000;
     private static final int MAX_FETCH_BYTES = 4 * 1024 * 1024;
     static final String SUB_UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
 
@@ -266,12 +267,19 @@ final class IptvStore {
             JSONArray groupsArr = new JSONArray();
             JSONArray channelsArr = new JSONArray();
             JSONArray hiddenChannelsArr = new JSONArray();
+            Set<String> blockedUrls = blockedLineUrlSetLocked(index);
+            JSONArray blockedLinesArr = blockedLinesJsonLocked(index);
+            Set<String> visibleActiveIds = null;
             if (!activeId.isEmpty()) {
                 Catalog rawCatalog = readRawCatalogLocked(activeId);
                 Set<String> hiddenIds = hiddenSetForSourceLocked(index, activeId);
-                Catalog catalog = filterCatalog(rawCatalog, hiddenIds);
+                Catalog catalog = filterCatalog(rawCatalog, hiddenIds, blockedUrls);
+                visibleActiveIds = new LinkedHashSet<>(catalog.channels.size());
                 for (String g : catalog.groups) groupsArr.put(g);
-                for (ChannelRecord ch : catalog.channels) channelsArr.put(ch.toSummaryJson());
+                for (ChannelRecord ch : catalog.channels) {
+                    visibleActiveIds.add(ch.id);
+                    channelsArr.put(ch.toSummaryJson());
+                }
                 if (!hiddenIds.isEmpty()) {
                     for (ChannelRecord ch : rawCatalog.channels) {
                         if (hiddenIds.contains(ch.id)) hiddenChannelsArr.put(ch.toSummaryJson());
@@ -289,12 +297,18 @@ final class IptvStore {
                     if (item == null) continue;
                     String rSrc = item.optString("sourceId", "");
                     String rCh = item.optString("channelId", "");
-                    if (!isHiddenLocked(index, rSrc, rCh)) recentArr.put(item);
+                    if (isHiddenLocked(index, rSrc, rCh)) continue;
+                    if (activeId.equals(rSrc) && visibleActiveIds != null && !visibleActiveIds.contains(rCh)) continue;
+                    recentArr.put(item);
                 }
             }
             JSONObject last = index.optJSONObject("lastWatched");
-            if (last != null && isHiddenLocked(index, last.optString("sourceId", ""), last.optString("channelId", ""))) {
-                last = null;
+            if (last != null) {
+                String lSrc = last.optString("sourceId", "");
+                String lCh = last.optString("channelId", "");
+                if (isHiddenLocked(index, lSrc, lCh) || (activeId.equals(lSrc) && visibleActiveIds != null && !visibleActiveIds.contains(lCh))) {
+                    last = null;
+                }
             }
 
             return new JSONObject()
@@ -304,6 +318,8 @@ final class IptvStore {
                 .put("channels", channelsArr)
                 .put("hiddenChannels", hiddenChannelsArr)
                 .put("hiddenCount", hiddenChannelsArr.length())
+                .put("blockedLines", blockedLinesArr)
+                .put("blockedLineCount", blockedLinesArr.length())
                 .put("favorites", favArr)
                 .put("recent", recentArr)
                 .put("lastWatched", last == null ? JSONObject.NULL : last)
@@ -725,7 +741,7 @@ final class IptvStore {
                     hidden.remove(oldest);
                 }
                 writeHiddenSetLocked(index, sourceId, hidden);
-                applyCatalogCountsLocked(sub, raw, hidden);
+                applyCatalogCountsLocked(sub, raw, hidden, blockedLineUrlSetLocked(index));
                 pruneHiddenWatchEntriesLocked(index, sourceId, hidden);
                 writeIndexLocked(index);
             }
@@ -754,11 +770,130 @@ final class IptvStore {
             }
             if (changed) {
                 writeHiddenSetLocked(index, sourceId, hidden);
-                applyCatalogCountsLocked(sub, raw, hidden);
+                applyCatalogCountsLocked(sub, raw, hidden, blockedLineUrlSetLocked(index));
                 writeIndexLocked(index);
             }
         }
         return getState();
+    }
+
+    /** Return visible lines for a single channel on demand (avoids bloating getState with all URLs). */
+    JSONObject getChannelLines(String sourceId, String channelId) throws Exception {
+        if (sourceId == null || sourceId.trim().isEmpty() || channelId == null || channelId.trim().isEmpty()) {
+            throw new IOException("频道参数不完整");
+        }
+        ChannelRecord ch = findChannel(sourceId.trim(), channelId.trim());
+        if (ch == null) throw new IOException("未找到该频道或所有线路均已删除");
+        JSONArray arr = new JSONArray();
+        for (int i = 0; i < ch.lines.size(); i++) {
+            IptvParser.Line l = ch.lines.get(i);
+            arr.put(new JSONObject()
+                .put("index", i)
+                .put("url", l.url)
+                .put("label", l.label)
+                .put("host", summarizeLineHost(l.url)));
+        }
+        return new JSONObject()
+            .put("sourceId", sourceId.trim())
+            .put("channelId", ch.id)
+            .put("name", ch.name)
+            .put("group", ch.group)
+            .put("lines", arr);
+    }
+
+    /** Block one or more polluted stream line URLs globally across all IPTV subscriptions & refreshes. */
+    JSONObject blockLines(String sourceId, List<String> urls, String channelName, String label) throws Exception {
+        if (urls == null || urls.isEmpty()) return getState();
+        String cleanSource = sourceId == null ? "" : sourceId.trim();
+        String cleanChannel = channelName == null ? "" : channelName.trim();
+        if (cleanChannel.length() > 80) cleanChannel = cleanChannel.substring(0, 80);
+        String cleanLabel = label == null ? "" : label.trim();
+        if (cleanLabel.length() > 60) cleanLabel = cleanLabel.substring(0, 60);
+
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            LinkedHashMap<String, JSONObject> map = blockedLinesMapLocked(index);
+            long now = System.currentTimeMillis();
+            boolean changed = false;
+            for (String rawUrl : urls) {
+                String norm = normalizeLineUrl(rawUrl);
+                if (norm.isEmpty() || norm.length() > 2048) continue;
+                JSONObject existing = map.remove(norm);
+                JSONObject entry = existing != null ? existing : new JSONObject();
+                entry.put("url", norm);
+                if (!cleanChannel.isEmpty()) entry.put("channelName", cleanChannel);
+                else if (!entry.has("channelName")) entry.put("channelName", "");
+                if (!cleanLabel.isEmpty()) entry.put("label", cleanLabel);
+                else if (!entry.has("label")) entry.put("label", "");
+                if (!cleanSource.isEmpty()) entry.put("sourceId", cleanSource);
+                else if (!entry.has("sourceId")) entry.put("sourceId", "");
+                entry.put("host", summarizeLineHost(norm));
+                entry.put("blockedAt", now);
+                map.put(norm, entry);
+                changed = true;
+            }
+            while (map.size() > MAX_BLOCKED_LINES) {
+                String oldest = map.keySet().iterator().next();
+                map.remove(oldest);
+            }
+            if (changed) {
+                writeBlockedLinesMapLocked(index, map);
+                recountAllSubscriptionsLocked(index);
+                reconcileWatchEntriesLocked(index);
+                writeIndexLocked(index);
+            }
+        }
+        return getState();
+    }
+
+    /** Restore one or all previously blocked stream line URLs. */
+    JSONObject restoreLines(List<String> urls, boolean restoreAll) throws Exception {
+        synchronized (lock) {
+            JSONObject index = readIndexLocked();
+            LinkedHashMap<String, JSONObject> map = blockedLinesMapLocked(index);
+            boolean changed = false;
+            if (restoreAll) {
+                if (!map.isEmpty()) {
+                    map.clear();
+                    changed = true;
+                }
+            } else if (urls != null) {
+                for (String rawUrl : urls) {
+                    String norm = normalizeLineUrl(rawUrl);
+                    if (!norm.isEmpty() && map.remove(norm) != null) changed = true;
+                }
+            }
+            if (changed) {
+                writeBlockedLinesMapLocked(index, map);
+                recountAllSubscriptionsLocked(index);
+                writeIndexLocked(index);
+            }
+        }
+        return getState();
+    }
+
+    Set<String> blockedLineUrlSet() {
+        synchronized (lock) {
+            return blockedLineUrlSetLocked(readIndexLocked());
+        }
+    }
+
+    static String summarizeLineHost(String rawUrl) {
+        if (rawUrl == null || rawUrl.trim().isEmpty()) return "";
+        try {
+            URI u = URI.create(rawUrl.trim());
+            String host = u.getHost();
+            if (host == null || host.isEmpty()) return rawUrl.trim();
+            int port = u.getPort();
+            String hp = port > 0 ? (host + ":" + port) : host;
+            String path = u.getPath();
+            if (path == null || path.isEmpty() || "/".equals(path)) return hp;
+            if (path.length() > 32) path = "…" + path.substring(path.length() - 31);
+            return hp + path;
+        } catch (Exception ignored) {
+            String t = rawUrl.trim();
+            return t.length() > 48 ? t.substring(0, 47) + "…" : t;
+        }
     }
 
     JSONObject selectSource(String sourceId) throws Exception {
@@ -899,7 +1034,7 @@ final class IptvStore {
             if (sourceId == null || sourceId.isEmpty()) return new Catalog(Collections.emptyList(), Collections.emptyList());
             JSONObject index = readIndexLocked();
             Catalog raw = readRawCatalogLocked(sourceId);
-            return filterCatalog(raw, hiddenSetForSourceLocked(index, sourceId));
+            return filterCatalog(raw, hiddenSetForSourceLocked(index, sourceId), blockedLineUrlSetLocked(index));
         }
     }
 
@@ -1010,6 +1145,10 @@ final class IptvStore {
             if (hidden != null && hidden.length() > 0) {
                 out.put("hiddenBySource", new JSONObject(hidden.toString()));
             }
+            JSONArray blocked = blockedLinesJsonLocked(index);
+            if (blocked.length() > 0) {
+                out.put("blockedLines", blocked);
+            }
             JSONObject autoCfg = index.optJSONObject("autoConfig");
             if (autoCfg != null) {
                 JSONObject cleanAuto = new JSONObject();
@@ -1090,6 +1229,30 @@ final class IptvStore {
                     writeHiddenSetLocked(index, sid, set);
                 }
             }
+            JSONArray inBlocked = data.optJSONArray("blockedLines");
+            if (inBlocked != null && inBlocked.length() > 0) {
+                LinkedHashMap<String, JSONObject> map = blockedLinesMapLocked(index);
+                for (int i = 0; i < inBlocked.length() && map.size() < MAX_BLOCKED_LINES; i++) {
+                    JSONObject row = inBlocked.optJSONObject(i);
+                    if (row == null) continue;
+                    String url = normalizeLineUrl(row.optString("url", ""));
+                    if (url.isEmpty() || url.length() > 2048 || IptvParser.validateStreamUri(url) == null) continue;
+                    if (!map.containsKey(url)) {
+                        String chName = row.optString("channelName", "").trim();
+                        if (chName.length() > 80) chName = chName.substring(0, 80);
+                        String lbl = row.optString("label", "").trim();
+                        if (lbl.length() > 60) lbl = lbl.substring(0, 60);
+                        map.put(url, new JSONObject()
+                            .put("url", url)
+                            .put("channelName", chName)
+                            .put("label", lbl)
+                            .put("host", summarizeLineHost(url))
+                            .put("blockedAt", row.optLong("blockedAt", System.currentTimeMillis())));
+                    }
+                }
+                writeBlockedLinesMapLocked(index, map);
+                recountAllSubscriptionsLocked(index);
+            }
             Set<String> existingUrls = new LinkedHashSet<>();
             JSONArray curSubs = index.optJSONArray("subscriptions");
             if (curSubs != null) {
@@ -1138,11 +1301,9 @@ final class IptvStore {
             .put("name", name)
             .put("kind", kind)
             .put("url", url)
-            .put("channelCount", parsed.channels.size())
-            .put("groupCount", parsed.groups.size())
-            .put("hiddenCount", 0)
             .put("epgUrl", parsed.epgUrl)
             .put("updatedAt", System.currentTimeMillis());
+        applyPlaylistCountsLocked(index, meta, id, parsed);
         subs.put(meta);
         index.put("activeSourceId", id);
         index.put("bootstrapped", true);
@@ -1281,16 +1442,35 @@ final class IptvStore {
         }
     }
 
-    private static Catalog filterCatalog(Catalog raw, Set<String> hiddenIds) {
+    private static Catalog filterCatalog(Catalog raw, Set<String> hiddenIds, Set<String> blockedUrls) {
         if (raw == null) return new Catalog(Collections.emptyList(), Collections.emptyList());
-        if (hiddenIds == null || hiddenIds.isEmpty()) return raw;
+        boolean hasHidden = hiddenIds != null && !hiddenIds.isEmpty();
+        boolean hasBlocked = blockedUrls != null && !blockedUrls.isEmpty();
+        if (!hasHidden && !hasBlocked) return raw;
         List<ChannelRecord> visible = new ArrayList<>(raw.channels.size());
         Set<String> presentGroups = new LinkedHashSet<>();
         for (ChannelRecord ch : raw.channels) {
-            if (!hiddenIds.contains(ch.id)) {
-                visible.add(ch);
-                if (ch.group != null && !ch.group.isEmpty()) presentGroups.add(ch.group);
+            if (hasHidden && hiddenIds.contains(ch.id)) continue;
+            ChannelRecord effective = ch;
+            if (hasBlocked) {
+                List<IptvParser.Line> keptLines = null;
+                for (int i = 0; i < ch.lines.size(); i++) {
+                    IptvParser.Line line = ch.lines.get(i);
+                    boolean blocked = blockedUrls.contains(normalizeLineUrl(line.url));
+                    if (blocked) {
+                        if (keptLines == null) keptLines = new ArrayList<>(ch.lines.subList(0, i));
+                    } else if (keptLines != null) {
+                        keptLines.add(line);
+                    }
+                }
+                if (keptLines != null) {
+                    if (keptLines.isEmpty()) continue;
+                    effective = new ChannelRecord(ch.id, ch.name, ch.group, ch.logo, ch.tvgId,
+                        Collections.unmodifiableList(keptLines), ch.catchup, ch.catchupSource, ch.catchupDays);
+                }
             }
+            visible.add(effective);
+            if (effective.group != null && !effective.group.isEmpty()) presentGroups.add(effective.group);
         }
         List<String> groups = new ArrayList<>(presentGroups.size());
         for (String g : raw.groups) {
@@ -1298,6 +1478,124 @@ final class IptvStore {
         }
         groups.addAll(presentGroups);
         return new Catalog(groups, visible);
+    }
+
+    private static String normalizeLineUrl(String url) {
+        return url == null ? "" : url.trim();
+    }
+
+    private static LinkedHashMap<String, JSONObject> blockedLinesMapLocked(JSONObject index) {
+        LinkedHashMap<String, JSONObject> out = new LinkedHashMap<>();
+        if (index == null) return out;
+        JSONArray arr = index.optJSONArray("blockedLines");
+        if (arr == null) return out;
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject obj = arr.optJSONObject(i);
+            if (obj == null) continue;
+            String url = normalizeLineUrl(obj.optString("url", ""));
+            if (!url.isEmpty()) out.put(url, obj);
+        }
+        return out;
+    }
+
+    private static LinkedHashSet<String> blockedLineUrlSetLocked(JSONObject index) {
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        if (index == null) return out;
+        JSONArray arr = index.optJSONArray("blockedLines");
+        if (arr == null) return out;
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject obj = arr.optJSONObject(i);
+            if (obj == null) continue;
+            String url = normalizeLineUrl(obj.optString("url", ""));
+            if (!url.isEmpty()) out.add(url);
+        }
+        return out;
+    }
+
+    private static JSONArray blockedLinesJsonLocked(JSONObject index) throws JSONException {
+        JSONArray out = new JSONArray();
+        if (index == null) return out;
+        JSONArray arr = index.optJSONArray("blockedLines");
+        if (arr == null) return out;
+        // Return newest first so recently deleted lines appear at the top of trash
+        for (int i = arr.length() - 1; i >= 0; i--) {
+            JSONObject obj = arr.optJSONObject(i);
+            if (obj == null) continue;
+            String url = normalizeLineUrl(obj.optString("url", ""));
+            if (url.isEmpty()) continue;
+            out.put(new JSONObject()
+                .put("url", url)
+                .put("channelName", obj.optString("channelName", ""))
+                .put("label", obj.optString("label", ""))
+                .put("host", obj.optString("host", summarizeLineHost(url)))
+                .put("blockedAt", obj.optLong("blockedAt", 0L)));
+        }
+        return out;
+    }
+
+    private static void writeBlockedLinesMapLocked(JSONObject index, Map<String, JSONObject> map) throws JSONException {
+        if (map == null || map.isEmpty()) {
+            index.remove("blockedLines");
+            return;
+        }
+        JSONArray arr = new JSONArray();
+        for (JSONObject obj : map.values()) arr.put(obj);
+        index.put("blockedLines", arr);
+    }
+
+    private void recountAllSubscriptionsLocked(JSONObject index) throws JSONException {
+        JSONArray subs = index.optJSONArray("subscriptions");
+        if (subs == null) return;
+        Set<String> blocked = blockedLineUrlSetLocked(index);
+        for (int i = 0; i < subs.length(); i++) {
+            JSONObject sub = subs.optJSONObject(i);
+            if (sub == null) continue;
+            String sid = sub.optString("id", "");
+            if (sid.isEmpty()) continue;
+            Catalog raw = readRawCatalogLocked(sid);
+            applyCatalogCountsLocked(sub, raw, hiddenSetForSourceLocked(index, sid), blocked);
+        }
+    }
+
+    private void reconcileWatchEntriesLocked(JSONObject index) throws JSONException {
+        Set<String> blocked = blockedLineUrlSetLocked(index);
+        Map<String, Catalog> cache = new LinkedHashMap<>();
+        JSONObject last = index.optJSONObject("lastWatched");
+        if (last != null) {
+            if (!reconcileSingleWatchEntry(index, last, blocked, cache)) {
+                index.remove("lastWatched");
+            }
+        }
+        JSONArray recent = index.optJSONArray("recent");
+        if (recent != null) {
+            JSONArray kept = new JSONArray();
+            for (int i = 0; i < recent.length(); i++) {
+                JSONObject r = recent.optJSONObject(i);
+                if (r != null && reconcileSingleWatchEntry(index, r, blocked, cache)) kept.put(r);
+            }
+            index.put("recent", kept);
+        }
+    }
+
+    private boolean reconcileSingleWatchEntry(JSONObject index, JSONObject entry, Set<String> blocked,
+                                              Map<String, Catalog> cache) throws JSONException {
+        String sid = entry.optString("sourceId", "");
+        String cid = entry.optString("channelId", "");
+        if (sid.isEmpty() || cid.isEmpty()) return false;
+        Catalog cat = cache.get(sid);
+        if (cat == null) {
+            cat = filterCatalog(readRawCatalogLocked(sid), hiddenSetForSourceLocked(index, sid), blocked);
+            cache.put(sid, cat);
+        }
+        for (ChannelRecord ch : cat.channels) {
+            if (cid.equals(ch.id)) {
+                int saved = entry.optInt("lineIndex", 0);
+                if (saved < 0 || saved >= ch.lines.size()) entry.put("lineIndex", 0);
+                entry.put("lineCount", ch.lines.size());
+                return true;
+            }
+        }
+        return false;
     }
 
     private static LinkedHashSet<String> hiddenSetForSourceLocked(JSONObject index, String sourceId) {
@@ -1353,9 +1651,14 @@ final class IptvStore {
         }
     }
 
-    private static void applyCatalogCountsLocked(JSONObject subMeta, Catalog raw, Set<String> hidden) throws JSONException {
-        Catalog visible = filterCatalog(raw, hidden);
-        int hiddenInRaw = Math.max(0, raw.channels.size() - visible.channels.size());
+    private static void applyCatalogCountsLocked(JSONObject subMeta, Catalog raw, Set<String> hidden, Set<String> blockedUrls) throws JSONException {
+        Catalog visible = filterCatalog(raw, hidden, blockedUrls);
+        int hiddenInRaw = 0;
+        if (hidden != null && !hidden.isEmpty()) {
+            for (ChannelRecord ch : raw.channels) {
+                if (hidden.contains(ch.id)) hiddenInRaw++;
+            }
+        }
         subMeta.put("channelCount", visible.channels.size());
         subMeta.put("groupCount", visible.groups.size());
         subMeta.put("hiddenCount", hiddenInRaw);
@@ -1363,7 +1666,8 @@ final class IptvStore {
 
     private static void applyPlaylistCountsLocked(JSONObject index, JSONObject subMeta, String sourceId, IptvParser.Playlist parsed) throws JSONException {
         Set<String> hidden = hiddenSetForSourceLocked(index, sourceId);
-        if (hidden.isEmpty()) {
+        Set<String> blocked = blockedLineUrlSetLocked(index);
+        if (hidden.isEmpty() && blocked.isEmpty()) {
             subMeta.put("channelCount", parsed.channels.size());
             subMeta.put("groupCount", parsed.groups.size());
             subMeta.put("hiddenCount", 0);
@@ -1375,10 +1679,17 @@ final class IptvStore {
         for (IptvParser.Channel ch : parsed.channels) {
             if (hidden.contains(ch.id)) {
                 hiddenInRaw++;
-            } else {
-                visibleCount++;
-                if (ch.group != null && !ch.group.isEmpty()) visibleGroups.add(ch.group);
+                continue;
             }
+            if (!blocked.isEmpty()) {
+                boolean anyLine = false;
+                for (IptvParser.Line l : ch.lines) {
+                    if (!blocked.contains(normalizeLineUrl(l.url))) { anyLine = true; break; }
+                }
+                if (!anyLine) continue;
+            }
+            visibleCount++;
+            if (ch.group != null && !ch.group.isEmpty()) visibleGroups.add(ch.group);
         }
         subMeta.put("channelCount", visibleCount);
         subMeta.put("groupCount", visibleGroups.size());

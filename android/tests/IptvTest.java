@@ -55,6 +55,7 @@ public final class IptvTest {
         testPreferredLineMemoryBackupAndSleepTimer();
         testEpgEngineAndPersistence();
         testCatchupAndAutoPlayPrefs();
+        testBlockAndRestorePollutedLines();
         System.out.println("PASS IptvTest checks=" + checks);
     }
 
@@ -1520,6 +1521,118 @@ public final class IptvTest {
                 "isFastHttpsGzipXmltv rejects legacy plain-HTTP uncompressed .xml");
             check(st.getJSONArray("epgPresets").length() == presets.length(),
                 "IptvStore.getState exposes epgPresets");
+        } finally {
+            deleteTree(dir);
+            deleteTree(restoreDir);
+        }
+    }
+
+    private static void testBlockAndRestorePollutedLines() throws Exception {
+        File dir = Files.createTempDirectory("iptv-block-lines").toFile();
+        File restoreDir = Files.createTempDirectory("iptv-block-lines-restore").toFile();
+        try {
+            IptvStore store = new IptvStore(dir);
+            String m3u1 = "#EXTM3U\n"
+                + "#EXTINF:-1 group-title=\"央视\",CCTV-1\nhttp://clean1.example.com/c1_hd.m3u8$高清\n"
+                + "#EXTINF:-1 group-title=\"央视\",CCTV-1\nhttp://polluted.bad.example.com/ad_fake.m3u8$污染线路\n"
+                + "#EXTINF:-1 group-title=\"央视\",CCTV-1\nhttp://clean2.example.com/c1_bak.m3u8$备用\n"
+                + "#EXTINF:-1 group-title=\"地方\",单线台\nhttp://onlyone.bad.example.com/live.m3u8\n";
+            JSONObject s1 = store.addText("主订阅", m3u1, "text");
+            String src1 = s1.getString("activeSourceId");
+            check(s1.getJSONArray("channels").length() == 2, "initial 2 channels");
+            check(s1.getInt("blockedLineCount") == 0, "initial blockedLineCount is 0");
+
+            IptvStore.Catalog cat1 = store.loadCatalog(src1);
+            IptvStore.ChannelRecord cctv1 = cat1.channels.get(0);
+            IptvStore.ChannelRecord singleCh = cat1.channels.get(1);
+            check(cctv1.lines.size() == 3, "CCTV-1 initially has 3 lines");
+            store.recordWatch(src1, cctv1, 2);
+
+            // Second subscription shares the same polluted URL -> global block must clean both!
+            String m3u2 = "#EXTM3U\n"
+                + "#EXTINF:-1 group-title=\"央视\",CCTV-1\nhttp://polluted.bad.example.com/ad_fake.m3u8$污染线路\n"
+                + "#EXTINF:-1 group-title=\"央视\",CCTV-1\nhttp://clean3.example.com/c1_other.m3u8$干净\n";
+            JSONObject s2 = store.addText("副订阅", m3u2, "text");
+            String src2 = s2.getString("activeSourceId");
+            store.selectSource(src1);
+
+            JSONObject linesBefore = store.getChannelLines(src1, cctv1.id);
+            check(linesBefore.getJSONArray("lines").length() == 3, "getChannelLines returns 3 lines before block");
+            check(linesBefore.getJSONArray("lines").getJSONObject(1).getString("host").contains("polluted.bad.example.com"),
+                "getChannelLines exposes host preview");
+
+            // 1. Block polluted line 2 of CCTV-1
+            JSONObject afterBlock1 = store.blockLines(src1,
+                Collections.singletonList("http://polluted.bad.example.com/ad_fake.m3u8"),
+                "CCTV-1", "污染线路");
+            check(afterBlock1.getInt("blockedLineCount") == 1, "blockedLineCount becomes 1");
+            check(afterBlock1.getJSONArray("blockedLines").length() == 1, "blockedLines array has 1 entry");
+            check("CCTV-1".equals(afterBlock1.getJSONArray("blockedLines").getJSONObject(0).getString("channelName")),
+                "blocked line retains channelName");
+
+            IptvStore.ChannelRecord cctv1After = store.findChannel(src1, cctv1.id);
+            check(cctv1After != null && cctv1After.lines.size() == 2, "CCTV-1 drops polluted line and keeps 2 clean lines");
+            check(cctv1After.lines.get(0).url.contains("clean1") && cctv1After.lines.get(1).url.contains("clean2"),
+                "remaining line order preserved");
+            // Second subscription also stripped the same polluted URL immediately
+            IptvStore.ChannelRecord src2Cctv1 = store.loadCatalog(src2).channels.get(0);
+            check(src2Cctv1.lines.size() == 1 && src2Cctv1.lines.get(0).url.contains("clean3"),
+                "polluted URL blocked globally across all subscriptions");
+            // Watch entry lineIndex (was 2, now only 2 lines [0,1]) is safely clamped to 0 and lineCount updated
+            JSONObject lastWatch = afterBlock1.getJSONObject("lastWatched");
+            check(lastWatch.getInt("lineIndex") == 0 && lastWatch.getInt("lineCount") == 2,
+                "lastWatched lineIndex clamped and lineCount refreshed after line block");
+
+            // 2. Blocking the ONLY line of a single-line channel hides that channel & drops its watch entry
+            store.recordWatch(src1, singleCh, 0);
+            JSONObject afterBlockSingle = store.blockLines(src1,
+                Collections.singletonList("http://onlyone.bad.example.com/live.m3u8"),
+                "单线台", "");
+            check(afterBlockSingle.getInt("blockedLineCount") == 2, "blockedLineCount becomes 2");
+            check(afterBlockSingle.getJSONArray("channels").length() == 1, "single-line channel hidden when last line blocked");
+            check(afterBlockSingle.isNull("lastWatched"), "lastWatched cleared when single-line channel disappears");
+
+            // 3. Smart auto-engine skips blocked polluted URLs before probing
+            store.saveAutoSources(new JSONArray()
+                .put(new JSONObject().put("name", "AutoTest").put("url", "http://203.0.113.99/list.m3u")));
+            AtomicInteger probedPolluted = new AtomicInteger(0);
+            IptvAutoEngine.Fetcher fetcher = (uri, c, r, alive) -> m3u1;
+            IptvAutoEngine.Prober prober = (line, t, alive) -> {
+                if (line.url.contains("polluted.bad.example.com") || line.url.contains("onlyone.bad.example.com")) {
+                    probedPolluted.incrementAndGet();
+                }
+                return new IptvAutoEngine.ProbeResult(true, 45, false, false, System.currentTimeMillis(), 1080);
+            };
+            IptvAutoEngine engine = new IptvAutoEngine(store, fetcher, prober);
+            IptvAutoEngine.RunResult autoRes = engine.runSync(new AtomicBoolean(true), true);
+            check(autoRes.succeeded && probedPolluted.get() == 0, "auto engine skips probing user-blocked polluted URLs");
+            IptvStore.Catalog autoCat = store.loadCatalog(IptvDefaults.AUTO_SOURCE_ID);
+            check(autoCat.channels.size() == 1 && autoCat.channels.get(0).lines.size() == 2,
+                "auto engine result excludes blocked polluted lines");
+
+            // 4. Backup export & import preserves blockedLines cleanly
+            JSONObject backup = store.exportBackup();
+            check(backup.has("blockedLines") && backup.getJSONArray("blockedLines").length() == 2,
+                "exportBackup includes blockedLines");
+            IptvStore restored = new IptvStore(restoreDir);
+            restored.importBackup(backup);
+            check(restored.blockedLineUrlSet().size() == 2, "importBackup restores blockedLines");
+            JSONObject freshSub = restored.addText("导入测试", m3u1, "text");
+            check(freshSub.getJSONArray("channels").length() == 1
+                && freshSub.getJSONArray("channels").getJSONObject(0).getInt("lineCount") == 2,
+                "newly imported subscription automatically respects restored blockedLines");
+
+            // 5. Restore single line brings back single-line channel immediately
+            store.selectSource(src1);
+            JSONObject afterRestoreOne = store.restoreLines(
+                Collections.singletonList("http://onlyone.bad.example.com/live.m3u8"), false);
+            check(afterRestoreOne.getInt("blockedLineCount") == 1, "single line restored -> blockedLineCount=1");
+            check(afterRestoreOne.getJSONArray("channels").length() == 2, "single-line channel reappears immediately");
+
+            // 6. Restore all brings back all lines
+            JSONObject afterRestoreAll = store.restoreLines(Collections.emptyList(), true);
+            check(afterRestoreAll.getInt("blockedLineCount") == 0, "restoreAll clears blockedLines");
+            check(store.findChannel(src1, cctv1.id).lines.size() == 3, "CCTV-1 restored back to 3 lines");
         } finally {
             deleteTree(dir);
             deleteTree(restoreDir);
