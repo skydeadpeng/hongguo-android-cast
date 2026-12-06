@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "repo": "skydeadpeng/hongguo-android-cast",
   "branch": "main",
-  "updatedAt": "2026-12-05T02:16:13.684Z",
+  "updatedAt": "2026-12-06T01:29:41.424Z",
   "stats": {
     "provinceCount": 29,
     "playlistCount": 55,
@@ -650,12 +650,12 @@
             "name": "山东电信单播",
             "file": "iptv/isp/shandong-telecom.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/shandong-telecom.m3u",
-            "channelCount": 255,
+            "channelCount": 256,
             "streamCount": 271,
             "ipv4Count": 271,
             "ipv6Count": 0,
-            "sha256": "fc1e63fa6ecd190c39619a1e16f3fd23593eabbb09077d64c828c6657e40c9bd",
-            "updatedAt": "2026-12-05T02:16:13.684Z",
+            "sha256": "33844716fe80c8f9e30c3f380a300e794fea56f44638febf5e266ff9b0647f6a",
+            "updatedAt": "2026-12-06T01:29:41.424Z",
             "upstreams": [
               "sumingyd"
             ]
