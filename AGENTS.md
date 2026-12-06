@@ -232,6 +232,12 @@
 - **TV 大屏选择器 `TvSelect` 全面替换 TV 端原生 `<select>`**（`src/android/TvSelect.jsx`、`IptvPage.jsx`、`App.jsx`、`TvBoxPage.jsx`、`SourcesDesktop.jsx`、`style.css`、`iptv.css`）：手机端保留原生 `<select>` 不变；TV 端改用触发按钮 + 居中暗色模态浮层（IPTV 归属省份为「自动检测」置顶 + 5 列 31 省大卡片网格，运营商为 5 项列表，同步覆盖详情页清晰度/倍速/解码引擎、TVBox 解析接口与影视来源播放线路），配合 `useTvNavigation` 模态焦点陷阱与 `tvdialogback` 返回键优先拦截及焦点还原。
 - TV WebView 版 **0.13.23 / code 146** 已于 2026-12-06 正式发布（冻结提交 `5a67a88`，标签 `v0.13.23`，3 个分架构与双架构通用 TV 包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 3/3 一致，`android/update-tv.json` 已切至 `0.13.23` 带 `abis` 字段，`npm run check:android` 66/66、更新清单单测 37/37、三端 `lintVital*`、`ANDROID_RELEASE_OK (11/11)` 与静音 `tv34_dpad` 模拟器端到端实测通过；手机版无行为变更维持 `0.13.22` 且 `android/update-phone.json` 不变，`tvNative` 维持 `0.1.48`）；发行记录见 `docs/android-release-2026-12-06-0.13.23.md`。
 
+## IPTV 单条污染线路删除、全局屏蔽与 0.13.24 发行（2026-12-06）
+
+- **IPTV 污染线路全局屏蔽与恢复**（`IptvStore`、`IptvAutoEngine`、`IptvBridge`、`src/android/iptv-bridge.mjs`）：在独立 `filesDir/iptv/index.json` 新增 `blockedLines`（上限 2000 条，隔离于红果 `LibraryStore`/云同步并纳入 IPTV 非敏感备份），跨所有订阅、刷新、省源直连与智能测速全局跳过，频道最后一条线路被删后自动隐藏并在回收站恢复后离线即时复原；新增按需接口 `getChannelLines` / `blockLines` / `restoreLines`；同时将后台 `getChannelEpgBatch` 拆分至独立 `epgWorker` 线程池消除冷启动拉节目单对删除/恢复等交互按钮的阻塞。
+- **全端播放器与列表删线入口**（`IptvPlayerActivity`、`src/android/IptvPage.jsx`、`src/android/iptv.css`、`src/android/tv-input-guard.mjs`）：直播播放器底栏新增「删此线」，顶栏「线路」弹窗升级为「线路切换与删除」列表（含 `host/path` 预览与独立删除按钮，删当前线无缝切下一可用线含投屏同步，删末线隐藏并切台）；直播页「管理删除」改为清爽双行卡片（「管理线路」+「删台」），新增支持「试播 / 删除」与 TV 遥控焦点锁的线路管理弹窗，顶部「已删」升级为「已删频道 / 已删线路」双标签页支持搜索、单条恢复与全部恢复。
+- 手机 / TV WebView **0.13.24 / code 147** 已于 2026-12-06 正式发布（冻结提交 `08ba236`，标签 `v0.13.24`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 6/6 一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.24` 带 `abis` 字段，`IptvTest` 471 项、`npm run check:android` 66/66、更新清单单测 37/37、三端 `lintVital*`、`ANDROID_RELEASE_OK (11/11)` 与静音 `tv34_dpad` 模拟器端到端实测通过；`tvNative` 无 IPTV 直播界面维持 `0.1.48` 且 `android/update-tvnative.json` 不变）；发行记录见 `docs/android-release-2026-12-06-0.13.24.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

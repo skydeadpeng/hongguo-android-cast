@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 145,
-  "versionName": "0.13.22",
+  "versionCode": 147,
+  "versionName": "0.13.24",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.22/Hongguo-0.13.22-phone-release-compatible.apk",
-  "size": 8744531,
-  "sha256": "1aa5a1f4ee8421c2740a22fa40a61969b022523034c3177964f78e464fb07012",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.24/Hongguo-0.13.24-phone-release-compatible.apk",
+  "size": 8760107,
+  "sha256": "c533a8e850ad51a56550f1dc572c79afedf5c937c17ce1c2ff10130cf2c5c599",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.22/Hongguo-0.13.22-phone-release-compatible-arm64-v8a.apk",
-      "size": 6832459,
-      "sha256": "3efe69c5d341b06fd1d72b6c661bfbc10a8cdd2fe5acd134088aef499d154b20"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.24/Hongguo-0.13.24-phone-release-compatible-arm64-v8a.apk",
+      "size": 6848035,
+      "sha256": "920c08e428c5d1870d14b2c025d5bda1289408c3cd1ba51d262bd77b61eff639"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.22/Hongguo-0.13.22-phone-release-compatible-armeabi-v7a.apk",
-      "size": 6971480,
-      "sha256": "6f38b1b1664e8d7b723145e967c931f7309b4e2b7345b5975b6a69f91b565e93"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.24/Hongguo-0.13.24-phone-release-compatible-armeabi-v7a.apk",
+      "size": 6987056,
+      "sha256": "e36aa131040e11dd4e57edb1205f5c5e3d99f8220f882004bd3add2b8dbcfc17"
     }
   },
-  "notes": "## 红果短剧 Android 手机 / TV WebView 版 `0.13.22`（code 145）\n\n### 核心升级\n- **影视来源上游同步与新增 4 个源（21 → 25 个）**：\n  - **黄果 AI（`v1.0.2`）**：切至上游公开接口（移除停用的 `dx150-edge-v1` 加密通道，动态拉取分类），保留自建反代优先；按服务端 `sort` 倒序排列让「短剧 / 漫剧」默认优先展示，并对已下线分类（HTTP `410`）即时终止，彻底消除首开 25 秒超时。\n  - **野果（`v1.0.2`）**：同步上游配置持久化与 `ygdj32.com` / `*.wgssxzmb.cc` / `*.ukbitjmg.cc`，并跟进最新 301 活跃域 `attract.mwfygywc.cc`（`*.mwfygywc.cc`）。\n  - **MissAV（`v1.0.2`）**：切换主域至 `missav.ai`，接入 5 域轮换与改版页面解析。\n  - **青空（`v1.0.2`）**：同步游客注册流程、播放地址兼容并新增「国漫」分类。\n  - **新增 4 个限制级源（默认关闭，可在「管理来源」按需开启）**：**黄果旧版**（`huangguo-old`）、**短剧one**（`duanju-one`）、**黄豆**（`huangdou`）、**潮流AV**（`chaoliu`）。\n- **外部源运行时与代理加固**：\n  - 修复 `SourceRuntimeSupport.preserveIntegers()` 递归正则在长 JSON 字符串上的 `StackOverflowError`（改写为线性非递归扫描器，修复野果大体积加密响应崩栈）。\n  - `SourceModuleRuntime` 新增有界 `gzip`/`gunzip`、二进制 `fetch`（`Uint8Array` 请求体与 `binary` 响应）、JSON 对象缓存、各源最小权限请求头/Cookie 隔离及 `hosts` 上限扩至 64。\n  - 本地播放代理（`SourceMediaProxy`）与投屏代理（`SourceCastProxy`）全链路支持 16 字节静态 `hlsKey` 密钥解密，支持无分类直出片单（黄豆）与多段路径 ID（潮流AV）。\n\n### 安装包选择（分架构兼容签名版）\n- **64 位手机 / 电视（推荐）**：下载 `*-arm64-v8a.apk`\n- **32 位老旧电视 / 盒子**：下载 `*-armeabi-v7a.apk`（内置 32 位 64 位内核子进程 SDK 取源）\n- **双架构通用包**：不确定设备架构时下载不带 ABI 后缀的通用包\n",
-  "publishedAt": "2026-12-05T11:49:55.125Z"
+  "notes": "## 红果短剧 Android 手机 / TV WebView 版 `0.13.24`（code 147）\n\n### 核心升级\n- **IPTV 直播单条污染线路删除、全局屏蔽与随时恢复（手机 + TV WebView）**：\n  - **播放器内删线**：直播播放器底部控制栏新增「删此线」（位于「删此台」旁），顶部栏「线路」按钮升级为「线路切换与删除」列表（含域名/路径预览与独立删除按钮，单线路频道也可展开查看或删除）。删除当前正在播放的线路时自动无缝切换至该频道下一条可用线路（含投屏同步切线）；删除最后一条线路则自动隐藏该频道并切到下一台；删除非当前线路不打断播放。\n  - **直播列表内管理线路**：进入「管理删除」后每张频道卡片改为清爽双行布局，下方提供「管理线路」与「删台」按钮；打开「管理线路」弹窗可查看该频道所有线路地址，支持单条「试播」或直接「删除」（TV 端完整适配遥控器方向键与返回键）。\n  - **跨订阅全局屏蔽与回收站恢复**：已删除的污染线路持久化保存在 IPTV 独立隔离目录（上限 2000 条，不混入红果追剧/云同步，并纳入 IPTV 非敏感备份导入导出），在所有直播订阅、手动刷新、省源直连与智能测速精选中均自动跳过屏蔽；顶部「已删」升级为「已删频道 / 已删线路」双标签页，支持搜索筛选、单条恢复与全部恢复。\n- **IPTV 并发体验优化**：\n  - 将后台 EPG 电子节目单批量拉取拆分至独立工作线程，彻底消除冷启动或刷新节目单时对删除/恢复/切源等交互操作的阻塞。\n\n### 安装包选择（分架构兼容签名版）\n- **64 位手机 / 电视（推荐）**：下载 `*-arm64-v8a.apk`\n- **32 位老旧电视 / 盒子**：下载 `*-armeabi-v7a.apk`（内置 32 位 64 位内核子进程 SDK 取源）\n- **双架构通用包**：不确定设备架构时下载不带 ABI 后缀的通用包\n\n> 注：本轮同步更新手机版与 TV WebView 版至 `0.13.24`；原生电视版 `tvNative` 无 IPTV 直播界面，维持 `0.1.48` 不变。\n",
+  "publishedAt": "2026-12-06T07:07:46.625Z"
 }

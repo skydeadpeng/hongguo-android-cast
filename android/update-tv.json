@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 146,
-  "versionName": "0.13.23",
+  "versionCode": 147,
+  "versionName": "0.13.24",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.23/Hongguo-0.13.23-tv-release-compatible.apk",
-  "size": 8744015,
-  "sha256": "df1753faff44cd6e4b150f940940aa24cfd0bec6646f221ea649cf433ceab24d",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.24/Hongguo-0.13.24-tv-release-compatible.apk",
+  "size": 8751415,
+  "sha256": "619aafec7849e5a93d7ab242b2a8a88f9a14f4ea4903e5a5c52864fc0c0b29ae",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.23/Hongguo-0.13.23-tv-release-compatible-arm64-v8a.apk",
-      "size": 6831947,
-      "sha256": "461838878037889f30731cf788cd9f4f08b4b5828948f70a1c105f783b56a340"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.24/Hongguo-0.13.24-tv-release-compatible-arm64-v8a.apk",
+      "size": 6839347,
+      "sha256": "3f7b19cca2356f244cd55ae44263290c7c8f83cd0eac66182719e791cda9b45d"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.23/Hongguo-0.13.23-tv-release-compatible-armeabi-v7a.apk",
-      "size": 6970964,
-      "sha256": "ad39dc465a48dee83f87fbbd33bad8ff0d8b57a48d8a61c796bb7cd58665e102"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.24/Hongguo-0.13.24-tv-release-compatible-armeabi-v7a.apk",
+      "size": 6978364,
+      "sha256": "88fd46632a5865695d415f83dc8d3713de7a869248cb74aa66aca5da1072c45c"
     }
   },
-  "notes": "## 红果短剧 Android TV WebView 版 `0.13.23`（code 146）\n\n### 核心修复与升级\n- **彻底修复 TV WebView 输入框体验（原生大屏输入弹窗 + 键盘桥接修复）**：\n  - 修复 `bridge.mjs` 与 `NativeBridge.java` 白名单漏注册 `showKeyboard` / `hideKeyboard` 导致电视按确认键死活唤不出输入法的问题，并新增主桥接静态校验防止再次漏注册。\n  - 在 `MainActivity.java` 新增 TV 端暗色顶部居中原生输入弹窗（`promptTextInput`）：使用系统原生 `EditText`，兼容各类电视输入法、语音遥控器输入与蓝牙/USB 键盘，不会被底部软键盘遮挡；内置「搜索 / 确定」「清空」「取消」遥控器大按钮，并自动匹配搜索/URL/数字/密码/多行文本类型。\n  - 浏览态仍保持只读守护，遥控器方向键顺滑划过输入框不卡死；单搜索框确认后自动提交搜索，多字段表单仅准确回填不误提交；外接实体键盘直接敲字支持免弹窗直输；同时修复 IME 组合键误触发、`DPAD_CENTER` 按键变体与防重入。\n- **全新 TV 大屏选择器（`TvSelect`）全面替代失效的原生 `<select>` 下拉框**：\n  - **IPTV 归属省份 / 运营商**：省份改为「自动检测」置顶 + 5 列 31 省大卡片网格（清晰标注「暂未收录」），方向键 1 秒定位任意省份；运营商改为 5 项大按钮列表（清晰标注「同省兜底」），选完后自动解锁并匹配本省可用运营商。\n  - **全端 TV 下拉框同步升级**：详情页「清晰度 / 播放倍速 / 播放解码引擎」、TVBox「默认解析接口」、影视来源「播放线路」全部切换为居中暗色大屏选择浮层。\n  - **模态焦点锁与返回键分层**：弹窗打开时遥控器焦点严格锁定在浮层内不穿墙；按返回键仅关闭浮层并将焦点精准还原至原按钮，不误退当前页面；补齐 TV 全局 `:focus` 高亮外框。\n\n### 安装包选择（分架构兼容签名版）\n- **64 位电视 / 盒子（推荐）**：下载 `Hongguo-0.13.23-tv-release-compatible-arm64-v8a.apk`\n- **32 位老旧电视 / 盒子**：下载 `Hongguo-0.13.23-tv-release-compatible-armeabi-v7a.apk`（内置 32 位 64 位内核子进程 SDK 取源）\n- **双架构通用包**：不确定架构时下载 `Hongguo-0.13.23-tv-release-compatible.apk`\n\n> 注：本轮仅针对 TV WebView 端修复，手机端维持 `0.13.22`、原生电视版 `tvNative` 维持 `0.1.48` 不变。\n",
-  "publishedAt": "2026-12-06T05:38:50.948Z"
+  "notes": "## 红果短剧 Android 手机 / TV WebView 版 `0.13.24`（code 147）\n\n### 核心升级\n- **IPTV 直播单条污染线路删除、全局屏蔽与随时恢复（手机 + TV WebView）**：\n  - **播放器内删线**：直播播放器底部控制栏新增「删此线」（位于「删此台」旁），顶部栏「线路」按钮升级为「线路切换与删除」列表（含域名/路径预览与独立删除按钮，单线路频道也可展开查看或删除）。删除当前正在播放的线路时自动无缝切换至该频道下一条可用线路（含投屏同步切线）；删除最后一条线路则自动隐藏该频道并切到下一台；删除非当前线路不打断播放。\n  - **直播列表内管理线路**：进入「管理删除」后每张频道卡片改为清爽双行布局，下方提供「管理线路」与「删台」按钮；打开「管理线路」弹窗可查看该频道所有线路地址，支持单条「试播」或直接「删除」（TV 端完整适配遥控器方向键与返回键）。\n  - **跨订阅全局屏蔽与回收站恢复**：已删除的污染线路持久化保存在 IPTV 独立隔离目录（上限 2000 条，不混入红果追剧/云同步，并纳入 IPTV 非敏感备份导入导出），在所有直播订阅、手动刷新、省源直连与智能测速精选中均自动跳过屏蔽；顶部「已删」升级为「已删频道 / 已删线路」双标签页，支持搜索筛选、单条恢复与全部恢复。\n- **IPTV 并发体验优化**：\n  - 将后台 EPG 电子节目单批量拉取拆分至独立工作线程，彻底消除冷启动或刷新节目单时对删除/恢复/切源等交互操作的阻塞。\n\n### 安装包选择（分架构兼容签名版）\n- **64 位手机 / 电视（推荐）**：下载 `*-arm64-v8a.apk`\n- **32 位老旧电视 / 盒子**：下载 `*-armeabi-v7a.apk`（内置 32 位 64 位内核子进程 SDK 取源）\n- **双架构通用包**：不确定设备架构时下载不带 ABI 后缀的通用包\n\n> 注：本轮同步更新手机版与 TV WebView 版至 `0.13.24`；原生电视版 `tvNative` 无 IPTV 直播界面，维持 `0.1.48` 不变。\n",
+  "publishedAt": "2026-12-06T07:07:47.323Z"
 }
