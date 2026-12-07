@@ -244,6 +244,11 @@
 - **默认 `VideoView` 无 Surface 接管与全场景适配**（`PlayerActivity`、`Media3VodLayer`、`SoftDecoder`、`MainActivity`、`src/android/App.jsx`）：切后台（`onUserLeaveHint`）或熄屏（`ACTION_SCREEN_OFF` + 非交互态兜底）听剧时，默认 `VideoView` 无缝交接至无 Surface `MediaPlayer`（`deselectTrack` 剥离视频轨）绕开 `surfaceDestroyed()` 断音，Media3 模式同步 `setVideoDisabled(true)` 省电；兼容红果缓存、`content://` 离线下载与 25 个外部源 `SourceMediaProxy`（保持 `SourceHistoryStore` 隔离），支持黑屏自动连播、切集与睡眠定时；回前台复用已就绪片源秒恢复视频并严格保留后台暂停态，`enteringPip` 守卫彻底防小窗误触，`MainActivity` 补齐 `!isTaskRoot()` 防双栈；手机端「关于 → 息屏听剧」、详情页「播放设置」与长按播放器「听剧」均可切换全局开关。
 - 手机版 **0.13.25 / code 148** 已于 2026-12-07 正式发布（冻结提交 `036041c`，标签 `v0.13.25`，3 个分架构与双架构通用手机包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 3/3 一致，`android/update-phone.json` 已切至 `0.13.25` 带 `abis` 字段，`BackgroundAudioPolicyTest` 62/62、`PlayerOptionsTest` 155/155、播放器全套回归、`npm run check:android` 66/66、更新清单单测 37/37、三端 `lintVital*`、`ANDROID_RELEASE_OK (11/11)` 与静音 `phone36` 模拟器真剧端到端实测通过；TV WebView 无改动维持 `0.13.24` 且 `android/update-tv.json` 不变，`tvNative` 维持 `0.1.48`）；发行记录见 `docs/android-release-2026-12-07-0.13.25.md`。
 
+## TV WebView 修复 IPTV 直播播放器焦点锁死与 0.13.26 TV 版发行（2026-12-07）
+
+- **IPTV 直播播放器 TV 焦点修复与抽屉隔离**（`IptvPlayerActivity`、`IptvPlayerHudFocusTest`）：修复控制栏已可见时 `dispatchKeyEvent` / 按钮点击调用 `hud.interact()` 触发 `PlayerHud` 回调无条件 `drawerBtn.post(requestFocus)` 导致 TV 焦点锁死在「频道列表」按钮、方向键无法移动的缺陷；改为仅在控制栏从隐藏变为显示（同步落焦 `drawerBtn` 覆盖系统自动落焦「返回」）或控制栏无有效可用焦点时才恢复焦点；关闭底栏 `HorizontalScrollView` / 线路弹窗 `ScrollView` / 抽屉遮罩容器抢焦并钳制顶/底栏左右边界，打开频道抽屉时隐藏背后控制栏并锁定抽屉内左右边界，补齐 `INFO`/`SETTINGS` 呼出控栏；新增提取真实 Activity 方法的 `IptvPlayerHudFocusTest`（39 项）。
+- TV WebView 版 **0.13.26 / code 149** 已于 2026-12-07 正式发布（冻结提交 `37bb424`，标签 `v0.13.26`，3 个分架构与双架构通用 TV 包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 3/3 一致，`android/update-tv.json` 已切至 `0.13.26` 带 `abis` 字段，`IptvPlayerHudFocusTest` 39/39、`IptvTest` 471/471、`PlayerHud` 84+65、`npm run check:android` 66/66、更新清单单测 37/37、三端 `lintVital*`、`ANDROID_RELEASE_OK (11/11)` 与静音 `tv34_dpad` 模拟器 24 步纯遥控实测通过；手机版维持 `0.13.25` 且 `android/update-phone.json` 不变，`tvNative` 维持 `0.1.48`）；发行记录见 `docs/android-release-2026-12-07-0.13.26.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。
