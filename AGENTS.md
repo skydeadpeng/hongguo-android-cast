@@ -238,6 +238,12 @@
 - **全端播放器与列表删线入口**（`IptvPlayerActivity`、`src/android/IptvPage.jsx`、`src/android/iptv.css`、`src/android/tv-input-guard.mjs`）：直播播放器底栏新增「删此线」，顶栏「线路」弹窗升级为「线路切换与删除」列表（含 `host/path` 预览与独立删除按钮，删当前线无缝切下一可用线含投屏同步，删末线隐藏并切台）；直播页「管理删除」改为清爽双行卡片（「管理线路」+「删台」），新增支持「试播 / 删除」与 TV 遥控焦点锁的线路管理弹窗，顶部「已删」升级为「已删频道 / 已删线路」双标签页支持搜索、单条恢复与全部恢复。
 - 手机 / TV WebView **0.13.24 / code 147** 已于 2026-12-06 正式发布（冻结提交 `08ba236`，标签 `v0.13.24`，6 个分架构与双架构通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 6/6 一致，`android/update-phone.json` 与 `android/update-tv.json` 已切至 `0.13.24` 带 `abis` 字段，`IptvTest` 471 项、`npm run check:android` 66/66、更新清单单测 37/37、三端 `lintVital*`、`ANDROID_RELEASE_OK (11/11)` 与静音 `tv34_dpad` 模拟器端到端实测通过；`tvNative` 无 IPTV 直播界面维持 `0.1.48` 且 `android/update-tvnative.json` 不变）；发行记录见 `docs/android-release-2026-12-06-0.13.24.md`。
 
+## 手机息屏听剧无 Surface 接管、音频焦点与可选自动听剧与 0.13.25 手机版发行（2026-12-07）
+
+- **后台音频策略与基础能力加固**（`BackgroundAudioPolicy`、`BackgroundAudioService`、`PlayerOptions`）：吸收社区 PR #5（`@ufxyufxy`）思路并完全适配现行架构；新增零依赖纯 Java 策略与状态机 `BackgroundAudioPolicy` 与 `PlayerOptions.autoBackgroundAudio` 可选开关（默认关闭）；`BackgroundAudioService` 补齐 `AudioFocusRequest`（API 26+ 兼顾低版本，来电暂态暂停/恢复、提示音 duck 至 `0.25f`、永久失焦不自动拉起）、`ACTION_AUDIO_BECOMING_NOISY` 拔耳机/断蓝牙自动暂停、Android 10+ `WIFI_MODE_FULL_LOW_LATENCY` Wi-Fi 锁及精确倍速（暂停恒 `0f`）与防归零 `METADATA_KEY_DURATION` 同步。
+- **默认 `VideoView` 无 Surface 接管与全场景适配**（`PlayerActivity`、`Media3VodLayer`、`SoftDecoder`、`MainActivity`、`src/android/App.jsx`）：切后台（`onUserLeaveHint`）或熄屏（`ACTION_SCREEN_OFF` + 非交互态兜底）听剧时，默认 `VideoView` 无缝交接至无 Surface `MediaPlayer`（`deselectTrack` 剥离视频轨）绕开 `surfaceDestroyed()` 断音，Media3 模式同步 `setVideoDisabled(true)` 省电；兼容红果缓存、`content://` 离线下载与 25 个外部源 `SourceMediaProxy`（保持 `SourceHistoryStore` 隔离），支持黑屏自动连播、切集与睡眠定时；回前台复用已就绪片源秒恢复视频并严格保留后台暂停态，`enteringPip` 守卫彻底防小窗误触，`MainActivity` 补齐 `!isTaskRoot()` 防双栈；手机端「关于 → 息屏听剧」、详情页「播放设置」与长按播放器「听剧」均可切换全局开关。
+- 手机版 **0.13.25 / code 148** 已于 2026-12-07 正式发布（冻结提交 `036041c`，标签 `v0.13.25`，3 个分架构与双架构通用手机包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 3/3 一致，`android/update-phone.json` 已切至 `0.13.25` 带 `abis` 字段，`BackgroundAudioPolicyTest` 62/62、`PlayerOptionsTest` 155/155、播放器全套回归、`npm run check:android` 66/66、更新清单单测 37/37、三端 `lintVital*`、`ANDROID_RELEASE_OK (11/11)` 与静音 `phone36` 模拟器真剧端到端实测通过；TV WebView 无改动维持 `0.13.24` 且 `android/update-tv.json` 不变，`tvNative` 维持 `0.1.48`）；发行记录见 `docs/android-release-2026-12-07-0.13.25.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

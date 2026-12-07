@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 147,
-  "versionName": "0.13.24",
+  "versionCode": 148,
+  "versionName": "0.13.25",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.24/Hongguo-0.13.24-phone-release-compatible.apk",
-  "size": 8760107,
-  "sha256": "c533a8e850ad51a56550f1dc572c79afedf5c937c17ce1c2ff10130cf2c5c599",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.25/Hongguo-0.13.25-phone-release-compatible.apk",
+  "size": 8770235,
+  "sha256": "9529af96e60acd7c84c4ee25e3155cbac3c176d736e17ea47553370daadba4af",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.24/Hongguo-0.13.24-phone-release-compatible-arm64-v8a.apk",
-      "size": 6848035,
-      "sha256": "920c08e428c5d1870d14b2c025d5bda1289408c3cd1ba51d262bd77b61eff639"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.25/Hongguo-0.13.25-phone-release-compatible-arm64-v8a.apk",
+      "size": 6858163,
+      "sha256": "6cee862064bfe56f4debc5bd281d798f2accea9a727472f32e22431692f76ea7"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.24/Hongguo-0.13.24-phone-release-compatible-armeabi-v7a.apk",
-      "size": 6987056,
-      "sha256": "e36aa131040e11dd4e57edb1205f5c5e3d99f8220f882004bd3add2b8dbcfc17"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.25/Hongguo-0.13.25-phone-release-compatible-armeabi-v7a.apk",
+      "size": 6997184,
+      "sha256": "cfc19d52e4a7c9e315e7362ffc68c4dc45bc454cc4e4fd7e866c2da19a380469"
     }
   },
-  "notes": "## 红果短剧 Android 手机 / TV WebView 版 `0.13.24`（code 147）\n\n### 核心升级\n- **IPTV 直播单条污染线路删除、全局屏蔽与随时恢复（手机 + TV WebView）**：\n  - **播放器内删线**：直播播放器底部控制栏新增「删此线」（位于「删此台」旁），顶部栏「线路」按钮升级为「线路切换与删除」列表（含域名/路径预览与独立删除按钮，单线路频道也可展开查看或删除）。删除当前正在播放的线路时自动无缝切换至该频道下一条可用线路（含投屏同步切线）；删除最后一条线路则自动隐藏该频道并切到下一台；删除非当前线路不打断播放。\n  - **直播列表内管理线路**：进入「管理删除」后每张频道卡片改为清爽双行布局，下方提供「管理线路」与「删台」按钮；打开「管理线路」弹窗可查看该频道所有线路地址，支持单条「试播」或直接「删除」（TV 端完整适配遥控器方向键与返回键）。\n  - **跨订阅全局屏蔽与回收站恢复**：已删除的污染线路持久化保存在 IPTV 独立隔离目录（上限 2000 条，不混入红果追剧/云同步，并纳入 IPTV 非敏感备份导入导出），在所有直播订阅、手动刷新、省源直连与智能测速精选中均自动跳过屏蔽；顶部「已删」升级为「已删频道 / 已删线路」双标签页，支持搜索筛选、单条恢复与全部恢复。\n- **IPTV 并发体验优化**：\n  - 将后台 EPG 电子节目单批量拉取拆分至独立工作线程，彻底消除冷启动或刷新节目单时对删除/恢复/切源等交互操作的阻塞。\n\n### 安装包选择（分架构兼容签名版）\n- **64 位手机 / 电视（推荐）**：下载 `*-arm64-v8a.apk`\n- **32 位老旧电视 / 盒子**：下载 `*-armeabi-v7a.apk`（内置 32 位 64 位内核子进程 SDK 取源）\n- **双架构通用包**：不确定设备架构时下载不带 ABI 后缀的通用包\n\n> 注：本轮同步更新手机版与 TV WebView 版至 `0.13.24`；原生电视版 `tvNative` 无 IPTV 直播界面，维持 `0.1.48` 不变。\n",
-  "publishedAt": "2026-12-06T07:07:46.625Z"
+  "notes": "## 红果短剧 Android 手机版 `0.13.25`（code 148）\n\n### 核心升级\n- **手机端息屏听剧全面升级（默认播放器不断音 + 可选切后台/熄屏自动听剧）**：\n  - **无 Surface 纯音频接管**：开启「听剧」或触发自动听剧切后台 / 熄屏时，默认系统播放器自动无缝交接为无 Surface 纯音频播放并剥离视频轨（Media3 兼容解码模式同步禁用视频轨省电），彻底解决 `VideoView` 切后台或锁屏后因 Surface 销毁而断音的问题；支持红果缓存、离线下载与 25 个外部源（保持与红果观看历史/云同步隔离），黑屏状态下可继续自动连播或用通知栏/蓝牙耳机切上一集、下一集与定时暂停。\n  - **回前台无缝恢复画面**：回到播放器时自动停掉纯音频并秒恢复当前集（含后台切过的新集）与准确进度，严格保留后台暂停态不强行起播；并补齐桌面图标回跳防双栈守卫。\n  - **音频焦点与拔耳机保护**：新增系统音频焦点管理（来电等短暂失焦自动暂停、通话结束自动恢复；导航/提示音自动降低音量 duck 随后还原；其他音视频 App 抢占永久失焦后暂停不误恢复）、拔出有线/蓝牙耳机自动暂停（`ACTION_AUDIO_BECOMING_NOISY`）、Android 10+ 低延迟 Wi-Fi 锁及精确锁屏倍速/时长进度条同步（暂停态速度归零防漂移）。\n  - **切后台 / 熄屏自动听剧开关（默认关闭）**：可在手机端「关于 → 息屏听剧」、详情页「播放设置」或播放器内**长按「听剧」按钮**随时开启/关闭；自动避让画中画小窗、投屏与主动暂停，避免误触后台出声。\n\n> 致谢：本次息屏听剧增强吸收并致谢社区贡献者 [@ufxyufxy](https://github.com/ufxyufxy) 在 PR #5 中的思路与启发。\n\n### 安装包选择（分架构兼容签名版）\n- **64 位手机 / 平板（推荐）**：下载 `Hongguo-0.13.25-phone-release-compatible-arm64-v8a.apk`\n- **32 位老旧手机**：下载 `Hongguo-0.13.25-phone-release-compatible-armeabi-v7a.apk`\n- **双架构通用包**：不确定设备架构时下载 `Hongguo-0.13.25-phone-release-compatible.apk`\n\n> 注：本轮仅升级手机版至 `0.13.25`；TV WebView 版无改动维持 `0.13.24`（`android/update-tv.json` 不变），原生电视版 `tvNative` 维持 `0.1.48` 不变。\n",
+  "publishedAt": "2026-12-07T04:03:28.938Z"
 }
