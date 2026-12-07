@@ -421,6 +421,8 @@ public final class IptvPlayerActivity extends Activity {
         topBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xD8000000, 0x00000000}));
 
         backBtn = makePillButton("返回", false, v -> finish());
+        backBtn.setId(View.generateViewId());
+        backBtn.setNextFocusLeftId(backBtn.getId());
         topBar.addView(backBtn);
 
         liveBadge = new TextView(this);
@@ -469,6 +471,10 @@ public final class IptvPlayerActivity extends Activity {
         topBar.addView(audioTrackBtn, marginStartLp(dp(6)));
 
         ratioBtn = makePillButton(RATIO_LABELS[ratioMode], false, v -> cycleAspectRatio());
+        if (BuildConfig.IS_TV) {
+            ratioBtn.setId(View.generateViewId());
+            ratioBtn.setNextFocusRightId(ratioBtn.getId());
+        }
         topBar.addView(ratioBtn, marginStartLp(dp(6)));
 
         if (!BuildConfig.IS_TV) {
@@ -548,12 +554,16 @@ public final class IptvPlayerActivity extends Activity {
         HorizontalScrollView bottomScroll = new HorizontalScrollView(this);
         bottomScroll.setHorizontalScrollBarEnabled(false);
         bottomScroll.setFillViewport(true);
+        bottomScroll.setFocusable(false);
+        bottomScroll.setFocusableInTouchMode(false);
         LinearLayout bottomRow = new LinearLayout(this);
         bottomRow.setOrientation(LinearLayout.HORIZONTAL);
         bottomRow.setGravity(Gravity.CENTER);
 
         int btnGap = dp(BuildConfig.IS_TV ? 8 : 6);
         prevBtn = makePillButton("上一台", false, v -> zap(-1));
+        prevBtn.setId(View.generateViewId());
+        prevBtn.setNextFocusLeftId(prevBtn.getId());
         reloadBtn = makePillButton("重连", false, v -> reloadCurrent());
         nextBtn = makePillButton("下一台", false, v -> zap(1));
         drawerBtn = makePillButton("频道列表", true, v -> openChannelDrawer());
@@ -563,6 +573,8 @@ public final class IptvPlayerActivity extends Activity {
         if (!BuildConfig.IS_TV) lockBtn = makePillButton("锁屏", false, v -> setScreenLocked(true));
         deleteLineBtn = makePillButton("删此线", false, v -> confirmDeleteLine(currentChannel(), currentLine));
         deleteBtn = makePillButton("删此台", false, v -> confirmDeleteChannel(currentChannel()));
+        deleteBtn.setId(View.generateViewId());
+        deleteBtn.setNextFocusRightId(deleteBtn.getId());
 
         bottomRow.addView(prevBtn);
         bottomRow.addView(reloadBtn, marginStartLp(btnGap));
@@ -644,11 +656,20 @@ public final class IptvPlayerActivity extends Activity {
             @Override public void cancel(Runnable action) { main.removeCallbacks(action); }
             @Override public void later(Runnable action, long delay) { main.postDelayed(action, delay); }
         }, visible -> {
-            int vis = visible ? View.VISIBLE : View.GONE;
+            boolean show = visible && !drawerOpen;
+            boolean wasVisible = topBar.getVisibility() == View.VISIBLE;
+            int vis = show ? View.VISIBLE : View.GONE;
             topBar.setVisibility(vis);
             bottomBar.setVisibility(vis);
-            if (visible && BuildConfig.IS_TV && !drawerOpen && drawerBtn != null) {
-                drawerBtn.post(() -> { if (!destroyed && !drawerOpen && topBar.getVisibility() == View.VISIBLE) drawerBtn.requestFocus(); });
+            if (show && BuildConfig.IS_TV && drawerBtn != null && shouldRestoreTvHudFocus(wasVisible, hasHudFocus())) {
+                if (!wasVisible) {
+                    drawerBtn.requestFocus();
+                }
+                drawerBtn.post(() -> {
+                    if (!destroyed && !drawerOpen && topBar.getVisibility() == View.VISIBLE && !hasHudFocus()) {
+                        drawerBtn.requestFocus();
+                    }
+                });
             }
         });
         if (BuildConfig.IS_TV) {
@@ -668,12 +689,14 @@ public final class IptvPlayerActivity extends Activity {
         drawerOverlay.setBackgroundColor(0x88000000);
         drawerOverlay.setVisibility(View.GONE);
         drawerOverlay.setClickable(true);
+        drawerOverlay.setFocusable(false);
         drawerOverlay.setOnClickListener(v -> closeChannelDrawer());
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundColor(0xEB15171A);
         panel.setClickable(true);
+        panel.setFocusable(false);
 
         // Drawer header
         LinearLayout head = new LinearLayout(this);
@@ -1311,6 +1334,7 @@ public final class IptvPlayerActivity extends Activity {
         IptvStore.ChannelRecord ch = currentChannel();
         if (ch == null || ch.lines.isEmpty()) return;
         ScrollView scroll = new ScrollView(this);
+        scroll.setFocusable(false);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(dp(14), dp(10), dp(14), dp(10));
@@ -2034,13 +2058,19 @@ public final class IptvPlayerActivity extends Activity {
 
         if (drawerOpen) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                if (code == KeyEvent.KEYCODE_DPAD_LEFT && drawerChannelList.hasFocus()) {
-                    drawerGroupList.requestFocus();
-                    return true;
+                if (code == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    if (drawerChannelList.hasFocus()) {
+                        drawerGroupList.requestFocus();
+                        return true;
+                    }
+                    if (drawerGroupList.hasFocus()) return true;
                 }
-                if (code == KeyEvent.KEYCODE_DPAD_RIGHT && drawerGroupList.hasFocus()) {
-                    drawerChannelList.requestFocus();
-                    return true;
+                if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    if (drawerGroupList.hasFocus()) {
+                        if (!drawerChannels.isEmpty()) drawerChannelList.requestFocus();
+                        return true;
+                    }
+                    if (drawerChannelList.hasFocus()) return true;
                 }
             }
             return super.dispatchKeyEvent(event);
@@ -2070,12 +2100,13 @@ public final class IptvPlayerActivity extends Activity {
                     switchNextLine();
                     return true;
                 }
-                if (code == KeyEvent.KEYCODE_MENU) {
+                if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_SETTINGS) {
                     hud.interact();
                     drawerBtn.requestFocus();
                     return true;
                 }
             } else if (code == KeyEvent.KEYCODE_MENU) {
+                hud.interact();
                 cycleAspectRatio();
                 return true;
             }
@@ -2503,6 +2534,28 @@ public final class IptvPlayerActivity extends Activity {
     }
 
     // ==================== Helpers & Lifecycle ====================
+
+    static boolean shouldRestoreTvHudFocus(boolean hudWasVisible, boolean hudAlreadyHasFocus) {
+        return !hudWasVisible || !hudAlreadyHasFocus;
+    }
+
+    private boolean hasHudFocus() {
+        if (root == null) return false;
+        View focused = root.findFocus();
+        if (focused == null || !focused.isShown() || !focused.isFocusable() || !focused.isEnabled()) return false;
+        return isDescendantOf(focused, topBar) || isDescendantOf(focused, bottomBar);
+    }
+
+    private static boolean isDescendantOf(View view, View ancestor) {
+        if (view == null || ancestor == null) return false;
+        View current = view;
+        while (current != null) {
+            if (current == ancestor) return true;
+            android.view.ViewParent parent = current.getParent();
+            current = parent instanceof View ? (View) parent : null;
+        }
+        return false;
+    }
 
     private void showDialog(AlertDialog dialog) {
         if (destroyed || dialog == null) return;
