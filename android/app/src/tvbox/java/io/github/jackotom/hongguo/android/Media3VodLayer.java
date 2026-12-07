@@ -53,6 +53,7 @@ public final class Media3VodLayer {
     private static volatile OkHttpClient sharedClient;
 
     private ExoPlayer player;
+    private DefaultTrackSelector trackSelector;
     private Activity activity;
     private SoftDecoder.Host host;
     private FrameLayout overlay;
@@ -123,6 +124,7 @@ public final class Media3VodLayer {
                     .setExceedAudioConstraintsIfNecessary(true)
                     .setExceedVideoConstraintsIfNecessary(true)
             );
+            this.trackSelector = selector;
             DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
                 .setBufferDurationsMs(12_000, 36_000, 1_000, 2_000)
                 .build();
@@ -454,6 +456,26 @@ public final class Media3VodLayer {
         return Math.max(0L, length);
     }
 
+    public void setVideoDisabled(boolean disabled) {
+        DefaultTrackSelector selector = trackSelector;
+        if (selector == null || ended) return;
+        try {
+            selector.setParameters(selector.buildUponParameters().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, disabled));
+        } catch (Throwable ignored) { }
+    }
+
+    public void setVolume(float volume) {
+        if (player == null || ended) return;
+        try {
+            float clamped = Math.max(0f, Math.min(1f, Float.isFinite(volume) ? volume : 1f));
+            player.setVolume(clamped);
+        } catch (Throwable ignored) { }
+    }
+
+    public float playbackSpeed() {
+        return (speedIndex >= 0 && speedIndex < SPEEDS.length) ? SPEEDS[speedIndex] : 1f;
+    }
+
     private void seekBy(long deltaMs) {
         if (player == null) return;
         long cur = Math.max(0L, player.getCurrentPosition());
@@ -592,6 +614,7 @@ public final class Media3VodLayer {
     }
 
     private void releaseEngine() {
+        trackSelector = null;
         try {
             if (player != null) {
                 player.release();

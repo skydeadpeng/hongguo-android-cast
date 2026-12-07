@@ -96,18 +96,28 @@ final class PlayerOptions {
     }
     static synchronized JSONObject read(Context context) throws JSONException {
         SharedPreferences prefs = preferences(context);
-        String selected = "auto"; float rate = 1f; boolean danmaku = false; String decoder = "auto";
+        String selected = "auto"; float rate = 1f; boolean danmaku = false; String decoder = "auto"; boolean autoBackgroundAudio = false;
         try { selected = quality(prefs.getString("quality", "auto")); } catch (RuntimeException ignored) { }
         try { rate = speed(Double.parseDouble(prefs.getString("speed", "1.0"))); } catch (RuntimeException ignored) { }
         try { danmaku = "true".equals(prefs.getString("danmaku", "false")); } catch (RuntimeException ignored) { }
         try { decoder = decoder(prefs.getString("decoder", "auto")); } catch (RuntimeException ignored) { }
-        return new JSONObject().put("quality", selected).put("speed", (double) rate).put("danmaku", danmaku).put("decoder", decoder);
+        try { autoBackgroundAudio = "true".equals(prefs.getString("autoBackgroundAudio", "false")); } catch (RuntimeException ignored) { }
+        return new JSONObject()
+            .put("quality", selected)
+            .put("speed", (double) rate)
+            .put("danmaku", danmaku)
+            .put("decoder", decoder)
+            .put("autoBackgroundAudio", autoBackgroundAudio);
     }
     /** Validate the whole update before committing either field. A failed commit is not success. */
     static synchronized JSONObject update(Context context, JSONObject changes) throws Exception {
         if (changes == null) throw new IllegalArgumentException("播放设置无效");
         JSONObject prior = read(context);
-        String selected = prior.getString("quality"); float rate = (float) prior.getDouble("speed"); boolean danmaku = prior.getBoolean("danmaku"); String decoder = prior.getString("decoder");
+        String selected = prior.getString("quality");
+        float rate = (float) prior.getDouble("speed");
+        boolean danmaku = prior.getBoolean("danmaku");
+        String decoder = prior.getString("decoder");
+        boolean autoBackgroundAudio = prior.optBoolean("autoBackgroundAudio", false);
         if (changes.has("quality")) {
             Object value = changes.get("quality");
             if (!(value instanceof String)) throw new IllegalArgumentException("清晰度设置无效");
@@ -127,15 +137,39 @@ final class PlayerOptions {
             if (!(changes.opt("danmaku") instanceof Boolean)) throw new IllegalArgumentException("弹幕开关无效");
             danmaku = changes.getBoolean("danmaku");
         }
+        if (changes.has("autoBackgroundAudio")) {
+            if (!(changes.opt("autoBackgroundAudio") instanceof Boolean)) throw new IllegalArgumentException("后台自动听剧开关无效");
+            autoBackgroundAudio = changes.getBoolean("autoBackgroundAudio");
+        }
         SharedPreferences prefs = preferences(context);
         boolean committed = false;
-        try { committed = prefs.edit().putString("quality", selected).putString("speed", Float.toString(rate)).putString("danmaku", Boolean.toString(danmaku)).putString("decoder", decoder).commit(); }
-        finally {
+        try {
+            committed = prefs.edit()
+                .putString("quality", selected)
+                .putString("speed", Float.toString(rate))
+                .putString("danmaku", Boolean.toString(danmaku))
+                .putString("decoder", decoder)
+                .putString("autoBackgroundAudio", Boolean.toString(autoBackgroundAudio))
+                .commit();
+        } finally {
             // Android updates memory before reporting a disk-write failure. Restore that memory
             // too, so another Activity never observes a change which this call rejected.
-            if (!committed) try { prefs.edit().putString("quality", prior.getString("quality")).putString("speed", Float.toString((float) prior.getDouble("speed"))).putString("danmaku", prior.getBoolean("danmaku") ? "true" : "false").putString("decoder", prior.getString("decoder")).commit(); } catch (RuntimeException ignored) { }
+            if (!committed) try {
+                prefs.edit()
+                    .putString("quality", prior.getString("quality"))
+                    .putString("speed", Float.toString((float) prior.getDouble("speed")))
+                    .putString("danmaku", prior.getBoolean("danmaku") ? "true" : "false")
+                    .putString("decoder", prior.getString("decoder"))
+                    .putString("autoBackgroundAudio", prior.optBoolean("autoBackgroundAudio", false) ? "true" : "false")
+                    .commit();
+            } catch (RuntimeException ignored) { }
         }
         if (!committed) throw new IllegalStateException("播放设置保存未成功");
-        return new JSONObject().put("quality", selected).put("speed", (double) rate).put("danmaku", danmaku).put("decoder", decoder);
+        return new JSONObject()
+            .put("quality", selected)
+            .put("speed", (double) rate)
+            .put("danmaku", danmaku)
+            .put("decoder", decoder)
+            .put("autoBackgroundAudio", autoBackgroundAudio);
     }
 }

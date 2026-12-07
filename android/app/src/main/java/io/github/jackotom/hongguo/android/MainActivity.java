@@ -82,6 +82,12 @@ public final class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (!isTaskRoot() && getIntent() != null
+                && Intent.ACTION_MAIN.equals(getIntent().getAction())
+                && getIntent().hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            finish();
+            return;
+        }
         processRestored = state != null;
         updates = new AppUpdater(this);
         handleSeriesIntent(getIntent());

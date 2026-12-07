@@ -1013,6 +1013,32 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
   };
   const [runtimeConfig, setRuntimeConfig] = useState({ busy: true });
   const [refreshingConfig, setRefreshingConfig] = useState(false);
+  const [autoAudio, setAutoAudio] = useState(false);
+  const [autoAudioBusy, setAutoAudioBusy] = useState(false);
+  const loadAutoAudio = useCallback(async () => {
+    if (info.isTv) return;
+    try {
+      const options = await nativeCall('getPlaybackOptions');
+      if (mounted.current && options) setAutoAudio(!!options.autoBackgroundAudio);
+    } catch (_) { }
+  }, [info.isTv]);
+  useEffect(() => {
+    loadAutoAudio();
+    window.addEventListener('androidresume', loadAutoAudio);
+    return () => window.removeEventListener('androidresume', loadAutoAudio);
+  }, [loadAutoAudio]);
+  const toggleAutoAudio = async () => {
+    if (info.isTv || autoAudioBusy) return;
+    setAutoAudioBusy(true);
+    try {
+      const options = await nativeCall('setPlaybackOptions', { autoBackgroundAudio: !autoAudio });
+      if (mounted.current && options) setAutoAudio(!!options.autoBackgroundAudio);
+    } catch (error) {
+      if (mounted.current) notify(errorText(error));
+    } finally {
+      if (mounted.current) setAutoAudioBusy(false);
+    }
+  };
   const loadRuntimeConfig = useCallback(async () => {
     try {
       const result = await nativeCall('getPlaybackConfig');
@@ -1060,6 +1086,13 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
     <header className="page-heading"><h1>关于</h1></header>
     <AccountPanel isTv={!!info.isTv} focusRequest={accountFocus} />
     <UpdatePanel />
+    {!info.isTv && <section className="about-section" aria-label="后台与息屏听剧设置">
+      <h2>息屏听剧</h2>
+      <div className="playback-setting">
+        <div><strong>切后台 / 熄屏自动听剧</strong><p id="auto-bg-audio-description">按 Home 切其他应用或锁屏时自动切为仅音频继续播放，回前台无缝恢复画面；主动暂停、小窗或投屏时不触发。</p></div>
+        <button className="setting-switch" type="button" role="switch" aria-label="切后台或熄屏自动听剧" aria-describedby="auto-bg-audio-description" aria-checked={autoAudio} disabled={autoAudioBusy} onClick={toggleAutoAudio}>{autoAudio ? '开启' : '关闭'}</button>
+      </div>
+    </section>}
     {sourcesSettings && <section className="about-section" aria-label="影视来源设置">
       <h2>影视来源</h2>
       <div className="playback-setting">
@@ -1318,7 +1351,7 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
   const [pointError, setPointError] = useState(false), [pointBusy, setPointBusy] = useState(false);
   const favoritePending = useRef(false);
   const [preferences, setPreferences] = useState(getPlaybackPreferences);
-  const [mediaOptions, setMediaOptions] = useState({ quality: 'auto', speed: 1, decoder: 'auto' });
+  const [mediaOptions, setMediaOptions] = useState({ quality: 'auto', speed: 1, decoder: 'auto', autoBackgroundAudio: false });
   const [reviewsOpen, setReviewsOpen] = useState(false);
   const [reviewsState, setReviewsState] = useState({ loading: false, data: null, error: '' });
   // Batch download: driven by process-scoped native BatchDownloadQueue so leaving the
@@ -1371,7 +1404,7 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
   }, [selectionGuard]);
   useEffect(() => {
     let current = true;
-    const refresh = () => { const version = mediaVersion.current; return nativeCall('getPlaybackOptions').then(value => { if (current && version === mediaVersion.current && value?.quality && Number.isFinite(Number(value.speed))) setMediaOptions({ quality: value.quality, speed: Number(value.speed), decoder: value.decoder || 'auto' }); }).catch(error => { if (current && version === mediaVersion.current) setMediaError(errorText(error)); }); };
+    const refresh = () => { const version = mediaVersion.current; return nativeCall('getPlaybackOptions').then(value => { if (current && version === mediaVersion.current && value?.quality && Number.isFinite(Number(value.speed))) setMediaOptions({ quality: value.quality, speed: Number(value.speed), decoder: value.decoder || 'auto', autoBackgroundAudio: !!value.autoBackgroundAudio }); }).catch(error => { if (current && version === mediaVersion.current) setMediaError(errorText(error)); }); };
     refresh(); window.addEventListener('androidresume', refresh);
     return () => { current = false; window.removeEventListener('androidresume', refresh); };
   }, []);
@@ -1381,7 +1414,7 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
     // an episode after a new quality/speed choice (or overwrite that choice).
     if (!dispatchedPlay.current && activeOperation.current?.action === 'play') { activeOperation.current = null; setOperation(null); }
     setMediaBusy(true); setMediaError('');
-    try { const options = await nativeCall('setPlaybackOptions', { [key]: value }); if (mounted.current && version === mediaVersion.current && options?.quality && Number.isFinite(Number(options.speed))) setMediaOptions({ quality: options.quality, speed: Number(options.speed), decoder: options.decoder || 'auto' }); }
+    try { const options = await nativeCall('setPlaybackOptions', { [key]: value }); if (mounted.current && version === mediaVersion.current && options?.quality && Number.isFinite(Number(options.speed))) setMediaOptions({ quality: options.quality, speed: Number(options.speed), decoder: options.decoder || 'auto', autoBackgroundAudio: !!options.autoBackgroundAudio }); }
     catch (error) { if (mounted.current && version === mediaVersion.current) setMediaError(errorText(error)); }
     finally { if (mounted.current && version === mediaVersion.current) setMediaBusy(false); }
   };
@@ -1619,6 +1652,7 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
         <div className="playback-setting"><div><h2>清晰度</h2><p>播放失败时自动尝试较低清晰度，缓存仍按所选清晰度。</p></div><TvSelect isTv={isTv} ariaLabel="清晰度" title="选择清晰度" value={mediaOptions.quality} disabled={!!operation || mediaBusy} onChange={val => changeMediaOption('quality', val)} options={[{ value: 'auto', label: '自动' }, { value: '720p', label: '720p 及以上' }, { value: '1080p', label: '1080p 及以上' }]} /></div>
         <div className="playback-setting"><div><h2>播放倍速</h2><p>仅影响播放，不改变缓存文件。</p></div><TvSelect isTv={isTv} ariaLabel="播放倍速" title="选择播放倍速" value={mediaOptions.speed} disabled={!!operation || mediaBusy} onChange={val => changeMediaOption('speed', Number(val))} options={[0.75, 1, 1.25, 1.5, 2].map(speed => ({ value: speed, label: `${speed}×` }))} /></div>
         <div className="playback-setting"><div><h2>播放解码引擎</h2><p>默认优先系统播放、异常切 Media3；可选直接优先 Media3（支持 0.5×–3.0× 与强兼容解码）。</p></div><TvSelect isTv={isTv} ariaLabel="播放解码引擎" title="选择播放解码引擎" value={mediaOptions.decoder || 'auto'} disabled={!!operation || mediaBusy} onChange={val => changeMediaOption('decoder', val)} options={[{ value: 'auto', label: '自动（系统优先）' }, { value: 'media3', label: '优先 Media3 播放' }, { value: 'hw', label: '仅系统硬解' }]} /></div>
+        {!isTv && <div className="playback-setting"><div><h2>切后台 / 熄屏自动听剧</h2><p>切其他应用或锁屏时自动切纯音频继续播放，回前台无缝恢复画面；主动暂停、小窗与投屏时不触发。</p></div><button className="setting-switch" type="button" role="switch" aria-checked={!!mediaOptions.autoBackgroundAudio} aria-label="切后台或熄屏自动听剧" disabled={!!operation || mediaBusy} onClick={() => changeMediaOption('autoBackgroundAudio', !mediaOptions.autoBackgroundAudio)}>{mediaOptions.autoBackgroundAudio ? '开启' : '关闭'}</button></div>}
         {mediaError && <p className="text-error" role="alert">{mediaError}</p>}
       </section>
       <section className="playback-settings" aria-label="播放设置"><div className="playback-setting"><div><h2>自动连播</h2><p>自动播放本季下一集，不跨季。</p></div><button className="setting-switch" type="button" role="switch" aria-checked={preferences.autoplay} aria-label="自动连播" disabled={!!operation} onClick={() => changePreference('autoplay')}>{preferences.autoplay ? '开启' : '关闭'}</button></div><div className="playback-setting"><div><h2>清理已看播放缓存</h2><p>保留当前集和前一集，手动下载不受影响。</p></div><button className="setting-switch" type="button" role="switch" aria-checked={preferences.cleanupPlaybackCache} aria-label="清理已看播放缓存" disabled={!!operation} onClick={() => changePreference('cleanupPlaybackCache')}>{preferences.cleanupPlaybackCache ? '开启' : '关闭'}</button></div></section>

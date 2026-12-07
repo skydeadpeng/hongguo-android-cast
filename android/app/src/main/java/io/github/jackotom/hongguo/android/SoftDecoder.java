@@ -79,6 +79,27 @@ final class SoftDecoder {
         try { Object v = layer.getClass().getMethod("durationMs").invoke(layer); return v instanceof Number ? ((Number) v).longValue() : 0L; }
         catch (Throwable ignored) { return 0L; }
     }
+    static void setVideoDisabled(Object layer, boolean disabled) {
+        if (layer == null) return;
+        try { layer.getClass().getMethod("setVideoDisabled", boolean.class).invoke(layer, disabled); }
+        catch (Throwable ignored) { }
+    }
+    static void setVolume(Object layer, float volume) {
+        if (layer == null) return;
+        try { layer.getClass().getMethod("setVolume", float.class).invoke(layer, volume); }
+        catch (Throwable ignored) { }
+    }
+    static float playbackSpeed(Object layer) {
+        if (layer == null) return 1f;
+        try {
+            Object v = layer.getClass().getMethod("playbackSpeed").invoke(layer);
+            if (v instanceof Number) {
+                float f = ((Number) v).floatValue();
+                if (Float.isFinite(f) && f > 0f) return f;
+            }
+        } catch (Throwable ignored) { }
+        return 1f;
+    }
     /** Android 5.0–5.1 AOSP NuPlayer can deadlock inside mediaserver's NuPlayerDriver::reset()
      *  after an OMX decoder flush error (1/-38). Detaching VideoView's mMediaPlayer and releasing
      *  it on a daemon thread keeps fallback, stopPlayback(), and surfaceDestroyed() ANR-free. */

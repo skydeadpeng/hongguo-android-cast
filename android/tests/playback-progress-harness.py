@@ -45,13 +45,14 @@ final class Label{void setText(String x){}}
 final class Main{void postDelayed(Runnable x,long ms){}}
 public final class PlaybackProgressHarness{
  static int checks,groups;static void check(boolean ok,String msg){checks++;if(!ok)throw new AssertionError(msg);}
- boolean active=true,destroyed,prepared=true,completed,dragging,buffering,userPaused,cast,decoderPreparing,externalSource,softActive;
+ boolean active=true,destroyed,prepared=true,completed,dragging,buffering,userPaused,cast,decoderPreparing,externalSource,softActive,listenMode,audioOnlyActive;
  Object qualitySwitch,softLayer;int generation=3,resumeAt,lastGoodPosition,pendingSeekTarget=-1,videoWidth,videoHeight,current;float actualSpeed;long lastProgressSavedAt,lastKnownDuration;
  final List<JSONObject>queue=new ArrayList<>();
  final VideoView video=new VideoView();MediaPlayer mediaPlayer=new MediaPlayer();final LibraryStore store=new LibraryStore();
  final JSONObject series,episode;final SeekBar seek=new SeekBar();final Label time=new Label();final Main main=new Main();
  PlaybackProgressHarness()throws Exception{series=new JSONObject().put("seriesId","123456789");episode=new JSONObject().put("vid","987654321");}
  boolean casting(){return cast;}JSONObject owner(JSONObject e){return series;}boolean castCommand(String c,long v){return cast;}void cancelPlaybackWatchdogs(){}void updateBufferingWatchdog(int token,VideoView view){}void updateDanmaku(){}void renderCastControls(){}void renderStatus(){}void updateButtons(){}
+ void checkSleepTimerTick(){}void stopListenMode(boolean updateUi){listenMode=false;}void tickAudioOnlyProgress(){}boolean syncListenNotification(boolean startIfNeeded){return true;}int audioOnlyPosition(){return lastGoodPosition;}long audioOnlyDuration(){return lastKnownDuration;}
  METHODS
  TICK
  public static void main(String[]args)throws Exception{

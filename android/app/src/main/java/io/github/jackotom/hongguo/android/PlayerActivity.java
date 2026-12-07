@@ -77,7 +77,18 @@ public final class PlayerActivity extends Activity {
     private int hudDialogs, wakeKey = KeyEvent.KEYCODE_UNKNOWN;
     private SeekBar seek;
     private Button previous, toggle, next, autoplayButton, qualityButton, speedButton, sleepButton, listenButton, commentsButton;
-    private boolean listenMode;
+    private boolean listenMode, autoBackgroundAudioEnabled, autoListenActivated, enteringPip, screenOffReceiverRegistered;
+    private MediaPlayer audioOnlyPlayer;
+    private boolean audioOnlyActive, audioOnlyPrepared, softPausedByLifecycle;
+    private int audioOnlyToken, audioOnlyPendingSeek = -1;
+    private float audioDuckScale = BackgroundAudioPolicy.VOLUME_FULL;
+    private final BroadcastReceiver screenOffReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (intent != null && Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                onSystemBackgroundTrigger(BackgroundAudioPolicy.Trigger.SCREEN_OFF);
+            }
+        }
+    };
     private Button castButton;
     private DlnaCastService castService;
     private BrowserCastService browserCastService;
@@ -183,6 +194,7 @@ public final class PlayerActivity extends Activity {
             offline = getIntent().getBooleanExtra("download", false);
             JSONObject defaults = PlayerOptions.read(this);
             danmakuEnabled = defaults.optBoolean("danmaku", false);
+            autoBackgroundAudioEnabled = !BuildConfig.IS_TV && defaults.optBoolean("autoBackgroundAudio", false);
             quality = PlayerOptions.quality(state == null ? getIntent().getStringExtra("quality") == null ? defaults.getString("quality") : getIntent().getStringExtra("quality") : state.getString("quality", defaults.getString("quality")));
             actualQuality = state == null ? quality : MediaQuality.normalize(state.getString("actualQuality", quality));
             automaticCeiling = restoreAutomaticCeiling(state);
@@ -199,6 +211,7 @@ public final class PlayerActivity extends Activity {
             if (!BuildConfig.IS_TV) {
                 castBound = bindService(new Intent(this, DlnaCastService.class), castConnection, BIND_AUTO_CREATE);
                 browserCastBound = bindService(new Intent(this, BrowserCastService.class), browserCastConnection, BIND_AUTO_CREATE);
+                registerScreenOffReceiver();
             }
         } catch (Exception error) {
             android.util.Log.e("HongguoPlayer", "播放信息无效", error);
@@ -421,7 +434,10 @@ public final class PlayerActivity extends Activity {
         commentsButton = externalSource ? null : button("热评", this::showReviewsDialog);
         if (commentsButton != null) options.addView(commentsButton, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 46 : 28), 1));
         listenButton = BuildConfig.IS_TV ? null : button("听剧", this::toggleListenMode);
-        if (listenButton != null) options.addView(listenButton, new LinearLayout.LayoutParams(0, dp(28), 1));
+        if (listenButton != null) {
+            listenButton.setOnLongClickListener(v -> { showControls(); showListenModeDialog(); return true; });
+            options.addView(listenButton, new LinearLayout.LayoutParams(0, dp(28), 1));
+        }
         sleepButton = button("定时", this::selectSleepTimer);
         options.addView(sleepButton, new LinearLayout.LayoutParams(0, dp(BuildConfig.IS_TV ? 46 : 28), 1));
         if (BuildConfig.IS_TV) {
@@ -930,6 +946,13 @@ public final class PlayerActivity extends Activity {
     }
     private void saveProgress() {
         if (casting()) return; // The service persists the TV position, never the stopped local VideoView.
+        if (audioOnlyActive && episode != null) {
+            long dur = audioOnlyDuration();
+            boolean seriesEnd = completed && queue != null && !queue.isEmpty() && current + 1 == queue.size() && dur > 0;
+            resumeAt = completed ? 0 : audioOnlyPosition();
+            persistProgress(owner(episode), episode, seriesEnd ? dur : resumeAt, dur, false);
+            return;
+        }
         if (prepared && episode != null && video != null) try {
             long dur = safeDuration();
             boolean seriesEnd = completed && queue != null && !queue.isEmpty() && current + 1 == queue.size() && dur > 0;
@@ -940,6 +963,13 @@ public final class PlayerActivity extends Activity {
     private void flushProgress() {
         if (casting()) return;
         if (softActive && softLayer != null) { SoftDecoder.flushProgress(softLayer); return; }
+        if (audioOnlyActive && episode != null) {
+            long dur = audioOnlyDuration();
+            boolean seriesEnd = completed && queue != null && !queue.isEmpty() && current + 1 == queue.size() && dur > 0;
+            resumeAt = completed ? 0 : audioOnlyPosition();
+            persistProgress(owner(episode), episode, seriesEnd ? dur : resumeAt, dur, true);
+            return;
+        }
         if (prepared && episode != null && video != null) try {
             long dur = safeDuration();
             boolean seriesEnd = completed && queue != null && !queue.isEmpty() && current + 1 == queue.size() && dur > 0;
@@ -1215,6 +1245,7 @@ public final class PlayerActivity extends Activity {
     }
     private void loadAtInternal(int position, String initialUrl, int startAt, boolean remainPaused, boolean recovering, boolean failedWeb) {
         if (destroyed || position < 0 || position >= queue.size()) return;
+        stopAudioOnlyPlayer();
         SoftDecoder.stop(softLayer); softLayer = null; softActive = false; adoptedMedia = null;
         activeExternalSession = null; externalHlsVariant = -1;
         cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false; JSONObject previousEpisode = episode; if (!recovering) saveProgress(); video.stopPlayback(); releaseCurrent(); mediaPlayer = null;
@@ -1274,6 +1305,7 @@ public final class PlayerActivity extends Activity {
                     // compatibility/software layer directly; "auto" falls back only on decode errors.
                     String decMode = decoderMode();
                     if (("sw".equals(decMode) || "media3".equals(decMode)) && launchSoftDecoder(token, media)) return;
+                    if (launchBackgroundAudioIfNeeded(token, targetSeries, target, media, playedQuality)) return;
                     bindPlayback(targetView, token, target);
                     attachPreparedListener(targetView, token, targetSeries, target, media, playedQuality);
                     Map<String, String> headers = new HashMap<>();
@@ -1325,6 +1357,9 @@ public final class PlayerActivity extends Activity {
             } else {
                 pendingSeekTarget = -1;
                 if (dur > 0 && resumeAt >= dur - 1500) { resumeAt = 0; lastGoodPosition = 0; }
+            }
+            if (audioDuckScale != BackgroundAudioPolicy.VOLUME_FULL) {
+                try { player.setVolume(audioDuckScale, audioDuckScale); } catch (RuntimeException ignored) { }
             }
             if (active && !userPaused) video.start();
             recordProgress(targetSeries, target, resumeAt); renderStatus(); updateButtons();
@@ -1824,6 +1859,8 @@ public final class PlayerActivity extends Activity {
         Object layer = SoftDecoder.start(softHost, this, media.uri, userAgent, referer, Math.max(0, lastGoodPosition), caption);
         if (layer == null) return false;
         softLayer = layer; softActive = true; softToken = token; adoptedMedia = media;
+        if (!active && listenMode && !BuildConfig.IS_TV) SoftDecoder.setVideoDisabled(layer, true);
+        if (audioDuckScale != BackgroundAudioPolicy.VOLUME_FULL) SoftDecoder.setVolume(layer, audioDuckScale);
         try { video.stopPlayback(); } catch (RuntimeException ignored) { }
         releaseCurrent(); mediaPlayer = null; decoderPreparing = false; cancelPlaybackWatchdogs();
         currentKind = SoftDecoder.label() + "播放中"; renderStatus(); showControls(); updateButtons();
@@ -1840,7 +1877,16 @@ public final class PlayerActivity extends Activity {
             softActive = false; SoftDecoder.stop(softLayer); softLayer = null;
             completed = true;
             long dur = lastKnownDuration;
-            if (autoplay && current + 1 < queue.size()) {
+            if (sleepTimer.consumeEndOfEpisode()) {
+                updateSleepButton();
+                resumeAt = 0;
+                if (PlayerActivity.this.episode != null) {
+                    persistProgress(owner(PlayerActivity.this.episode), PlayerActivity.this.episode, dur > 0 ? dur : 0, dur, true);
+                }
+                currentKind = "本集已播完 · 已按定时暂停"; renderStatus(); showControls(); updateButtons();
+                if (listenMode) syncListenNotification(false);
+                Toast.makeText(PlayerActivity.this, "本集已播完，已按定时暂停", Toast.LENGTH_LONG).show();
+            } else if (autoplay && current + 1 < queue.size()) {
                 JSONObject nextEp = queue.get(current + 1);
                 resumeAt = 0;
                 persistProgress(owner(nextEp), nextEp, 0, 0, true);
@@ -1970,7 +2016,10 @@ public final class PlayerActivity extends Activity {
             if (listenMode) stopListenMode(false);
             cancelPlaybackWatchdogs(); decoderPreparing = false; renderCastControls(); main.postDelayed(this, 500); return;
         }
-        if (listenMode) syncListenNotification(false);
+        if (listenMode) {
+            tickAudioOnlyProgress();
+            syncListenNotification(false);
+        }
         updateBufferingWatchdog(generation, video);
         if (prepared && !dragging) {
             int rawPos = Math.max(0, video.getCurrentPosition());
@@ -2442,6 +2491,9 @@ public final class PlayerActivity extends Activity {
             } else if (softActive && softLayer != null) {
                 userPaused = true;
                 SoftDecoder.setPlaying(softLayer, false);
+            } else if (audioOnlyActive && audioOnlyPlayer != null) {
+                userPaused = true;
+                try { if (audioOnlyPlayer.isPlaying()) audioOnlyPlayer.pause(); } catch (RuntimeException ignored) { }
             } else if (prepared && video != null) {
                 userPaused = true;
                 try { if (video.isPlaying()) video.pause(); } catch (RuntimeException ignored) {}
@@ -2465,14 +2517,59 @@ public final class PlayerActivity extends Activity {
             showGestureBadge("已关闭息屏听剧", false, 1200L);
         } else {
             listenMode = true;
+            autoListenActivated = false;
             updateListenButton();
-            syncListenNotification(true);
-            showGestureBadge("已开启息屏听剧 · 锁屏或切后台将继续播放", false, 1800L);
+            if (!syncListenNotification(true)) {
+                listenMode = false;
+                updateListenButton();
+                Toast.makeText(this, "无法启动后台听剧通知，请检查通知权限", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String tip = autoBackgroundAudioEnabled
+                ? "已开启息屏听剧 · 已启用切后台自动听剧"
+                : "已开启息屏听剧 · 锁屏/切后台自动纯音频播放（长按可设自动）";
+            showGestureBadge(tip, false, 2000L);
         }
+    }
+    private void showListenModeDialog() {
+        if (BuildConfig.IS_TV) return;
+        String[] items = new String[]{
+            listenMode ? "关闭本次息屏听剧" : "开启本次息屏听剧",
+            "切后台/熄屏自动听剧：" + (autoBackgroundAudioEnabled ? "已开启（点此关闭）" : "已关闭（点此开启）")
+        };
+        showPlayerDialog(new AlertDialog.Builder(this)
+            .setTitle("息屏听剧设置")
+            .setItems(items, (dialog, which) -> {
+                if (which == 0) {
+                    toggleListenMode();
+                } else if (which == 1) {
+                    boolean next = !autoBackgroundAudioEnabled;
+                    try {
+                        autoBackgroundAudioEnabled = PlayerOptions.update(this, new JSONObject().put("autoBackgroundAudio", next)).optBoolean("autoBackgroundAudio", next);
+                        showGestureBadge(autoBackgroundAudioEnabled
+                            ? "已开启切后台/熄屏自动听剧（小窗/暂停/投屏时不触发）"
+                            : "已关闭切后台/熄屏自动听剧", false, 2000L);
+                    } catch (Exception error) {
+                        Toast.makeText(this, "保存自动听剧设置失败", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            })
+            .setNegativeButton("关闭", null).create());
     }
     private void stopListenMode(boolean updateUi) {
         listenMode = false;
+        autoListenActivated = false;
+        audioDuckScale = BackgroundAudioPolicy.VOLUME_FULL;
         BackgroundAudioService.stopListening(this);
+        if (audioOnlyActive && active) restoreVideoFromAudioOnly();
+        else if (audioOnlyActive) stopAudioOnlyPlayer();
+        if (softActive && softLayer != null) {
+            SoftDecoder.setVideoDisabled(softLayer, false);
+            SoftDecoder.setVolume(softLayer, BackgroundAudioPolicy.VOLUME_FULL);
+        }
+        if (mediaPlayer != null) {
+            try { mediaPlayer.setVolume(BackgroundAudioPolicy.VOLUME_FULL, BackgroundAudioPolicy.VOLUME_FULL); } catch (RuntimeException ignored) { }
+        }
         if (updateUi) updateListenButton();
     }
     private void updateListenButton() {
@@ -2483,32 +2580,372 @@ public final class PlayerActivity extends Activity {
             else stylePhonePill(listenButton, 0x18ffffff, 0x38ffffff, 0x0cffffff, 0x1affffff, 0x0dffffff, 14, 0xdce8ecf2, 0x50ffffff, false);
         }
     }
-    private void syncListenNotification(boolean startIfNeeded) {
-        if (BuildConfig.IS_TV || !listenMode || destroyed || casting()) return;
+    private boolean syncListenNotification(boolean startIfNeeded) {
+        if (BuildConfig.IS_TV || !listenMode || destroyed || casting()) return false;
         String sTitle = series == null ? "红果短剧" : series.optString("title", "红果短剧");
+        String sid = series == null ? "" : series.optString("seriesId", "");
+        String vid = episode == null ? "" : episode.optString("vid", "");
+        String trackKey = sid + ":" + vid;
         int epNum = episode == null ? current + 1 : Math.max(1, episode.optInt("index", current + 1));
         int total = Math.max(queue.size(), epNum);
-        boolean isPlaying = softActive && softLayer != null
-            ? SoftDecoder.isPlaying(softLayer)
-            : (prepared && video != null && video.isPlaying() && !userPaused);
-        long pos = softActive && softLayer != null ? SoftDecoder.currentPositionMs(softLayer) : Math.max(0L, lastGoodPosition);
-        long dur = softActive && softLayer != null ? SoftDecoder.durationMs(softLayer) : Math.max(0L, lastKnownDuration);
-        String sub = "息屏听剧 · 第 " + epNum + "/" + total + " 集" + (isPlaying ? " · 播放中" : " · 已暂停");
+        boolean isPlaying;
+        long pos;
+        long dur;
+        float speed;
+        if (audioOnlyActive) {
+            isPlaying = audioOnlyPrepared && audioOnlyPlayer != null && !userPaused && isMediaPlayerPlaying(audioOnlyPlayer);
+            pos = audioOnlyPosition();
+            dur = audioOnlyDuration();
+            speed = currentPlaybackSpeed();
+        } else if (softActive && softLayer != null) {
+            isPlaying = SoftDecoder.isPlaying(softLayer);
+            pos = SoftDecoder.currentPositionMs(softLayer);
+            dur = SoftDecoder.durationMs(softLayer);
+            speed = SoftDecoder.playbackSpeed(softLayer);
+        } else {
+            isPlaying = prepared && video != null && video.isPlaying() && !userPaused;
+            pos = Math.max(0L, lastGoodPosition);
+            dur = Math.max(0L, lastKnownDuration);
+            speed = currentPlaybackSpeed();
+        }
+        String modeTag = audioOnlyActive ? "纯音频听剧" : "息屏听剧";
+        String stateTag = completed ? " · 已播完" : (isPlaying ? " · 播放中" : (audioOnlyActive && !audioOnlyPrepared && !userPaused ? " · 加载中" : " · 已暂停"));
+        String sub = modeTag + " · 第 " + epNum + "/" + total + " 集" + stateTag;
         boolean canPrev = current > 0;
         boolean canNext = current + 1 < queue.size();
         if (startIfNeeded || !BackgroundAudioService.isListening()) {
-            BackgroundAudioService.startListening(this, sTitle, sub, isPlaying, pos, dur, canPrev, canNext, listenController);
+            return BackgroundAudioService.startListening(this, sTitle, sub, trackKey, isPlaying, pos, dur, speed, canPrev, canNext, listenController);
         } else {
-            BackgroundAudioService.updateState(sTitle, sub, isPlaying, pos, dur, canPrev, canNext);
+            BackgroundAudioService.updateState(sTitle, sub, trackKey, isPlaying, pos, dur, speed, canPrev, canNext);
+            return true;
         }
+    }
+    private float currentPlaybackSpeed() {
+        if (Float.isFinite(actualSpeed) && actualSpeed > 0f) return actualSpeed;
+        return Float.isFinite(requestedSpeed) && requestedSpeed > 0f ? requestedSpeed : 1f;
+    }
+    private static boolean isMediaPlayerPlaying(MediaPlayer mp) {
+        if (mp == null) return false;
+        try { return mp.isPlaying(); } catch (RuntimeException ignored) { return false; }
+    }
+    private int audioOnlyPosition() {
+        if (audioOnlyPlayer != null && audioOnlyPrepared) {
+            try {
+                int raw = audioOnlyPlayer.getCurrentPosition();
+                if (raw > 0) {
+                    if (audioOnlyPendingSeek > 0 && raw >= audioOnlyPendingSeek - 1500) audioOnlyPendingSeek = -1;
+                    lastGoodPosition = raw;
+                    return raw;
+                }
+                if (audioOnlyPendingSeek > 0) return audioOnlyPendingSeek;
+                return Math.max(0, lastGoodPosition);
+            } catch (RuntimeException ignored) { }
+        }
+        return Math.max(0, audioOnlyPendingSeek > 0 ? audioOnlyPendingSeek : lastGoodPosition);
+    }
+    private long audioOnlyDuration() {
+        if (audioOnlyPlayer != null && audioOnlyPrepared) {
+            try {
+                int dur = audioOnlyPlayer.getDuration();
+                if (dur > 0) { lastKnownDuration = dur; return dur; }
+            } catch (RuntimeException ignored) { }
+        }
+        return Math.max(0L, lastKnownDuration);
+    }
+    private void tickAudioOnlyProgress() {
+        if (!audioOnlyActive || !audioOnlyPrepared || audioOnlyPlayer == null || destroyed || casting()) return;
+        int pos = audioOnlyPosition();
+        long dur = audioOnlyDuration();
+        if (pos > 0) lastGoodPosition = pos;
+        if (dur > 0) lastKnownDuration = dur;
+        if (isMediaPlayerPlaying(audioOnlyPlayer)) {
+            long now = SystemClock.elapsedRealtime();
+            if (now < lastProgressSavedAt || now - lastProgressSavedAt >= 15000L) saveProgress();
+        }
+    }
+    private void registerScreenOffReceiver() {
+        if (screenOffReceiverRegistered || BuildConfig.IS_TV) return;
+        try {
+            IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(screenOffReceiver, filter);
+            screenOffReceiverRegistered = true;
+        } catch (RuntimeException ignored) { }
+    }
+    private void unregisterScreenOffReceiver() {
+        if (!screenOffReceiverRegistered) return;
+        screenOffReceiverRegistered = false;
+        try { unregisterReceiver(screenOffReceiver); } catch (RuntimeException ignored) { }
+    }
+    @SuppressWarnings("deprecation")
+    private boolean isDeviceInteractive() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            if (pm == null) return true;
+            return Build.VERSION.SDK_INT >= 20 ? pm.isInteractive() : pm.isScreenOn();
+        } catch (RuntimeException ignored) { return true; }
+    }
+    private void onSystemBackgroundTrigger(BackgroundAudioPolicy.Trigger trigger) {
+        if (BuildConfig.IS_TV || destroyed || isFinishing() || casting()) return;
+        if (enteringPip || isInPipMode() || isChangingConfigurations()) return;
+        boolean mediaReady = (softActive && softLayer != null) || (prepared && video != null) || audioOnlyActive;
+        boolean hasUri = adoptedMedia != null && adoptedMedia.uri != null;
+        if (!listenMode && BackgroundAudioPolicy.shouldAutoEnterListen(
+                BuildConfig.IS_TV, autoBackgroundAudioEnabled, listenMode, destroyed, isFinishing(),
+                isChangingConfigurations(), casting(), isInPipMode(), enteringPip, userPaused, completed, mediaReady, hasUri)) {
+            listenMode = true;
+            autoListenActivated = true;
+            updateListenButton();
+            if (!syncListenNotification(true)) {
+                listenMode = false;
+                autoListenActivated = false;
+                updateListenButton();
+                return;
+            }
+        }
+        if (!listenMode) return;
+        if (softActive && softLayer != null) {
+            SoftDecoder.setVideoDisabled(softLayer, true);
+            syncListenNotification(true);
+            return;
+        }
+        if (BackgroundAudioPolicy.shouldHandoffVideoToAudioOnly(
+                BuildConfig.IS_TV, listenMode, destroyed, isFinishing(), casting(), isInPipMode(),
+                enteringPip, softActive, audioOnlyActive, prepared, completed, userPaused, hasUri)) {
+            handoffVideoToAudioOnly();
+        }
+    }
+    private boolean launchBackgroundAudioIfNeeded(int token, JSONObject targetSeries, JSONObject target, PreparedMedia media, String playedQuality) {
+        if (!BackgroundAudioPolicy.shouldLaunchResolvedEpisodeAudioOnly(
+                BuildConfig.IS_TV, active, listenMode, casting(), isInPipMode(), softActive)) {
+            return false;
+        }
+        if (media == null || media.uri == null) return false;
+        return startAudioOnlyPlayer(token, targetSeries, target, media, playedQuality, resumeAt, userPaused);
+    }
+    private void handoffVideoToAudioOnly() {
+        PreparedMedia media = adoptedMedia;
+        if (media == null || media.uri == null || episode == null) return;
+        int pos = completed ? 0 : safeCurrentPosition();
+        long dur = safeDuration();
+        lastGoodPosition = pos;
+        resumeAt = pos;
+        if (dur > 0) lastKnownDuration = dur;
+        flushProgress();
+        cancelPlaybackWatchdogs();
+        decoderPreparing = false;
+        try { if (video != null) video.stopPlayback(); } catch (RuntimeException ignored) { }
+        mediaPlayer = null;
+        prepared = false;
+        buffering = false;
+        startAudioOnlyPlayer(generation, series, episode, media, actualQuality, pos, userPaused);
+    }
+    @SuppressWarnings("deprecation")
+    private boolean startAudioOnlyPlayer(int token, JSONObject targetSeries, JSONObject target, PreparedMedia media,
+                                         String playedQuality, int startPosMs, boolean remainPaused) {
+        if (destroyed || token != generation || media == null || media.uri == null) return false;
+        stopAudioOnlyPlayer();
+        final int localAudioToken = ++audioOnlyToken;
+        final MediaPlayer mp = new MediaPlayer();
+        audioOnlyPlayer = mp;
+        audioOnlyActive = true;
+        audioOnlyPrepared = false;
+        audioOnlyPendingSeek = Math.max(0, startPosMs);
+        lastGoodPosition = Math.max(0, startPosMs);
+        resumeAt = lastGoodPosition;
+        userPaused = remainPaused;
+        completed = false;
+        try {
+            if (Build.VERSION.SDK_INT >= 21) {
+                mp.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build());
+            } else {
+                mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            }
+            Uri uri = media.uri;
+            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+            if ("file".equals(scheme) && uri.getPath() != null) {
+                mp.setDataSource(uri.getPath());
+            } else if ("http".equals(scheme) || "https".equals(scheme)) {
+                Map<String, String> headers = new HashMap<>();
+                headers.put("User-Agent", media.plan == null ? NetworkGuard.UA : media.plan.userAgent);
+                headers.put("Referer", media.plan == null ? NetworkGuard.REFERER : media.plan.referer);
+                mp.setDataSource(this, uri, headers);
+            } else {
+                mp.setDataSource(this, uri);
+            }
+            mp.setOnPreparedListener(ready -> {
+                if (destroyed || token != generation || localAudioToken != audioOnlyToken || audioOnlyPlayer != ready || !audioOnlyActive) return;
+                deselectVideoTracks(ready);
+                try { actualSpeed = PlayerOptions.setVerifiedSpeed(ready, requestedSpeed, false); }
+                catch (Exception ignored) { actualSpeed = PlayerOptions.observedSpeed(ready); }
+                float vol = BackgroundAudioService.currentVolumeScale();
+                audioDuckScale = vol;
+                try { ready.setVolume(vol, vol); } catch (RuntimeException ignored) { }
+                int dur = 0;
+                try { dur = ready.getDuration(); } catch (RuntimeException ignored) { }
+                if (dur > 0) lastKnownDuration = dur;
+                int seekTarget = BackgroundAudioPolicy.clampedResumePositionMs(audioOnlyPendingSeek, dur);
+                if (seekTarget > 0) {
+                    try { ready.seekTo(seekTarget); } catch (RuntimeException ignored) { }
+                } else {
+                    audioOnlyPendingSeek = -1;
+                }
+                audioOnlyPrepared = true;
+                if (!userPaused) {
+                    try { ready.start(); } catch (RuntimeException ignored) { }
+                }
+                recordProgress(targetSeries, target, seekTarget);
+                syncListenNotification(true);
+                if (!offline && autoplay) schedulePrefetch(token);
+            });
+            mp.setOnSeekCompleteListener(ready -> {
+                if (destroyed || token != generation || localAudioToken != audioOnlyToken || audioOnlyPlayer != ready || !audioOnlyActive) return;
+                audioOnlyPendingSeek = -1;
+                saveProgress();
+                syncListenNotification(false);
+            });
+            mp.setOnCompletionListener(finished -> {
+                if (destroyed || token != generation || localAudioToken != audioOnlyToken || audioOnlyPlayer != finished || !audioOnlyActive) return;
+                completed = true;
+                long dur = audioOnlyDuration();
+                if (sleepTimer.consumeEndOfEpisode()) {
+                    updateSleepButton();
+                    resumeAt = 0;
+                    persistProgress(targetSeries, target, dur > 0 ? dur : 0, dur, true);
+                    currentKind = "本集已播完 · 已按定时暂停";
+                    syncListenNotification(false);
+                } else if (autoplay && current + 1 < queue.size()) {
+                    JSONObject nextEp = queue.get(current + 1);
+                    resumeAt = 0;
+                    persistProgress(owner(nextEp), nextEp, 0, 0, true);
+                    loadAt(current + 1, null, 0);
+                } else {
+                    boolean seriesEnd = current + 1 == queue.size() && dur > 0;
+                    resumeAt = 0;
+                    persistProgress(targetSeries, target, seriesEnd ? dur : 0, dur, true);
+                    currentKind = current + 1 == queue.size() ? "本剧已播完" : "本集已播完 · 可点击下一集";
+                    syncListenNotification(false);
+                }
+            });
+            mp.setOnErrorListener((failed, what, extra) -> {
+                if (destroyed || token != generation || localAudioToken != audioOnlyToken || audioOnlyPlayer != failed || !audioOnlyActive) return true;
+                stopAudioOnlyPlayer();
+                if (!"hw".equals(decoderMode()) && launchSoftDecoder(token, media)) {
+                    syncListenNotification(false);
+                    return true;
+                }
+                syncListenNotification(false);
+                return true;
+            });
+            mp.prepareAsync();
+            syncListenNotification(true);
+            return true;
+        } catch (Exception error) {
+            stopAudioOnlyPlayer();
+            if (!"hw".equals(decoderMode()) && launchSoftDecoder(token, media)) {
+                syncListenNotification(false);
+                return true;
+            }
+            return false;
+        }
+    }
+    private static void deselectVideoTracks(MediaPlayer mp) {
+        if (mp == null) return;
+        try {
+            MediaPlayer.TrackInfo[] tracks = mp.getTrackInfo();
+            if (tracks == null) return;
+            for (int i = 0; i < tracks.length; i++) {
+                if (tracks[i] != null && tracks[i].getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_VIDEO) {
+                    mp.deselectTrack(i);
+                }
+            }
+        } catch (RuntimeException ignored) { /* No Surface is attached; video frames are never rendered. */ }
+    }
+    private void stopAudioOnlyPlayer() {
+        audioOnlyToken++;
+        audioOnlyActive = false;
+        audioOnlyPrepared = false;
+        audioOnlyPendingSeek = -1;
+        MediaPlayer mp = audioOnlyPlayer;
+        audioOnlyPlayer = null;
+        if (mp != null) {
+            try { mp.setOnPreparedListener(null); mp.setOnSeekCompleteListener(null); mp.setOnCompletionListener(null); mp.setOnErrorListener(null); } catch (RuntimeException ignored) { }
+            try { if (mp.isPlaying()) mp.stop(); } catch (RuntimeException ignored) { }
+            try { mp.release(); } catch (RuntimeException ignored) { }
+        }
+    }
+    private void restoreVideoFromAudioOnly() {
+        if (!audioOnlyActive) return;
+        int pos = completed ? 0 : audioOnlyPosition();
+        long dur = audioOnlyDuration();
+        boolean wasPaused = userPaused;
+        boolean wasCompleted = completed;
+        PreparedMedia reuseMedia = adoptedMedia;
+        JSONObject currentEpisode = episode;
+        JSONObject currentSeries = series;
+        String playedQuality = actualQuality;
+        flushProgress();
+        stopAudioOnlyPlayer();
+        if (BackgroundAudioPolicy.shouldStopListenOnResume(listenMode, autoListenActivated)) {
+            listenMode = false;
+            autoListenActivated = false;
+            audioDuckScale = BackgroundAudioPolicy.VOLUME_FULL;
+            BackgroundAudioService.stopListening(this);
+            updateListenButton();
+        } else {
+            autoListenActivated = false;
+        }
+        if (wasCompleted) {
+            completed = true;
+            userPaused = true;
+            renderStatus(); updateButtons(); showControls();
+            return;
+        }
+        resumeAt = BackgroundAudioPolicy.clampedResumePositionMs(pos, dur);
+        lastGoodPosition = resumeAt;
+        userPaused = wasPaused;
+        completed = false;
+        if (reuseMedia != null && reuseMedia.uri != null && currentEpisode != null && reuseMedia.episode == currentEpisode && video != null) {
+            final int token = ++generation;
+            prepared = false;
+            buffering = false;
+            VideoView targetView = video;
+            bindPlayback(targetView, token, currentEpisode);
+            attachPreparedListener(targetView, token, currentSeries == null ? owner(currentEpisode) : currentSeries, currentEpisode, reuseMedia, playedQuality);
+            Map<String, String> headers = new HashMap<>();
+            headers.put("User-Agent", reuseMedia.plan == null ? NetworkGuard.UA : reuseMedia.plan.userAgent);
+            headers.put("Referer", reuseMedia.plan == null ? NetworkGuard.REFERER : reuseMedia.plan.referer);
+            try {
+                armPreparationTimeout(token, targetView);
+                setVideoUri(targetView, reuseMedia.uri, headers);
+                renderStatus(); updateButtons();
+                return;
+            } catch (RuntimeException ignored) { }
+        }
+        loadAt(current, null, resumeAt, wasPaused);
     }
     private final BackgroundAudioService.Controller listenController = new BackgroundAudioService.Controller() {
         @Override public void onAudioPlay() {
             main.post(() -> {
                 if (destroyed) return;
                 userPaused = false;
-                if (softActive && softLayer != null) SoftDecoder.setPlaying(softLayer, true);
-                else if (prepared && video != null) video.start();
+                if (audioOnlyActive && audioOnlyPlayer != null && audioOnlyPrepared) {
+                    try {
+                        if (completed) { audioOnlyPlayer.seekTo(0); completed = false; }
+                        audioOnlyPlayer.start();
+                    } catch (RuntimeException ignored) { }
+                } else if (audioOnlyActive && !audioOnlyPrepared && adoptedMedia != null) {
+                    // Still preparing; onPrepared will start automatically because userPaused is now false.
+                } else if (softActive && softLayer != null) {
+                    SoftDecoder.setPlaying(softLayer, true);
+                } else if (prepared && video != null) {
+                    video.start();
+                } else if (!active && adoptedMedia != null && adoptedMedia.uri != null) {
+                    startAudioOnlyPlayer(generation, series, episode, adoptedMedia, actualQuality, lastGoodPosition, false);
+                }
                 updateButtons();
                 syncListenNotification(false);
             });
@@ -2517,9 +2954,14 @@ public final class PlayerActivity extends Activity {
             main.post(() -> {
                 if (destroyed) return;
                 userPaused = true;
-                if (softActive && softLayer != null) SoftDecoder.setPlaying(softLayer, false);
-                else if (prepared && video != null && video.isPlaying()) video.pause();
-                saveProgress();
+                if (audioOnlyActive && audioOnlyPlayer != null && audioOnlyPrepared) {
+                    try { if (audioOnlyPlayer.isPlaying()) audioOnlyPlayer.pause(); } catch (RuntimeException ignored) { }
+                } else if (softActive && softLayer != null) {
+                    SoftDecoder.setPlaying(softLayer, false);
+                } else if (prepared && video != null && video.isPlaying()) {
+                    video.pause();
+                }
+                flushProgress();
                 updateButtons();
                 syncListenNotification(false);
             });
@@ -2529,10 +2971,13 @@ public final class PlayerActivity extends Activity {
         @Override public void onAudioSeek(long posMs) {
             main.post(() -> {
                 if (destroyed) return;
-                if (softActive && softLayer != null) SoftDecoder.seekTo(softLayer, posMs);
-                else if (prepared && video != null) {
-                    int target = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, posMs));
-                    lastGoodPosition = target;
+                int target = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, posMs));
+                lastGoodPosition = target;
+                if (audioOnlyActive && audioOnlyPlayer != null && audioOnlyPrepared) {
+                    try { audioOnlyPlayer.seekTo(target); } catch (RuntimeException ignored) { }
+                } else if (softActive && softLayer != null) {
+                    SoftDecoder.seekTo(softLayer, posMs);
+                } else if (prepared && video != null) {
                     video.seekTo(target);
                 }
                 syncListenNotification(false);
@@ -2542,12 +2987,36 @@ public final class PlayerActivity extends Activity {
             main.post(() -> {
                 if (destroyed) return;
                 listenMode = false;
+                autoListenActivated = false;
+                audioDuckScale = BackgroundAudioPolicy.VOLUME_FULL;
                 updateListenButton();
                 userPaused = true;
-                if (softActive && softLayer != null) SoftDecoder.setPlaying(softLayer, false);
-                else if (prepared && video != null && video.isPlaying()) video.pause();
-                saveProgress();
+                if (audioOnlyActive && audioOnlyPlayer != null && audioOnlyPrepared) {
+                    try { if (audioOnlyPlayer.isPlaying()) audioOnlyPlayer.pause(); } catch (RuntimeException ignored) { }
+                } else if (softActive && softLayer != null) {
+                    SoftDecoder.setPlaying(softLayer, false);
+                    SoftDecoder.setVideoDisabled(softLayer, false);
+                } else if (prepared && video != null && video.isPlaying()) {
+                    video.pause();
+                }
+                flushProgress();
+                stopAudioOnlyPlayer();
                 updateButtons();
+            });
+        }
+        @Override public void onAudioVolumeScale(float scale) {
+            main.post(() -> {
+                if (destroyed) return;
+                audioDuckScale = scale;
+                if (audioOnlyActive && audioOnlyPlayer != null && audioOnlyPrepared) {
+                    try { audioOnlyPlayer.setVolume(scale, scale); } catch (RuntimeException ignored) { }
+                }
+                if (softActive && softLayer != null) {
+                    SoftDecoder.setVolume(softLayer, scale);
+                }
+                if (prepared && mediaPlayer != null) {
+                    try { mediaPlayer.setVolume(scale, scale); } catch (RuntimeException ignored) { }
+                }
             });
         }
     };
@@ -2655,13 +3124,16 @@ public final class PlayerActivity extends Activity {
         if (controlsHud != null) controlsHud.suspend();
         top.setVisibility(View.GONE); bottom.setVisibility(View.GONE);
         if (danmakuOverlay != null) danmakuOverlay.setVisibility(View.GONE);
+        enteringPip = true;
         if (!PlayerPipHelper.enter(this, videoWidth, videoHeight)) {
+            enteringPip = false;
             if (danmakuOverlay != null) danmakuOverlay.setVisibility(View.VISIBLE);
             showControls();
             Toast.makeText(this, "无法进入画中画模式", Toast.LENGTH_SHORT).show();
         }
     }
     @Override public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        enteringPip = false;
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         if (isInPictureInPictureMode) {
             hideUnlockButton();
@@ -2701,12 +3173,101 @@ public final class PlayerActivity extends Activity {
         if (video.hasFocus() && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN)) { showControls(); toggle.requestFocus(); return true; }
         return super.onKeyDown(key, event);
     }
-    @Override protected void onPause() { active = false; cancelPlaybackWatchdogs(); cancelRichGestures(); if (danmaku != null) danmaku.suspend(); touchingControls = false; controlsVisibleAtDown = false; videoTouchActive = false; videoTapHideRequested = false; wakeKey = KeyEvent.KEYCODE_UNKNOWN; if (controlsHud != null) controlsHud.suspend(); flushProgress(); if (!casting() && !isInPipMode() && !listenMode && video != null && prepared && video.isPlaying()) video.pause(); if (listenMode) syncListenNotification(true); super.onPause(); }
-    @Override protected void onStop() { flushProgress(); if (!casting() && !listenMode && video != null && prepared && video.isPlaying()) video.pause(); if (listenMode) syncListenNotification(false); super.onStop(); }
-    @Override protected void onResume() { super.onResume(); active = true; if (decoderPreparing && !casting() && !castWasActive) armPreparationTimeout(generation, video); updateBufferingWatchdog(generation, video); if (!casting() && prepared && !completed && !userPaused) video.start(); showControls(); }
+    @Override protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        onSystemBackgroundTrigger(BackgroundAudioPolicy.Trigger.USER_LEAVE);
+    }
+    @Override protected void onPause() {
+        active = false;
+        cancelPlaybackWatchdogs();
+        cancelRichGestures();
+        if (danmaku != null) danmaku.suspend();
+        touchingControls = false;
+        controlsVisibleAtDown = false;
+        videoTouchActive = false;
+        videoTapHideRequested = false;
+        wakeKey = KeyEvent.KEYCODE_UNKNOWN;
+        if (controlsHud != null) controlsHud.suspend();
+        flushProgress();
+        if (!BuildConfig.IS_TV && !isDeviceInteractive()) {
+            onSystemBackgroundTrigger(BackgroundAudioPolicy.Trigger.SCREEN_OFF);
+        }
+        if (!casting() && !isInPipMode() && !enteringPip && !listenMode) {
+            if (softActive && softLayer != null && SoftDecoder.isPlaying(softLayer)) {
+                softPausedByLifecycle = true;
+                SoftDecoder.setPlaying(softLayer, false);
+            }
+            if (video != null && prepared && video.isPlaying()) video.pause();
+        }
+        if (listenMode) syncListenNotification(true);
+        super.onPause();
+    }
+    @Override protected void onStop() {
+        flushProgress();
+        if (!BuildConfig.IS_TV && !isDeviceInteractive()) {
+            onSystemBackgroundTrigger(BackgroundAudioPolicy.Trigger.SCREEN_OFF);
+        }
+        if (listenMode && !casting() && !isInPipMode() && !enteringPip) {
+            if (softActive && softLayer != null) {
+                SoftDecoder.setVideoDisabled(softLayer, true);
+            } else if (BackgroundAudioPolicy.shouldHandoffVideoToAudioOnly(
+                    BuildConfig.IS_TV, listenMode, destroyed, isFinishing(), casting(), isInPipMode(),
+                    enteringPip, softActive, audioOnlyActive, prepared, completed, userPaused,
+                    adoptedMedia != null && adoptedMedia.uri != null)) {
+                handoffVideoToAudioOnly();
+            }
+            syncListenNotification(false);
+        } else if (!casting() && !listenMode) {
+            if (softActive && softLayer != null && SoftDecoder.isPlaying(softLayer)) {
+                softPausedByLifecycle = true;
+                SoftDecoder.setPlaying(softLayer, false);
+            }
+            if (video != null && prepared && video.isPlaying()) video.pause();
+        }
+        super.onStop();
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        active = true;
+        enteringPip = false;
+        if (!BuildConfig.IS_TV) {
+            try { autoBackgroundAudioEnabled = PlayerOptions.read(this).optBoolean("autoBackgroundAudio", autoBackgroundAudioEnabled); }
+            catch (Exception ignored) { }
+        }
+        if (audioOnlyActive) {
+            restoreVideoFromAudioOnly();
+            showControls();
+            return;
+        }
+        if (softActive && softLayer != null) {
+            SoftDecoder.setVideoDisabled(softLayer, false);
+            if (BackgroundAudioPolicy.shouldStopListenOnResume(listenMode, autoListenActivated)) {
+                stopListenMode(true);
+            } else {
+                autoListenActivated = false;
+            }
+            if (softPausedByLifecycle) {
+                softPausedByLifecycle = false;
+                if (!casting() && !completed && !userPaused) SoftDecoder.setPlaying(softLayer, true);
+            }
+            showControls();
+            return;
+        }
+        if (BackgroundAudioPolicy.shouldStopListenOnResume(listenMode, autoListenActivated)) {
+            stopListenMode(true);
+        } else {
+            autoListenActivated = false;
+        }
+        if (decoderPreparing && !casting() && !castWasActive) armPreparationTimeout(generation, video);
+        updateBufferingWatchdog(generation, video);
+        if (!casting() && prepared && !completed && !userPaused) video.start();
+        showControls();
+    }
     @Override protected void onSaveInstanceState(Bundle state) { savePlaybackState(state); super.onSaveInstanceState(state); }
     @Override protected void onDestroy() {
         // Keep file deletion/update blocked until all media handles have been released.
+        unregisterScreenOffReceiver();
+        stopAudioOnlyPlayer();
         stopListenMode(false);
         SoftDecoder.stop(softLayer); softLayer = null; softActive = false;
         if (danmaku != null) danmaku.close();

@@ -38,6 +38,13 @@ public final class PlayerOptionsTest {
         check(prefs.commits==0 && prefs.data.isEmpty(), "read has no mutation");
         check("player_options".equals(app.requestedFile), "one native preference file");
         check(!defaults.getBoolean("danmaku"), "danmaku is opt-in by default");
+        check(!defaults.getBoolean("autoBackgroundAudio"), "autoBackgroundAudio is opt-in by default");
+        check(PlayerOptions.update(app,new JSONObject().put("autoBackgroundAudio",true)).getBoolean("autoBackgroundAudio"), "enable autoBackgroundAudio after commit");
+        check(PlayerOptions.read(new MemoryContext(prefs)).getBoolean("autoBackgroundAudio"), "autoBackgroundAudio survives new context");
+        String savedAutoAudio=PlayerOptions.read(app).toString();
+        for(Object bad:new Object[]{"true",1,JSONObject.NULL}) { rejects(()->PlayerOptions.update(app,new JSONObject().put("autoBackgroundAudio",bad)),"invalid autoBackgroundAudio accepted");check(savedAutoAudio.equals(PlayerOptions.read(app).toString()),"invalid autoBackgroundAudio update remains atomic"); }
+        PlayerOptions.update(app,new JSONObject().put("autoBackgroundAudio",false));
+        check(!PlayerOptions.read(app).getBoolean("autoBackgroundAudio"),"disable autoBackgroundAudio");
         check(PlayerOptions.update(app,new JSONObject().put("danmaku",true)).getBoolean("danmaku"), "enable danmaku after commit");
         check(PlayerOptions.read(new MemoryContext(prefs)).getBoolean("danmaku"), "danmaku survives new context");
         String savedDanmaku=PlayerOptions.read(app).toString();

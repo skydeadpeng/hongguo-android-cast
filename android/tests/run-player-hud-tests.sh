@@ -57,7 +57,7 @@ info=info[info.index('{')+1:info.index('        view.setOnCompletionListener')]
 text='''package io.github.jackotom.hongguo.android;
 import java.util.*;
 // Episode metadata is not used by the HUD info callback; playback ownership is tested separately.
-final class JSONObject {}
+final class JSONObject { boolean optBoolean(String key, boolean fallback) { return fallback; } }
 final class KeyEvent {
  static final int ACTION_DOWN=0,ACTION_UP=1,KEYCODE_UNKNOWN=0,KEYCODE_BACK=4,KEYCODE_DPAD_UP=19,KEYCODE_DPAD_DOWN=20,KEYCODE_DPAD_LEFT=21,KEYCODE_DPAD_RIGHT=22,KEYCODE_DPAD_CENTER=23,KEYCODE_ENTER=66,KEYCODE_MEDIA_PLAY_PAUSE=85,KEYCODE_MEDIA_NEXT=87,KEYCODE_MEDIA_PREVIOUS=88,KEYCODE_MEDIA_REWIND=89,KEYCODE_MEDIA_FAST_FORWARD=90,KEYCODE_MEDIA_PLAY=126,KEYCODE_MEDIA_PAUSE=127;
  final int action,key; KeyEvent(int action,int key){this.action=action;this.key=key;} int getAction(){return action;}int getKeyCode(){return key;}
@@ -98,13 +98,17 @@ class HudActivityBase {
  public boolean dispatchTouchEvent(MotionEvent event){baseTouchCalls++;PlayerHudHarness p=(PlayerHudHarness)this;baseSawTop=p.top.visibility;if(touchHitsControls&&p.top.visibility==View.VISIBLE)return true;return p.video.touch!=null&&p.video.touch.touch(p.video,event);}
  public void onBackPressed(){}protected void onPause(){}protected void onResume(){}protected void onDestroy(){}
 }
-final class SoftDecoder { static void stop(Object layer) {} }
+final class BuildConfig { static final boolean IS_TV = false; }
+final class PlayerOptions { static JSONObject read(Object ctx) { return new JSONObject(); } }
+final class BackgroundAudioPolicy { enum Trigger { USER_LEAVE, SCREEN_OFF } static boolean shouldStopListenOnResume(boolean listen, boolean auto) { return listen && auto; } }
+final class SoftDecoder { static void stop(Object layer) {} static boolean isPlaying(Object layer) { return false; } static void setPlaying(Object layer, boolean play) {} static void setVideoDisabled(Object layer, boolean d) {} }
 final class SourceMediaProxy { static void shutdownIfIdle() {} }
 final class PlayerHudHarness extends HudActivityBase {
  final MainLoop main=new MainLoop();final Worker resolver=new Worker(),cacheWorker=new Worker();
  final View top=new View(),bottom=new View(),toggle=new View(),back=new View();VideoView video=new VideoView();
- boolean active,prepared,completed,userPaused,buffering,dragging,touchingControls,controlsVisibleAtDown,videoTouchActive,videoTapHideRequested,destroyed,decoderPreparing,castWasActive,softActive,externalSource,listenMode;Object softLayer;Runnable playbackPrepareTimeout,bufferingTimeout;int generation,hudDialogs,wakeKey=KeyEvent.KEYCODE_UNKNOWN,toggleCalls,seekCalls;Object qualitySwitch;
- void syncListenNotification(boolean startIfNeeded){}void stopListenMode(boolean updateUi){listenMode=false;}
+ boolean active,prepared,completed,userPaused,buffering,dragging,touchingControls,controlsVisibleAtDown,videoTouchActive,videoTapHideRequested,destroyed,decoderPreparing,castWasActive,softActive,externalSource,listenMode,enteringPip,softPausedByLifecycle,audioOnlyActive,autoBackgroundAudioEnabled,autoListenActivated;Object softLayer;Runnable playbackPrepareTimeout,bufferingTimeout;int generation,hudDialogs,wakeKey=KeyEvent.KEYCODE_UNKNOWN,toggleCalls,seekCalls;Object qualitySwitch;
+ boolean syncListenNotification(boolean startIfNeeded){return true;}void stopListenMode(boolean updateUi){listenMode=false;autoListenActivated=false;}
+ boolean isDeviceInteractive(){return true;}void onSystemBackgroundTrigger(BackgroundAudioPolicy.Trigger t){}void restoreVideoFromAudioOnly(){}void unregisterScreenOffReceiver(){}void stopAudioOnlyPlayer(){}
  // Independent danmaku and install-lock lifecycle boundaries.
  boolean registeredPlayer;static final java.util.concurrent.atomic.AtomicInteger LIVE_PLAYERS=new java.util.concurrent.atomic.AtomicInteger();
  DanmakuLayer danmaku;static final class DanmakuLayer{void suspend(){}void close(){}}

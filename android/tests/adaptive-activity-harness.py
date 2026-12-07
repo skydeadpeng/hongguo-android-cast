@@ -59,7 +59,13 @@ final class AdaptiveActivityHarness {
  boolean destroyed,offline,autoplay,prepared,completed,userPaused,active=true,protectedCurrent,currentManual,currentCache,currentWeb,buffering,castWasActive;
  long lastProgressSavedAt,downloadMarkNano,downloadMarkBytes,lastKnownDuration;
  int pendingSeekTarget=-1,externalModuleVariant=-1,externalHlsVariant=-1,externalPreferredHlsHeight;
- boolean externalSource,softActive;Object softLayer;PreparedMedia adoptedMedia;SourcePlaybackSessions.Session activeExternalSession;
+ boolean externalSource,softActive,audioOnlyActive;Object softLayer;PreparedMedia adoptedMedia;SourcePlaybackSessions.Session activeExternalSession;
+ float audioDuckScale=1.0f;
+ static final class BackgroundAudioPolicy{static final float VOLUME_FULL=1.0f;}
+ void stopAudioOnlyPlayer(){}
+ boolean launchBackgroundAudioIfNeeded(int token,JSONObject targetSeries,JSONObject target,PreparedMedia media,String playedQuality){return false;}
+ int audioOnlyPosition(){return lastGoodPosition;}
+ long audioOnlyDuration(){return lastKnownDuration;}
  final SleepTimerStub sleepTimer=new SleepTimerStub();
  static final class SleepTimerStub{boolean consumeEndOfEpisode(){return false;}}
  String decoderMode(){return "hw";}boolean launchSoftDecoder(int token,PreparedMedia media){return false;}
