@@ -46,7 +46,11 @@ try {
     'SourcePlaybackActivity', 'TvSourceActivity']) {
     assert.equal(fs.existsSync(path.join(root, java + name + '.java')), false, name);
   }
-  assert.doesNotMatch(read('android/app/src/tvNative/AndroidManifest.xml'), /TvHuangguoDetailActivity/);
+  const tvNativeManifest = read('android/app/src/tvNative/AndroidManifest.xml');
+  assert.doesNotMatch(tvNativeManifest, /TvHuangguoDetailActivity/);
+  for (const act of ['TvIptvActivity', 'IptvPlayerActivity', 'TvSourcesActivity', 'TvExternalDetailActivity', 'TvBoxNativeActivity', 'TvBoxDetailActivity', 'TvBoxPlayerActivity', 'TvBoxPanLoginActivity']) {
+    assert.ok(tvNativeManifest.includes(`android:name=".${act}"`), `tvNative manifest missing ${act}`);
+  }
 
   // Enforce exact JS <-> Java method parity on IptvBridge so UI calls can never reject as invalid.
   const extractSetLiterals = (source, pattern, label) => {

@@ -536,6 +536,7 @@ final class TvBoxBridge {
     }
 
     static void notifyExternalStateUpdate(JSONObject state, String noticeText) {
+        TvBoxHook.notifyNativeStateUpdate(state, noticeText);
         TvBoxBridge bridge = activeBridge;
         if (bridge == null || bridge.closed) return;
         if (state != null) bridge.emitEvent("state", state);

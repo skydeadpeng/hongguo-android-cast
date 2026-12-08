@@ -138,7 +138,7 @@ final class SourceMediaProxy {
         if (client != null) return client;
         synchronized (SourceMediaProxy.class) {
             if (client != null) return client;
-            client = new OkHttpClient.Builder()
+            OkHttpClient.Builder b = new OkHttpClient.Builder()
                 .proxy(Proxy.NO_PROXY)
                 .followRedirects(false)
                 .followSslRedirects(false)
@@ -158,8 +158,9 @@ final class SourceMediaProxy {
                         URI url = SourcePlaybackSessions.mediaAddress("https://" + host);
                         return Arrays.asList(NetworkGuard.sourceAddresses(url, System.nanoTime() + 10_000_000_000L));
                     } catch (IOException error) { throw new UnknownHostException("来源媒体域名解析失败"); }
-                })
-                .build();
+                });
+            LegacyTlsCompat.configure(b);
+            client = b.build();
             return client;
         }
     }

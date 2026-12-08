@@ -7,27 +7,16 @@ import android.util.Log;
 
 /** Selects the on-device library before either activities or cast services start. */
 public final class HongguoApplication extends Application {
-    @Override protected void attachBaseContext(Context base) {
-        super.attachBaseContext(base);
-        // Core library desugaring emits secondary DEX files (j$.*); Dalvik on Android 4.x
-        // only loads classes.dex unless MultiDex installs them before Application.onCreate.
-        if (BuildConfig.NATIVE_UI && Build.VERSION.SDK_INT < 21) {
-            try {
-                Class.forName("androidx.multidex.MultiDex").getMethod("install", Context.class).invoke(null, this);
-            } catch (Throwable error) {
-                Log.w("HongguoApp", "MultiDex.install skipped: " + error.getClass().getSimpleName());
-            }
-        }
-    }
-
     @Override public void onCreate() {
         super.onCreate();
-        // Install Conscrypt + modern public Root CAs on tvNative Android 4.2-7.1 before
+        // Install Conscrypt + modern public Root CAs on tvNative Android 5.0-7.1 before
         // any OkHttp, HttpsURLConnection, or raw TLS client initializes.
         if (BuildConfig.NATIVE_UI) {
             LegacyTlsCompat.install(this);
         }
         OfficialAccountVault.init(this);
+        TvBoxPanVault.init(this);
+        SourceRuntimeState.init(this);
         // The account chain compiles against plain JVM stubs in offline harnesses; the real sink lives here.
         AccountLog.setSink((level, tag, message) -> { if ("E".equals(level)) Log.e(tag, message); else Log.w(tag, message); });
         AccountSync.init(this);
@@ -48,9 +37,7 @@ public final class HongguoApplication extends Application {
         // Cast services and background downloads must resolve App episodes in pure Java without
         // routing through MainActivity's WebView, which Android pauses when switching apps.
         PlaybackSources.attachNative(RegisteredPlaybackLookup::resolve);
-        if (!BuildConfig.NATIVE_UI) {
-            PlaybackSources.share(SourceService.shared(this));
-        }
+        PlaybackSources.share(SourceService.shared(this));
         // Pre-register (or reload) the identity at process start so the first play tap
         // does not pay the registration round trip; a persisted identity loads locally.
         new Thread(() -> {

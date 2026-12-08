@@ -135,9 +135,13 @@ public class TvSearchActivity extends Activity {
         setContentView(root);
         if (state != null) restore(state);
         updateHistoryVisibility(); loadHistory();
-        // D-pad users enter with a visible control focused; opening the keyboard
-        // remains an explicit action rather than covering the initial history.
-        if (state == null) submit.requestFocus();
+        String pushed = state == null ? getIntent().getStringExtra("keyword") : null;
+        if (pushed != null && !pushed.trim().isEmpty()) {
+            input.setText(pushed.trim());
+            search();
+        } else if (state == null) {
+            submit.requestFocus();
+        }
     }
 
     private boolean alive() { return !isFinishing() && !isDestroyed(); }

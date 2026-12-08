@@ -141,6 +141,17 @@ final class TvUi {
         } else {
             card.rankBadge.setVisibility(View.GONE);
         }
+        String trendBadge = item.optString("trendBadge", "").trim();
+        if (trendBadge.isEmpty()) trendBadge = item.optString("radarMetric", "").trim();
+        if (!trendBadge.isEmpty()) {
+            card.trendBadge.setText(trendBadge);
+            String tone = item.optString("trendTone", item.optString("radarTone", "up"));
+            int bg = "new".equals(tone) ? 0xffe5484d : "down".equals(tone) ? 0xff5a6270 : "score".equals(tone) ? 0xff2f7d4a : 0xffc76d1d;
+            card.trendBadge.setBackground(chipShape(context, 6, bg));
+            card.trendBadge.setVisibility(View.VISIBLE);
+        } else {
+            card.trendBadge.setVisibility(View.GONE);
+        }
         String history = item.optString("historyLabel", "");
         String heat = item.optString("heat", "");
         String label = item.optString("episodeLabel", ""); int count = item.optInt("episodeCount", 0);
@@ -154,7 +165,7 @@ final class TvUi {
         return card;
     }
     private static final class SeriesCard extends LinearLayout {
-        final FrameLayout coverBox; final ImageView cover; final TextView rankBadge, title, meta;
+        final FrameLayout coverBox; final ImageView cover; final TextView rankBadge, trendBadge, title, meta;
         SeriesCard(Context context) {
             super(context); setOrientation(VERTICAL); setPadding(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 8));
             setBackground(chipShape(context, 8, SURFACE)); setFocusable(false); setClickable(false);
@@ -170,6 +181,16 @@ final class TvUi {
             FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
             badgeLp.leftMargin = dp(context, 6); badgeLp.topMargin = dp(context, 6);
             coverBox.addView(rankBadge, badgeLp);
+            trendBadge = text(context, "", 11, 0xffffffff);
+            trendBadge.setTypeface(null, Typeface.BOLD);
+            trendBadge.setSingleLine();
+            trendBadge.setEllipsize(TextUtils.TruncateAt.END);
+            trendBadge.setMaxWidth(dp(context, 92));
+            trendBadge.setPadding(dp(context, 6), dp(context, 2), dp(context, 6), dp(context, 2));
+            trendBadge.setVisibility(View.GONE);
+            FrameLayout.LayoutParams trendLp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+            trendLp.rightMargin = dp(context, 6); trendLp.topMargin = dp(context, 6);
+            coverBox.addView(trendBadge, trendLp);
             addView(coverBox, new LinearLayout.LayoutParams(-1, dp(context, 160)));
             title = text(context, "", 16, TEXT); title.setTypeface(null, Typeface.BOLD);
             title.setMaxLines(2); title.setMinLines(2); title.setEllipsize(TextUtils.TruncateAt.END);
@@ -185,6 +206,54 @@ final class TvUi {
             if (params.height != imageHeight) { params.height = imageHeight; coverBox.setLayoutParams(params); }
             super.onMeasure(width, height);
         }
+    }
+    /** Top-aligned dark native TV input dialog reliable with Android TV IMEs and D-pad remotes. */
+    static void promptInput(Activity activity, String title, String hint, String initial,
+                            String positiveLabel, int inputType, java.util.function.Consumer<String> onConfirm) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(activity, 20), dp(activity, 12), dp(activity, 20), dp(activity, 8));
+        EditText edit = new EditText(activity);
+        edit.setText(initial == null ? "" : initial);
+        edit.setHint(hint == null ? "" : hint);
+        edit.setTextColor(TEXT);
+        edit.setHintTextColor(MUTED);
+        edit.setTextSize(16);
+        edit.setInputType(inputType);
+        edit.setSingleLine((inputType & android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) == 0);
+        if ((inputType & android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0) {
+            edit.setMinLines(3);
+            edit.setMaxLines(6);
+            edit.setGravity(Gravity.TOP | Gravity.START);
+        }
+        edit.setBackground(panelShape(activity));
+        edit.setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10));
+        edit.setSelection(edit.getText().length());
+        box.addView(edit, new LinearLayout.LayoutParams(-1, -2));
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+            .setTitle(title)
+            .setView(box)
+            .setPositiveButton(positiveLabel == null ? "确定" : positiveLabel, (d, w) -> {
+                if (onConfirm != null) onConfirm.accept(edit.getText().toString().trim());
+            })
+            .setNeutralButton("清空", null)
+            .setNegativeButton("取消", null)
+            .create();
+        dialog.setOnShowListener(d -> {
+            Button clear = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+            if (clear != null) clear.setOnClickListener(v -> { edit.setText(""); edit.requestFocus(); });
+            edit.requestFocus();
+            android.view.Window w = dialog.getWindow();
+            if (w != null) {
+                w.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+                WindowManager.LayoutParams lp = w.getAttributes();
+                lp.y = dp(activity, 24);
+                w.setAttributes(lp);
+                w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+            }
+        });
+        dialog.show();
     }
     static void error(Activity activity, String message, Runnable retry) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;

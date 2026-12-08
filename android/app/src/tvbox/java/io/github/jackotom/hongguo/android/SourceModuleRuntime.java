@@ -799,12 +799,14 @@ final class SourceModuleRuntime {
         job.check();
         long remaining=end-System.nanoTime();
         if (remaining<=0) throw new InterruptedIOException();
-        OkHttpClient client=new OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
+        OkHttpClient.Builder clientBuilder=new OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
             .retryOnConnectionFailure(false).callTimeout(Math.max(1,TimeUnit.NANOSECONDS.toMillis(remaining)),TimeUnit.MILLISECONDS)
             .dns(host->{
                 if(!uri.getHost().equalsIgnoreCase(host)) throw new UnknownHostException("来源网络地址变更");
                 return Arrays.asList(addresses);
-            }).build();
+            });
+        LegacyTlsCompat.configure(clientBuilder);
+        OkHttpClient client=clientBuilder.build();
         RequestBody body=options.bodyBytes!=null?RequestBody.create(options.bodyBytes, (okhttp3.MediaType)null)
             :options.body==null?null:RequestBody.create(options.body, (okhttp3.MediaType)null);
         Request.Builder request=new Request.Builder().url(uri.toASCIIString()).method(options.method,body);

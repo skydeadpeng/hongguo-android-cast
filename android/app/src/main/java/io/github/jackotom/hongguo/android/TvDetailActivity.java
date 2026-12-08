@@ -25,7 +25,7 @@ public class TvDetailActivity extends Activity {
     private TextView title, meta, description, status;
     private static final int EPISODE_GROUP_SIZE = 30;
     private static final int REQ_STORAGE_PERMISSION = 409;
-    private Button resume, favorite, download, more, retry;
+    private Button resume, favorite, download, batchDownload, more, retry;
     private LinearLayout seasons, episodeGroups, posterSlot, chips;
     private HorizontalScrollView seasonScroll, episodeGroupScroll;
     private GridView grid;
@@ -35,6 +35,7 @@ public class TvDetailActivity extends Activity {
     private String pendingDownloadQuality;
     private int generation, selectedPosition, episodeGroupIndex, libraryGeneration;
     private Future<?> detailTask, seasonTask, downloadTask;
+    private final BatchDownloadQueue.Listener batchListener = snap -> runOnUiThread(() -> renderBatchStatus(snap));
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -71,8 +72,9 @@ public class TvDetailActivity extends Activity {
         resume.setBackground(TvUi.focusSurface(8, this));
         favorite = TvUi.button(this, "收藏"); favorite.setOnClickListener(view -> toggleFavorite());
         download = TvUi.button(this, "下载第 1 集"); download.setOnClickListener(view -> confirmDownload());
+        batchDownload = TvUi.button(this, "批量下载"); batchDownload.setOnClickListener(view -> showBatchDownloadMenu());
         more = TvUi.button(this, "更多"); more.setOnClickListener(view -> showMore());
-        for (Button button : new Button[]{ resume, favorite, download, more }) {
+        for (Button button : new Button[]{ resume, favorite, download, batchDownload, more }) {
             actions.addView(button, new LinearLayout.LayoutParams(-2, TvUi.dp(this, 40)));
             ((LinearLayout.LayoutParams) button.getLayoutParams()).rightMargin = TvUi.dp(this, 8);
         }
@@ -124,7 +126,9 @@ public class TvDetailActivity extends Activity {
     private void setActions() {
         boolean ready = detail != null && episodes != null && episodes.length() > 0;
         resume.setEnabled(ready && libraryReady && !downloadBusy); favorite.setEnabled(detail != null && libraryReady && !favoriteBusy && !downloadBusy);
-        download.setEnabled(ready && !downloadBusy); more.setEnabled(detail != null && !downloadBusy);
+        download.setEnabled(ready && !downloadBusy);
+        if (batchDownload != null) batchDownload.setEnabled(ready && !downloadBusy);
+        more.setEnabled(detail != null && !downloadBusy);
         for (int i = 0; i < seasons.getChildCount(); i++) seasons.getChildAt(i).setEnabled(!downloadBusy);
     }
     private void load(String id) {
@@ -379,16 +383,108 @@ public class TvDetailActivity extends Activity {
             if (hint != null) TvUi.error(this, hint, null);
         } catch (Exception error) { TvUi.error(this, TvUi.message(error), null); }
     }
+    private void showBatchDownloadMenu() {
+        if (detail == null || episodes == null || episodes.length() == 0 || downloadBusy) return;
+        BatchDownloadQueue queue = BatchDownloadQueue.shared(this);
+        JSONObject snap = queue.status();
+        if (snap.optBoolean("running")) {
+            String msg = "后台正在批量下载「" + snap.optString("title", "短剧") + "」\n进度："
+                + snap.optInt("done") + " / " + snap.optInt("total")
+                + "（成功 " + snap.optInt("succeeded") + "）\n离开本页仍会自动继续。";
+            new AlertDialog.Builder(this).setTitle("后台批量下载进行中")
+                .setMessage(msg)
+                .setNegativeButton("继续后台下载", null)
+                .setPositiveButton("停止批量下载", (d, w) -> {
+                    queue.cancel();
+                    status.setText("已请求停止后台批量下载");
+                }).show();
+            return;
+        }
+        int total = episodes.length();
+        int from = Math.max(0, Math.min(selectedPosition, total - 1));
+        int remCount = Math.min(200, total - from);
+        int next30 = Math.min(30, total - from);
+        int fullCount = Math.min(200, total);
+        String[] labels = {
+            "从第 " + (from + 1) + " 集到末集（" + remCount + " 集）",
+            "从第 " + (from + 1) + " 集起下 " + next30 + " 集",
+            "下载全剧（第 1–" + fullCount + " 集）"
+        };
+        new AlertDialog.Builder(this).setTitle("后台批量下载")
+            .setItems(labels, (dialog, which) -> {
+                int startIdx = which == 2 ? 0 : from;
+                int count = which == 0 ? remCount : which == 1 ? next30 : fullCount;
+                startBatchRange(startIdx, count);
+            })
+            .setNegativeButton("取消", null).show();
+    }
+    private void startBatchRange(int startIdx, int count) {
+        if (detail == null || episodes == null || count <= 0) return;
+        try {
+            String quality = PlayerOptions.read(this).optString("quality", "auto");
+            JSONArray slice = new JSONArray();
+            for (int i = startIdx; i < Math.min(episodes.length(), startIdx + count); i++) {
+                JSONObject ep = episodes.optJSONObject(i);
+                if (ep != null) slice.put(ep);
+            }
+            if (slice.length() == 0) return;
+            JSONObject snap = BatchDownloadQueue.shared(this).start(detail, slice, quality);
+            renderBatchStatus(snap);
+            Toast.makeText(this, "已提交后台批量下载（共 " + slice.length() + " 集），可在「下载」页查看进度", Toast.LENGTH_LONG).show();
+        } catch (Exception error) {
+            TvUi.error(this, TvUi.message(error), null);
+        }
+    }
+    private void renderBatchStatus(JSONObject snap) {
+        if (snap == null || isFinishing() || isDestroyed()) return;
+        if (snap.optBoolean("running")) {
+            status.setText("后台批量下载「" + snap.optString("title", "短剧") + "」：" + snap.optInt("done") + "/" + snap.optInt("total")
+                + "（成功 " + snap.optInt("succeeded") + "）· 可返回首页查看");
+            if (batchDownload != null) batchDownload.setText("批下 " + snap.optInt("done") + "/" + snap.optInt("total"));
+        } else {
+            if (batchDownload != null) batchDownload.setText("批量下载");
+            if (snap.optInt("total") > 0 && seriesId != null && seriesId.equals(snap.optString("seriesId"))) {
+                status.setText((snap.optBoolean("stopped") ? "批量下载已停止：" : "批量下载已完成：")
+                    + "成功 " + snap.optInt("succeeded") + "/" + snap.optInt("total") + " 集");
+            }
+        }
+    }
+    private void chooseDecoderEngine() {
+        try {
+            String[] values = { "auto", "hw", "media3", "sw" };
+            String[] labels = { "自动（硬解失败切内置软解）", "硬解优先", "Media3 兼容解码", "内置软解 (libVLC)" };
+            String current = PlayerOptions.read(this).optString("decoder", "auto");
+            int selected = 0;
+            for (int i = 0; i < values.length; i++) if (values[i].equals(current)) selected = i;
+            new AlertDialog.Builder(this).setTitle("播放解码引擎")
+                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                    dialog.dismiss();
+                    worker.execute(() -> {
+                        try {
+                            PlayerOptions.update(this, new JSONObject().put("decoder", values[which]));
+                            runOnUiThread(() -> {
+                                if (!isFinishing() && !isDestroyed()) {
+                                    status.setText("播放解码引擎已切换为：" + labels[which]);
+                                }
+                            });
+                        } catch (Exception err) {
+                            runOnUiThread(() -> TvUi.error(this, TvUi.message(err), null));
+                        }
+                    });
+                }).setNegativeButton("取消", null).show();
+        } catch (Exception error) { TvUi.error(this, TvUi.message(error), null); }
+    }
     private void showMore() {
         if (detail == null || downloadBusy) return;
-        new AlertDialog.Builder(this).setTitle("剧集操作").setItems(new String[]{ "完整简介", "热门短评", "从第 1 集播放", "定位续看集", "外部播放器打开本集", "刷新剧集与记录" }, (dialog, which) -> {
+        new AlertDialog.Builder(this).setTitle("剧集操作").setItems(new String[]{ "完整简介", "热门短评", "播放解码引擎", "从第 1 集播放", "定位续看集", "外部播放器打开本集", "刷新剧集与记录" }, (dialog, which) -> {
             if (which == 0) {
                 ScrollView scroll = new ScrollView(this); TextView text = TvUi.text(this, detail.optString("description", "暂无剧情简介"), 16, TvUi.TEXT);
                 text.setPadding(TvUi.dp(this, 24), TvUi.dp(this, 12), TvUi.dp(this, 24), TvUi.dp(this, 12)); scroll.addView(text);
                 new AlertDialog.Builder(this).setTitle("剧情简介").setView(scroll).setPositiveButton("关闭", null).show();
             } else if (which == 1) showReviews();
-            else if (which == 2) play(0);
-            else if (which == 3) {
+            else if (which == 2) chooseDecoderEngine();
+            else if (which == 3) play(0);
+            else if (which == 4) {
                 selectedPosition = resolveResume();
                 if (episodes != null && episodes.length() > EPISODE_GROUP_SIZE) {
                     episodeGroupIndex = selectedPosition / EPISODE_GROUP_SIZE;
@@ -399,7 +495,7 @@ public class TvDetailActivity extends Activity {
                 updateDownloadLabel();
                 grid.requestFocus();
             }
-            else if (which == 4) externalOpen();
+            else if (which == 5) externalOpen();
             else load(seriesId);
         }).show();
     }
@@ -467,8 +563,19 @@ public class TvDetailActivity extends Activity {
             return item;
         }
     }
-    @Override protected void onResume() { super.onResume(); AccountSync.get().foreground(); if (detail != null) refreshLibrary(true); }
-    @Override protected void onPause() { AccountSync.get().flush(); super.onPause(); }
+    @Override protected void onResume() {
+        super.onResume();
+        AccountSync.get().foreground();
+        BatchDownloadQueue queue = BatchDownloadQueue.shared(this);
+        queue.attachListener(batchListener);
+        renderBatchStatus(queue.status());
+        if (detail != null) refreshLibrary(true);
+    }
+    @Override protected void onPause() {
+        BatchDownloadQueue.shared(this).detachListener(batchListener);
+        AccountSync.get().flush();
+        super.onPause();
+    }
     @Override public void onBackPressed() {
         if (downloadBusy) new AlertDialog.Builder(this).setTitle("下载正在准备").setMessage("返回会结束本次尚未完成的下载准备，已完成的下载会保留。").setNegativeButton("继续等待", null).setPositiveButton("返回", (dialog, which) -> { if (downloadTask != null) downloadTask.cancel(true); finish(); }).show();
         else super.onBackPressed();

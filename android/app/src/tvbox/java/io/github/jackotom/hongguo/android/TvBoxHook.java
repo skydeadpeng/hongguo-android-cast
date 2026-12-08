@@ -16,10 +16,33 @@ import java.util.Map;
  *  Manages TvBoxBridge attachment, current foreground Activity weak reference (for cloud-drive
  *  QR dialogs invoked by spiders), and proxying HTTP/referer-protected poster images inside WebView. */
 final class TvBoxHook {
+    interface NativeObserver {
+        void onExternalStateUpdate(org.json.JSONObject state, String noticeText);
+    }
+
     static final String IMAGE_PROXY_PATH = "/tvbox-img";
     private static volatile WeakReference<Activity> currentActivity = new WeakReference<>(null);
+    private static volatile WeakReference<NativeObserver> nativeObserver = new WeakReference<>(null);
 
     private TvBoxHook() {}
+
+    static void setNativeObserver(NativeObserver observer) {
+        nativeObserver = new WeakReference<>(observer);
+    }
+
+    static void clearNativeObserver(NativeObserver observer) {
+        NativeObserver current = nativeObserver.get();
+        if (current == null || current == observer) {
+            nativeObserver = new WeakReference<>(null);
+        }
+    }
+
+    static void notifyNativeStateUpdate(org.json.JSONObject state, String noticeText) {
+        NativeObserver observer = nativeObserver.get();
+        if (observer != null) {
+            try { observer.onExternalStateUpdate(state, noticeText); } catch (Throwable ignored) {}
+        }
+    }
 
     static Activity foregroundActivity() {
         Activity a = currentActivity.get();
@@ -66,6 +89,46 @@ final class TvBoxHook {
     @androidx.media3.common.util.UnstableApi
     static IptvPlayerSurface createIptvSurface(android.content.Context context) {
         return new IptvExoSurface(context);
+    }
+
+    /** Fetch TVBox / HTTP / Referer-protected poster bytes directly for native ImageView rendering
+     *  (handles both raw http(s) URLs and /tvbox-img?u=...&r=... proxy URLs). */
+    static byte[] fetchImageBytes(String rawUrl) {
+        if (rawUrl == null || rawUrl.trim().isEmpty()) return null;
+        String target = rawUrl.trim();
+        String ref = "";
+        try {
+            Uri parsed = Uri.parse(target);
+            if (parsed != null && IMAGE_PROXY_PATH.equals(parsed.getPath())) {
+                String u = parsed.getQueryParameter("u");
+                String r = parsed.getQueryParameter("r");
+                if (u == null || u.trim().isEmpty()) return null;
+                target = u.trim();
+                ref = r == null ? "" : r.trim();
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
+        boolean allowLoopback = TvBoxProxyServer.shared().isOwnProxyEndpoint(target);
+        URI targetUri = TvBoxHttp.validateUri(target, allowLoopback);
+        if (targetUri == null) return null;
+        try {
+            TvBoxHttp.Options opt = new TvBoxHttp.Options();
+            opt.allowLoopback = allowLoopback;
+            opt.maxBytes = 4 * 1024 * 1024;
+            opt.connectTimeoutMs = 6_000;
+            opt.readTimeoutMs = 10_000;
+            opt.headers.put("User-Agent", TvBoxHttp.BROWSER_UA);
+            if (!ref.isEmpty()) opt.headers.put("Referer", ref);
+            else if (targetUri.getHost() != null && targetUri.getHost().toLowerCase(Locale.ROOT).contains("doubanio.com")) {
+                opt.headers.put("Referer", "https://movie.douban.com/");
+            }
+            TvBoxHttp.BytesReply reply = TvBoxHttp.fetchBytes(targetUri.toASCIIString(), opt, () -> true);
+            if (reply.code < 200 || reply.code >= 300 || reply.bytes.length == 0) return null;
+            return reply.bytes;
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     /** Proxy non-HTTPS or Referer-requiring poster images via https://appassets.androidplatform.net/tvbox-img?u=...

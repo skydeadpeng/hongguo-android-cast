@@ -70,7 +70,7 @@ final class IptvHttp {
         if (httpsClient != null) return httpsClient;
         synchronized (IptvHttp.class) {
             if (httpsClient != null) return httpsClient;
-            httpsClient = new OkHttpClient.Builder()
+            OkHttpClient.Builder b = new OkHttpClient.Builder()
                 .proxy(Proxy.NO_PROXY)
                 .followRedirects(false)
                 .followSslRedirects(false)
@@ -78,8 +78,9 @@ final class IptvHttp {
                 .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .readTimeout(READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .callTimeout(0, TimeUnit.MILLISECONDS)
-                .dns(IptvStore.safeIptvDns())
-                .build();
+                .dns(IptvStore.safeIptvDns());
+            LegacyTlsCompat.configure(b);
+            httpsClient = b.build();
             return httpsClient;
         }
     }

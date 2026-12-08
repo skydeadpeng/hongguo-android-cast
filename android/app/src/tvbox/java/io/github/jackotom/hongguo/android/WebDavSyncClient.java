@@ -26,23 +26,44 @@ final class WebDavSyncClient {
     static final int MAX_DOWNLOAD_BYTES = 4 * 1024 * 1024;
     private static final MediaType JSON_MEDIA = MediaType.parse("application/json; charset=utf-8");
 
-    private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
-        .proxy(Proxy.NO_PROXY)
-        .dns(IptvStore.safeIptvDns())
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .writeTimeout(20, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .build();
+    private static volatile OkHttpClient prodClient;
+    private static volatile OkHttpClient testClient;
 
-    private static final OkHttpClient TEST_CLIENT = new OkHttpClient.Builder()
-        .proxy(Proxy.NO_PROXY)
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .writeTimeout(8, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .build();
+    private static OkHttpClient client(boolean allowLoopbackForTest) {
+        if (allowLoopbackForTest) {
+            if (testClient == null) {
+                synchronized (WebDavSyncClient.class) {
+                    if (testClient == null) {
+                        testClient = new OkHttpClient.Builder()
+                            .proxy(Proxy.NO_PROXY)
+                            .connectTimeout(5, TimeUnit.SECONDS)
+                            .readTimeout(8, TimeUnit.SECONDS)
+                            .writeTimeout(8, TimeUnit.SECONDS)
+                            .followRedirects(true)
+                            .build();
+                    }
+                }
+            }
+            return testClient;
+        }
+        if (prodClient == null) {
+            synchronized (WebDavSyncClient.class) {
+                if (prodClient == null) {
+                    OkHttpClient.Builder b = new OkHttpClient.Builder()
+                        .proxy(Proxy.NO_PROXY)
+                        .dns(IptvStore.safeIptvDns())
+                        .connectTimeout(10, TimeUnit.SECONDS)
+                        .readTimeout(20, TimeUnit.SECONDS)
+                        .writeTimeout(20, TimeUnit.SECONDS)
+                        .followRedirects(true)
+                        .followSslRedirects(true);
+                    LegacyTlsCompat.configure(b);
+                    prodClient = b.build();
+                }
+            }
+        }
+        return prodClient;
+    }
 
     private WebDavSyncClient() {}
 
@@ -124,7 +145,7 @@ final class WebDavSyncClient {
     static JSONObject testConnection(String baseUrl, String username, String password, boolean allowLoopbackForTest) throws Exception {
         URI fileUri = resolveBackupUri(baseUrl, allowLoopbackForTest);
         URI dirUri = parentCollectionUri(fileUri);
-        OkHttpClient client = allowLoopbackForTest ? TEST_CLIENT : CLIENT;
+        OkHttpClient client = client(allowLoopbackForTest);
         String auth = basicAuthHeader(username, password);
 
         Request.Builder propfind = new Request.Builder()
@@ -169,7 +190,7 @@ final class WebDavSyncClient {
     static JSONObject probeRemoteInfo(String baseUrl, String username, String password,
                                       boolean allowLoopbackForTest) throws Exception {
         URI fileUri = resolveBackupUri(baseUrl, allowLoopbackForTest);
-        OkHttpClient client = allowLoopbackForTest ? TEST_CLIENT : CLIENT;
+        OkHttpClient client = client(allowLoopbackForTest);
         String auth = basicAuthHeader(username, password);
         Request.Builder head = new Request.Builder()
             .url(fileUri.toASCIIString())
@@ -237,7 +258,7 @@ final class WebDavSyncClient {
                                    boolean allowLoopbackForTest) throws Exception {
         if (jsonBody == null || jsonBody.isEmpty()) throw new IOException("备份数据为空");
         URI fileUri = resolveBackupUri(baseUrl, allowLoopbackForTest);
-        OkHttpClient client = allowLoopbackForTest ? TEST_CLIENT : CLIENT;
+        OkHttpClient client = client(allowLoopbackForTest);
         String auth = basicAuthHeader(username, password);
         byte[] payload = jsonBody.getBytes(StandardCharsets.UTF_8);
 
@@ -283,7 +304,7 @@ final class WebDavSyncClient {
     static JSONObject downloadBackup(String baseUrl, String username, String password,
                                      boolean allowLoopbackForTest) throws Exception {
         URI fileUri = resolveBackupUri(baseUrl, allowLoopbackForTest);
-        OkHttpClient client = allowLoopbackForTest ? TEST_CLIENT : CLIENT;
+        OkHttpClient client = client(allowLoopbackForTest);
         String auth = basicAuthHeader(username, password);
         Request.Builder get = new Request.Builder()
             .url(fileUri.toASCIIString())

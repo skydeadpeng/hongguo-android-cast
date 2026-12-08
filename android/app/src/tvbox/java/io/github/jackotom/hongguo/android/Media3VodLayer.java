@@ -630,7 +630,7 @@ public final class Media3VodLayer {
         if (existing != null) return existing;
         synchronized (Media3VodLayer.class) {
             if (sharedClient == null) {
-                sharedClient = new OkHttpClient.Builder()
+                OkHttpClient.Builder b = new OkHttpClient.Builder()
                     .proxy(Proxy.NO_PROXY)
                     .followRedirects(true)
                     .followSslRedirects(true)
@@ -646,8 +646,9 @@ public final class Media3VodLayer {
                         } catch (UnknownHostException err) {
                             throw err;
                         }
-                    })
-                    .build();
+                    });
+                LegacyTlsCompat.configure(b);
+                sharedClient = b.build();
             }
             return sharedClient;
         }

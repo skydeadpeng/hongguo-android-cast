@@ -34,14 +34,15 @@ public class TvNativeActivity extends Activity {
     private AppUpdater updates;
     private Future<?> loadTask;
     private String mode = "catalog", category = "hot-rank", libraryView = "favorites";
-    private String rankBoard = "hot-drama", catalogSort = "hot_score", catalogTheme = "";
+    private String rankBoard = "hot-drama", radarTab = "potential", catalogSort = "hot_score", catalogTheme = "";
+    private JSONObject cachedRadarPayload;
     private final Map<String, JSONArray> cachedThemesByCategory = new HashMap<>();
     private int page = 1, totalPages = 1, generation;
     private boolean loading, foreground, destroyed, hasResumed, downloadError;
     private int feedOffset;
     private String feedSession = "";
     private String libraryOwnerStamp = "";
-    private LinearLayout secondary, filterRow, stateRow, emptyPanel, pagePanel;
+    private LinearLayout header, navContainer, secondary, filterRow, stateRow, emptyPanel, pagePanel;
     private HorizontalScrollView filterScroll;
     private FrameLayout content;
     private GridView grid;
@@ -71,10 +72,15 @@ public class TvNativeActivity extends Activity {
             String savedMode = saved.getString("mode", "catalog");
             if ("library".equals(savedMode) || "downloads".equals(savedMode) || "settings".equals(savedMode)) mode = savedMode;
             String savedCategory = saved.getString("category", "hot-rank");
-            if ("hot-rank".equals(savedCategory) || "real-drama".equals(savedCategory)
+            if ("hot-rank".equals(savedCategory) || "radar".equals(savedCategory) || "real-drama".equals(savedCategory)
                 || "comic-drama".equals(savedCategory) || "ai-drama".equals(savedCategory)
                 || "new-7d".equals(savedCategory)) category = savedCategory;
             rankBoard = NewReleaseCatalog.normalizeBoard(saved.getString("rankBoard", "hot-drama"));
+            String savedRadarTab = saved.getString("radarTab", "potential");
+            if ("potential".equals(savedRadarTab) || "fav".equals(savedRadarTab) || "rank_up".equals(savedRadarTab)
+                || "heat_rate".equals(savedRadarTab) || "new_entries".equals(savedRadarTab) || "fav_7d".equals(savedRadarTab)) {
+                radarTab = savedRadarTab;
+            }
             catalogSort = "online_time".equals(saved.getString("catalogSort", "hot_score")) ? "online_time" : "hot_score";
             String savedTheme = saved.getString("catalogTheme", "");
             catalogTheme = savedTheme != null && savedTheme.matches("cate_\\d{1,8}") ? savedTheme : "";
@@ -85,27 +91,14 @@ public class TvNativeActivity extends Activity {
         root.setBackgroundColor(TvUi.BACKGROUND);
         int edge = TvUi.edgeInset(this);
         boolean narrow = getResources().getConfiguration().screenWidthDp < 700;
-        LinearLayout header = TvUi.row(this);
+        header = TvUi.row(this);
         header.setBackgroundColor(TvUi.BAR);
-        header.setPadding(dp(edge), dp(narrow ? 12 : 20), dp(edge), dp(12));
-        TextView brand = TvUi.heading(this, "红果", narrow ? 20 : 24);
-        header.addView(brand, new LinearLayout.LayoutParams(dp(narrow ? 54 : 80), -2));
-        String[][] destinations = { { "catalog", "发现" }, { "search", "搜索" }, { "library", "我的追剧" }, { "downloads", "下载" }, { "settings", "设置" } };
-        for (String[] destination : destinations) {
-            Button button = TvUi.navigationButton(this, destination[1]);
-            button.setTag(destination[0]);
-            button.setTextSize(narrow ? 14 : 16); button.setSingleLine();
-            button.setEllipsize(TextUtils.TruncateAt.END);
-            button.setPadding(dp(4), dp(4), dp(4), dp(4));
-            button.setOnClickListener(view -> {
-                if (destination[0].equals("search")) TvPlay.launch(this, new Intent(this, TvSearchActivity.class));
-                else if (!mode.equals(destination[0])) select(destination[0], category);
-            });
-            float weight = destination[1].length() > 2 ? 1.32f : 1f;
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(44), weight);
-            params.leftMargin = dp(narrow ? 4 : 8);
-            header.addView(button, params); navButtons.put(destination[0], button);
-        }
+        header.setPadding(dp(edge), dp(narrow ? 12 : 18), dp(edge), dp(12));
+        TextView brand = TvUi.heading(this, "红果", narrow ? 19 : 23);
+        header.addView(brand, new LinearLayout.LayoutParams(dp(narrow ? 50 : 72), -2));
+        navContainer = TvUi.row(this);
+        header.addView(navContainer, new LinearLayout.LayoutParams(0, -2, 1f));
+        rebuildNavigation();
         updateShortcut = TvUi.button(this, "有新版本");
         updateShortcut.setTextSize(12); updateShortcut.setSingleLine(); updateShortcut.setSelected(true);
         updateShortcut.setPadding(dp(6), dp(6), dp(6), dp(6));
@@ -175,6 +168,44 @@ public class TvNativeActivity extends Activity {
         select(mode, category);
         focusNav(mode);
     }
+    private void rebuildNavigation() {
+        if (navContainer == null) return;
+        boolean narrow = getResources().getConfiguration().screenWidthDp < 700;
+        navContainer.removeAllViews();
+        navButtons.clear();
+        List<String[]> destinations = new ArrayList<>();
+        destinations.add(new String[]{ "catalog", "发现" });
+        destinations.add(new String[]{ "search", "搜索" });
+        destinations.add(new String[]{ "iptv", "直播" });
+        if (TvNativePrefs.showSources(this)) destinations.add(new String[]{ "sources", "影视来源" });
+        if (TvNativePrefs.showTvBox(this)) destinations.add(new String[]{ "tvbox", "TVBox" });
+        destinations.add(new String[]{ "library", "追剧" });
+        destinations.add(new String[]{ "downloads", "下载" });
+        destinations.add(new String[]{ "settings", "设置" });
+        boolean dense = destinations.size() >= 7;
+        for (String[] destination : destinations) {
+            Button button = TvUi.navigationButton(this, destination[1]);
+            button.setTag(destination[0]);
+            button.setTextSize(narrow || dense ? 13 : 15);
+            button.setSingleLine();
+            button.setEllipsize(TextUtils.TruncateAt.END);
+            button.setPadding(dp(4), dp(4), dp(4), dp(4));
+            button.setSelected(mode.equals(destination[0]));
+            button.setOnClickListener(view -> {
+                String key = destination[0];
+                if ("search".equals(key)) TvPlay.launch(this, new Intent(this, TvSearchActivity.class));
+                else if ("iptv".equals(key)) TvPlay.launch(this, new Intent(this, TvIptvActivity.class));
+                else if ("sources".equals(key)) TvPlay.launch(this, new Intent(this, TvSourcesActivity.class));
+                else if ("tvbox".equals(key)) TvPlay.launch(this, new Intent(this, TvBoxNativeActivity.class));
+                else if (!mode.equals(key)) select(key, category);
+            });
+            float weight = destination[1].length() >= 4 ? 1.45f : destination[1].length() == 3 ? 1.2f : 1f;
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(42), weight);
+            params.leftMargin = dp(narrow || dense ? 4 : 6);
+            navContainer.addView(button, params);
+            navButtons.put(destination[0], button);
+        }
+    }
     private void focusNav(String destination) {
         Button button = navButtons.get(destination);
         if (button == null) button = navButtons.get("catalog");
@@ -207,6 +238,7 @@ public class TvNativeActivity extends Activity {
         if (mode.equals("catalog")) {
             String[][] categories = {
                 { "hot-rank", "热播榜" },
+                { "radar", "趋势雷达" },
                 { "real-drama", "真人剧" },
                 { "comic-drama", "漫剧" },
                 { "ai-drama", "AI剧" },
@@ -265,6 +297,31 @@ public class TvNativeActivity extends Activity {
         filterRow.removeAllViews();
         if (!mode.equals("catalog") || "new-7d".equals(category)) {
             filterScroll.setVisibility(View.GONE);
+            return;
+        }
+        if ("radar".equals(category)) {
+            String[][] radarTabs = {
+                { "potential", "潜力新剧" },
+                { "fav", "收藏飙升" },
+                { "rank_up", "名次飙升" },
+                { "heat_rate", "热度增速" },
+                { "new_entries", "首次上榜" },
+                { "fav_7d", "7日黑马" }
+            };
+            for (String[] entry : radarTabs) {
+                Button chip = chipButton(entry[1]);
+                chip.setTag("radar:" + entry[0]);
+                chip.setSelected(radarTab.equals(entry[0]));
+                chip.setOnClickListener(v -> {
+                    if (radarTab.equals(entry[0])) return;
+                    radarTab = entry[0];
+                    buildFilters();
+                    focusFilter("radar:" + entry[0]);
+                    renderRadarItems(false);
+                });
+                addFilterChip(chip);
+            }
+            filterScroll.setVisibility(View.VISIBLE);
             return;
         }
         if ("hot-rank".equals(category)) {
@@ -363,7 +420,11 @@ public class TvNativeActivity extends Activity {
         secondary.addView(view, params);
     }
     private void reload() {
-        if (mode.equals("catalog")) { invalidateLoad(); page = totalPages = 1; feedOffset = 0; feedSession = ""; loadCatalog(false); }
+        if (mode.equals("catalog")) {
+            invalidateLoad(); page = totalPages = 1; feedOffset = 0; feedSession = "";
+            if ("radar".equals(category)) loadRadar(true);
+            else loadCatalog(false);
+        }
         else if (mode.equals("library")) { invalidateLoad(); loadLibrary(); }
         else if (mode.equals("downloads")) { invalidateLoad(); downloadError = false; loadDownloads(true); }
     }
@@ -408,7 +469,142 @@ public class TvNativeActivity extends Activity {
         if (!heat.isEmpty()) mapped.put("heat", heat);
         return mapped;
     }
+    private void loadRadar(boolean force) {
+        if (!mode.equals("catalog") || !"radar".equals(category)) return;
+        final int ticket = ++generation;
+        loading = true;
+        more.setVisibility(View.GONE);
+        emptyPanel.setVisibility(View.GONE);
+        grid.setVisibility(View.VISIBLE);
+        state(force ? "正在刷新短剧趋势雷达…" : "正在读取短剧趋势雷达…", true, null);
+        submit(ticket, () -> {
+            try {
+                JSONObject payload = DramaRadarClient.fetch(this, force, () -> !alive(ticket));
+                runOnUiThread(() -> {
+                    if (!alive(ticket) || !mode.equals("catalog") || !"radar".equals(category)) return;
+                    loading = false;
+                    if (payload == null) {
+                        state("短剧趋势雷达暂不可用，请稍后重试", false, () -> loadRadar(true));
+                        if (items.isEmpty()) empty("趋势雷达暂未拉取成功", "请检查网络后重试，或切换回官方热播榜。", "重新加载", () -> loadRadar(true));
+                        return;
+                    }
+                    cachedRadarPayload = payload;
+                    renderRadarItems(true);
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (!alive(ticket)) return;
+                    loading = false;
+                    state(TvUi.message(error), false, () -> loadRadar(true));
+                    if (items.isEmpty()) empty("趋势雷达读取失败", TvUi.message(error), "重新加载", () -> loadRadar(true));
+                });
+            }
+        });
+    }
+    private void renderRadarItems(boolean resetScroll) {
+        if (cachedRadarPayload == null) {
+            loadRadar(false);
+            return;
+        }
+        JSONObject lists = cachedRadarPayload.optJSONObject("lists");
+        JSONArray src = lists == null ? null : lists.optJSONArray(radarTab);
+        items.clear();
+        if (src != null) {
+            Set<String> seen = new HashSet<>();
+            for (int i = 0; i < src.length() && items.size() < 60; i++) {
+                JSONObject raw = src.optJSONObject(i);
+                if (raw == null) continue;
+                String sid = raw.optString("series_id", raw.optString("seriesId", "")).trim();
+                String title = raw.optString("title", "").trim();
+                if (!sid.matches("[0-9]{1,30}") || title.isEmpty() || !seen.add(sid)) continue;
+                try {
+                    JSONObject mapped = new JSONObject()
+                        .put("seriesId", sid)
+                        .put("title", title)
+                        .put("coverUrl", EpisodeResolver.publicHttpsUrl(raw.optString("cover", raw.optString("coverUrl", ""))))
+                        .put("description", raw.optString("description", ""))
+                        .put("episodeCount", raw.optInt("episodes", raw.optInt("episodeCount", 0)))
+                        .put("rank", raw.optInt("rank", items.size() + 1));
+                    String heatText = raw.optString("heat_text", "").trim();
+                    if (!heatText.isEmpty()) mapped.put("heat", heatText);
+                    String metric = raw.optString("metric", "").trim();
+                    if (!metric.isEmpty()) {
+                        mapped.put("radarMetric", metric);
+                        mapped.put("radarTone", metric.startsWith("NEW") ? "new" : metric.startsWith("潜力") ? "score" : "up");
+                    }
+                    items.add(mapped);
+                } catch (JSONException ignored) {}
+            }
+        }
+        adapter.notifyDataSetChanged();
+        more.setVisibility(View.GONE);
+        String date = cachedRadarPayload.optString("date", "");
+        boolean stale = cachedRadarPayload.optBoolean("_stale", false);
+        pageSummary.setText((date.isEmpty() ? "" : date + (stale ? "(缓存) · " : " · ")) + items.size() + " 部");
+        state("", false, null);
+        if (items.isEmpty()) {
+            empty("该趋势榜单暂无条目", "可切换上方其他趋势维度或刷新。", "刷新雷达", () -> loadRadar(true));
+        } else {
+            emptyPanel.setVisibility(View.GONE);
+            grid.setVisibility(View.VISIBLE);
+            if (resetScroll) grid.setSelection(0);
+        }
+        refreshRecentHistory();
+    }
+    private void applyRadarBadgesToHotRank(int ticket, String boardId) {
+        String radarKey = "hot-drama".equals(boardId) ? "hot"
+            : "hot-real-drama".equals(boardId) ? "real"
+            : "hot-comic-drama".equals(boardId) ? "comic"
+            : "hot-ai-drama".equals(boardId) ? "ai" : "";
+        if (radarKey.isEmpty()) return;
+        JSONObject payload = cachedRadarPayload;
+        if (payload != null) {
+            overlayBoardTrends(payload, radarKey);
+            return;
+        }
+        Thread t = new Thread(() -> {
+            JSONObject fetched = DramaRadarClient.fetch(this, false, () -> !alive(ticket));
+            if (fetched == null) return;
+            runOnUiThread(() -> {
+                if (!alive(ticket)) return;
+                cachedRadarPayload = fetched;
+                if (mode.equals("catalog") && "hot-rank".equals(category) && boardId.equals(rankBoard)) {
+                    overlayBoardTrends(fetched, radarKey);
+                }
+            });
+        }, "hongguo-tv-radar-overlay");
+        t.setDaemon(true);
+        t.start();
+    }
+    private void overlayBoardTrends(JSONObject payload, String radarKey) {
+        JSONObject trends = payload == null ? null : payload.optJSONObject("board_trends");
+        if (trends == null || items.isEmpty()) return;
+        boolean changed = false;
+        for (JSONObject row : items) {
+            String sid = row.optString("seriesId", "");
+            JSONObject entry = trends.optJSONObject(sid);
+            JSONObject boards = entry == null ? null : entry.optJSONObject("boards");
+            JSONObject b = boards == null ? null : boards.optJSONObject(radarKey);
+            if (b == null) continue;
+            String badge = "";
+            String tone = "up";
+            String bTag = b.optString("b", "");
+            int delta = b.optInt("d", 0);
+            if ("new".equals(bTag)) { badge = "NEW"; tone = "new"; }
+            else if ("return".equals(bTag)) { badge = "回榜"; tone = "new"; }
+            else if (delta > 0) { badge = "↑" + delta; tone = "up"; }
+            else if (delta < 0) { badge = "↓" + Math.abs(delta); tone = "down"; }
+            if (!badge.isEmpty()) {
+                try { row.put("trendBadge", badge); row.put("trendTone", tone); changed = true; } catch (JSONException ignored) {}
+            }
+        }
+        if (changed) adapter.notifyDataSetChanged();
+    }
     private void loadCatalog(boolean append) {
+        if ("radar".equals(category)) {
+            if (!append) renderRadarItems(true);
+            return;
+        }
         if (!mode.equals("catalog") || loading || append && page >= totalPages) return;
         final int ticket = ++generation;
         final int target = append ? page + 1 : 1;
@@ -469,6 +665,7 @@ public class TvNativeActivity extends Activity {
                     }
                     more.setVisibility(page < totalPages ? View.VISIBLE : View.GONE);
                     pageSummary.setText("第 " + page + " 批 · " + items.size() + " 部");
+                    if ("hot-rank".equals(targetCategory)) applyRadarBadgesToHotRank(ticket, targetBoard);
                     refreshRecentHistory();
                     state("", false, null);
                     if (items.isEmpty()) empty("这个分类暂时没有短剧", "可以刷新片单，或切换其他分类。", "重新加载", () -> loadCatalog(false));
@@ -558,31 +755,72 @@ public class TvNativeActivity extends Activity {
         submit(ticket, () -> {
             try {
                 JSONArray rows = TvDownloads.rows(this);
+                JSONObject batchSnap = BatchDownloadQueue.shared(this).status();
                 runOnUiThread(() -> {
                     if (!alive(ticket) || !mode.equals("downloads")) return;
                     loading = false; downloadError = false; state("", false, null); pageSummary.setText(rows.length() + " 集");
-                    if (rows.length() == 0) { empty("还没有下载", "打开短剧详情，选择一集后使用「下载本集」。本页只展示原生版的本机下载。", "去发现短剧", () -> select("catalog", category)); return; }
+                    boolean hasBatch = batchSnap != null && (batchSnap.optBoolean("running") || batchSnap.optInt("total") > 0);
+                    if (rows.length() == 0 && !hasBatch) { empty("还没有下载", "打开短剧详情，选择单集下载或后台批量下载。本页展示原生版的本机下载。", "去发现短剧", () -> select("catalog", category)); return; }
                     emptyPanel.setVisibility(View.GONE); grid.setVisibility(View.GONE); pageScroll.setVisibility(View.VISIBLE);
-                    renderDownloads(rows);
+                    renderDownloads(rows, batchSnap);
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> { if (alive(ticket)) { loading = false; downloadError = true; state(TvUi.message(error), false, () -> loadDownloads(true)); if (pagePanel.getChildCount() == 0) empty("下载读取未完成", TvUi.message(error), "重新读取", () -> loadDownloads(true)); } });
             }
         });
     }
-    private void renderDownloads(JSONArray rows) {
+    private void renderDownloads(JSONArray rows, JSONObject batchSnap) {
         // Update existing buttons in place so the remote focus and scroll position survive polling.
         String focusedId = pagePanel.findFocus() == null ? "" : String.valueOf(pagePanel.findFocus().getTag());
         int scrollY = pageScroll.getScrollY();
-        boolean sameRows = pagePanel.getChildCount() == rows.length();
+        boolean showBatch = batchSnap != null && (batchSnap.optBoolean("running") || batchSnap.optInt("total") > 0);
+        int expectedCount = rows.length() + (showBatch ? 1 : 0);
+        boolean sameRows = pagePanel.getChildCount() == expectedCount;
+        int rowStartIndex = showBatch ? 1 : 0;
+        if (sameRows && showBatch && !"batch-card".equals(String.valueOf(pagePanel.getChildAt(0).getTag()))) {
+            sameRows = false;
+        }
         if (sameRows) for (int i = 0; i < rows.length(); i++) {
             JSONObject row = rows.optJSONObject(i);
-            if (!(pagePanel.getChildAt(i) instanceof Button) || !String.valueOf(row == null ? -1 : row.optLong("id")).equals(String.valueOf(pagePanel.getChildAt(i).getTag()))) { sameRows = false; break; }
+            View child = pagePanel.getChildAt(rowStartIndex + i);
+            if (!(child instanceof Button) || !String.valueOf(row == null ? -1 : row.optLong("id")).equals(String.valueOf(child.getTag()))) { sameRows = false; break; }
         }
         if (!sameRows) pagePanel.removeAllViews();
+        if (showBatch) {
+            boolean running = batchSnap.optBoolean("running");
+            String bTitle = batchSnap.optString("title", "短剧");
+            int done = batchSnap.optInt("done"), total = batchSnap.optInt("total"), succ = batchSnap.optInt("succeeded");
+            JSONArray fails = batchSnap.optJSONArray("failed");
+            int failCount = fails == null ? 0 : fails.length();
+            String summary = (running ? "后台批量下载中：" : batchSnap.optBoolean("stopped") ? "批量下载已停止：" : "批量下载完成：")
+                + bTitle + "（" + done + "/" + total + "，成功 " + succ + (failCount > 0 ? "，失败 " + failCount : "") + "）";
+            Button batchCard = sameRows ? (Button) pagePanel.getChildAt(0) : TvUi.button(this, "");
+            batchCard.setTag("batch-card");
+            batchCard.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            batchCard.setTextSize(15);
+            batchCard.setText(summary + (running ? "\n按确认键停止后台批量下载" : ""));
+            batchCard.setSelected(running);
+            batchCard.setOnClickListener(v -> {
+                if (running) {
+                    new AlertDialog.Builder(this).setTitle("停止后台批量下载？")
+                        .setMessage("已入队的集数会保留，未解析的集数将不再加入。")
+                        .setNegativeButton("继续下载", null)
+                        .setPositiveButton("停止", (d, w) -> {
+                            BatchDownloadQueue.shared(this).cancel();
+                            loadDownloads(false);
+                        }).show();
+                }
+            });
+            if (!sameRows) {
+                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+                bp.bottomMargin = dp(10);
+                pagePanel.addView(batchCard, bp);
+                if ("batch-card".equals(focusedId)) batchCard.requestFocus();
+            }
+        }
         for (int i = 0; i < rows.length(); i++) {
             JSONObject row = rows.optJSONObject(i); if (row == null) continue;
-            Button button = sameRows ? (Button) pagePanel.getChildAt(i) : TvUi.button(this, "");
+            Button button = sameRows ? (Button) pagePanel.getChildAt(rowStartIndex + i) : TvUi.button(this, "");
             button.setTag(Long.toString(row.optLong("id")));
             button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL); button.setTextSize(15); button.setAllCaps(false);
             JSONObject series = row.optJSONObject("series");
@@ -651,6 +889,39 @@ public class TvNativeActivity extends Activity {
             });
             Button decoder = settingRow("解码方式", decoderLabel(options.optString("decoder", "auto")));
             decoder.setOnClickListener(view -> chooseDecoder(decoder));
+            section("扩展功能（默认关闭，开启后在顶栏显示入口）");
+            boolean sourcesOn = TvNativePrefs.showSources(this);
+            Button sourcesToggle = settingRow("显示影视来源（25 个内置源）", sourcesOn ? "已开启" : "已关闭");
+            sourcesToggle.setOnClickListener(view -> {
+                boolean next = !TvNativePrefs.showSources(this);
+                TvNativePrefs.setShowSources(this, next);
+                rebuildNavigation();
+                showSettings();
+                state(next ? "已开启「影视来源」，顶栏已显示入口" : "已隐藏「影视来源」入口", false, null);
+            });
+            if (sourcesOn) {
+                Button openSources = settingRow("内置影视来源", "打开影视来源");
+                openSources.setOnClickListener(view -> TvPlay.launch(this, new Intent(this, TvSourcesActivity.class)));
+            }
+            boolean tvboxOn = TvNativePrefs.showTvBox(this);
+            Button tvboxToggle = settingRow("显示 TVBox（订阅/点播/网盘4K）", tvboxOn ? "已开启" : "已关闭");
+            tvboxToggle.setOnClickListener(view -> {
+                boolean next = !TvNativePrefs.showTvBox(this);
+                TvNativePrefs.setShowTvBox(this, next);
+                rebuildNavigation();
+                showSettings();
+                state(next ? "已开启「TVBox」，顶栏已显示入口" : "已隐藏「TVBox」入口", false, null);
+            });
+            if (tvboxOn) {
+                Button openTvBox = settingRow("TVBox 订阅与点播", "打开 TVBox");
+                openTvBox.setOnClickListener(view -> TvPlay.launch(this, new Intent(this, TvBoxNativeActivity.class)));
+            }
+            section("跨端同步与扫码伴侣");
+            note("手机扫码可推送 TVBox/IPTV 订阅、EPG、搜词或一键备份；WebDAV 支持加密跨端同步（不含网盘凭据）。");
+            Button lanCompanion = settingRow("局域网扫码伴侣", "开启扫码推送");
+            lanCompanion.setOnClickListener(view -> TvSyncHelper.showLanCompanionDialog(this));
+            Button webDavBtn = settingRow("WebDAV 跨端同步", "配置与同步");
+            webDavBtn.setOnClickListener(view -> TvSyncHelper.showWebDavDialog(this));
             section("存储");
             cacheStatus = note("正在读取播放缓存…");
             Button clear = settingRow("播放缓存", "清除");
@@ -700,14 +971,18 @@ public class TvNativeActivity extends Activity {
         pagePanel.addView(row, params); return button;
     }
     private String decoderLabel(String value) {
-        return "hw".equals(value) ? "硬解优先" : "sw".equals(value) ? "软解优先" : "自动";
+        return "hw".equals(value) ? "硬解优先"
+            : "media3".equals(value) ? "Media3 兼容解码"
+            : "sw".equals(value) ? "内置软解 (libVLC)"
+            : "自动";
     }
     private void chooseDecoder(Button button) {
         try {
-            String[] values = { "auto", "hw", "sw" }, labels = { "自动（硬解失败时软解）", "硬解优先", "软解优先" };
+            String[] values = { "auto", "hw", "media3", "sw" };
+            String[] labels = { "自动（硬解失败时内置软解）", "硬解优先", "Media3 兼容解码", "内置软解 (libVLC)" };
             String current = PlayerOptions.read(this).optString("decoder", "auto"); int selected = 0;
             for (int i = 0; i < values.length; i++) if (values[i].equals(current)) selected = i;
-            new AlertDialog.Builder(this).setTitle("解码方式").setSingleChoiceItems(labels, selected, (dialog, which) -> { dialog.dismiss(); saveOption("decoder", values[which], button, labels[which]); }).setNegativeButton("取消", null).show();
+            new AlertDialog.Builder(this).setTitle("解码方式").setSingleChoiceItems(labels, selected, (dialog, which) -> { dialog.dismiss(); saveOption("decoder", values[which], button, decoderLabel(values[which])); }).setNegativeButton("取消", null).show();
         } catch (Exception error) { state(TvUi.message(error), false, null); }
     }
     private void chooseQuality(Button button) {        try {
@@ -880,11 +1155,17 @@ public class TvNativeActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle out) {
         out.putString("mode", mode); out.putString("category", category); out.putString("libraryView", libraryView);
-        out.putString("rankBoard", rankBoard); out.putString("catalogSort", catalogSort); out.putString("catalogTheme", catalogTheme);
+        out.putString("rankBoard", rankBoard); out.putString("radarTab", radarTab);
+        out.putString("catalogSort", catalogSort); out.putString("catalogTheme", catalogTheme);
         super.onSaveInstanceState(out);
     }
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_BACKGROUND) TvPosterLoader.trimMemory();
+    }
     @Override protected void onResume() {
-        super.onResume(); foreground = true; AccountSync.get().foreground();
+        super.onResume(); foreground = true; TvBoxHook.onActivityResumed(this); AccountSync.get().foreground();
+        rebuildNavigation();
         if (updates != null) { updates.resume(); refreshUpdateStatus(); }
         handler.removeCallbacks(heartbeat); handler.postDelayed(heartbeat, 1800);
         if (hasResumed && mode.equals("library")) {
@@ -902,7 +1183,7 @@ public class TvNativeActivity extends Activity {
         hasResumed = true;
     }
     @Override protected void onPause() {
-        foreground = false; handler.removeCallbacks(heartbeat);
+        foreground = false; TvBoxHook.onActivityPaused(this); handler.removeCallbacks(heartbeat);
         if (updates != null) updates.pause(); AccountSync.get().flush(); super.onPause();
     }
     @Override public void onBackPressed() {
@@ -912,6 +1193,7 @@ public class TvNativeActivity extends Activity {
     }
     @Override protected void onDestroy() {
         destroyed = true; invalidateLoad(); handler.removeCallbacksAndMessages(null);
+        TvSyncHelper.stopLanServer();
         PlaybackSources.detachNative(lookup); if (updates != null) updates.destroy();
         worker.shutdownNow(); super.onDestroy();
     }

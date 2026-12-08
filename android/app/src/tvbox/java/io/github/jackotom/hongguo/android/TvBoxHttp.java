@@ -148,7 +148,7 @@ final class TvBoxHttp {
         if (httpsClient != null) return httpsClient;
         synchronized (TvBoxHttp.class) {
             if (httpsClient != null) return httpsClient;
-            httpsClient = new OkHttpClient.Builder()
+            OkHttpClient.Builder b = new OkHttpClient.Builder()
                 .proxy(Proxy.NO_PROXY)
                 .followRedirects(false)
                 .followSslRedirects(false)
@@ -156,8 +156,9 @@ final class TvBoxHttp {
                 .connectTimeout(DEFAULT_CONNECT_MS, TimeUnit.MILLISECONDS)
                 .readTimeout(DEFAULT_READ_MS, TimeUnit.MILLISECONDS)
                 .callTimeout(0, TimeUnit.MILLISECONDS)
-                .dns(IptvStore.safeIptvDns())
-                .build();
+                .dns(IptvStore.safeIptvDns());
+            LegacyTlsCompat.configure(b);
+            httpsClient = b.build();
             return httpsClient;
         }
     }
@@ -178,7 +179,7 @@ final class TvBoxHttp {
                 }
                 return baseDns.lookup(hostname);
             };
-            playerClient = new OkHttpClient.Builder()
+            OkHttpClient.Builder pb = new OkHttpClient.Builder()
                 .proxy(Proxy.NO_PROXY)
                 .followRedirects(true)
                 .followSslRedirects(true)
@@ -202,8 +203,9 @@ final class TvBoxHttp {
                         }
                     }
                     return chain.proceed(req);
-                })
-                .build();
+                });
+            LegacyTlsCompat.configure(pb);
+            playerClient = pb.build();
             return playerClient;
         }
     }

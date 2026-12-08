@@ -41,6 +41,33 @@ for module in com.squareup.okhttp3/okhttp com.squareup.okio/okio-jvm org.jetbrai
  [[ -f "$jar" ]] || { echo "Missing cached runtime dependency: $module" >&2; exit 1; }
  OKHTTP_CP="$OKHTTP_CP:$jar"
 done
-TVNATIVE_SRC="$ROOT/app/src/tvNative/java/io/github/jackotom/hongguo/android"
-"$JAVA_HOME/bin/javac" -encoding UTF-8 -source 17 -target 17 -cp "$ANDROID_HOME/platforms/android-35/android.jar:$OKHTTP_CP" -d "$TMP/sdk35" "$TMP/io/github/jackotom/hongguo/android/BuildConfig.java" "$TVNATIVE_SRC/TvBoxHook.java" "$TVNATIVE_SRC/SourceService.java" "$SRC/"*.java
+cat > "$TMP/io/github/jackotom/hongguo/android/TvBoxStubs.java" <<'STUB'
+package io.github.jackotom.hongguo.android;
+import android.app.Activity; import android.content.Context; import android.net.Uri; import android.webkit.*; import java.io.IOException; import java.util.List; import java.util.function.BooleanSupplier; import org.json.JSONObject;
+final class TvBoxHook {
+  static final String IMAGE_PROXY_PATH = "/tvbox-img";
+  static Object attach(MainActivity a, WebView w) { return null; }
+  static void detach(Object h, WebView w) {}
+  static void onActivityResumed(Activity a) {}
+  static void onActivityPaused(Activity a) {}
+  static DlnaSession.Source createCastSource(Context c, JSONObject s, List<JSONObject> e) throws IOException { return null; }
+  static String castDiagnostics(DlnaSession.Source s) { return ""; }
+  static IptvPlayerSurface createIptvSurface(Context c) { return null; }
+  static byte[] fetchImageBytes(String u) { return null; }
+  static WebResourceResponse interceptImage(MainActivity a, Uri u, WebResourceRequest r) { return null; }
+}
+final class SourceService {
+  interface Reply { void success(Object result, String playbackSession); void failure(String code, String message); }
+  static SourceService shared(Context c) { return new SourceService(); }
+  void submit(JSONObject p, Reply r) {}
+  String openPlaybackSession(String s, String id, String ep) throws Exception { return ""; }
+  String openPlaybackSession(String s, String id, String ep, int v) throws Exception { return ""; }
+  SourcePlaybackSessions.Session openCastSession(String s, String id, String ep, int v, BooleanSupplier a) throws Exception { return null; }
+}
+final class TvBoxPanVault { static void init(Context c) {} }
+final class SourceRuntimeState { static void init(Context c) {} }
+class TvBoxNativeActivity extends Activity {}
+final class TvSyncHelper { static void showLanCompanionDialog(Activity a) {} static void showWebDavDialog(Activity a) {} static void stopLanServer() {} }
+STUB
+"$JAVA_HOME/bin/javac" -encoding UTF-8 -source 17 -target 17 -cp "$ANDROID_HOME/platforms/android-35/android.jar:$OKHTTP_CP" -d "$TMP/sdk35" "$TMP/io/github/jackotom/hongguo/android/BuildConfig.java" "$TMP/io/github/jackotom/hongguo/android/TvBoxStubs.java" "$SRC/"*.java
 echo 'PASS PlayerOptions SDK35 allProductionCompile=true deviceUntouched=true'

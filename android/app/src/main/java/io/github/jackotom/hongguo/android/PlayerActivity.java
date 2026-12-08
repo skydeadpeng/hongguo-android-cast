@@ -1842,8 +1842,9 @@ public final class PlayerActivity extends Activity {
             .setMessage(status.getText()).setPositiveButton("重试", (dialog, which) -> loadAt(current, null, resumeAt))
             .setNegativeButton("返回", (dialog, which) -> exitPlayer())
             .setOnCancelListener(dialog -> exitPlayer());
-        if (SoftDecoder.available()) {
-            errorDialog.setNeutralButton(SoftDecoder.label(), (dialog, which) -> launchSoftDecoder(token, adoptedMedia));
+        String mode = decoderMode();
+        if (SoftDecoder.available(mode)) {
+            errorDialog.setNeutralButton(SoftDecoder.label(mode), (dialog, which) -> launchSoftDecoder(token, adoptedMedia));
         }
         showPlayerDialog(errorDialog.create());
     }
@@ -1852,18 +1853,19 @@ public final class PlayerActivity extends Activity {
      *  when the layer is unavailable so the regular error flow continues. */
     private boolean launchSoftDecoder(int token, PreparedMedia media) {
         if (softActive || destroyed || token != generation || isFinishing()) return false;
-        if (!SoftDecoder.available() || media == null || media.uri == null) return false;
+        String mode = decoderMode();
+        if (!SoftDecoder.available(mode) || media == null || media.uri == null) return false;
         PlaybackSources.Plan plan = media.plan;
         String userAgent = plan == null ? NetworkGuard.UA : plan.userAgent, referer = plan == null ? NetworkGuard.REFERER : plan.referer;
         String caption = series.optString("title", "红果短剧") + " · 第 " + episode.optInt("index") + " 集";
-        Object layer = SoftDecoder.start(softHost, this, media.uri, userAgent, referer, Math.max(0, lastGoodPosition), caption);
+        Object layer = SoftDecoder.start(softHost, this, media.uri, userAgent, referer, Math.max(0, lastGoodPosition), caption, mode);
         if (layer == null) return false;
         softLayer = layer; softActive = true; softToken = token; adoptedMedia = media;
         if (!active && listenMode && !BuildConfig.IS_TV) SoftDecoder.setVideoDisabled(layer, true);
         if (audioDuckScale != BackgroundAudioPolicy.VOLUME_FULL) SoftDecoder.setVolume(layer, audioDuckScale);
         try { video.stopPlayback(); } catch (RuntimeException ignored) { }
         releaseCurrent(); mediaPlayer = null; decoderPreparing = false; cancelPlaybackWatchdogs();
-        currentKind = SoftDecoder.label() + "播放中"; renderStatus(); showControls(); updateButtons();
+        currentKind = SoftDecoder.labelForLayer(layer) + "播放中"; renderStatus(); showControls(); updateButtons();
         return true;
     }
     private String decoderMode() {

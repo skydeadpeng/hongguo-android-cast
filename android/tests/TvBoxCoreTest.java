@@ -47,6 +47,7 @@ public final class TvBoxCoreTest {
         testChineseUrlsGithubUnwrapAndXyqRuleAndDefaultPicker();
         testPanQrAuthAndVirtualFileServing();
         testStage3VaultSubtitleAndWebDav();
+        testLegacyApi21VaultAndTvPosterNormalization();
         System.out.println("TVBOX_CORE_TESTS_OK passed=" + passed);
     }
 
@@ -1061,6 +1062,36 @@ public final class TvBoxCoreTest {
             JSONObject dlObj = WebDavSyncClient.downloadBackup(base, "alice", "pw123", true);
             check("WebDavSyncClient.downloadBackup round-trips uploaded backup JSON",
                 dlObj.getInt("schemaVersion") == 2 && dlObj.has("tvbox"));
+        }
+    }
+
+    private static void testLegacyApi21VaultAndTvPosterNormalization() throws Exception {
+        File keyDir = Files.createTempDirectory("tvbox-legacy-vault-").toFile();
+        try {
+            TvBoxPanVault.initKeyDirectory(keyDir);
+            String secret = "cookie_quark_token=abc123; __puus=xyz789";
+            String sealed = TvBoxPanVault.sealLegacy(secret, "quark");
+            check("TvBoxPanVault.sealLegacy produces v0:cbc: ciphertext",
+                TvBoxPanVault.isSealed(sealed) && sealed.startsWith(TvBoxPanVault.LEGACY_PREFIX) && !sealed.contains("abc123"));
+            check("TvBoxPanVault.open transparently decrypts v0:cbc: payload",
+                secret.equals(TvBoxPanVault.open(sealed, "quark")));
+
+            boolean wrongScopeRejected = false;
+            try { TvBoxPanVault.open(sealed, "ali"); } catch (Exception expected) { wrongScopeRejected = true; }
+            check("TvBoxPanVault.openLegacy rejects mismatched AAD scope", wrongScopeRejected);
+
+            String tampered = sealed.substring(0, sealed.length() - 2) + (sealed.endsWith("AA") ? "BB" : "AA");
+            boolean tamperedRejected = false;
+            try { TvBoxPanVault.open(tampered, "quark"); } catch (Exception expected) { tamperedRejected = true; }
+            check("TvBoxPanVault.openLegacy rejects tampered MAC/ciphertext", tamperedRejected);
+
+            String proxyPoster = "https://appassets.androidplatform.net/tvbox-img?u=http%3A%2F%2Fimg.example.com%2Fa.jpg";
+            check("TvPosterLoader preserves /tvbox-img proxy URLs",
+                proxyPoster.equals(TvPosterLoader.normalizeArtworkUrl(proxyPoster)));
+            check("TvPosterLoader preserves HTTP poster URLs for TvBoxHttp fetch",
+                "http://img.example.com/a.jpg".equals(TvPosterLoader.normalizeArtworkUrl("http://img.example.com/a.jpg")));
+        } finally {
+            deleteRec(keyDir);
         }
     }
 

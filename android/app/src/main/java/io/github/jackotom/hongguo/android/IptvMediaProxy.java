@@ -265,7 +265,7 @@ final class IptvMediaProxy {
         if (client != null) return client;
         synchronized (IptvMediaProxy.class) {
             if (client != null) return client;
-            client = new OkHttpClient.Builder()
+            OkHttpClient.Builder b = new OkHttpClient.Builder()
                 .proxy(Proxy.NO_PROXY)
                 .followRedirects(false)
                 .followSslRedirects(false)
@@ -273,8 +273,9 @@ final class IptvMediaProxy {
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS)
                 .callTimeout(0, TimeUnit.MILLISECONDS)
-                .dns(IptvStore.safeIptvDns())
-                .build();
+                .dns(IptvStore.safeIptvDns());
+            LegacyTlsCompat.configure(b);
+            client = b.build();
             return client;
         }
     }

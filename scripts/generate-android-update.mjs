@@ -15,8 +15,8 @@ export function createUpdateManifest({ device, badging, signature, bytes, sha256
   if (!identity || identity[1] !== expected || !Number.isSafeInteger(Number(identity[2])) || Number(identity[2]) <= 0 || !/^\d+\.\d+\.\d+$/.test(identity[3])) throw new Error('APK identity or version is invalid');
   if (/application-debuggable/.test(badging)) throw new Error('debug APK cannot be published as an update');
   const min = Number(/sdkVersion:'(\d+)'/.exec(badging)?.[1]);
-  // tvNative keeps its own Android 4.2+ (minSdk 17) envelope; the WebView flavors ship API26+.
-  if (min !== (device === 'tvnative' ? 17 : 26)) throw new Error('unexpected minimum SDK');
+  // tvNative keeps its own Android 5.0+ (minSdk 21) full-feature envelope; the WebView flavors ship API26+.
+  if (min !== (device === 'tvnative' ? 21 : 26)) throw new Error('unexpected minimum SDK');
   const signers = [...signature.matchAll(/Signer #\d+ certificate SHA-256 digest: ([a-f\d]{64})/ig)].map(match => match[1].toLowerCase());
   if (signers.length !== 1 || signers[0] !== COMPAT_SIGNER) throw new Error('APK is not signed by the existing compatible certificate');
   if (!Number.isSafeInteger(bytes) || bytes <= 0 || bytes > 100 * 1024 * 1024 || !/^[a-f\d]{64}$/.test(sha256)) throw new Error('invalid APK size or SHA256');

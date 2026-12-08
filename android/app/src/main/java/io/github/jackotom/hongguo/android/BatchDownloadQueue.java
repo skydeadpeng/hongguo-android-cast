@@ -208,15 +208,29 @@ final class BatchDownloadQueue {
             try {
                 File prepared = cache.fetch(sid, vid, index, plan, plan.requestedQuality);
                 File directory = appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                if (directory == null || (!directory.isDirectory() && !directory.mkdirs())) {
-                    throw new Exception("下载目录尚未准备");
+                if (directory == null || (!directory.isDirectory() && !directory.mkdirs()) || !directory.canWrite()) {
+                    directory = new File(appContext.getFilesDir(), "downloads");
+                    if (!directory.isDirectory() && !directory.mkdirs()) {
+                        throw new Exception("下载目录尚未准备");
+                    }
                 }
                 target = new File(directory, sid + "_" + index + "_" + UUID.randomUUID() + ".mp4");
                 LegacyFiles.copy(prepared, target, false);
                 String itemTitle = series.getString("title") + " · 第 " + index + " 集";
-                downloadId = downloads.addCompletedDownload(itemTitle, "红果 · 已准备的视频", false,
-                    "video/mp4", target.getAbsolutePath(), target.length(), true);
-                if (downloadId < 0) throw new Exception("系统下载记录准备失败");
+                boolean internalOnly = !directory.getAbsolutePath().startsWith(
+                    appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) == null
+                        ? "\0" : appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS).getAbsolutePath());
+                if (!internalOnly) {
+                    try {
+                        downloadId = downloads.addCompletedDownload(itemTitle, "红果 · 已准备的视频", false,
+                            "video/mp4", target.getAbsolutePath(), target.length(), true);
+                    } catch (Exception ignored) {
+                        downloadId = -1L;
+                    }
+                }
+                if (downloadId < 0) {
+                    downloadId = -Math.abs(System.nanoTime() | 1L);
+                }
                 store.addPreparedDownload(downloadId, series, episode, directory, target);
             } catch (Exception error) {
                 if (downloadId >= 0) downloads.remove(downloadId);

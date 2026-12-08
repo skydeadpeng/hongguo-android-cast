@@ -31,10 +31,17 @@ public final class Build {
   public static final class VERSION { public static final int SDK_INT = 34; }
 }
 EOF
+cat > "$TMP/LegacyTlsCompat.java" <<'EOF'
+package io.github.jackotom.hongguo.android;
+final class LegacyTlsCompat {
+  static void configure(okhttp3.OkHttpClient.Builder b) {}
+}
+EOF
 
 "$JAVA_HOME/bin/javac" --release 17 -encoding UTF-8 -cp "$CP" -d "$TMP" \
   "$TMP/android/content/Context.java" \
   "$TMP/android/os/Build.java" \
+  "$TMP/LegacyTlsCompat.java" \
   "$SRC/LegacyText.java" \
   "$SRC/MediaQuality.java" \
   "$SRC/UpdatePolicy.java" \

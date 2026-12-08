@@ -4,9 +4,9 @@ import android.app.Activity;
 import android.net.Uri;
 import org.json.JSONObject;
 
-/** Bridge to the tvNative-only software decoder layer (libVLC, which ships an HEVC software
- *  decoder). Loaded reflectively so the phone/TV flavors, which do not ship the decoder,
- *  compile and run unchanged. */
+/** Bridge to fallback / compatibility decoder layers (VlcSoftLayer for libVLC CPU HEVC
+ *  software decode on tvNative; Media3VodLayer for ExoPlayer compatibility decode across
+ *  phone, TV WebView, and tvNative). Loaded reflectively so flavors stay decoupled. */
 final class SoftDecoder {
     /** PlayerActivity-side callbacks for the decoder layer's lifecycle. */
     interface Host {
@@ -15,10 +15,25 @@ final class SoftDecoder {
         void onSoftEnded();                                  // one episode finished; player queues the next
         void onSoftClosed();                                 // user dismissed the overlay
         void onSoftProgress(long positionMs, long durationMs);
-        void onSoftFailed(String message);                   // software decode could not play either
+        void onSoftFailed(String message);                   // fallback decode could not play either
     }
     private SoftDecoder() {}
-    private static Class<?> resolveLayerClass() {
+
+    static Class<?> resolveLayerClass() {
+        return resolveLayerClass("auto");
+    }
+
+    static Class<?> resolveLayerClass(String mode) {
+        boolean wantMedia3 = "media3".equals(mode);
+        if (wantMedia3) {
+            try { return Class.forName("io.github.jackotom.hongguo.android.Media3VodLayer"); }
+            catch (Throwable ignored) {}
+            if (LegacyTlsCompat.hasArmNeon()) {
+                try { return Class.forName("io.github.jackotom.hongguo.android.VlcSoftLayer"); }
+                catch (Throwable ignored) {}
+            }
+            return null;
+        }
         if (LegacyTlsCompat.hasArmNeon()) {
             try { return Class.forName("io.github.jackotom.hongguo.android.VlcSoftLayer"); }
             catch (Throwable ignored) {}
@@ -27,18 +42,51 @@ final class SoftDecoder {
         catch (Throwable ignored) {}
         return null;
     }
-    static boolean available() {
-        return resolveLayerClass() != null;
+
+    static boolean hasVlc() {
+        if (!LegacyTlsCompat.hasArmNeon()) return false;
+        try { Class.forName("io.github.jackotom.hongguo.android.VlcSoftLayer"); return true; }
+        catch (Throwable ignored) { return false; }
     }
+
+    static boolean hasMedia3() {
+        try { Class.forName("io.github.jackotom.hongguo.android.Media3VodLayer"); return true; }
+        catch (Throwable ignored) { return false; }
+    }
+
+    static boolean available() {
+        return resolveLayerClass("auto") != null;
+    }
+
+    static boolean available(String mode) {
+        return resolveLayerClass(mode) != null;
+    }
+
     static String label() {
-        Class<?> cls = resolveLayerClass();
+        return labelForClass(resolveLayerClass("auto"));
+    }
+
+    static String label(String mode) {
+        return labelForClass(resolveLayerClass(mode));
+    }
+
+    static String labelForLayer(Object layer) {
+        return layer == null ? label() : labelForClass(layer.getClass());
+    }
+
+    private static String labelForClass(Class<?> cls) {
         if (cls != null && cls.getSimpleName().startsWith("Media3")) return "Media3 兼容解码";
         return "内置软解";
     }
+
     /** Builds and shows the overlay. Returns the layer handle, or null when the layer failed to start. */
     static Object start(Host host, Activity activity, Uri uri, String userAgent, String referer, long startAtMs, String title) {
+        return start(host, activity, uri, userAgent, referer, startAtMs, title, "auto");
+    }
+
+    static Object start(Host host, Activity activity, Uri uri, String userAgent, String referer, long startAtMs, String title, String mode) {
         try {
-            Class<?> type = resolveLayerClass();
+            Class<?> type = resolveLayerClass(mode);
             if (type == null) return null;
             Object layer = type.getDeclaredConstructor().newInstance();
             boolean shown = (Boolean) type.getMethod("start", SoftDecoder.Host.class, Activity.class, Uri.class, String.class, String.class, long.class, String.class)
@@ -118,14 +166,13 @@ final class SoftDecoder {
                 java.lang.reflect.Field tgt = android.widget.VideoView.class.getDeclaredField("mTargetState");
                 tgt.setAccessible(true); tgt.setInt(view, 0);
             } catch (Throwable ignored) { }
-        } catch (Throwable ignored) { return; }
-        if (target != null) {
-            final android.media.MediaPlayer doomed = target;
-            Thread releaser = new Thread(() -> {
-                try { doomed.release(); } catch (Throwable ignored) { }
-            }, "nuplayer-release");
-            releaser.setDaemon(true);
-            releaser.start();
-        }
+        } catch (Throwable ignored) { }
+        if (target == null) return;
+        final android.media.MediaPlayer doomed = target;
+        Thread cleanup = new Thread(() -> {
+            try { doomed.release(); } catch (Throwable ignored) { }
+        }, "hongguo-nuplayer-release");
+        cleanup.setDaemon(true);
+        cleanup.start();
     }
 }

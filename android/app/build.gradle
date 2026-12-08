@@ -22,10 +22,10 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId 'io.github.jackotom.hongguo.android'
-        // tvNative's Android 4.2 (API 17) envelope (libVLC's native floor); phone/tv
+        // tvNative's Android 5.0 (API 21) envelope (Media3 + QuickJS + libVLC); phone/tv
         // override to their shipped API 26. AGP reads this value at configuration time
         // for the desugaring check, so it must stay a plain number here.
-        minSdk 17
+        minSdk 21
         targetSdk 35
         versionCode 149
         versionName '0.13.26'
@@ -33,17 +33,16 @@ android {
     }
     flavorDimensions 'device'
     productFlavors {
-        // WebView lines keep their shipped API26 envelope; minSdk 17 belongs to
-        // the tvNative Android 4.2+ compat line only.
+        // WebView lines keep their shipped API26 envelope; minSdk 21 belongs to
+        // the tvNative Android 5.0+ WebView-free full-feature line.
         phone { dimension 'device'; minSdk 26; buildConfigField 'boolean', 'IS_TV', 'false'; buildConfigField 'boolean', 'NATIVE_UI', 'false' }
         tv { dimension 'device'; minSdk 26; applicationIdSuffix '.tv'; buildConfigField 'boolean', 'IS_TV', 'true'; buildConfigField 'boolean', 'NATIVE_UI', 'false' }
-        // Independent WebView-free TV line: own applicationId and version series.
+        // Independent WebView-free TV line: own applicationId and version series, aligned with WebView features.
         tvNative {
             dimension 'device'
             applicationIdSuffix '.tvnative'
-            multiDexEnabled true
-            versionCode 49
-            versionName '0.1.48'
+            versionCode 50
+            versionName '0.1.49'
             buildConfigField 'boolean', 'IS_TV', 'true'
             buildConfigField 'boolean', 'NATIVE_UI', 'true'
         }
@@ -110,21 +109,15 @@ dependencies { coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5' 
 dependencies { tvNativeImplementation 'org.videolan.android:libvlc-all:3.6.2' }
 
 // The v5 model endpoint (player/v1) fingerprints its HTTP client and hollows plain
-// HttpURLConnection requests (HTTP/1.1, no ALPN) with empty 200s; OkHttp negotiates
-// h2 like the working clients. OkHttp 4.x requires API 21+, so tvNative uses OkHttp
-// 3.12.13 (API 9+) plus Conscrypt 2.5.3 (TLS 1.2/1.3 + ALPN h2 on Android 4.x-6.0)
-// and MultiDex (required by coreLibraryDesugaring secondary dex on Dalvik).
+// HttpURLConnection requests (HTTP/1.1, no ALPN) with empty 200s; OkHttp 4.12 negotiates
+// h2 on API 21+. tvNative also ships Conscrypt 2.5.3 + bundled modern public Root CAs so
+// Android 5.0-7.1 TVs support TLS 1.2/1.3, ALPN h2, and modern certificates seamlessly.
 dependencies {
-    phoneImplementation 'com.squareup.okhttp3:okhttp:4.12.0'
-    tvImplementation 'com.squareup.okhttp3:okhttp:4.12.0'
-    tvNativeImplementation 'com.squareup.okhttp3:okhttp:3.12.13'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     tvNativeImplementation 'org.conscrypt:conscrypt-android:2.5.3'
-    tvNativeImplementation 'androidx.multidex:multidex:2.0.1'
 }
 
-// Full WebView / 21-source / TVBox subsystem dependencies: strictly scoped to the phone/tv
-// WebView flavors so the standalone tvNative line (minSdk 17) stays free of Rhino, Jsoup,
-// Media3, QuickJS, Gson, and ZXing.
+// Full 25-source / IPTV Media3 / TVBox / WebDAV subsystem dependencies shared by phone, tv, and tvNative (minSdk 21+).
 def tvboxDeps = [
     'org.mozilla:rhino:1.8.1',
     'org.jsoup:jsoup:1.23.2',
@@ -141,20 +134,22 @@ dependencies {
     tvboxDeps.each { dep ->
         phoneImplementation dep
         tvImplementation dep
+        tvNativeImplementation dep
     }
 }
 
 android.sourceSets.phone.java.srcDir('src/tvbox/java')
 android.sourceSets.tv.java.srcDir('src/tvbox/java')
+android.sourceSets.tvNative.java.srcDir('src/tvbox/java')
 
-// Strip unused WebView, 21-source module, and browser-cast receiver assets from tvNative
-// without changing src/main/assets paths expected by phone/tv build and verification scripts.
+// Strip unused WebView UI and browser-cast receiver assets from tvNative while keeping
+// verified source-modules assets for the 25 external video sources.
 tasks.configureEach { task ->
     if (task.name ==~ /mergeTvNative(Debug|Release)Assets/) {
         task.doLast {
             task.outputs.files.each { outDir ->
                 if (outDir.isDirectory()) {
-                    ['web', 'source-modules', 'receiver', 'third-party'].each { sub ->
+                    ['web', 'receiver', 'third-party'].each { sub ->
                         def target = new File(outDir, sub)
                         if (target.exists()) target.deleteDir()
                     }
@@ -190,11 +185,13 @@ def buildSdkExec = tasks.register('buildSdkExec', Exec) {
 }
 android.sourceSets.phone.jniLibs.srcDir(sdkExecOut)
 android.sourceSets.tv.jniLibs.srcDir(sdkExecOut)
-tasks.configureEach { task -> if (task.name ==~ /merge(Phone|Tv)(Debug|Release)JniLibFolders/) task.dependsOn(buildSdkExec) }
-// Executables must be extracted at install time to be runnable; scoped to the phone/TV WebView lines.
+android.sourceSets.tvNative.jniLibs.srcDir(sdkExecOut)
+tasks.configureEach { task -> if (task.name ==~ /merge(Phone|Tv|TvNative)(Debug|Release)JniLibFolders/) task.dependsOn(buildSdkExec) }
+// Executables must be extracted at install time to be runnable (and compressed inside the APK).
 androidComponents {
     onVariants(selector().withFlavor(new kotlin.Pair('device', 'phone'))) { it.packaging.jniLibs.useLegacyPackaging.set(true) }
     onVariants(selector().withFlavor(new kotlin.Pair('device', 'tv'))) { it.packaging.jniLibs.useLegacyPackaging.set(true) }
+    onVariants(selector().withFlavor(new kotlin.Pair('device', 'tvNative'))) { it.packaging.jniLibs.useLegacyPackaging.set(true) }
 }
 
 // Reviewed source modules are verified and transformed into generated assets by

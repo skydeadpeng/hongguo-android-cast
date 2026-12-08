@@ -237,6 +237,9 @@ public final class TvBoxPanLoginActivity extends Activity {
         bar.addView(titleBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         modeToggleBtn = topBtn("网页登录", false);
+        if (BuildConfig.NATIVE_UI) {
+            modeToggleBtn.setVisibility(View.GONE);
+        }
         modeToggleBtn.setOnClickListener(v -> {
             qrMode = !qrMode;
             applyModeUi();
@@ -432,7 +435,7 @@ public final class TvBoxPanLoginActivity extends Activity {
         boolean showQr = qrMode && TvBoxPanQrAuth.supportsQr(spec.key);
         qrPane.setVisibility(showQr ? View.VISIBLE : View.GONE);
         webContainer.setVisibility(showQr ? View.GONE : View.VISIBLE);
-        modeToggleBtn.setVisibility(TvBoxPanQrAuth.supportsQr(spec.key) ? View.VISIBLE : View.GONE);
+        modeToggleBtn.setVisibility(!BuildConfig.NATIVE_UI && TvBoxPanQrAuth.supportsQr(spec.key) ? View.VISIBLE : View.GONE);
         modeToggleBtn.setText(showQr ? "网页登录" : "官方扫码");
         uaToggleBtn.setVisibility(showQr ? View.GONE : View.VISIBLE);
         extractBtn.setVisibility(showQr ? View.GONE : View.VISIBLE);
@@ -664,7 +667,15 @@ public final class TvBoxPanLoginActivity extends Activity {
 
     private void ensureWebViewLoaded() {
         if (webView != null) return;
-        webView = new WebView(this);
+        try {
+            webView = new WebView(this);
+        } catch (Throwable err) {
+            Toast.makeText(this, "当前设备不支持内置网页，请使用上方二维码或局域网伴侣推送网盘凭证", Toast.LENGTH_LONG).show();
+            qrMode = true;
+            applyModeUi();
+            if (qrSession == null && TvBoxPanQrAuth.supportsQr(spec.key)) startQrAuth();
+            return;
+        }
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);

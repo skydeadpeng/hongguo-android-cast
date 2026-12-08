@@ -50,6 +50,41 @@ final class SourceImageLoader {
         return path.contains("/resources/") && path.endsWith(".txt");
     }
 
+    static byte[] fetchDecodedBytes(Uri url) {
+        if (url == null) return null;
+        try {
+            URI target = SourcePlaybackSessions.mediaAddress(url.toString());
+            String lowerHost = target.getHost().toLowerCase(Locale.ROOT);
+            String path = target.getPath() == null ? "" : target.getPath().toLowerCase(Locale.ROOT);
+            Request.Builder req = new Request.Builder()
+                .url(target.toASCIIString())
+                .header("User-Agent", NetworkGuard.UA)
+                .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8");
+            if (lowerHost.equals("doubanio.com") || lowerHost.endsWith(".doubanio.com")) {
+                req.header("Referer", "https://movie.douban.com/");
+            }
+            byte[] raw;
+            try (Response response = httpClient().newCall(req.build()).execute()) {
+                if (!response.isSuccessful() || response.body() == null) return null;
+                ResponseBody body = response.body();
+                if (body.contentLength() > MAX_IMAGE_BYTES) return null;
+                raw = readBounded(body.byteStream());
+            }
+            byte[] decoded = raw;
+            String mime = sniffMime(decoded);
+            if (mime == null && path.contains("/resources/") && path.endsWith(".txt")) {
+                decoded = decodeBeaboxXor(raw);
+                if (decoded == null) return null;
+            } else if (mime == null && path.contains("/upload_01/upload/") && raw.length >= 16 && raw.length % 16 == 0) {
+                decoded = decryptAesCbc(raw);
+                if (decoded == null) return null;
+            }
+            return decoded;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     static WebResourceResponse load(Uri url) {
         try {
             URI target = SourcePlaybackSessions.mediaAddress(url.toString());
@@ -99,7 +134,7 @@ final class SourceImageLoader {
         if (client != null) return client;
         synchronized (SourceImageLoader.class) {
             if (client != null) return client;
-            client = new OkHttpClient.Builder()
+            OkHttpClient.Builder b = new OkHttpClient.Builder()
                 .proxy(Proxy.NO_PROXY)
                 .followRedirects(true)
                 .retryOnConnectionFailure(true)
@@ -112,8 +147,9 @@ final class SourceImageLoader {
                     } catch (IOException error) {
                         throw new UnknownHostException("封面域名解析失败");
                     }
-                })
-                .build();
+                });
+            LegacyTlsCompat.configure(b);
+            client = b.build();
             return client;
         }
     }
