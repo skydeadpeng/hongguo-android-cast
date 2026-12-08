@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "repo": "skydeadpeng/hongguo-android-cast",
   "branch": "main",
-  "updatedAt": "2026-12-06T01:29:41.424Z",
+  "updatedAt": "2026-12-08T06:39:52.964Z",
   "stats": {
     "provinceCount": 29,
     "playlistCount": 55,
-    "totalStreams": 16472,
-    "ipv4Streams": 14782,
+    "totalStreams": 16600,
+    "ipv4Streams": 14910,
     "ipv6Streams": 1690
   },
   "provinces": [
@@ -100,12 +100,12 @@
             "name": "上海移动单播",
             "file": "iptv/isp/shanghai-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/shanghai-mobile.m3u",
-            "channelCount": 188,
-            "streamCount": 192,
-            "ipv4Count": 192,
+            "channelCount": 239,
+            "streamCount": 314,
+            "ipv4Count": 314,
             "ipv6Count": 0,
-            "sha256": "70f664531df027f24e5a43115c8e9320b3e3d40dda701d2f3918b71e0958e399",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "06e5f876ad1e8cf2986c59c1c639753ecd1ee16d95738ae55d17db3ddd7881b2",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "fanjunjia",
               "sumingyd"
@@ -173,8 +173,8 @@
             "streamCount": 86,
             "ipv4Count": 86,
             "ipv6Count": 0,
-            "sha256": "b106a0ad7acef9069dd639f93a68c005d56b646607bc74be92fb655dc3a9017f",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "4c0e51e4ed697ff01be745b81f7bea9c76cd1c8d5e6a662a101a7c1c638aef92",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd"
             ]
@@ -227,8 +227,8 @@
             "streamCount": 534,
             "ipv4Count": 255,
             "ipv6Count": 279,
-            "sha256": "03e019ddda565fb09b69f69e7c05482d29b5fb0698fd578f3a5b5da212b8e0d5",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "30cc6dc5dda72af84b39ec918a1a410dd681e36c1d5f490227120da94738573b",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "myiptv-hhht",
@@ -324,8 +324,8 @@
             "streamCount": 395,
             "ipv4Count": 395,
             "ipv6Count": 0,
-            "sha256": "5703f974977f8db93a0a6ebf7416ef9d8ca03857832877b12f83894adbf9e27c",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "fa2fb807c70fde82fc561e807d5ecb65bfc3b17cf49e80951456dfabefb18f88",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn"
@@ -364,12 +364,12 @@
             "name": "江苏联通单播",
             "file": "iptv/isp/jiangsu-unicom.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/jiangsu-unicom.m3u",
-            "channelCount": 176,
-            "streamCount": 220,
-            "ipv4Count": 220,
+            "channelCount": 183,
+            "streamCount": 227,
+            "ipv4Count": 227,
             "ipv6Count": 0,
-            "sha256": "d0303796a9ad716fc511095737388a151070606867dfcece2749d8a069446733",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "df5e9b6e6c9354e31e50d0aa8d6db09db409861a37a13678d30264112abc4fbb",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "JSLT",
               "lesca",
@@ -386,8 +386,8 @@
             "streamCount": 1500,
             "ipv4Count": 933,
             "ipv6Count": 567,
-            "sha256": "33bdc70545b8f3813f32522d89cae240cb4d647592cc3f2ac5f0ee22e6da0dd8",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "ee4f8263bc891a79a76aec4aa65c9d7d207b3305bfdf3985524c9c2d92b9e78a",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "cicivi",
               "0x1301FDF",
@@ -417,8 +417,8 @@
             "streamCount": 217,
             "ipv4Count": 217,
             "ipv6Count": 0,
-            "sha256": "480b9bc11870d2d4316ee60a0cf9aadc85a09548689309fb4e764f33c5e3000b",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "c2fa75ccfecc23db508c37f2df0a0a01ee9bc5729ad5285783f93be5976751bd",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "myiptv-hz"
@@ -430,12 +430,12 @@
             "name": "浙江移动单播",
             "file": "iptv/isp/zhejiang-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/zhejiang-mobile.m3u",
-            "channelCount": 385,
-            "streamCount": 508,
-            "ipv4Count": 508,
+            "channelCount": 384,
+            "streamCount": 501,
+            "ipv4Count": 501,
             "ipv6Count": 0,
-            "sha256": "d74e042c4ef100027d9ece414ca91ae7fd66a1dc11c57a4e295e9b1eb45de88b",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "c540d47001fb5ebe624ebd5bedd7b8fde2a7780e1cef6100d929c3c3ebbd9e13",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn"
@@ -493,8 +493,8 @@
             "streamCount": 220,
             "ipv4Count": 220,
             "ipv6Count": 0,
-            "sha256": "49ea90d75279e4c0bd1de3e7748438f9cf7b1a820af1d711bad26dd62da5f6ef",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "83abc9cc200aa0aeb349c2eb0d911052090c868a9f004970d776f02f17aff398",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd"
             ]
@@ -535,8 +535,8 @@
             "streamCount": 113,
             "ipv4Count": 113,
             "ipv6Count": 0,
-            "sha256": "cce8f5eabea08bef6f5a37dcb4ee69bb338faa917c651c93b3eeb7fe9893197d",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "a1820424bf474d56832312502786af8ffbd23efcbfddd05362f4cbf3874212c4",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "zengzw81"
@@ -552,8 +552,8 @@
             "streamCount": 394,
             "ipv4Count": 394,
             "ipv6Count": 0,
-            "sha256": "62857f0c7c6d4e08733c8c8034d0c5f0782089ab65068b5f4a49dc8b06e6865a",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "ff53772c2b6c22de74110e031a304af3ee71dffbfc30275db9745dfdf4b957e1",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn"
@@ -595,8 +595,8 @@
             "streamCount": 5,
             "ipv4Count": 5,
             "ipv6Count": 0,
-            "sha256": "af9d08b47b7082313e954a9541c7cee5b70c2dc529d45633c4ec81d0b16578ae",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "6b982b16fed8ab2f66b4ee1a08e156be172ca4ed009127c53ce63a4f7109174d",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd"
             ]
@@ -611,8 +611,8 @@
             "streamCount": 294,
             "ipv4Count": 294,
             "ipv6Count": 0,
-            "sha256": "1382652a23acae400285ea71805056f738976eecddd96022441f9c0621dfae63",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "59d20f0b14bacffac2624107c8a111dfeda3bc35af3ba420faed43d25d88a2dc",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn"
@@ -654,8 +654,8 @@
             "streamCount": 271,
             "ipv4Count": 271,
             "ipv6Count": 0,
-            "sha256": "33844716fe80c8f9e30c3f380a300e794fea56f44638febf5e266ff9b0647f6a",
-            "updatedAt": "2026-12-06T01:29:41.424Z",
+            "sha256": "227dc4b14cf3418bf07a7e03b763b0ba6cda6c085aa603310e68d4f9f8fdab42",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd"
             ]
@@ -687,8 +687,8 @@
             "streamCount": 435,
             "ipv4Count": 435,
             "ipv6Count": 0,
-            "sha256": "85dd5b323d367cf1a5dea9fd65edbc2fa50540d346ce62d38cc046f42041cb37",
-            "updatedAt": "2026-12-05T02:16:13.684Z",
+            "sha256": "d97bca8dadb39e0a2ee9071af659415aed59f2dbb8c62ae4e4e493bd8ca9161b",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "sumingyd-taian",
@@ -712,12 +712,12 @@
             "name": "河南电信单播",
             "file": "iptv/isp/henan-telecom.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/henan-telecom.m3u",
-            "channelCount": 70,
-            "streamCount": 94,
-            "ipv4Count": 94,
+            "channelCount": 154,
+            "streamCount": 156,
+            "ipv4Count": 156,
             "ipv6Count": 0,
-            "sha256": "beda22860fb9190ae8fb578dcc8f93db2e370eee009f875975f141d09c95ad2a",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "fbe09b85628875d60ff953bd6c3e0977e938cdc99d5899c93437f049092a64c5",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd"
             ]
@@ -728,12 +728,12 @@
             "name": "河南移动单播",
             "file": "iptv/isp/henan-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/henan-mobile.m3u",
-            "channelCount": 537,
-            "streamCount": 1128,
-            "ipv4Count": 673,
+            "channelCount": 534,
+            "streamCount": 1118,
+            "ipv4Count": 663,
             "ipv6Count": 455,
-            "sha256": "fa5589ce59ed23076f9042c80cecc18c811c435886853c0c7ce0060c43b2ded9",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "559383fd1ffdfc9112768d717cf6a1c51e7c71f1933b0cf063fb3648493026ec",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "vnsu",
               "elykia",
@@ -761,8 +761,8 @@
             "streamCount": 1500,
             "ipv4Count": 1500,
             "ipv6Count": 0,
-            "sha256": "f91f603c82e6003cc13accc161f9c2115dc1bb4ed0561043d1f62cca2a32b6f0",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "d540c5dd7f986dd4c440cde7c2857e47db185d96d27205e4cd44bbe9adf2947f",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn2",
@@ -789,8 +789,8 @@
             "streamCount": 1016,
             "ipv4Count": 861,
             "ipv6Count": 155,
-            "sha256": "c14ce1a913833d62313d3fdbaf609c0e04a5661adc23ca7a3986f50013c21be9",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "db7bc86f1e8588354321f6d62fca70fafe1b95abe950d80b7c5990cccc39c71b",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "tianunusual-v6"
@@ -828,12 +828,12 @@
             "name": "广东联通单播",
             "file": "iptv/isp/guangdong-unicom.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/guangdong-unicom.m3u",
-            "channelCount": 286,
-            "streamCount": 317,
-            "ipv4Count": 317,
+            "channelCount": 254,
+            "streamCount": 271,
+            "ipv4Count": 271,
             "ipv6Count": 0,
-            "sha256": "769a043289b879040c1653deca42fc61f2855893bfb19bbf7d9d65ea34787b36",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "f5b170d5bd2823c43a74a5b3986c179236149a7616e8c65dd946270afe92be96",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "myiptv-gz"
@@ -849,8 +849,8 @@
             "streamCount": 128,
             "ipv4Count": 128,
             "ipv6Count": 0,
-            "sha256": "33b839b6ab2563702e5bfed9866e6a38f1745ca1406cd54abb5422252a950bcc",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "2fb66b6e3fa039410eb0c15a6ab916ea46afe6869524814290d5f6a5896654ad",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd"
             ]
@@ -918,8 +918,8 @@
             "streamCount": 330,
             "ipv4Count": 330,
             "ipv6Count": 0,
-            "sha256": "54e5bf39b14ea6586415ec9b4e421e9b317424079c084d320968fc5916c5abac",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "ecf87abe1a443e32f00bbc75bb28d516a860b7cef1df992862e8d1592c050d44",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "laobaitv-cd",
@@ -936,8 +936,8 @@
             "streamCount": 139,
             "ipv4Count": 139,
             "ipv6Count": 0,
-            "sha256": "b401ef1079f5dbaef01b35c28c0c3f6a672c1495e0b2fdf35b91dc575285da14",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "4d1011e05274b835ab07661a519cf193baf141f0868fb2b32701ad8f55beb732",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd"
             ]
@@ -996,8 +996,8 @@
             "streamCount": 336,
             "ipv4Count": 336,
             "ipv6Count": 0,
-            "sha256": "1b3bc6467e63c0a5e37294bda2b5b49c31fae97047eff5488e5ae4093209c274",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "084fb4e667bddd5378ccb205de14fdad73aee23546bbea7385d2bc1836cd621e",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn"
@@ -1076,8 +1076,8 @@
             "streamCount": 333,
             "ipv4Count": 333,
             "ipv6Count": 0,
-            "sha256": "d8c3e65135b1a721690ac1e2b85f55f5313de0335cf48ed8c3d7dce87cf58ef7",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "d3ba1065c3d10ae520e140a75ab4598e45f0ed0801e8e4f3830c5949e576733a",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn"
@@ -1119,8 +1119,8 @@
             "streamCount": 308,
             "ipv4Count": 299,
             "ipv6Count": 9,
-            "sha256": "c54b732e1a30d325f96c35584aa0bf5ecde774602321039de62f70e74e137986",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "14de38666b0f6daea68be3a550542e6d0ba03b3ae90f640bd58e08bc03dea881",
+            "updatedAt": "2026-12-08T06:39:52.964Z",
             "upstreams": [
               "sumingyd",
               "myiptv-lz"
