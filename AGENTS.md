@@ -249,6 +249,12 @@
 - **IPTV 直播播放器 TV 焦点修复与抽屉隔离**（`IptvPlayerActivity`、`IptvPlayerHudFocusTest`）：修复控制栏已可见时 `dispatchKeyEvent` / 按钮点击调用 `hud.interact()` 触发 `PlayerHud` 回调无条件 `drawerBtn.post(requestFocus)` 导致 TV 焦点锁死在「频道列表」按钮、方向键无法移动的缺陷；改为仅在控制栏从隐藏变为显示（同步落焦 `drawerBtn` 覆盖系统自动落焦「返回」）或控制栏无有效可用焦点时才恢复焦点；关闭底栏 `HorizontalScrollView` / 线路弹窗 `ScrollView` / 抽屉遮罩容器抢焦并钳制顶/底栏左右边界，打开频道抽屉时隐藏背后控制栏并锁定抽屉内左右边界，补齐 `INFO`/`SETTINGS` 呼出控栏；新增提取真实 Activity 方法的 `IptvPlayerHudFocusTest`（39 项）。
 - TV WebView 版 **0.13.26 / code 149** 已于 2026-12-07 正式发布（冻结提交 `37bb424`，标签 `v0.13.26`，3 个分架构与双架构通用 TV 包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 3/3 一致，`android/update-tv.json` 已切至 `0.13.26` 带 `abis` 字段，`IptvPlayerHudFocusTest` 39/39、`IptvTest` 471/471、`PlayerHud` 84+65、`npm run check:android` 66/66、更新清单单测 37/37、三端 `lintVital*`、`ANDROID_RELEASE_OK (11/11)` 与静音 `tv34_dpad` 模拟器 24 步纯遥控实测通过；手机版维持 `0.13.25` 且 `android/update-phone.json` 不变，`tvNative` 维持 `0.1.48`）；发行记录见 `docs/android-release-2026-12-07-0.13.26.md`。
 
+## `tvNative` 全功能对齐 TV WebView（`minSdk 21`）与 0.1.49 发行（2026-12-08）
+
+- **升级 `minSdk 21` 与共享底座**：应用户要求将无 WebView 原生 TV 版（`tvNative`）全面对齐 TV WebView 版功能，`tvNative` 最低系统要求由 `minSdk 17` 升至 `minSdk 21`（Android 5.0+，Android 4.2–4.4 老设备由 `UpdatePolicy` 自动停留在 `0.1.48`）；统一 `OkHttp 4.12.0`、保留 `Conscrypt 2.5.3` + 41 根证书（`LegacyTlsCompat` 全子系统接线）与 `libVLC 3.6.2` 软解，接入 `tvboxDeps`、`src/tvbox/java`、78 份 `assets/source-modules/`（仍剥离 `web`/`receiver`/`third-party`）与 32 位 64 位内核设备 `libhongguo_sdkx.so`（`useLegacyPackaging = true`），并补齐 `API 21–22` `v0:cbc:`/`v0:` 凭据加密保险箱（`TvBoxPanVault`、`SourceRuntimeState`）。
+- **全原生大屏遥控功能对齐**：新增并接入 **IPTV 电视直播**（`TvIptvActivity` + `IptvPlayerActivity`，含首启默认精选源、智能测速精选与单线路屏蔽恢复）、**25 外部影视来源**（`TvSourcesActivity` + `TvExternalDetailActivity`，设置页按需开关，含 4 路并发搜索、独立续播历史与加密海报解码）、**TVBox 订阅与点播**（`TvBoxNativeActivity` + `TvBoxDetailActivity` + `TvBoxPlayerActivity` + 5 大网盘无 WebView 扫码登录，设置页按需开关）、**新剧雷达**（6 子榜与趋势徽标）、**后台批量下载队列**、**4 档解码模式**、**局域网手机扫码伴侣**与 **WebDAV 云同步**（`TvSyncHelper`），严格保持外部历史与红果 `LibraryStore` 隔离。
+- 原生 TV 版 **0.1.49 / code 50**（`minSdk = 21`）已于 2026-12-08 正式发布（冻结提交 `43392c4`，标签 `v0.1.49`，`arm64-v8a` 28,396,060 B 与 `armeabi-v7a` 28,188,865 B 经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 2/2 一致，`android/update-tvnative.json` 已切至 `0.1.49` 且 `minSdk = 21` 带 `abis` 字段，14 套离线单测、三端 `lintVital*` 与静音 `tv34_dpad` 全模块实测零崩溃通过；手机维持 `0.13.25`、TV WebView 维持 `0.13.26` 且 `update-phone.json`/`update-tv.json` 不变）；发行记录见 `docs/android-release-2026-12-08-0.1.49.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。
