@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 50,
-  "versionName": "0.1.49",
+  "versionCode": 51,
+  "versionName": "0.1.50",
   "minSdk": 21,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.49/HongguoNative-0.1.49-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 28396060,
-  "sha256": "3d7b31ddd78b530ac0f8309b88e1da0bd00425cbadb9c9cfc84cb859829930fc",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.50/HongguoNative-0.1.50-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 28468095,
+  "sha256": "c6ce64c13e1659d5d4fe30c513648d79ecf29ecca712fee8af1e300d178b7e8b",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.49/HongguoNative-0.1.49-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 28396060,
-      "sha256": "3d7b31ddd78b530ac0f8309b88e1da0bd00425cbadb9c9cfc84cb859829930fc"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.50/HongguoNative-0.1.50-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 28468095,
+      "sha256": "c6ce64c13e1659d5d4fe30c513648d79ecf29ecca712fee8af1e300d178b7e8b"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.49/HongguoNative-0.1.49-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 28188865,
-      "sha256": "32442bcaca212736ecc6dcf4f570112007f54d03775574577e09ba32f1f44af6"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.50/HongguoNative-0.1.50-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 28260908,
+      "sha256": "34175999bff3c625eded6d72e6b52261c9ac6b0f3d1e150651357f3238d0376a"
     }
   },
-  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.49`（code 50）\n\n### 核心升级：完整对齐 TV WebView 版全部功能（零 WebView 原生大屏 UI）\n- **IPTV 电视直播完整接入（导航栏直达「直播」）**：\n  - 首次空库自动导入默认精选直播源，支持 M3U/M3U8/TVBox TXT 订阅、分组筛选、频道搜索、收藏/常看、单条失效线路隐藏与恢复，以及「智能测速精选」。\n  - 内置 `IptvPlayerActivity` 独立全屏直播播放器（Media3），支持遥控器换台、左侧频道抽屉、线路切换与 4 档画面比例。\n- **25 个外部影视来源完整接入（设置页「显示影视来源」按需开启）**：\n  - 原生遥控大屏端支持 25 源浏览、中文题材分类、4 路并发聚合搜索、独立历史/续播记录（与红果书架完全隔离）、清晰度与线路无损切换，以及全部图床加密海报解码。\n- **TVBox 订阅与点播子系统完整接入（设置页「显示 TVBox」按需开启）**：\n  - 支持单仓/多仓/嵌套仓库订阅、一键导入精选直连仓、站点健康测速与自动切换、站点分类与搜索、收藏与续播历史、`lives` 一键同步至 IPTV、以及 Media3 独立全屏点播播放器 `TvBoxPlayerActivity`（含防广告分片过滤与外挂字幕/弹幕）。\n  - 完整支持 5 大网盘（夸克 / UC / 阿里云盘 / 115 / 百度）原生大屏扫码登录（无需 WebView），并支持 API 21–22 加密保险箱保护。\n- **红果核心体验对齐**：\n  - 新增**新剧雷达**（6 大子榜 + 热度/排名趋势徽标）、详情页**后台批量下载队列**（顶部进度条提示与内部私有目录自动兜底）、播放器 **4 档解码模式**（自动 / Media3 / 硬件 / libVLC 软解）及 32 位 64 位内核设备 `libhongguo_sdkx.so` SDK 子进程取源。\n  - 新增**局域网手机扫码伴侣**（同 Wi-Fi 手机扫码推送搜索词、IPTV/TVBox 订阅源与管理操作）与 **WebDAV 云同步**（加密凭据存储，一键上传/拉取备份）。\n\n### 系统要求与升级说明\n- 本版本为集成 Media3、QuickJS 与 TVBox/IPTV/25 源完整能力，最低系统要求由 Android 4.2（API 17）提升至 **Android 5.0（API 21）**，保留 Conscrypt 2.5.3 + 41 份现代根证书以继续完美兼容 Android 5.0–7.1 老电视。\n- Android 4.2–4.4 老设备会自动跳过本更新并安全停留在 `0.1.48`；Android 5.0+ 设备可直接覆盖安装升级，数据不丢失。\n\n### 安装包选择（分架构兼容签名版）\n- **64 位 Android TV / 盒子（推荐）**：`HongguoNative-0.1.49-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子（含 Android 5.0–7.1 老电视）**：`HongguoNative-0.1.49-tvNative-release-compatible-armeabi-v7a.apk`\n",
-  "publishedAt": "2026-12-08T08:34:19.303Z"
+  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.50`（code 51，`minSdk 21`）\n\n### 核心升级（零 WebView 原生大屏端同步全套重磅能力）\n- **内置标准 DLNA DMR 投屏接收端 & 红果手机原生直投接收**：\n  - 开箱在局域网广播标准 UPnP/DLNA `MediaRenderer:1` 服务（可在「设置 → 局域网投屏接收」随时开关），可直接接收哔哩哔哩、夸克等第三方 App 投屏，并支持红果手机端「⚡ 红果原生直投」（红果整剧队列 + 毫秒进度 + 弹幕、25 源、IPTV 多线直播、直链原画直接由电视独立接力播放）。\n  - 局域网手机扫码伴侣支持粘贴红果分享口令/链接一键在电视打开对应剧集。\n- **TVBox 内置「📂 WebDAV / Alist 云盘」4K 直连挂载 & WebDAV 自动双向增量同步**：\n  - 配置 WebDAV 后自动在 TVBox 站源列表挂载「📂 WebDAV / Alist 云盘」（公网强制 HTTPS，家庭局域网支持 `http://192.168.x.x:5244/dav/` 等私有 NAS/Alist），支持目录层级浏览、`S01E01` 自然集序连播、同目录 `.srt/.ass/.ssa/.vtt` 外挂字幕自动识别与 `206 Range` 4K 原盘播放。\n  - 新增 WebDAV 启动与退播后台自动双向 LWW 增量合并同步（`schemaVersion: 3` 纳入红果游客剧库与外部源收藏）。\n- **25 源远端 SHA-256 热更新 & 独立收藏夹**：\n  - 原生大屏「影视来源」支持检查应用远端 SHA-256 + 零网络 Rhino 沙箱校验热补丁（源站换域名免升级 APK 在线恢复）与一键恢复内置模块，并补齐外部源独立收藏夹。\n- **IPTV 长辈模式 / DRM / 台标兜底 & 大屏遥控搜索实时联想**：\n  - IPTV 新增「启动应用直进电视直播（长辈模式）」、`+6 dB` 音量均衡增强、`#KODIPROP` ClearKey / Widevine DRM 与 `#EXTHTTP` DASH `.mpd` 代理、标准高清台标自动兜底及播放器实时缓冲网速显示。\n  - 原生大屏搜索页新增「🔥 热播热搜」与输入实时联想芯片，遥控器方向键一键直搜；观看历史支持多选批量删除；修复电视时钟漂移误判扫码登录二维码过期。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子（推荐）**：`HongguoNative-0.1.50-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子（含 Android 5.0–7.1 老电视）**：`HongguoNative-0.1.50-tvNative-release-compatible-armeabi-v7a.apk`\n",
+  "publishedAt": "2026-12-08T15:19:47.761Z"
 }

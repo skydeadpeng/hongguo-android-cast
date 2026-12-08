@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 148,
-  "versionName": "0.13.25",
+  "versionCode": 150,
+  "versionName": "0.13.27",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.25/Hongguo-0.13.25-phone-release-compatible.apk",
-  "size": 8770235,
-  "sha256": "9529af96e60acd7c84c4ee25e3155cbac3c176d736e17ea47553370daadba4af",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.27/Hongguo-0.13.27-phone-release-compatible.apk",
+  "size": 8937079,
+  "sha256": "439e02066c7ac19a0801950d5b31c35462ee07119780976fa8482e92699aa946",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.25/Hongguo-0.13.25-phone-release-compatible-arm64-v8a.apk",
-      "size": 6858163,
-      "sha256": "6cee862064bfe56f4debc5bd281d798f2accea9a727472f32e22431692f76ea7"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.27/Hongguo-0.13.27-phone-release-compatible-arm64-v8a.apk",
+      "size": 7025011,
+      "sha256": "5fcfcfc70ac8e243d679899c2668e17a3ad9f5c2f556fb25198947610f78ca50"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.25/Hongguo-0.13.25-phone-release-compatible-armeabi-v7a.apk",
-      "size": 6997184,
-      "sha256": "cfc19d52e4a7c9e315e7362ffc68c4dc45bc454cc4e4fd7e866c2da19a380469"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.27/Hongguo-0.13.27-phone-release-compatible-armeabi-v7a.apk",
+      "size": 7164032,
+      "sha256": "3b1c3457905a1b3bf15ca5aa1416f040a5e12a1c2d5f1f8ca09c62e3d2abdbc5"
     }
   },
-  "notes": "## 红果短剧 Android 手机版 `0.13.25`（code 148）\n\n### 核心升级\n- **手机端息屏听剧全面升级（默认播放器不断音 + 可选切后台/熄屏自动听剧）**：\n  - **无 Surface 纯音频接管**：开启「听剧」或触发自动听剧切后台 / 熄屏时，默认系统播放器自动无缝交接为无 Surface 纯音频播放并剥离视频轨（Media3 兼容解码模式同步禁用视频轨省电），彻底解决 `VideoView` 切后台或锁屏后因 Surface 销毁而断音的问题；支持红果缓存、离线下载与 25 个外部源（保持与红果观看历史/云同步隔离），黑屏状态下可继续自动连播或用通知栏/蓝牙耳机切上一集、下一集与定时暂停。\n  - **回前台无缝恢复画面**：回到播放器时自动停掉纯音频并秒恢复当前集（含后台切过的新集）与准确进度，严格保留后台暂停态不强行起播；并补齐桌面图标回跳防双栈守卫。\n  - **音频焦点与拔耳机保护**：新增系统音频焦点管理（来电等短暂失焦自动暂停、通话结束自动恢复；导航/提示音自动降低音量 duck 随后还原；其他音视频 App 抢占永久失焦后暂停不误恢复）、拔出有线/蓝牙耳机自动暂停（`ACTION_AUDIO_BECOMING_NOISY`）、Android 10+ 低延迟 Wi-Fi 锁及精确锁屏倍速/时长进度条同步（暂停态速度归零防漂移）。\n  - **切后台 / 熄屏自动听剧开关（默认关闭）**：可在手机端「关于 → 息屏听剧」、详情页「播放设置」或播放器内**长按「听剧」按钮**随时开启/关闭；自动避让画中画小窗、投屏与主动暂停，避免误触后台出声。\n\n> 致谢：本次息屏听剧增强吸收并致谢社区贡献者 [@ufxyufxy](https://github.com/ufxyufxy) 在 PR #5 中的思路与启发。\n\n### 安装包选择（分架构兼容签名版）\n- **64 位手机 / 平板（推荐）**：下载 `Hongguo-0.13.25-phone-release-compatible-arm64-v8a.apk`\n- **32 位老旧手机**：下载 `Hongguo-0.13.25-phone-release-compatible-armeabi-v7a.apk`\n- **双架构通用包**：不确定设备架构时下载 `Hongguo-0.13.25-phone-release-compatible.apk`\n\n> 注：本轮仅升级手机版至 `0.13.25`；TV WebView 版无改动维持 `0.13.24`（`android/update-tv.json` 不变），原生电视版 `tvNative` 维持 `0.1.48` 不变。\n",
-  "publishedAt": "2026-12-07T04:03:28.938Z"
+  "notes": "## 红果短剧 Android `0.13.27`（手机 + TV WebView，code 150）\n\n### 核心升级\n- **TV 端内置标准 DLNA DMR 接收器 & 红果手机 ↔ 红果 TV 局域网原生一碰直投**：\n  - **TV 内置 DLNA 接收端**：TV WebView 版开箱在局域网广播标准 UPnP/DLNA `MediaRenderer:1` 服务（可在「关于 → 局域网投屏接收」随时开关），支持哔哩哔哩、夸克等任意第三方视频 App 直接将画面投屏至红果 TV。\n  - **⚡ 红果原生直投（免手机中转）**：手机版点击「投屏」发现局域网内的红果 TV 时，置顶显示「⚡ 红果原生直投」——红果短剧（整剧选集队列 + 当前毫秒进度 + 弹幕开关）、25 个影视来源、IPTV 多线路直播与 TVBox 直链直接交由电视独立取源连播，手机可随时息屏或退出。\n  - **扫码伴侣分享链接直开**：局域网手机扫码伴侣新增红果短剧分享口令/链接识别，粘贴分享文案即可让电视直接打开对应剧集详情。\n- **25 个内置影视来源：远端 SHA-256 热更新 & 独立收藏夹**：\n  - 支持从多镜像拉取热补丁清单，经严格版本号递增、双文件 SHA-256 锁定与零网络 Rhino 沙箱预检后热替换（源站域名变更免升级 APK 在线修复，APK 升级后自动淘汰旧补丁，支持一键恢复内置版本）。\n  - 新增外部源独立收藏夹（与红果官方账号剧库物理隔离，并纳入 WebDAV 同步）。\n- **WebDAV 后台自动双向增量同步 & TVBox 内置「📂 WebDAV / Alist 云盘」4K 直连挂载**：\n  - **自动双向 LWW 同步**：应用启动与退出播放器时防抖自动触发「拉取云端 → 按时间戳 LWW 合并 → 指纹比对去重回传」，修复旧进度覆盖新进度问题，并将红果游客本机剧库与外源收藏纳入 `schemaVersion: 3` 备份。\n  - **WebDAV / Alist 影视目录直连**：配置 WebDAV 后自动在 TVBox 站源列表挂载「📂 WebDAV / Alist 云盘」（公网强制 HTTPS，家庭局域网支持 `http://192.168.x.x:5244/dav/` 等私有 NAS/Alist）；支持目录层级浏览、`S01E01` 自然集序与多季分线、同目录 `.srt/.ass/.ssa/.vtt` 外挂字幕自动识别、`206 Range` 4K 原盘播放及 Alist 跨源 `302` 鉴权头自动剥离。\n- **IPTV 直播增强、全端搜索实时联想与体验修复**：\n  - IPTV 支持 `#KODIPROP` ClearKey / Widevine DRM、`#EXTHTTP` 自定义请求头与 DASH `.mpd` 清单回环代理；内置标准高清台标库自动兜底、自动清洗默认分组与码率后缀；新增「启动应用直进电视直播（长辈模式）」、`+6 dB` 直播音量均衡增强与播放器实时缓冲网速显示。\n  - 搜索页新增「热播热搜」实时榜单芯片与输入实时联想；观看历史支持多选批量删除；修复电视系统时钟漂移误判扫码登录二维码过期的问题。\n\n### 安装包选择（分架构兼容签名版，Android 8.0+）\n- **手机 / 平板（64 位推荐）**：`Hongguo-0.13.27-phone-release-compatible-arm64-v8a.apk`（32 位老手机选 `-armeabi-v7a.apk`）\n- **Android TV / 盒子 WebView 版（64 位推荐）**：`Hongguo-0.13.27-tv-release-compatible-arm64-v8a.apk`（32 位电视选 `-armeabi-v7a.apk`）\n- **无系统 WebView / Android 5.0–7.1 老电视**：请前往同步发布的 **[原生 TV 版 `tvNative v0.1.50`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.50)**（Android 4.2–4.4 远古盒子请使用 **[`v0.1.48` 专版](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)**）。\n",
+  "publishedAt": "2026-12-08T15:19:45.998Z"
 }
