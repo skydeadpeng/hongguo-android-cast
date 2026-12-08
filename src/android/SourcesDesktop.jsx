@@ -217,7 +217,7 @@ function AndroidSourceCover({ url }) {
   }</span>;
 }
 
-function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android = false, isTv = false, initialItem = null, onCloseInitial, historyByKey, onPlaybackLaunched }) {
+function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android = false, isTv = false, initialItem = null, onCloseInitial, historyByKey, favoritesByKey, onToggleFavorite, onPlaybackLaunched }) {
   const sourceId = source.id;
   const detailOnly = !!initialItem;
   const [categories, setCategories] = useState({ busy: !detailOnly, items: [], error: '' });
@@ -355,6 +355,7 @@ function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android
   const activeCategory = android ? categories.items.find(item => item.id === view?.category) : null;
   const resumeEntry = detail.data && historyByKey ? historyByKey.get(`${sourceId}:${detail.data.seriesId}`) : null;
   const resumeEpisode = resumeEntry && detail.data ? detail.data.episodes.find(ep => ep.playable && (ep.episodeId === resumeEntry.episodeId || ep.index === resumeEntry.episodeIndex)) : null;
+  const isFav = Boolean(detail.data && favoritesByKey && favoritesByKey.has(`${sourceId}:${detail.data.seriesId}`));
   return <div className="sources-browser">
     {android && !selected && <h2 className="source-catalog-title">{source.name}</h2>}
     {supports(source, 'account') && <SourceAccount key={sourceId} api={api} sourceId={sourceId} name={source.name} refreshKey={accountRevision} />}
@@ -390,7 +391,10 @@ function SourceBrowser({ api, source, PosterGrid, Status, onOpenHongguo, android
             {canFoldDescription && <button className="description-toggle" type="button" aria-controls="source-description" aria-expanded={descriptionOpen} onClick={() => setDescriptionOpen(open => !open)}>{descriptionOpen ? '收起简介' : '展开简介'}</button>}
           </div>
         </header>
-          {resumeEpisode && <div className="source-resume-bar"><button type="button" className="button primary" disabled={!!play.episodeId} onClick={() => playEpisode(resumeEpisode)}>继续播放第 {resumeEpisode.index} 集{resumeEntry.positionMs > 0 ? ` · ${formatResumeTime(resumeEntry.positionMs)}` : ''}</button></div>}
+          {(resumeEpisode || (android && typeof onToggleFavorite === 'function')) && <div className="source-resume-bar" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {resumeEpisode && <button type="button" className="button primary" disabled={!!play.episodeId} onClick={() => playEpisode(resumeEpisode)}>继续播放第 {resumeEpisode.index} 集{resumeEntry.positionMs > 0 ? ` · ${formatResumeTime(resumeEntry.positionMs)}` : ''}</button>}
+            {android && typeof onToggleFavorite === 'function' && <button type="button" className={isFav ? "button primary" : "button"} aria-pressed={isFav} onClick={() => onToggleFavorite({ sourceId, seriesId: String(detail.data.seriesId), title: detail.data.title || selected?.title || '', coverUrl: detail.data.coverUrl || detail.data.cover || selected?.coverUrl || '', episodeCount: detail.data.episodeCount || detail.data.episodes.length })}>{isFav ? '★ 已收藏' : '☆ 收藏'}</button>}
+          </div>}
           <section className="episode-section" aria-label="选集"><header><h2>选集</h2><p>{android && detail.data.episodes.some(episode => !episode.playable) ? '部分分集暂不可播' : '在线播放'}</p></header>
             {!!play.episodeId && <p className="episode-note" role="status">{android ? "正在读取分集片源，随后打开播放器…" : "正在打开播放器…"}</p>}
             {play.error && <p className="text-error episode-note" role="alert">{play.error}</p>}
@@ -412,6 +416,8 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
   const [managing, setManaging] = useState(false);
   const [updating, setUpdating] = useState('');
   const [history, setHistory] = useState([]);
+  const [favorites, setFavorites] = useState([]);
+  const [hotStatus, setHotStatus] = useState({ busy: false, activeCount: 0, checkedAt: 0, route: '', message: '' });
   const [aggQuery, setAggQuery] = useState('');
   const [agg, setAgg] = useState({ active: false, busy: false, query: '', total: 0, done: 0, filterSourceId: '', groups: [] });
   const [aggTarget, setAggTarget] = useState(null);
@@ -438,13 +444,79 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
       if (Array.isArray(rows)) setHistory(rows.filter(Boolean));
     } catch { /* Isolated local store; ignore if unavailable. */ }
   }, [api, sourceButtons]);
-  useEffect(() => { load(); refreshHistory(); return () => { epoch.current++; }; }, [load, refreshHistory]);
+  const refreshFavorites = useCallback(async () => {
+    if (!sourceButtons || typeof api.favorites !== 'function') return;
+    try {
+      const rows = await api.favorites();
+      if (Array.isArray(rows)) setFavorites(rows.filter(Boolean));
+    } catch { /* Isolated local store; ignore if unavailable. */ }
+  }, [api, sourceButtons]);
+  const toggleSourceFavorite = useCallback(async payload => {
+    if (!sourceButtons || typeof api.toggleFavorite !== 'function') return;
+    try {
+      const rows = await api.toggleFavorite(payload);
+      if (Array.isArray(rows)) setFavorites(rows.filter(Boolean));
+    } catch { }
+  }, [api, sourceButtons]);
+  const refreshHotStatus = useCallback(async () => {
+    if (!sourceButtons || typeof api.hotUpdateStatus !== 'function') return;
+    try {
+      const st = await api.hotUpdateStatus();
+      if (st && typeof st === 'object') {
+        setHotStatus(prev => ({
+          ...prev,
+          activeCount: Number(st.activeCount) || 0,
+          checkedAt: Number(st.checkedAt) || 0,
+          route: typeof st.route === 'string' ? st.route : '',
+        }));
+      }
+    } catch { }
+  }, [api, sourceButtons]);
+  const runHotUpdateCheck = async () => {
+    if (!sourceButtons || typeof api.checkHotUpdate !== 'function' || hotStatus.busy) return;
+    setHotStatus(prev => ({ ...prev, busy: true, message: '正在连接镜像校验模块热更新…' }));
+    try {
+      const res = await api.checkHotUpdate();
+      if (Array.isArray(res?.sources)) {
+        setSources({ busy: false, items: res.sources.filter(Boolean), error: '' });
+      }
+      setHotStatus({
+        busy: false,
+        activeCount: Number(res?.activeCount) || 0,
+        checkedAt: Number(res?.checkedAt) || Date.now(),
+        route: typeof res?.route === 'string' ? res.route : '',
+        message: res?.message || '检查完成',
+      });
+    } catch (err) {
+      setHotStatus(prev => ({ ...prev, busy: false, message: failureText(err) }));
+    }
+  };
+  const runHotUpdateReset = async () => {
+    if (!sourceButtons || typeof api.resetHotUpdate !== 'function' || hotStatus.busy) return;
+    setHotStatus(prev => ({ ...prev, busy: true, message: '正在恢复内置默认来源模块…' }));
+    try {
+      const res = await api.resetHotUpdate();
+      if (Array.isArray(res?.sources)) {
+        setSources({ busy: false, items: res.sources.filter(Boolean), error: '' });
+      }
+      setHotStatus({
+        busy: false,
+        activeCount: 0,
+        checkedAt: 0,
+        route: '',
+        message: res?.message || '已恢复全部内置默认来源模块',
+      });
+    } catch (err) {
+      setHotStatus(prev => ({ ...prev, busy: false, message: failureText(err) }));
+    }
+  };
+  useEffect(() => { load(); refreshHistory(); refreshFavorites(); refreshHotStatus(); return () => { epoch.current++; }; }, [load, refreshHistory, refreshFavorites, refreshHotStatus]);
   useEffect(() => {
     if (!sourceButtons) return undefined;
-    const onResume = () => { refreshHistory(); };
+    const onResume = () => { refreshHistory(); refreshFavorites(); };
     window.addEventListener('androidresume', onResume);
     return () => window.removeEventListener('androidresume', onResume);
-  }, [sourceButtons, refreshHistory]);
+  }, [sourceButtons, refreshHistory, refreshFavorites]);
   const stopAggregate = useCallback(() => {
     aggEpoch.current++;
     const ids = [...aggInFlight.current];
@@ -559,6 +631,7 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
   const builtIn = item => sourceButtons && item?.nativePlayback === true;
   const sourceById = new Map(sources.items.map(item => [item.id, item]));
   const historyByKey = new Map(history.map(item => [item.key, item]));
+  const favoritesByKey = new Map(favorites.map(item => [item.key, item]));
   const selected = sources.items.find(item => item.id === selectedId);
   const lastSource = !selected && lastSourceId ? sources.items.find(item => item.id === lastSourceId && item.enabled && !builtIn(item)) : null;
   const activeChoice = useRef(null);
@@ -587,6 +660,30 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
       if (Array.isArray(next)) setHistory(next.filter(Boolean));
     } catch { }
   };
+  const deleteFavoriteCard = async card => {
+    if (typeof api.removeFavorite !== 'function') return;
+    try {
+      const next = await api.removeFavorite({ key: card.key });
+      if (Array.isArray(next)) setFavorites(next.filter(Boolean));
+    } catch { }
+  };
+  const clearAllFavorites = async () => {
+    if (typeof api.clearFavorites !== 'function') return;
+    try {
+      const next = await api.clearFavorites();
+      if (Array.isArray(next)) setFavorites(next.filter(Boolean));
+    } catch { }
+  };
+  const favoriteCards = favorites.filter(row => sourceById.get(row.sourceId)?.enabled).map(row => ({
+    key: row.key,
+    seriesId: row.key,
+    rawSeriesId: row.seriesId,
+    sourceId: row.sourceId,
+    title: row.title || '未命名影片',
+    coverUrl: row.coverUrl || '',
+    episodeLabel: sourceById.get(row.sourceId)?.name || row.sourceId,
+    episodeCount: row.episodeCount || 0,
+  }));
   const historyCards = history.filter(row => sourceById.get(row.sourceId)?.enabled).map(row => ({
     key: row.key,
     seriesId: row.key,
@@ -615,7 +712,7 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
           {agg.active && !agg.busy && <button type="button" className="button" onClick={clearAggregate}>清除</button>}
         </div>
       </form>}
-      {aggTarget ? <SourceBrowser key={`agg:${aggTarget.source.id}:${aggTarget.item.seriesId}`} api={api} source={aggTarget.source} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={onOpenHongguo} android={sourceButtons} isTv={isTv} initialItem={aggTarget.item} historyByKey={historyByKey} onPlaybackLaunched={refreshHistory} onCloseInitial={() => { setAggTarget(null); refreshHistory(); requestAnimationFrame(() => lastAggFocus.current?.isConnected && lastAggFocus.current.focus()); }} /> : <>
+      {aggTarget ? <SourceBrowser key={`agg:${aggTarget.source.id}:${aggTarget.item.seriesId}`} api={api} source={aggTarget.source} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={onOpenHongguo} android={sourceButtons} isTv={isTv} initialItem={aggTarget.item} historyByKey={historyByKey} favoritesByKey={favoritesByKey} onToggleFavorite={toggleSourceFavorite} onPlaybackLaunched={refreshHistory} onCloseInitial={() => { setAggTarget(null); refreshHistory(); refreshFavorites(); requestAnimationFrame(() => lastAggFocus.current?.isConnected && lastAggFocus.current.focus()); }} /> : <>
         {agg.active && !selected && <section className="sources-agg-results" aria-label="全源搜索结果">
           <header className="source-results-heading">
             <h3>「{agg.query}」全源搜索结果</h3>
@@ -639,6 +736,13 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
           </div>
           <div className="home-continue-row"><PosterGrid items={historyCards} onOpen={openHistoryCard} history onDelete={deleteHistoryCard} /></div>
         </section>}
+        {sourceButtons && !selected && !agg.active && favoriteCards.length > 0 && <section className="home-continue sources-history-section" aria-label="外部来源我的收藏">
+          <div className="source-directory-heading">
+            <h2>我的收藏（外部来源）</h2>
+            <button type="button" className="button" onClick={clearAllFavorites}>清空收藏</button>
+          </div>
+          <div className="home-continue-row"><PosterGrid items={favoriteCards} onOpen={openHistoryCard} history onDelete={deleteFavoriteCard} /></div>
+        </section>}
         {sourceButtons ? <div className="sources-toolbar">
           <div className="source-directory-heading">
             <div><h2>{selected ? '切换来源' : '选择来源'}</h2><p>{sources.items.filter(item => item.enabled).length} 个已启用 · 共 {sources.items.length} 个</p></div>
@@ -654,8 +758,23 @@ export function SourcesDesktop({ api, PosterGrid, Status, onOpenHongguo, onOpenN
             </button>)}
           </div>
         </div> : <div className="sources-toolbar"><label htmlFor="desktop-source-select">当前来源<select id="desktop-source-select" value={selectedId} onChange={event => chooseSource(event.target.value)}><option value="">请选择来源</option>{sources.items.map(item => <option key={item.id} value={item.id}>{item.name}{item.adult === true ? ' · 限制级' : ''}{item.enabled ? '' : '（未启用）'}</option>)}</select></label>{managementButton}</div>}
-        {managing && <section id={sourceButtons ? "android-source-management" : undefined} className="sources-management" aria-label="来源管理"><h2>来源管理</h2>{sources.items.map(item => <div className="playback-setting" key={item.id}><div><strong>{item.name}</strong><p>{item.adult === true ? '限制级 · ' : ''}{item.description || '分类、搜索与在线播放'}{item.version ? ` · v${item.version}` : ''}</p></div>{builtIn(item) ? <span>内置</span> : <button type="button" className="setting-switch" role="switch" aria-label={`启用${item.name}`} aria-checked={item.enabled === true} disabled={!!updating} onClick={() => update(item)}>{updating === item.id ? '处理中…' : item.enabled ? '开启' : '关闭'}</button>}</div>)}</section>}
-        {selected ? builtIn(selected) ? <div className="state-panel"><h2>红果</h2><p>使用现有的红果发现、搜索和播放。</p><button type="button" className={sourceButtons ? "button primary" : "button"} onClick={onOpenNativeHongguo}>打开红果发现页</button></div> : selected.enabled ? <SourceBrowser key={selected.id} api={api} source={selected} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={onOpenHongguo} android={sourceButtons} isTv={isTv} historyByKey={historyByKey} onPlaybackLaunched={refreshHistory} /> : <div className="state-panel"><h2>{selected.name}未启用</h2><p>{selected.adult === true ? '此来源包含限制级内容，单独启用后才会请求内容。' : '启用后才会向该来源请求内容。'}</p><button className="button" type="button" disabled={!!updating} onClick={() => update(selected)}>启用{selected.name}</button></div> : !sourceButtons && <p className="sources-note">请选择一个来源开始浏览。</p>}
+        {managing && <section id={sourceButtons ? "android-source-management" : undefined} className="sources-management" aria-label="来源管理">
+          <h2>来源管理</h2>
+          {sourceButtons && typeof api.checkHotUpdate === 'function' && <div className="playback-setting">
+            <div>
+              <strong>25 源模块远端热更新</strong>
+              <p>{hotStatus.message || (hotStatus.activeCount > 0
+                ? `当前生效 ${hotStatus.activeCount} 个热更新补丁（SHA-256 与沙箱校验通过）`
+                : '支持无需重装 APK 在线热修复失效域名或解析规则（自动回退保护）')}</p>
+            </div>
+            <div className="source-directory-actions">
+              <button type="button" className="button primary" disabled={hotStatus.busy} onClick={runHotUpdateCheck}>{hotStatus.busy ? '校验中…' : '检查热更新'}</button>
+              {hotStatus.activeCount > 0 && <button type="button" className="button" disabled={hotStatus.busy} onClick={runHotUpdateReset}>恢复内置</button>}
+            </div>
+          </div>}
+          {sources.items.map(item => <div className="playback-setting" key={item.id}><div><strong>{item.name}</strong><p>{item.adult === true ? '限制级 · ' : ''}{item.description || '分类、搜索与在线播放'}{item.version ? ` · v${item.version}${item.hotUpdated ? '（热更）' : ''}` : ''}</p></div>{builtIn(item) ? <span>内置</span> : <button type="button" className="setting-switch" role="switch" aria-label={`启用${item.name}`} aria-checked={item.enabled === true} disabled={!!updating} onClick={() => update(item)}>{updating === item.id ? '处理中…' : item.enabled ? '开启' : '关闭'}</button>}</div>)}
+        </section>}
+        {selected ? builtIn(selected) ? <div className="state-panel"><h2>红果</h2><p>使用现有的红果发现、搜索和播放。</p><button type="button" className={sourceButtons ? "button primary" : "button"} onClick={onOpenNativeHongguo}>打开红果发现页</button></div> : selected.enabled ? <SourceBrowser key={selected.id} api={api} source={selected} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={onOpenHongguo} android={sourceButtons} isTv={isTv} historyByKey={historyByKey} favoritesByKey={favoritesByKey} onToggleFavorite={toggleSourceFavorite} onPlaybackLaunched={refreshHistory} /> : <div className="state-panel"><h2>{selected.name}未启用</h2><p>{selected.adult === true ? '此来源包含限制级内容，单独启用后才会请求内容。' : '启用后才会向该来源请求内容。'}</p><button className="button" type="button" disabled={!!updating} onClick={() => update(selected)}>启用{selected.name}</button></div> : !sourceButtons && <p className="sources-note">请选择一个来源开始浏览。</p>}
       </>}
     </Status>
   </section>;

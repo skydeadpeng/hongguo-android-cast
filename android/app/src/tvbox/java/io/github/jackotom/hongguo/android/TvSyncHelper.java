@@ -113,6 +113,15 @@ public final class TvSyncHelper {
                     Toast.makeText(fg, "已接收手机推送搜索：" + kw, Toast.LENGTH_SHORT).show();
                 });
             }
+            @Override public void onPushHongguoSeries(String seriesId) throws Exception {
+                if (seriesId == null || !seriesId.matches("[1-9][0-9]{5,29}")) throw new IOException("剧集 ID 无效");
+                MAIN.post(() -> {
+                    Activity fg = TvBoxHook.foregroundActivity();
+                    if (fg == null) return;
+                    TvPlay.launch(fg, new Intent(fg, TvDetailActivity.class).putExtra("seriesId", seriesId));
+                    Toast.makeText(fg, "已打开手机推送的红果短剧", Toast.LENGTH_SHORT).show();
+                });
+            }
         });
         return lanServer;
     }
@@ -126,7 +135,7 @@ public final class TvSyncHelper {
     static JSONObject buildFullBackup(Context context) throws Exception {
         Context app = context.getApplicationContext();
         JSONObject backup = new JSONObject();
-        backup.put("schemaVersion", 2);
+        backup.put("schemaVersion", 3);
         backup.put("exportedAt", System.currentTimeMillis());
         backup.put("appVersion", BuildConfig.VERSION_NAME);
         backup.put("tvbox", TvBoxStore.shared(app).exportBackup());
@@ -136,10 +145,25 @@ public final class TvSyncHelper {
             JSONArray extHist = SourceHistoryStore.exportBackup(app);
             if (extHist.length() > 0) backup.put("sourceHistory", extHist);
         } catch (Exception ignored) {}
+        try {
+            JSONArray extFav = SourceFavoritesStore.exportBackup(app);
+            if (extFav.length() > 0) backup.put("sourceFavorites", extFav);
+        } catch (Exception ignored) {}
+        try {
+            JSONObject guest = LibraryStore.exportGuestBackup(app);
+            if (guest.optJSONArray("favorites") != null && guest.getJSONArray("favorites").length() > 0
+                || guest.optJSONArray("history") != null && guest.getJSONArray("history").length() > 0) {
+                backup.put("hongguoGuest", guest);
+            }
+        } catch (Exception ignored) {}
         return backup;
     }
 
     static String applyFullBackup(Context context, JSONObject backup, String sourceLabel) throws Exception {
+        return applyFullBackup(context, backup, sourceLabel, true);
+    }
+
+    static String applyFullBackup(Context context, JSONObject backup, String sourceLabel, boolean notifyToast) throws Exception {
         if (backup == null) throw new IOException("备份数据无效");
         Context app = context.getApplicationContext();
         List<String> parts = new ArrayList<>();
@@ -167,8 +191,26 @@ public final class TvSyncHelper {
                 if (added > 0) parts.add(added + " 条外源续播");
             } catch (Exception ignored) {}
         }
+        JSONArray extFav = backup.optJSONArray("sourceFavorites");
+        if (extFav != null && extFav.length() > 0) {
+            try {
+                int added = SourceFavoritesStore.importBackup(app, extFav);
+                if (added > 0) parts.add(added + " 条外源收藏");
+            } catch (Exception ignored) {}
+        }
+        JSONObject guest = backup.optJSONObject("hongguoGuest");
+        if (guest != null) {
+            try {
+                String s = LibraryStore.importGuestBackup(app, guest);
+                if (!s.isEmpty()) parts.add(s);
+            } catch (Exception ignored) {}
+        }
         String summary = parts.isEmpty() ? "配置已校验（无新增项）" : String.join("，", parts);
-        TvBoxBridge.notifyExternalStateUpdate(null, "已还原" + sourceLabel + "：" + summary);
+        if (notifyToast) {
+            TvBoxBridge.notifyExternalStateUpdate(null, "已还原" + sourceLabel + "：" + summary);
+        } else {
+            TvBoxBridge.notifyExternalStateUpdate(TvBoxStore.shared(app).getState(), null);
+        }
         return summary;
     }
 
@@ -233,19 +275,26 @@ public final class TvSyncHelper {
                 JSONObject st = store.getState();
                 JSONObject wd = st.optJSONObject("webdav");
                 String url = wd == null ? "" : wd.optString("url", "");
+                String mediaUrl = wd == null ? "" : wd.optString("mediaUrl", "");
+                boolean mountMedia = wd == null || wd.optBoolean("mountMedia", true);
                 String user = wd == null ? "" : wd.optString("username", "");
                 boolean hasPass = wd != null && wd.optBoolean("hasPassword", false);
-                String lastLabel = wd == null ? "" : wd.optString("lastSyncLabel", "");
+                boolean autoSync = wd != null && wd.optBoolean("autoSync", false);
+                String lastLabel = wd == null ? "" : wd.optString("lastAction", wd.optString("lastSyncLabel", ""));
                 MAIN.post(() -> {
                     if (activity.isFinishing() || activity.isDestroyed()) return;
-                    String statusLine = url.isEmpty()
-                        ? "未配置（仅支持 HTTPS，如坚果云 / Alist / Nextcloud）"
-                        : url + (user.isEmpty() ? "" : " · " + user) + (hasPass ? " · 密码已加密" : "")
+                    String statusLine = (url.isEmpty() && mediaUrl.isEmpty())
+                        ? "未配置（公网需 HTTPS，局域网 Alist/NAS 影视目录支持 HTTP）"
+                        : (!url.isEmpty() ? url : mediaUrl) + (user.isEmpty() ? "" : " · " + user) + (hasPass ? " · 密码已加密" : "")
                             + (lastLabel.isEmpty() ? "" : "\n最近同步：" + lastLabel);
                     String[] actions = {
-                        "1. 设置 WebDAV 地址（" + (url.isEmpty() ? "未填写" : "已填写") + "）",
+                        "1. 设置 WebDAV 备份地址（" + (url.isEmpty() ? "未填写" : "已填写") + "）",
                         "2. 设置用户名（" + (user.isEmpty() ? "未填写" : user) + "）",
                         "3. 设置密码（" + (hasPass ? "已加密保存" : "未设置") + "）",
+                        "4. 设置云盘影视直连目录（" + (mediaUrl.isEmpty() ? "默认复用上方目录" : mediaUrl) + "）",
+                        "📂 TVBox 云盘影视挂载：" + (mountMedia ? "已开启（可在 TVBox 站源直接浏览 4K 影视与字幕）" : "已关闭（点击开启）"),
+                        "⚡ 自动双向同步：" + (autoSync ? "已开启（启动与退播自动合并回传）" : "已关闭（点击开启）"),
+                        "🔄 立即双向合并同步（拉取合并最新进度并回传）",
                         "🔗 测试 WebDAV 连接",
                         "⬆ 上传当前非敏感配置到云端",
                         "⬇ 从云端下载并还原配置",
@@ -253,37 +302,54 @@ public final class TvSyncHelper {
                         "✕ 清除 WebDAV 配置"
                     };
                     new AlertDialog.Builder(activity)
-                        .setTitle("WebDAV 跨端同步\n" + statusLine)
+                        .setTitle("WebDAV 跨端同步与云盘挂载\n" + statusLine)
                         .setItems(actions, (d, which) -> {
                             if (which == 0) {
-                                TvUi.promptInput(activity, "WebDAV HTTPS 地址", "如 https://dav.jianguoyun.com/dav/hongguo/",
+                                TvUi.promptInput(activity, "WebDAV HTTPS 备份地址", "如 https://dav.jianguoyun.com/dav/hongguo/",
                                     url, "保存", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI,
-                                    val -> saveWebDavField(activity, val, user, "", false));
+                                    val -> saveWebDavField(activity, val, user, "", false, null, null, null));
                             } else if (which == 1) {
                                 TvUi.promptInput(activity, "WebDAV 用户名", "输入账号或邮箱",
                                     user, "保存", InputType.TYPE_CLASS_TEXT,
-                                    val -> saveWebDavField(activity, url, val, "", false));
+                                    val -> saveWebDavField(activity, url, val, "", false, null, null, null));
                             } else if (which == 2) {
                                 TvUi.promptInput(activity, "WebDAV 应用密码", "输入应用专用密码（本地加密保存）",
                                     "", "加密保存", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD,
-                                    val -> saveWebDavField(activity, url, user, val, false));
+                                    val -> saveWebDavField(activity, url, user, val, false, null, null, null));
                             } else if (which == 3) {
+                                TvUi.promptInput(activity, "云盘影视直连目录（可选）", "留空复用上方目录；支持局域网 http://192.168.x.x:5244/dav/",
+                                    mediaUrl, "保存", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI,
+                                    val -> saveWebDavField(activity, url, user, "", false, null, val, null));
+                            } else if (which == 4) {
+                                saveWebDavField(activity, url, user, "", false, null, null, Boolean.valueOf(!mountMedia));
+                            } else if (which == 5) {
+                                if (!autoSync && url.isEmpty()) {
+                                    Toast.makeText(activity, "请先填写 WebDAV 备份地址再开启自动同步", Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                saveWebDavField(activity, url, user, "", false, Boolean.valueOf(!autoSync), null, null);
+                            } else if (which == 6) {
+                                runWebDavTask(activity, "正在执行 WebDAV 双向增量合并同步…", () -> {
+                                    JSONObject res = WebDavAutoSync.syncNow(activity, false, "手动双向合并同步", false);
+                                    return res.optString("message", "双向合并同步完成");
+                                });
+                            } else if (which == 7) {
                                 runWebDavTask(activity, "正在测试 WebDAV 连接…", () -> {
                                     String[] c = store.getWebDavCredentials();
-                                    if (c[0].isEmpty()) throw new IOException("请先填写 WebDAV 地址");
+                                    if (c[0].isEmpty()) throw new IOException("请先填写 WebDAV 备份地址");
                                     JSONObject r = WebDavSyncClient.testConnection(c[0], c[1], c[2]);
                                     return r.optString("message", "WebDAV 连接正常");
                                 });
-                            } else if (which == 4) {
+                            } else if (which == 8) {
                                 runWebDavTask(activity, "正在上传备份到 WebDAV…", () -> {
                                     String[] c = store.getWebDavCredentials();
                                     if (c[0].isEmpty()) throw new IOException("请先填写 WebDAV 地址与凭据");
                                     JSONObject backup = buildFullBackup(activity);
                                     WebDavSyncClient.uploadBackup(c[0], c[1], c[2], backup.toString(2));
                                     store.markWebDavSynced("已上传备份");
-                                    return "已成功上传非敏感配置备份（含 TVBox/IPTV/播放偏好/外源续播）";
+                                    return "已成功上传非敏感配置备份（含 TVBox/IPTV/播放偏好/外源续播与收藏）";
                                 });
-                            } else if (which == 5) {
+                            } else if (which == 9) {
                                 runWebDavTask(activity, "正在从 WebDAV 下载并还原…", () -> {
                                     String[] c = store.getWebDavCredentials();
                                     if (c[0].isEmpty()) throw new IOException("请先填写 WebDAV 地址与凭据");
@@ -292,7 +358,7 @@ public final class TvSyncHelper {
                                     store.markWebDavSynced("已从云端还原");
                                     return "云端还原完成：" + summary;
                                 });
-                            } else if (which == 6) {
+                            } else if (which == 10) {
                                 runWebDavTask(activity, "正在检查云端备份…", () -> {
                                     String[] c = store.getWebDavCredentials();
                                     if (c[0].isEmpty()) throw new IOException("请先填写 WebDAV 地址");
@@ -301,10 +367,10 @@ public final class TvSyncHelper {
                                     long localAt = store.getWebDavLastSyncAt();
                                     long remoteAt = info.optLong("remoteModifiedMs", 0L);
                                     boolean newer = remoteAt > 0L && (localAt <= 0L || remoteAt > localAt + 5_000L);
-                                    return newer ? "检测到云端有更新的备份，可选择「从云端下载并还原配置」" : "当前配置已是最新";
+                                    return newer ? "检测到云端有更新的备份，可选择「双向合并同步」或「从云端下载并还原配置」" : "当前配置已是最新";
                                 });
-                            } else if (which == 7) {
-                                saveWebDavField(activity, "", "", "", true);
+                            } else if (which == 11) {
+                                saveWebDavField(activity, "", "", "", true, Boolean.FALSE, "", Boolean.TRUE);
                             }
                         }).setNegativeButton("关闭", null).show();
                 });
@@ -314,13 +380,21 @@ public final class TvSyncHelper {
         });
     }
 
-    private static void saveWebDavField(Activity activity, String url, String user, String pass, boolean clearPass) {
+    private static void saveWebDavField(Activity activity, String url, String user, String pass,
+                                        boolean clearPass, Boolean autoSync, String mediaUrl, Boolean mountMedia) {
         WORK.execute(() -> {
             try {
-                TvBoxStore.shared(activity).saveWebDavConfig(url, user, pass, clearPass, null);
+                TvBoxStore.shared(activity).saveWebDavConfig(url, user, pass, clearPass, autoSync, mediaUrl, mountMedia, false);
+                if (Boolean.TRUE.equals(autoSync)) {
+                    WebDavAutoSync.triggerOnStartup(activity);
+                }
                 MAIN.post(() -> {
                     if (activity.isFinishing() || activity.isDestroyed()) return;
-                    Toast.makeText(activity, clearPass ? "已清除 WebDAV 配置" : "WebDAV 配置已保存", Toast.LENGTH_SHORT).show();
+                    String toast = clearPass ? "已清除 WebDAV 配置"
+                        : autoSync != null ? (autoSync.booleanValue() ? "已开启自动双向增量同步" : "已关闭自动双向增量同步")
+                        : mountMedia != null ? (mountMedia.booleanValue() ? "已开启 TVBox 云盘影视挂载" : "已关闭 TVBox 云盘影视挂载")
+                        : "WebDAV 配置已保存";
+                    Toast.makeText(activity, toast, Toast.LENGTH_SHORT).show();
                     if (!clearPass) showWebDavDialog(activity);
                 });
             } catch (Exception err) {

@@ -31,7 +31,8 @@ public final class PlaybackQueueTest {
         JSONObject normalized = LibraryStore.episode(new JSONObject().put("vid", "1").put("index", 1).put("url", "file:///not-forwarded").put("availability", "unknown"));
         check(normalized.length() == 4 && !normalized.has("url"), "queue is compact metadata, not arbitrary media addresses");
         check(LibraryStore.episode(new JSONObject().put("vid", "2").put("index", 2).put("webAvailable", true)).getString("availability").equals("available"), "legacy available hint normalized");
-        for (Object id : new Object[]{123, "", "../../file", "1".repeat(31), JSONObject.NULL}) {
+        check(LibraryStore.episode(new JSONObject().put("vid", "v1_token_abc-123.45").put("index", 2)).getString("vid").equals("v1_token_abc-123.45"), "official v1_ token and external episode identifiers accepted within 256-char bound");
+        for (Object id : new Object[]{123, "", "../../file", "/leading-slash", "1".repeat(257), JSONObject.NULL}) {
             fails(() -> LibraryStore.episode(new JSONObject().put("vid", id).put("index", 1)), "bad video identifier");
         }
         for (Object index : new Object[]{0, -1, 10001, 1.5, "2", JSONObject.NULL}) {

@@ -21,6 +21,7 @@ import { createOfficialSeasonLookup, requestOfficialSeries } from './official-se
 import { announcementLink, createAnnouncements } from './announcements.mjs';
 import { RADAR_SUBTABS, normalizeRadarPayload, resolveBoardTrend } from './drama-radar.mjs';
 import { completedEpisode, filterHistory, withHistoryHints } from './history-view.mjs';
+import { buildSearchSuggestions, readHotRankSuggestions, rememberHotRankSuggestions } from './search-suggestions.mjs';
 import { pickSpatialCandidate, pickInitialControl } from './tv-navigation.mjs';
 import {
   TV_GRID_SELECTORS,
@@ -109,7 +110,7 @@ function Status({ busy, error, onRetry, empty, children, preserve = false, error
 const webpCover = url => typeof url === 'string' && url.length > 6 && url.slice(-5).toLowerCase() === '.heic' ? url.slice(0, -5) + '.webp'
   : typeof url === 'string' && url.length > 7 && url.slice(-6).toLowerCase() === '.image' ? url.slice(0, -6) + '.webp' : null;
 
-function Poster({ item, onOpen, history, onDelete }) {
+function Poster({ item, onOpen, history, onDelete, selectable = false, selected = false, onToggleSelect }) {
   const [failed, setFailed] = useState(false);
   const cover = !item.sourceId && isRetiredSeriesId(item.seriesId) ? '' : item.coverUrl;
   const [src, setSrc] = useState(cover);
@@ -131,16 +132,20 @@ function Poster({ item, onOpen, history, onDelete }) {
   const cornerLabel = item.episodeLabel || (item.releasedToday ? '今日上新' : item.episodeCount ? `${item.episodeCount} 集` : '');
   const captionExtra = !history && typeof item.trendExtra === 'string' ? item.trendExtra : '';
   const radarReason = !history && typeof item.radarReason === 'string' ? item.radarReason : '';
-  // 卡片可携带删除入口：外层用可聚焦 div（避免按钮嵌套），删除键独立成按钮并阻断冒泡。
-  return <div className="poster" role="button" tabIndex={0} aria-label={`打开${item.title}`}
-    onClick={event => { if (event.target.closest('.poster-delete')) return; open(); }}
-    onKeyDown={event => { if ((event.key !== 'Enter' && event.key !== ' ') || event.target.closest('.poster-delete')) return; event.preventDefault(); open(); }}>
+  // 卡片可携带删除入口与多选模式：外层用可聚焦 div（避免按钮嵌套），删除键独立成按钮并阻断冒泡。
+  const activate = () => {
+    if (selectable && typeof onToggleSelect === 'function') onToggleSelect(item.seriesId);
+    else open();
+  };
+  return <div className={selectable && selected ? "poster poster-selected" : "poster"} role={selectable ? "checkbox" : "button"} aria-checked={selectable ? selected : undefined} tabIndex={0} aria-label={selectable ? `${selected ? '取消选择' : '选择'}${item.title}` : `打开${item.title}`}
+    onClick={event => { if (event.target.closest('.poster-delete')) return; activate(); }}
+    onKeyDown={event => { if ((event.key !== 'Enter' && event.key !== ' ') || event.target.closest('.poster-delete')) return; event.preventDefault(); activate(); }}>
     <span className="poster-art">
       {src && !failed ? <img ref={imageRef} src={src} alt="" loading="lazy" onError={coverError} /> : <span className="poster-fallback"><Film size={32} /><span>暂无封面</span></span>}
       {rank > 0 ? <span className={`poster-rank ${rank <= 3 ? `rank-${rank}` : 'rank-other'}`} aria-label={`第 ${rank} 名`}>{rank}</span> : null}
       {trendPill ? <span className={`poster-trend trend-${item.trendTone || 'up'}`}>{trendPill}</span> : null}
       {cornerLabel ? <span className="poster-label">{cornerLabel}</span> : null}
-      {onDelete ? <button type="button" className="poster-delete" onClick={event => { event.stopPropagation(); onDelete(item); }} aria-label={`删除${item.title}的观看记录`}>×</button> : null}
+      {selectable ? <span className={`poster-select-badge${selected ? ' is-selected' : ''}`} aria-hidden="true">{selected ? '✓' : ''}</span> : onDelete ? <button type="button" className="poster-delete" onClick={event => { event.stopPropagation(); onDelete(item); }} aria-label={`删除${item.title}的观看记录`}>×</button> : null}
     </span>
     <strong>{item.title || '未命名短剧'}</strong>
     {history ? <span className="poster-caption">看到第 {history.index} 集 · {timeText(history.positionMs)}</span>
@@ -151,8 +156,8 @@ function Poster({ item, onOpen, history, onDelete }) {
   </div>;
 }
 
-function PosterGrid({ items, onOpen, history = false, onDelete }) {
-  return <div className="poster-grid">{items.map((item, index) => <Poster key={`${item.seriesId}-${index}`} item={item} onOpen={onOpen} history={history ? item : null} onDelete={onDelete} />)}</div>;
+function PosterGrid({ items, onOpen, history = false, onDelete, selectable = false, selectedIds, onToggleSelect }) {
+  return <div className="poster-grid">{items.map((item, index) => <Poster key={`${item.seriesId}-${index}`} item={item} onOpen={onOpen} history={history ? item : null} onDelete={onDelete} selectable={selectable} selected={Boolean(selectable && selectedIds?.has(item.seriesId))} onToggleSelect={onToggleSelect} />)}</div>;
 }
 
 const RANK_BOARDS = [
@@ -276,6 +281,7 @@ function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry
         tags: Array.isArray(row?.tags) ? row.tags.slice(0, 4) : [],
       })).filter(row => /^\d{1,30}$/.test(row.seriesId) && row.title);
       if (!items.length) throw new Error(mode === 'rank' ? '红果热播榜暂无内容' : '当前分类暂无内容');
+      if (mode === 'rank' && board === 'hot-drama' && !append) rememberHotRankSuggestions(items);
       feedEverLoaded.current = true;
       if (Array.isArray(result?.genres) && result.genres.length >= 2) {
         const parsedGenres = result.genres.map(chip => ({ id: String(chip?.id || ''), label: String(chip?.label || '') })).filter(chip => /^[a-z_]{1,30}$/.test(chip.id) && chip.label);
@@ -484,13 +490,14 @@ function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry
   </>;
 }
 
-function SearchPage({ onOpen, isTv = false }) {
+function SearchPage({ onOpen, isTv = false, library = EMPTY_LIBRARY }) {
   const [keyword, setKeyword] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
   const [state, setState] = useState({ items: [], busy: false });
   const [history, setHistory] = useState({ keywords: [], busy: true, error: '' });
+  const [hotItems, setHotItems] = useState(() => readHotRankSuggestions());
   const [confirmClear, setConfirmClear] = useState(false);
   const generation = useRef(0);
   const fetching = useRef(false);
@@ -531,8 +538,23 @@ function SearchPage({ onOpen, isTv = false }) {
   useEffect(() => {
     mounted.current = true;
     updateHistory('getSearchHistory');
+    const cached = readHotRankSuggestions();
+    if (cached.length) {
+      setHotItems(cached);
+    } else {
+      nativeCall('homeFeed', { mode: 'rank', board: 'hot-drama', genre: 'short_play', sort: 'hot_score', theme: '', offset: 0, sessionId: '' })
+        .then(res => { if (mounted.current) setHotItems(rememberHotRankSuggestions(res)); })
+        .catch(() => {});
+    }
     return () => { mounted.current = false; historyVersion.current++; };
   }, [updateHistory]);
+  const suggestionView = useMemo(() => buildSearchSuggestions({
+    keyword,
+    submittedQuery: query,
+    hotItems,
+    historyKeywords: history.keywords,
+    libraryItems: [...(library?.favorites || []), ...(library?.history || [])],
+  }), [keyword, query, hotItems, history.keywords, library?.favorites, library?.history]);
   useEffect(() => { if (confirmClear) confirmButton.current?.focus(); }, [confirmClear]);
   useEffect(() => {
     const current = ++generation.current;
@@ -632,6 +654,21 @@ function SearchPage({ onOpen, isTv = false }) {
   return <>
     <header className="page-heading"><h1>搜索短剧</h1></header>
     <form className="search-form" onSubmit={submit}><div className="search-controls"><input ref={input} id="search-keyword" type="search" value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder={isTv ? '按确认键输入剧名' : '搜索短剧名称'} aria-label="搜索短剧名称" maxLength={100} enterKeyHint="search" /><button className="button primary" type="submit" disabled={!keyword.trim()}><Search />搜索</button></div></form>
+    {!!suggestionView.items.length && <section className="search-suggestions" aria-labelledby="search-suggestions-title">
+      <header>
+        <h2 id="search-suggestions-title">{suggestionView.mode === 'realtime' ? '实时联想' : '热播热搜'}</h2>
+        <span className="search-suggestions-note">{suggestionView.mode === 'realtime' ? '点选即刻搜索' : '红果实时热榜推荐'}</span>
+      </header>
+      <div className="search-suggestions-grid">
+        {suggestionView.items.map(item => (
+          <button key={`${item.kind}-${item.title}`} type="button" className="search-suggest-chip" onClick={() => runSearch(item.title)} aria-label={`搜索推荐：${item.title}`}>
+            {suggestionView.mode === 'hot' && item.rank > 0 && <span className={`search-suggest-rank${item.rank <= 3 ? ` top-${item.rank}` : ''}`}>{item.rank}</span>}
+            <span className="search-suggest-title">{item.title}</span>
+            {!!item.badge && <span className="search-suggest-badge">{item.badge}</span>}
+          </button>
+        ))}
+      </div>
+    </section>}
     {(history.busy || history.error || !!history.keywords.length) && <section className="search-history" aria-labelledby="search-history-title" aria-busy={history.busy}>
       <header><h2 id="search-history-title">最近搜索</h2><button ref={clearButton} className="history-clear" type="button" disabled={history.busy || !history.keywords.length} onClick={() => setConfirmClear(true)} aria-expanded={confirmClear} aria-controls="search-history-confirm">清空</button></header>
       {confirmClear && <div id="search-history-confirm" className="search-history-confirm" role="group" aria-label="确认清空搜索历史"><p>确认清空全部搜索历史？</p><div><button ref={confirmButton} className="button" type="button" disabled={history.busy} onClick={() => updateHistory('clearSearchHistory')}>{history.busy ? '清空中…' : '确认清空'}</button><button className="button" type="button" disabled={history.busy} onClick={cancelClear}>取消</button></div></div>}
@@ -656,6 +693,8 @@ function Library({ library, error, busy, onRetry, onOpen, onAccount, onLibrary, 
   const [historyView, setHistoryView] = useState('all');
   const [confirmClear, setConfirmClear] = useState(false);
   const [historyBusy, setHistoryBusy] = useState(false);
+  const [batchMode, setBatchMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
   const items = library[view] || [];
   // 观看记录删除：以设备返回的最新库视图整体替换，失败仅提示不动列表。
   const applyHistoryResult = result => {
@@ -669,9 +708,32 @@ function Library({ library, error, busy, onRetry, onOpen, onAccount, onLibrary, 
     catch (cause) { notify(`删除未成功：${errorText(cause)}`); }
     finally { setHistoryBusy(false); }
   };
+  const toggleSelect = id => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const removeSelected = async () => {
+    if (historyBusy || !selectedIds.size) return;
+    setHistoryBusy(true);
+    try {
+      const ids = [...selectedIds];
+      applyHistoryResult(await nativeCall('removeHistoryBatch', { seriesIds: ids }));
+      setSelectedIds(new Set());
+      setBatchMode(false);
+      notify(`已删除 ${ids.length} 条观看记录`);
+    } catch (cause) {
+      notify(`批量删除未成功：${errorText(cause)}`);
+    } finally {
+      setHistoryBusy(false);
+    }
+  };
   const clearAll = async () => {
     setHistoryBusy(true);
-    try { applyHistoryResult(await nativeCall('clearHistory')); setConfirmClear(false); }
+    try { applyHistoryResult(await nativeCall('clearHistory')); setConfirmClear(false); setBatchMode(false); setSelectedIds(new Set()); }
     catch (cause) { notify(`清空未成功：${errorText(cause)}`); }
     finally { setHistoryBusy(false); }
   };
@@ -681,10 +743,35 @@ function Library({ library, error, busy, onRetry, onOpen, onAccount, onLibrary, 
     return (library.history || []).map(decorate);
   }, [library.history]);
   const shown = view === 'history' ? filterHistory(rows, historyView) : items;
+  const allShownSelected = view === 'history' && shown.length > 0 && shown.every(row => selectedIds.has(row.seriesId));
+  const toggleSelectAllShown = () => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (allShownSelected) {
+        for (const row of shown) next.delete(row.seriesId);
+      } else {
+        for (const row of shown) if (row?.seriesId) next.add(row.seriesId);
+      }
+      return next;
+    });
+  };
   const completedCount = useMemo(() => (library.history || []).filter(row => completedEpisode(row)).length, [library.history]);
   return <>
-    <header className="page-heading heading-actions"><div><h1>我的追剧</h1></div><div className="heading-buttons">{view === 'history' && !!(library.history || []).length && <button type="button" className="button" onClick={() => setConfirmClear(true)}>清空记录</button>}<button type="button" className="button" onClick={onAccount}>账号</button></div></header>
-    <div className="section-tabs" role="group" aria-label="我的内容"><button aria-pressed={view === 'favorites'} onClick={() => setView('favorites')}><Heart />追剧 ({library.favorites.length})</button><button aria-pressed={view === 'history'} onClick={() => { setView('history'); setConfirmClear(false); }}><Clock />观看历史 ({library.history.length})</button></div>
+    <header className="page-heading heading-actions">
+      <div><h1>我的追剧</h1></div>
+      <div className="heading-buttons">
+        {view === 'history' && !!(library.history || []).length && (batchMode ? <>
+          <button type="button" className="button" disabled={historyBusy || !shown.length} onClick={toggleSelectAllShown}>{allShownSelected ? '取消全选' : '全选'}</button>
+          <button type="button" className="button primary" disabled={historyBusy || !selectedIds.size} onClick={removeSelected}>{historyBusy ? '正在删除…' : `删除已选 (${selectedIds.size})`}</button>
+          <button type="button" className="button" disabled={historyBusy} onClick={() => { setBatchMode(false); setSelectedIds(new Set()); }}>完成</button>
+        </> : <>
+          <button type="button" className="button" onClick={() => { setBatchMode(true); setSelectedIds(new Set()); setConfirmClear(false); }}>批量管理</button>
+          <button type="button" className="button" onClick={() => setConfirmClear(true)}>清空记录</button>
+        </>)}
+        <button type="button" className="button" onClick={onAccount}>账号</button>
+      </div>
+    </header>
+    <div className="section-tabs" role="group" aria-label="我的内容"><button aria-pressed={view === 'favorites'} onClick={() => { setView('favorites'); setBatchMode(false); setSelectedIds(new Set()); }}><Heart />追剧 ({library.favorites.length})</button><button aria-pressed={view === 'history'} onClick={() => { setView('history'); setConfirmClear(false); }}><Clock />观看历史 ({library.history.length})</button></div>
     {view === 'history' && <div className="section-tabs" role="group" aria-label="观看状态">
       <button aria-pressed={historyView === 'all'} onClick={() => setHistoryView('all')}>全部 ({(library.history || []).length})</button>
       <button aria-pressed={historyView === 'watching'} onClick={() => setHistoryView('watching')}>未看完 ({(library.history || []).length - completedCount})</button>
@@ -692,7 +779,7 @@ function Library({ library, error, busy, onRetry, onOpen, onAccount, onLibrary, 
     </div>}
     {library.projection?.[view === 'favorites' ? 'favoritesHasMore' : 'historyHasMore'] && <p className="account-note" role="status">当前展示最近 {items.length} 项；完整记录已保存在账号库，较早剧集的原生播放进度仍保留。</p>}
     {view === 'history' && confirmClear && <div className="search-history-confirm" role="group" aria-label="确认清空观看记录"><p>清空这台设备上的全部观看记录？</p><div><button className="button" type="button" disabled={historyBusy} onClick={clearAll}>{historyBusy ? '正在更新…' : '确认清空'}</button><button className="button" type="button" disabled={historyBusy} onClick={() => setConfirmClear(false)}>取消</button></div></div>}
-    <Status busy={busy} error={error} preserve={!!shown.length} onRetry={onRetry} empty={!shown.length && { title: view === 'favorites' ? '还没有追剧' : historyView === 'completed' ? '还没有看完的短剧' : historyView === 'watching' ? '没有正在观看的短剧' : '还没有观看记录', text: view === 'favorites' ? '打开短剧详情，点击「加入追剧」。' : '播放短剧后，进度会自动记录。' }}><PosterGrid items={shown} onOpen={onOpen} history={view === 'history'} onDelete={view === 'history' ? removeRow : undefined} /></Status>
+    <Status busy={busy} error={error} preserve={!!shown.length} onRetry={onRetry} empty={!shown.length && { title: view === 'favorites' ? '还没有追剧' : historyView === 'completed' ? '还没有看完的短剧' : historyView === 'watching' ? '没有正在观看的短剧' : '还没有观看记录', text: view === 'favorites' ? '打开短剧详情，点击「加入追剧」。' : '播放短剧后，进度会自动记录。' }}><PosterGrid items={shown} onOpen={onOpen} history={view === 'history'} onDelete={view === 'history' && !batchMode ? removeRow : undefined} selectable={view === 'history' && batchMode} selectedIds={selectedIds} onToggleSelect={toggleSelect} /></Status>
   </>;
 }
 
@@ -1015,6 +1102,51 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
   const [refreshingConfig, setRefreshingConfig] = useState(false);
   const [autoAudio, setAutoAudio] = useState(false);
   const [autoAudioBusy, setAutoAudioBusy] = useState(false);
+  const [tvReceiver, setTvReceiver] = useState({ enabled: true, running: false, deviceName: '红果 TV', ip: '', port: 0, busy: false });
+  const loadTvReceiver = useCallback(async () => {
+    if (!info.isTv) return;
+    try {
+      const st = await nativeCall('getTvCastReceiver');
+      if (mounted.current && st) {
+        setTvReceiver(prev => ({
+          ...prev,
+          enabled: st.enabled !== false,
+          running: !!st.running,
+          deviceName: st.deviceName || '红果 TV',
+          ip: st.ip || '',
+          port: st.port || 0,
+        }));
+      }
+    } catch (_) { }
+  }, [info.isTv]);
+  useEffect(() => {
+    loadTvReceiver();
+    window.addEventListener('androidresume', loadTvReceiver);
+    return () => window.removeEventListener('androidresume', loadTvReceiver);
+  }, [loadTvReceiver]);
+  const toggleTvReceiver = async () => {
+    if (!info.isTv || tvReceiver.busy) return;
+    setTvReceiver(prev => ({ ...prev, busy: true }));
+    try {
+      const st = await nativeCall('setTvCastReceiver', { enabled: !tvReceiver.enabled });
+      if (mounted.current && st) {
+        setTvReceiver({
+          busy: false,
+          enabled: !!st.enabled,
+          running: !!st.running,
+          deviceName: st.deviceName || '红果 TV',
+          ip: st.ip || '',
+          port: st.port || 0,
+        });
+        notify(st.enabled ? `已开启投屏接收（${st.deviceName || '红果 TV'}）` : '已关闭内置投屏接收服务');
+      }
+    } catch (error) {
+      if (mounted.current) {
+        setTvReceiver(prev => ({ ...prev, busy: false }));
+        notify(errorText(error));
+      }
+    }
+  };
   const loadAutoAudio = useCallback(async () => {
     if (info.isTv) return;
     try {
@@ -1086,6 +1218,22 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
     <header className="page-heading"><h1>关于</h1></header>
     <AccountPanel isTv={!!info.isTv} focusRequest={accountFocus} />
     <UpdatePanel />
+    {info.isTv && <section className="about-section" aria-label="局域网投屏与红果直投接收设置">
+      <h2>局域网投屏与红果直投接收</h2>
+      <div className="playback-setting">
+        <div>
+          <strong>内置 DLNA / 红果直投接收端</strong>
+          <p id="tv-cast-receiver-desc">
+            {tvReceiver.enabled
+              ? (tvReceiver.running
+                ? `运行中：${tvReceiver.deviceName}（${tvReceiver.ip}:${tvReceiver.port}）· 支持红果手机免中转直投与第三方 App DLNA 投屏`
+                : `已开启（${tvReceiver.deviceName}）· 连接局域网后自动广播`)
+              : '关闭后局域网手机将不会在投屏设备列表中发现本电视'}
+          </p>
+        </div>
+        <button className="setting-switch" type="button" role="switch" aria-label="内置 DLNA 与红果直投接收端" aria-describedby="tv-cast-receiver-desc" aria-checked={tvReceiver.enabled} disabled={tvReceiver.busy} onClick={toggleTvReceiver}>{tvReceiver.enabled ? '开启' : '关闭'}</button>
+      </div>
+    </section>}
     {!info.isTv && <section className="about-section" aria-label="后台与息屏听剧设置">
       <h2>息屏听剧</h2>
       <div className="playback-setting">
@@ -2048,7 +2196,18 @@ export default function App() {
   const accountTransition = useRef(false);
   const previousScroll = useRef(0);
   const noticeTimer = useRef(null);
-  const loadInfo = useCallback(async () => { try { const result = await nativeCall('getInfo'); setInfo(result); setInfoError(''); } catch (error) { setInfoError(errorText(error)); } }, []);
+  const bootLiveRedirected = useRef(false);
+  const loadInfo = useCallback(async () => {
+    try {
+      const result = await nativeCall('getInfo');
+      setInfo(result);
+      setInfoError('');
+      if (result?.iptvBootToLive && !PROCESS_RESTORED && !bootLiveRedirected.current) {
+        bootLiveRedirected.current = true;
+        setTab(cur => (cur === 'discover' ? 'iptv' : cur));
+      }
+    } catch (error) { setInfoError(errorText(error)); }
+  }, []);
   const loadLibrary = useCallback(async () => { if (accountTransition.current) return; const epoch = ++libraryReadEpoch.current; setLibraryBusy(true); setLibraryError(''); try { const result = await nativeCall('getLibrary'); if (epoch !== libraryReadEpoch.current) return; if (typeof result.owner === "string") libraryOwner.current = result.owner; setLibrary({ favorites: result.favorites || [], history: result.history || [], projection: result.projection || null, owner: result.owner }); setLibraryError(''); } catch (error) { if (epoch === libraryReadEpoch.current) setLibraryError(errorText(error)); } finally { if (epoch === libraryReadEpoch.current) setLibraryBusy(false); } }, []);
   const replaceLibrary = useCallback(value => { libraryReadEpoch.current++; setLibrary(value); setLibraryBusy(false); }, []);
   const notify = useCallback((text) => {
@@ -2199,7 +2358,7 @@ export default function App() {
         {tab === 'tvbox' && tvboxSupported && tvboxEntryEnabled && <TvBoxPage isTv={!!info.isTv} notify={notify} />}
         {tab === 'sources' && sourcesApi && sourcesEntryEnabled && <>{mobileSourcesShortcut && <button type="button" className="back-button source-discover-back" autoFocus onClick={closeSources}><ChevronRight />返回发现</button>}<SourcesDesktop api={sourcesApi} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={openDetail} onOpenNativeHongguo={() => navigate('discover')} sourceButtons={!!androidSourcesApi} isTv={!!info.isTv} /></>}
         {tab === 'juguo' && juguoEnabled && <JuguoPage api={juguoApi} PosterGrid={PosterGrid} Status={Status} />}
-        {tab === 'search' && <SearchPage onOpen={openDetail} isTv={!!info.isTv} />}
+        {tab === 'search' && <SearchPage onOpen={openDetail} isTv={!!info.isTv} library={library} />}
         {tab === 'library' && <Library library={library} error={libraryError} busy={libraryBusy} onRetry={loadLibrary} onOpen={openDetail} onAccount={() => { navigate('about'); setAccountFocus(value => value + 1); }} onLibrary={replaceLibrary} notify={notify} />}
         {tab === 'downloads' && !detail && <Downloads notify={notify} />}
         {tab === 'about' && <About info={info} notify={notify} accountFocus={accountFocus} announcementsRef={announcements} juguoSettings={juguoApi && juguoSettings} sourcesSettings={sourcesSupported ? { enabled: sourcesEntryEnabled, onToggle: toggleSourcesEntry, onOpen: () => navigate('sources') } : null} tvboxSettings={tvboxSupported ? { enabled: tvboxEntryEnabled, onToggle: toggleTvboxEntry, onOpen: () => navigate('tvbox') } : null} />}

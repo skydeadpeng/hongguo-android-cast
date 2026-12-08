@@ -11,6 +11,7 @@ const ENGINE_LABELS = {
   rule: '规则',
   js: 'JS',
   jar: 'Jar',
+  webdav: '云盘',
   builtin: '内置',
   other: '其他',
 };
@@ -119,6 +120,8 @@ export default function TvBoxPage({ isTv, notify }) {
   const [uaInput, setUaInput] = useState('');
   const [danmakuApiInput, setDanmakuApiInput] = useState('');
   const [wdUrl, setWdUrl] = useState('');
+  const [wdMediaUrl, setWdMediaUrl] = useState('');
+  const [wdMountMedia, setWdMountMedia] = useState(true);
   const [wdUser, setWdUser] = useState('');
   const [wdPass, setWdPass] = useState('');
   const [wdAutoSync, setWdAutoSync] = useState(false);
@@ -147,6 +150,8 @@ export default function TvBoxPage({ isTv, notify }) {
       setDanmakuApiInput(s.danmakuApi || '');
       if (s?.webdav) {
         setWdUrl(s.webdav.url || '');
+        setWdMediaUrl(s.webdav.mediaUrl || '');
+        setWdMountMedia(s.webdav.mountMedia !== false);
         setWdUser(s.webdav.username || '');
         setWdAutoSync(!!s.webdav.autoSync);
       }
@@ -574,13 +579,16 @@ export default function TvBoxPage({ isTv, notify }) {
       .catch(() => {});
   }, [state?.webdav?.autoSync, state?.webdav?.url]);
 
-  const saveWebDav = async (clearPassword = false, overrideAutoSync = undefined) => {
+  const saveWebDav = async (clearPassword = false, overrideAutoSync = undefined, overrideMountMedia = undefined) => {
     if (wdBusy) return;
     setWdBusy(true);
     const nextAuto = overrideAutoSync === undefined ? wdAutoSync : !!overrideAutoSync;
+    const nextMount = overrideMountMedia === undefined ? wdMountMedia : !!overrideMountMedia;
     try {
       const next = await tvboxCall('saveWebDavConfig', {
         url: wdUrl.trim(),
+        mediaUrl: wdMediaUrl.trim(),
+        mountMedia: nextMount,
         username: wdUser.trim(),
         password: clearPassword ? '' : wdPass,
         clearPassword: !!clearPassword,
@@ -589,8 +597,14 @@ export default function TvBoxPage({ isTv, notify }) {
       if (mounted.current) {
         setState(next);
         setWdAutoSync(!!next?.webdav?.autoSync);
+        setWdMountMedia(next?.webdav?.mountMedia !== false);
         setWdPass('');
-        notify?.(clearPassword ? '已清除 WebDAV 密码' : overrideAutoSync !== undefined ? (nextAuto ? '已开启启动自动检查云端备份' : '已关闭启动自动检查云端备份') : 'WebDAV 配置已加密保存');
+        notify?.(
+          clearPassword ? '已清除 WebDAV 密码'
+          : overrideAutoSync !== undefined ? (nextAuto ? '已开启自动双向增量同步（启动与退播自动合并回传）' : '已关闭自动双向同步')
+          : overrideMountMedia !== undefined ? (nextMount ? '已挂载 WebDAV / Alist 云盘到 TVBox 站源列表' : '已关闭 WebDAV 云盘影视挂载')
+          : 'WebDAV 配置已加密保存'
+        );
       }
     } catch (err) {
       notify?.(err?.message || 'WebDAV 配置保存失败');
@@ -631,6 +645,27 @@ export default function TvBoxPage({ isTv, notify }) {
       }
     } catch (err) {
       notify?.(err?.message || 'WebDAV 上传备份失败');
+    } finally {
+      if (mounted.current) setWdBusy(false);
+    }
+  };
+
+  const mergeSyncWebDav = async () => {
+    if (wdBusy) return;
+    setWdBusy(true);
+    try {
+      if (wdUrl.trim() !== (state?.webdav?.url || '') || wdUser.trim() !== (state?.webdav?.username || '') || wdPass) {
+        await tvboxCall('saveWebDavConfig', { url: wdUrl.trim(), username: wdUser.trim(), password: wdPass, clearPassword: false }, 15000);
+      }
+      const res = await tvboxCall('webDavMergeSync', {}, 45000);
+      if (mounted.current) {
+        if (res?.state) setState(res.state);
+        setWdRemoteUpdate(null);
+        setWdPass('');
+        notify?.(res?.message || 'WebDAV 双向合并同步完成');
+      }
+    } catch (err) {
+      notify?.(err?.message || 'WebDAV 双向同步失败');
     } finally {
       if (mounted.current) setWdBusy(false);
     }
@@ -1074,9 +1109,9 @@ export default function TvBoxPage({ isTv, notify }) {
 
               <div className="tvbox-config-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10, marginTop: 10 }}>
                 <div className="tvbox-config-info">
-                  <strong>WebDAV 跨端云备份同步（坚果云 / Alist / Nextcloud）</strong>
+                  <strong>WebDAV 跨端云备份同步与 Alist / NAS 影视直连（坚果云 / Alist / Nextcloud）</strong>
                   <span>
-                    密码经系统 Keystore 加密存储；备份含仓库、IPTV 订阅、收藏、外源续播与播放偏好，绝不上传网盘与账号凭据。
+                    密码经系统 Keystore 加密存储；不仅支持跨端自动双向同步，还可作为内置「📂 WebDAV / Alist 云盘」站源直接浏览 4K 视频与同目录外挂字幕。
                     {state?.webdav?.lastSyncAt > 0 && ` 上次：${state.webdav.lastAction || '已同步'} · ${new Date(state.webdav.lastSyncAt).toLocaleString('zh-CN', { hour12: false })}`}
                   </span>
                 </div>
@@ -1085,7 +1120,14 @@ export default function TvBoxPage({ isTv, notify }) {
                     type="url"
                     value={wdUrl}
                     onChange={e => setWdUrl(e.target.value)}
-                    placeholder="HTTPS 目录地址，例如 https://dav.jianguoyun.com/dav/hongguo/"
+                    placeholder="HTTPS 备份目录地址，例如 https://dav.jianguoyun.com/dav/hongguo/"
+                    disabled={wdBusy}
+                  />
+                  <input
+                    type="url"
+                    value={wdMediaUrl}
+                    onChange={e => setWdMediaUrl(e.target.value)}
+                    placeholder="影视直连目录（可选，留空复用上方目录；支持局域网 http://192.168.x.x:5244/dav/）"
                     disabled={wdBusy}
                   />
                   <input
@@ -1105,18 +1147,42 @@ export default function TvBoxPage({ isTv, notify }) {
                   <div className="tvbox-header-actions" style={{ flexWrap: 'wrap' }}>
                     <button type="button" className="button" disabled={wdBusy} onClick={() => saveWebDav(false)}>保存配置</button>
                     <button type="button" className="button" disabled={wdBusy || !wdUrl.trim()} onClick={testWebDav}>测试连接</button>
-                    <button type="button" className="button primary" disabled={wdBusy || !wdUrl.trim()} onClick={uploadWebDav}>
-                      {wdBusy ? '同步中…' : '上传备份到云端'}
+                    <button type="button" className="button primary" disabled={wdBusy || !wdUrl.trim()} onClick={mergeSyncWebDav}>
+                      {wdBusy ? '同步中…' : '双向合并同步'}
                     </button>
-                    <button type="button" className="button" disabled={wdBusy || !wdUrl.trim()} onClick={restoreWebDav}>从云端拉取还原</button>
+                    <button type="button" className="button" disabled={wdBusy || !wdUrl.trim()} onClick={uploadWebDav}>上传备份</button>
+                    <button type="button" className="button" disabled={wdBusy || !wdUrl.trim()} onClick={restoreWebDav}>从云端还原</button>
                     <button
                       type="button"
                       className={`button${wdAutoSync ? ' primary' : ''}`}
                       disabled={wdBusy || !wdUrl.trim()}
                       onClick={() => saveWebDav(false, !wdAutoSync)}
                     >
-                      {wdAutoSync ? '启动自动检查：开' : '启动自动检查：关'}
+                      {wdAutoSync ? '自动双向同步：开' : '自动双向同步：关'}
                     </button>
+                    <button
+                      type="button"
+                      className={`button${wdMountMedia ? ' primary' : ''}`}
+                      disabled={wdBusy || (!wdUrl.trim() && !wdMediaUrl.trim())}
+                      onClick={() => saveWebDav(false, undefined, !wdMountMedia)}
+                    >
+                      {wdMountMedia ? '云盘影视挂载：开' : '云盘影视挂载：关'}
+                    </button>
+                    {state?.webdav?.mounted && (
+                      <button
+                        type="button"
+                        className="button primary"
+                        disabled={wdBusy}
+                        onClick={async () => {
+                          setPanel('');
+                          setSearchMode('');
+                          setDetail(null);
+                          try { setState(await tvboxCall('selectSite', { siteKey: state?.webdav?.siteKey || '__webdav__' })); } catch {}
+                        }}
+                      >
+                        📂 浏览云盘影视
+                      </button>
+                    )}
                     {state?.webdav?.hasPassword && (
                       <button type="button" className="button" disabled={wdBusy} onClick={() => saveWebDav(true)}>清除密码</button>
                     )}

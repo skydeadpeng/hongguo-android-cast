@@ -174,6 +174,73 @@ final class SourceModuleRuntime {
         NetworkGuard.registerDohFirstHosts(metadataHosts);
     }
 
+    static void validateManifestForHotUpdate(String id, JSONObject value) throws Exception {
+        validateManifest(id, value);
+    }
+
+    /** Sandboxed zero-network dry-run verification before committing a hot-updated module. */
+    static void verifyHotBundle(String id, JSONObject manifestValue, String runtimeCode) throws Exception {
+        if ("hongguo".equals(id)) throw new Failure("SOURCE_INVALID", "内置主源不支持热替换");
+        validateManifest(id, manifestValue);
+        if (runtimeCode == null || runtimeCode.trim().isEmpty() || runtimeCode.getBytes(StandardCharsets.UTF_8).length > MAX_CODE_BYTES) {
+            throw new Failure("SOURCE_INVALID", "热更新脚本大小无效");
+        }
+        final int[] instructions = {0};
+        ContextFactory dryFactory = new ContextFactory() {
+            @Override protected org.mozilla.javascript.Context makeContext() {
+                org.mozilla.javascript.Context cx = super.makeContext();
+                cx.setLanguageVersion(org.mozilla.javascript.Context.VERSION_ECMASCRIPT);
+                cx.setInterpretedMode(true);
+                cx.setMaximumInterpreterStackDepth(192);
+                cx.setClassShutter(name -> false);
+                cx.setInstructionObserverThreshold(4096);
+                return cx;
+            }
+            @Override protected void observeInstructionCount(org.mozilla.javascript.Context cx, int count) {
+                instructions[0] += count;
+                if (instructions[0] > 1_000_000) throw new Stopped("SOURCE_TIMEOUT");
+            }
+        };
+        dryFactory.call(cx -> {
+            ScriptableObject scope = cx.initSafeStandardObjects();
+            Scriptable functionPrototype = ScriptableObject.getFunctionPrototype(scope);
+            ScriptableObject.deleteProperty(scope, "eval");
+            ScriptableObject.deleteProperty(scope, "Function");
+            ScriptableObject.deleteProperty(functionPrototype, "constructor");
+            ScriptableObject module = (ScriptableObject) cx.newObject(scope);
+            module.defineProperty("exports", cx.newObject(scope), ScriptableObject.PERMANENT);
+            scope.defineProperty("module", module, ScriptableObject.READONLY | ScriptableObject.PERMANENT);
+            ScriptableObject host = (ScriptableObject) cx.newObject(scope);
+            host.defineProperty("source", id, ScriptableObject.READONLY | ScriptableObject.PERMANENT);
+            for (String stub : new String[]{
+                "dramaId", "chapterId", "parseUrl", "resolveUrl", "preferredSite", "reserve",
+                "retries", "maxPages", "cacheGet", "cacheSet", "loadState", "saveState",
+                "catalogContext", "isKnown", "reportProgress", "log", "parseHtml", "preserveIntegers",
+                "utf8Encode", "utf8Decode", "hexEncode", "hexDecode", "base64Encode", "base64Decode",
+                "md5", "sha256", "gzip", "gunzip", "randomBytes", "aesCbcEncrypt", "aesCbcDecrypt",
+                "aesGcmSeal", "aesGcmOpen", "ecdhP256KeyPair", "ecdhP256", "hkdfSha256"
+            }) {
+                hostFunction(host, scope, stub, (c, s, a) -> "");
+            }
+            for (String forbiddenAtLoad : new String[]{"fetch", "fetchText", "fetchPlaylist", "prepareWebMedia", "finishMedia"}) {
+                hostFunction(host, scope, forbiddenAtLoad, (c, s, a) -> {
+                    throw new Failure("SOURCE_INVALID", "模块加载期禁止发起网络请求");
+                });
+            }
+            host.sealObject();
+            scope.defineProperty("host", host, ScriptableObject.READONLY | ScriptableObject.PERMANENT);
+            cx.evaluateString(scope, "'use strict';\n" + runtimeCode, id + "/runtime.js", 1, null);
+            Object exports = module.get("exports", module);
+            if (!(exports instanceof Scriptable)) throw new IllegalStateException("热更新模块缺少 exports");
+            Scriptable exp = (Scriptable) exports;
+            if (!(ScriptableObject.getProperty(exp, "detail") instanceof Function)
+                || !(ScriptableObject.getProperty(exp, "play") instanceof Function)) {
+                throw new IllegalStateException("热更新模块缺少 detail/play 接口");
+            }
+            return null;
+        });
+    }
+
     private static void validateManifest(String id,JSONObject value) throws Exception {
         if (!IDS.contains(id) || !id.equals(value.optString("id")) || value.optInt("api")!=1 ||
                 !"js".equals(value.optString("runtime")) || !(value.opt("adult") instanceof Boolean) ||
@@ -893,12 +960,30 @@ final class SourceModuleRuntime {
         if(!digest.equals(hashes.optString(name))) throw new Failure("SOURCE_INVALID","捆绑来源摘要不匹配");
         return new String(data,StandardCharsets.UTF_8);
     }
+    static Map<String, String> readBundledVersions(Context context) throws Exception {
+        Map<String, String> versions = new LinkedHashMap<>();
+        for (Map.Entry<String, JSONObject> row : readIndex(context).entrySet()) {
+            JSONObject value = new JSONObject(asset(context, row.getKey(), "manifest.json", row.getValue()));
+            versions.put(row.getKey(), value.optString("version", ""));
+        }
+        return versions;
+    }
+
     static JSONArray listManifests(Context context) throws Exception {
         JSONArray result=new JSONArray();
         for(Map.Entry<String,JSONObject> row:readIndex(context).entrySet()) {
-            JSONObject value=new JSONObject(asset(context,row.getKey(),"manifest.json",row.getValue()));
-            validateManifest(row.getKey(),value);
-            result.put(value);
+            String id = row.getKey();
+            JSONObject value=new JSONObject(asset(context,id,"manifest.json",row.getValue()));
+            validateManifest(id,value);
+            String[] hot = SourceModulesHotUpdater.readVerifiedHotBundle(context, id, value.optString("version", ""));
+            if (hot != null) {
+                JSONObject hotValue = new JSONObject(hot[0]);
+                validateManifest(id, hotValue);
+                hotValue.put("hotUpdated", true);
+                result.put(hotValue);
+            } else {
+                result.put(value);
+            }
         }
         return result;
     }
@@ -906,6 +991,9 @@ final class SourceModuleRuntime {
         if (!IDS.contains(sourceId)) throw new Failure("SOURCE_UNKNOWN","来源未收录");
         JSONObject hashes=readIndex(context).get(sourceId);
         String manifest=asset(context,sourceId,"manifest.json",hashes);
+        String bundledVersion = new JSONObject(manifest).optString("version", "");
+        String[] hot = SourceModulesHotUpdater.readVerifiedHotBundle(context, sourceId, bundledVersion);
+        if (hot != null) return hot;
         String runtime=asset(context,sourceId,"runtime.js",hashes);
         asset(context,sourceId,"main.js",hashes);
         return new String[]{manifest,runtime};

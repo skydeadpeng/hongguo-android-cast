@@ -88,12 +88,72 @@ final class SourceService {
                 } else {
                     for (Lane lane : rows) sources.put(lane.id, lane);
                     registryReady = true;
+                    scheduleAutomaticHotCheck();
                 }
                 while (!initializationQueue.isEmpty()) initializationQueue.removeFirst().run();
             });
             return null;
         });
         new Thread(initialization, "android-source-index").start();
+    }
+
+    private void scheduleAutomaticHotCheck() {
+        main.postDelayed(() -> {
+            if (closed || !SourceModulesHotUpdater.isAutomaticCheckDue(context)) return;
+            Thread t = new Thread(() -> {
+                try {
+                    JSONObject res = SourceModulesHotUpdater.checkAndApply(context);
+                    if (res.optBoolean("changed", false)) {
+                        main.post(() -> reloadLanes(null));
+                    }
+                } catch (Exception ignored) {}
+            }, "source-modules-auto-hot");
+            t.setDaemon(true);
+            t.start();
+        }, 18_000L);
+    }
+
+    private void reloadLanes(Runnable onDone) {
+        if (closed) {
+            if (onDone != null) onDone.run();
+            return;
+        }
+        Thread t = new Thread(() -> {
+            List<Lane> rows = new ArrayList<>();
+            boolean loaded;
+            try {
+                JSONArray manifests = SourceModuleRuntime.listManifests(context);
+                Set<String> ids = new HashSet<>();
+                for (int i = 0; i < manifests.length(); i++) {
+                    Lane lane = new Lane(context, manifests.getJSONObject(i));
+                    if (lane.nativePlayback) continue;
+                    rows.add(lane);
+                    if (!ids.add(lane.id)) throw invalidResult();
+                }
+                Collections.sort(rows, Comparator.comparingInt(lane -> lane.adult ? 2 : 1));
+                loaded = true;
+            } catch (Exception e) {
+                loaded = false;
+            }
+            final boolean ok = loaded;
+            main.post(() -> {
+                if (closed || !ok) {
+                    for (Lane lane : rows) lane.worker.shutdownNow();
+                } else {
+                    for (Lane old : new ArrayList<>(sources.values())) {
+                        cancel(old);
+                        old.worker.shutdownNow();
+                    }
+                    sources.clear();
+                    for (Lane lane : rows) sources.put(lane.id, lane);
+                    registryReady = true;
+                    registryFailed = false;
+                }
+                if (onDone != null) onDone.run();
+            });
+        }, "android-source-reload");
+        t.setDaemon(true);
+        t.start();
     }
 
     private boolean enabled(Lane lane) {
@@ -106,7 +166,8 @@ final class SourceService {
         JSONArray result = new JSONArray();
         for (Lane lane : sources.values()) {
             result.put(new JSONObject().put("id", lane.id).put("name", lane.name).put("description", lane.description)
-                .put("version", lane.version).put("adult", lane.adult).put("enabled", enabled(lane))
+                .put("version", lane.version).put("hotUpdated", lane.manifest.optBoolean("hotUpdated", false))
+                .put("adult", lane.adult).put("enabled", enabled(lane))
                 .put("nativePlayback", lane.nativePlayback).put("capabilities", lane.publicCapabilities())
                 .put("allowEmptyCatalog", !Boolean.FALSE.equals(lane.manifest.opt("allowEmptyCatalog"))));
         }
@@ -218,6 +279,64 @@ final class SourceService {
                 if ("history".equals(operation)) { reply.success(SourceHistoryStore.list(context), null); return null; }
                 if ("removeHistory".equals(operation)) { reply.success(SourceHistoryStore.remove(context, string(params, "key", 200, false)), null); return null; }
                 if ("clearHistory".equals(operation)) { reply.success(SourceHistoryStore.clear(context), null); return null; }
+                if ("favorites".equals(operation)) { reply.success(SourceFavoritesStore.list(context), null); return null; }
+                if ("toggleFavorite".equals(operation)) {
+                    reply.success(SourceFavoritesStore.toggle(context,
+                        string(params, "sourceId", 32, false),
+                        string(params, "seriesId", 160, false),
+                        string(params, "title", 200, true),
+                        string(params, "coverUrl", 2048, true),
+                        Math.max(0, params.optInt("episodeCount", 0))), null);
+                    return null;
+                }
+                if ("removeFavorite".equals(operation)) { reply.success(SourceFavoritesStore.remove(context, string(params, "key", 200, false)), null); return null; }
+                if ("clearFavorites".equals(operation)) { reply.success(SourceFavoritesStore.clear(context), null); return null; }
+                if ("hotUpdateStatus".equals(operation)) {
+                    Thread t = new Thread(() -> {
+                        JSONObject st = SourceModulesHotUpdater.statusJson(context);
+                        main.post(() -> { if (!closed) reply.success(st, null); });
+                    }, "source-hot-status");
+                    t.setDaemon(true);
+                    t.start();
+                    return null;
+                }
+                if ("checkHotUpdate".equals(operation)) {
+                    Thread t = new Thread(() -> {
+                        try {
+                            JSONObject res = SourceModulesHotUpdater.checkAndApply(context);
+                            if (res.optBoolean("changed", false)) {
+                                main.post(() -> reloadLanes(() -> {
+                                    try { res.put("sources", list()); } catch (Exception ignored) {}
+                                    if (!closed) reply.success(res, null);
+                                }));
+                            } else {
+                                main.post(() -> {
+                                    try { res.put("sources", list()); } catch (Exception ignored) {}
+                                    if (!closed) reply.success(res, null);
+                                });
+                            }
+                        } catch (Exception err) {
+                            String msg = err.getMessage() == null || err.getMessage().isEmpty()
+                                ? "检查模块热更新失败，请检查网络后重试" : err.getMessage();
+                            main.post(() -> { if (!closed) reply.failure("HOT_UPDATE_FAILED", msg); });
+                        }
+                    }, "source-hot-check");
+                    t.setDaemon(true);
+                    t.start();
+                    return null;
+                }
+                if ("resetHotUpdate".equals(operation)) {
+                    Thread t = new Thread(() -> {
+                        JSONObject res = SourceModulesHotUpdater.resetAll(context);
+                        main.post(() -> reloadLanes(() -> {
+                            try { res.put("sources", list()); } catch (Exception ignored) {}
+                            if (!closed) reply.success(res, null);
+                        }));
+                    }, "source-hot-reset");
+                    t.setDaemon(true);
+                    t.start();
+                    return null;
+                }
             }
             Lane lane = sources.get(string(params, "sourceId", 32, false));
             if (lane == null) throw new Failure("INVALID_INPUT", "来源未接入");

@@ -65,6 +65,7 @@ public class TvNativeActivity extends Activity {
         }
     };
     private final PlaybackSources.NativeLookup lookup = RegisteredPlaybackLookup::resolve;
+    private static boolean bootLiveConsumed;
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         TvUi.prepareWindow(this);
@@ -167,6 +168,10 @@ public class TvNativeActivity extends Activity {
         PlaybackSources.attachNative(lookup);
         select(mode, category);
         focusNav(mode);
+        if (saved == null && !bootLiveConsumed && IptvStore.shared(this).bootToLive()) {
+            bootLiveConsumed = true;
+            TvPlay.launch(this, new Intent(this, TvIptvActivity.class).putExtra("bootToLive", true));
+        }
     }
     private void rebuildNavigation() {
         if (navContainer == null) return;
@@ -274,6 +279,11 @@ public class TvNativeActivity extends Activity {
         LinearLayout.LayoutParams countParams = new LinearLayout.LayoutParams(0, -2, 1f); countParams.leftMargin = dp(8);
         secondary.addView(pageSummary, countParams);
         if (mode.equals("library")) {
+            if ("history".equals(libraryView)) {
+                Button batchDel = smallButton("批量删除");
+                batchDel.setOnClickListener(view -> showBatchDeleteHistoryDialog());
+                addSecondary(batchDel);
+            }
             Button account = smallButton("账号");
             account.setOnClickListener(view -> TvPlay.launch(this, new Intent(this, TvAccountActivity.class)));
             addSecondary(account);
@@ -711,6 +721,65 @@ public class TvNativeActivity extends Activity {
             }
         }); } catch (RejectedExecutionException ignored) { /* The catalog remains usable without a resume shortcut. */ }
     }
+    private void showBatchDeleteHistoryDialog() {
+        if (!mode.equals("library") || !"history".equals(libraryView) || items.isEmpty()) {
+            Toast.makeText(this, "当前暂无可删除的观看记录", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final List<JSONObject> snapshot = new ArrayList<>(items);
+        final String[] labels = new String[snapshot.size()];
+        final boolean[] checked = new boolean[snapshot.size()];
+        for (int i = 0; i < snapshot.size(); i++) {
+            JSONObject row = snapshot.get(i);
+            int idx = row.optInt("index", 1);
+            labels[i] = row.optString("title", "未命名短剧") + "（第 " + idx + " 集）";
+        }
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("批量选择要删除的观看记录")
+            .setMultiChoiceItems(labels, checked, (d, which, isChecked) -> checked[which] = isChecked)
+            .setPositiveButton("删除已选", (d, w) -> {
+                JSONArray ids = new JSONArray();
+                for (int i = 0; i < snapshot.size(); i++) {
+                    if (checked[i]) {
+                        String sid = snapshot.get(i).optString("seriesId", "");
+                        if (!sid.isEmpty()) ids.put(sid);
+                    }
+                }
+                if (ids.length() == 0) {
+                    Toast.makeText(this, "未勾选任何记录", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                worker.execute(() -> {
+                    try {
+                        int removed = new LibraryStore(this).removeHistoryBatch(ids);
+                        runOnUiThread(() -> {
+                            Toast.makeText(this, "已删除 " + removed + " 条观看记录", Toast.LENGTH_SHORT).show();
+                            reload();
+                        });
+                    } catch (Exception err) {
+                        runOnUiThread(() -> TvUi.error(this, TvUi.message(err), null));
+                    }
+                });
+            })
+            .setNeutralButton("清空全部", (d, w) -> new android.app.AlertDialog.Builder(this)
+                .setTitle("清空全部观看记录？")
+                .setMessage("确认清空当前视图下的全部观看记录？")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("确认清空", (cd, cw) -> worker.execute(() -> {
+                    try {
+                        new LibraryStore(this).clearHistory();
+                        runOnUiThread(() -> {
+                            Toast.makeText(this, "已清空观看记录", Toast.LENGTH_SHORT).show();
+                            reload();
+                        });
+                    } catch (Exception err) {
+                        runOnUiThread(() -> TvUi.error(this, TvUi.message(err), null));
+                    }
+                })).show())
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
     private void loadLibrary() {
         if (loading || !mode.equals("library")) return;
         final int ticket = ++generation;
@@ -917,7 +986,21 @@ public class TvNativeActivity extends Activity {
                 openTvBox.setOnClickListener(view -> TvPlay.launch(this, new Intent(this, TvBoxNativeActivity.class)));
             }
             section("跨端同步与扫码伴侣");
-            note("手机扫码可推送 TVBox/IPTV 订阅、EPG、搜词或一键备份；WebDAV 支持加密跨端同步（不含网盘凭据）。");
+            JSONObject dmrSt = TvCastReceiver.statusJson(this);
+            boolean dmrOn = dmrSt.optBoolean("enabled", true);
+            boolean dmrRun = dmrSt.optBoolean("running", false);
+            String dmrLabel = !dmrOn ? "已关闭"
+                : dmrRun ? ("运行中 · " + dmrSt.optString("ip", "")) : "已开启（等待局域网）";
+            note("内置 DLNA / 红果直投接收端（" + dmrSt.optString("deviceName", "红果原生 TV")
+                + "）：支持红果手机免中转原生直投（整剧连播+弹幕）及哔哩哔哩/夸克等第三方 DLNA 投屏。");
+            Button dmrToggle = settingRow("DLNA / 红果直投接收服务", dmrLabel);
+            dmrToggle.setOnClickListener(view -> {
+                JSONObject nextSt = TvCastReceiver.setEnabled(this, !TvCastReceiver.isEnabled(this));
+                boolean nowOn = nextSt.optBoolean("enabled", false);
+                showSettings();
+                state(nowOn ? ("已开启投屏接收服务：" + nextSt.optString("deviceName", "红果原生 TV")) : "已关闭内置投屏接收服务", false, null);
+            });
+            note("手机扫码可推送红果分享链接直开剧集、TVBox/IPTV 订阅、EPG、搜词或一键备份；WebDAV 支持自动双向增量同步。");
             Button lanCompanion = settingRow("局域网扫码伴侣", "开启扫码推送");
             lanCompanion.setOnClickListener(view -> TvSyncHelper.showLanCompanionDialog(this));
             Button webDavBtn = settingRow("WebDAV 跨端同步", "配置与同步");

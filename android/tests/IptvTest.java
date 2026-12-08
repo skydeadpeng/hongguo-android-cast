@@ -56,6 +56,8 @@ public final class IptvTest {
         testEpgEngineAndPersistence();
         testCatchupAndAutoPlayPrefs();
         testBlockAndRestorePollutedLines();
+        testLogoResolverProvinceGroupCleaningAndBootPrefs();
+        testDrmKodipropExthttpAndDashProxy();
         System.out.println("PASS IptvTest checks=" + checks);
     }
 
@@ -1646,6 +1648,197 @@ public final class IptvTest {
             out[i] = (byte) Integer.parseInt(hex.substring(i * 2, i * 2 + 2), 16);
         }
         return out;
+    }
+
+    private static void testLogoResolverProvinceGroupCleaningAndBootPrefs() throws Exception {
+        check("https://fastly.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png".equals(
+            IptvLogoResolver.resolve("CCTV-1 综合", "")), "CCTV-1 综合 resolves standard logo");
+        check("https://fastly.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png".equals(
+            IptvLogoResolver.resolve("CCTV1 4M1080", "")), "CCTV1 4M1080 resolves standard logo");
+        check("https://fastly.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png".equals(
+            IptvLogoResolver.resolve("CCTV5+体育赛事", "")), "CCTV5+ encodes %2B in logo URL");
+        check("https://fastly.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png".equals(
+            IptvLogoResolver.resolve("CCTV4K超高清", "")), "CCTV4K resolves 4K logo");
+        check("https://fastly.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B9%96%E5%8D%97%E5%8D%AB%E8%A7%86.png".equals(
+            IptvLogoResolver.resolve("湖南卫视高清", "")), "湖南卫视高清 resolves UTF-8 encoded logo");
+        check("".equals(IptvLogoResolver.resolve("某县综合自办台", "")), "unknown county channel keeps empty logo for letter badge");
+
+        // Verify ISP direct playlist cleans "默认分组" and "4M1080" bitrate suffixes
+        List<IptvAutoEngine.RawCandidate> rawIsp = Arrays.asList(
+            new IptvAutoEngine.RawCandidate("CCTV1 4M1080", "默认分组", "", "", new IptvParser.Line("http://120.210.1.1/c1_4m.m3u8", "", "", "")),
+            new IptvAutoEngine.RawCandidate("CCTV1 8M1080", "默认分组", "", "", new IptvParser.Line("http://120.210.1.1/c1_8m.m3u8", "", "", "")),
+            new IptvAutoEngine.RawCandidate("安徽卫视 4M1080", "默认分组", "", "", new IptvParser.Line("http://120.210.1.1/ahws.m3u8", "", "", "")),
+            new IptvAutoEngine.RawCandidate("合肥新闻综合", "默认分组", "", "", new IptvParser.Line("http://120.210.1.1/hfxw.m3u8", "", "", ""))
+        );
+        IptvParser.Playlist cleaned = IptvAutoEngine.assembleDirectPlaylist(rawIsp, 5, "安徽");
+        check(cleaned.channels.size() == 3, "CCTV1 4M1080 & 8M1080 merged into single channel");
+        check("央视频道".equals(cleaned.channels.get(0).group) && "CCTV1".equals(cleaned.channels.get(0).name),
+            "CCTV1 classified into 央视频道 with bitrate suffix stripped");
+        check("卫视频道".equals(cleaned.channels.get(1).group) && "安徽卫视".equals(cleaned.channels.get(1).name),
+            "安徽卫视 classified into 卫视频道");
+
+        // Verify summary JSON populates fallback logo without mutating disk catalog logo, plus bootToLive/loudnessBoost prefs & backup
+        File dir = Files.createTempDirectory("iptv-boot-logo-test").toFile();
+        try {
+            IptvStore store = new IptvStore(dir);
+            store.addText("测试源", "#EXTM3U\n#EXTINF:-1 group-title=\"默认分组\",湖南卫视\nhttps://live.example.com/hn.m3u8\n", "text");
+            JSONObject st = store.getState();
+            JSONObject chSummary = st.getJSONArray("channels").getJSONObject(0);
+            check(chSummary.getString("logo").startsWith("https://fastly.jsdelivr.net/gh/fanmingming/live@main/tv/"),
+                "toSummaryJson resolves fallback HTTPS logo when playlist has none");
+            check("".equals(store.loadCatalog(st.getString("activeSourceId")).channels.get(0).logo),
+                "raw disk catalog logo remains untouched");
+
+            check(!store.bootToLive() && !store.loudnessBoost(), "bootToLive and loudnessBoost default false");
+            JSONObject saved = store.savePlaybackPrefs(true, true, true);
+            check(saved.getBoolean("autoPlayLast") && saved.getBoolean("bootToLive") && saved.getBoolean("loudnessBoost"),
+                "savePlaybackPrefs persists autoPlayLast, bootToLive, and loudnessBoost");
+            JSONObject backup = store.exportBackup();
+            check(backup.getBoolean("bootToLive") && backup.getBoolean("loudnessBoost"),
+                "exportBackup includes bootToLive and loudnessBoost");
+
+            File dir2 = Files.createTempDirectory("iptv-boot-restore-test").toFile();
+            try {
+                IptvStore restored = new IptvStore(dir2);
+                restored.importBackup(backup);
+                check(restored.bootToLive() && restored.loudnessBoost() && restored.autoPlayLast(),
+                    "importBackup restores bootToLive, loudnessBoost, and autoPlayLast");
+            } finally {
+                deleteTree(dir2);
+            }
+        } finally {
+            deleteTree(dir);
+        }
+    }
+
+    private static void testDrmKodipropExthttpAndDashProxy() throws Exception {
+        // 1. ClearKey hex-pair -> RFC 7517 base64url JWK conversion & Widevine license headers
+        String kidHex = "00112233445566778899aabbccddeeff";
+        String keyHex = "ffeeddccbbaa99887766554433221100";
+        String m3u = "#EXTM3U\n"
+            + "#KODIPROP:inputstream.adaptive.license_type=org.w3.clearkey\n"
+            + "#KODIPROP:inputstream.adaptive.license_key=" + kidHex + ":" + keyHex + "\n"
+            + "#EXTHTTP:{\"Origin\":\"https://tv.example.com\",\"Cookie\":\"token=xyz\",\"User-Agent\":\"DashTV/2.0\"}\n"
+            + "#EXTINF:-1 group-title=\"国际频道\",HBO HD\n"
+            + "http://203.0.113.88/dash/hbo/manifest.mpd\n"
+            + "#KODIPROP:inputstream.adaptive.license_type=com.widevine.alpha\n"
+            + "#KODIPROP:inputstream.adaptive.license_key=https://lic.example.com/wv|Authorization=Bearer%20secret123&X-Device=TV1\n"
+            + "#EXTINF:-1 group-title=\"国际频道\",Cinema WV\n"
+            + "https://cdn.example.com/wv/stream.mpd\n";
+
+        IptvParser.Playlist pl = IptvParser.parse(m3u);
+        check(pl.channels.size() == 2, "parsed 2 DRM DASH channels");
+
+        IptvParser.Line ckLine = pl.channels.get(0).lines.get(0);
+        check("clearkey".equals(ckLine.drmType), "ClearKey scheme normalized");
+        JSONObject jwk = new JSONObject(ckLine.drmKey);
+        check("temporary".equals(jwk.optString("type")), "ClearKey JWK type=temporary");
+        JSONArray keys = jwk.getJSONArray("keys");
+        check(keys.length() == 1 && "oct".equals(keys.getJSONObject(0).getString("kty")), "ClearKey JWK single oct key");
+        check(!keys.getJSONObject(0).getString("kid").contains("=") && !keys.getJSONObject(0).getString("k").contains("="),
+            "ClearKey JWK uses unpadded base64url");
+        check("DashTV/2.0".equals(ckLine.userAgent), "#EXTHTTP User-Agent mapped to line.userAgent");
+        check("https://tv.example.com".equals(ckLine.extraHeaders.get("Origin"))
+            && "token=xyz".equals(ckLine.extraHeaders.get("Cookie")),
+            "#EXTHTTP Origin & Cookie preserved on line.extraHeaders");
+
+        IptvParser.Line wvLine = pl.channels.get(1).lines.get(0);
+        check("widevine".equals(wvLine.drmType), "Widevine scheme normalized");
+        check("https://lic.example.com/wv".equals(wvLine.drmKey), "Widevine license URL extracted");
+        check("Bearer secret123".equals(wvLine.drmLicenseHeaders.get("Authorization"))
+            && "TV1".equals(wvLine.drmLicenseHeaders.get("X-Device")),
+            "Widevine |Header=Value license headers URL-decoded");
+
+        // Security guard: loopback Widevine license URL must be rejected
+        String unsafeWv = IptvDrmHelper.normalizeLicenseKey("widevine", "http://127.0.0.1:8080/wv", new LinkedHashMap<>());
+        check(unsafeWv.isEmpty(), "Loopback Widevine license URL rejected");
+
+        // 2. IptvStore JSON persistence round-trip for DRM & #EXTHTTP fields
+        File dir = Files.createTempDirectory("iptv-drm-store-test").toFile();
+        try {
+            IptvStore store = new IptvStore(dir);
+            JSONObject st = store.addText("DRM 测试源", m3u, "m3u");
+            String subId = st.getString("activeSourceId");
+            IptvStore reloaded = new IptvStore(dir);
+            IptvStore.Catalog cat = reloaded.loadCatalog(subId);
+            check(cat.channels.size() == 2, "DRM channels persisted to disk");
+            IptvParser.Line persistedCk = cat.channels.get(0).lines.get(0);
+            check("clearkey".equals(persistedCk.drmType) && persistedCk.drmKey.contains("\"keys\""),
+                "ClearKey JWK persisted across IptvStore reload");
+            check("https://tv.example.com".equals(persistedCk.extraHeaders.get("Origin")),
+                "#EXTHTTP headers persisted across IptvStore reload");
+            IptvParser.Line persistedWv = cat.channels.get(1).lines.get(0);
+            check("widevine".equals(persistedWv.drmType)
+                && "Bearer secret123".equals(persistedWv.drmLicenseHeaders.get("Authorization")),
+                "Widevine license URL & headers persisted across IptvStore reload");
+        } finally {
+            deleteTree(dir);
+        }
+
+        // 3. IptvMediaProxy DASH .mpd loopback proxy & <BaseURL> rewriting
+        String mpdXml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            + "<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" type=\"dynamic\">\n"
+            + "  <BaseURL>http://203.0.113.88/dash/hbo/tracks/</BaseURL>\n"
+            + "  <Period id=\"0\">\n"
+            + "    <AdaptationSet mimeType=\"video/mp4\">\n"
+            + "      <SegmentTemplate initialization=\"init.mp4\" media=\"chunk_$Number$.m4s\"/>\n"
+            + "    </AdaptationSet>\n"
+            + "  </Period>\n"
+            + "</MPD>\n";
+        byte[] initMp4Bytes = new byte[]{0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 'd', 'a', 's', 'h'};
+        byte[] subSegBytes = "DASH_REL_SEGMENT_OK".getBytes(StandardCharsets.UTF_8);
+
+        try {
+            IptvMediaProxy.upstreamOverride = (uri, ua, ref, range, head, c, r, alive) -> {
+                String path = uri.getPath();
+                if ("/dash/hbo/manifest.mpd".equals(path)) {
+                    byte[] b = mpdXml.getBytes(StandardCharsets.UTF_8);
+                    return new IptvHttp.Reply(200, uri, "application/dash+xml", b.length, null, new ByteArrayInputStream(b), () -> {});
+                }
+                if ("/dash/hbo/tracks/init.mp4".equals(path)) {
+                    return new IptvHttp.Reply(200, uri, "video/mp4", initMp4Bytes.length, null, new ByteArrayInputStream(initMp4Bytes), () -> {});
+                }
+                if ("/dash/hbo/audio/seg1.m4s".equals(path)) {
+                    return new IptvHttp.Reply(200, uri, "video/iso.segment", subSegBytes.length, null, new ByteArrayInputStream(subSegBytes), () -> {});
+                }
+                return new IptvHttp.Reply(404, uri, "text/plain", 0, null, new ByteArrayInputStream(new byte[0]), () -> {});
+            };
+
+            IptvMediaProxy.Opened handle = IptvMediaProxy.open(ckLine);
+            try {
+                check(handle.isMpd && handle.playbackUrl.endsWith("/mpd/index.mpd"),
+                    "DASH open() returns /live/<id>/mpd/index.mpd with isMpd=true");
+                String rawMpdResp = httpGetLocal(handle.playbackUrl);
+                check(rawMpdResp.contains("200") && rawMpdResp.contains("application/dash+xml"),
+                    "MPD proxy serves 200 application/dash+xml");
+                int bodyStart = rawMpdResp.indexOf("<?xml");
+                String servedMpd = bodyStart >= 0 ? rawMpdResp.substring(bodyStart) : rawMpdResp;
+                int bStart = servedMpd.indexOf("<BaseURL>");
+                int bEnd = servedMpd.indexOf("</BaseURL>");
+                check(bStart > 0 && bEnd > bStart, "Rewritten <BaseURL> present in proxied MPD");
+                String rewrittenBase = servedMpd.substring(bStart + 9, bEnd);
+                check(rewrittenBase.startsWith("/live/") && rewrittenBase.contains("/b/") && rewrittenBase.endsWith("/"),
+                    "Absolute <BaseURL> rewritten to /live/<id>/b/<b64>/");
+
+                URI mpdUri = URI.create(handle.playbackUrl);
+                String origin = "http://127.0.0.1:" + mpdUri.getPort();
+                byte[] initResp = httpGetLocalBytes(origin + rewrittenBase + "init.mp4");
+                int initHdrEnd = indexOfHeaderEnd(initResp);
+                byte[] initBody = Arrays.copyOfRange(initResp, initHdrEnd, initResp.length);
+                check(Arrays.equals(initMp4Bytes, initBody),
+                    "Proxied <BaseURL> init.mp4 resolves to /dash/hbo/tracks/init.mp4 bytes");
+
+                String mpdDirUrl = handle.playbackUrl.substring(0, handle.playbackUrl.length() - "index.mpd".length());
+                String relResp = httpGetLocal(mpdDirUrl + "audio/seg1.m4s");
+                check(relResp.contains("DASH_REL_SEGMENT_OK"),
+                    "Relative segment under /mpd/audio/seg1.m4s resolves against manifest base URI");
+            } finally {
+                IptvMediaProxy.closeSession(handle.sessionId);
+            }
+        } finally {
+            IptvMediaProxy.upstreamOverride = null;
+            IptvMediaProxy.shutdownIfIdle();
+        }
     }
 
     private static byte[] buildMinimalTs(int streamType, byte[] spsNal) {

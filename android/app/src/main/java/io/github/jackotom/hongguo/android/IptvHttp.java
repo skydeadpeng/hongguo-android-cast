@@ -92,18 +92,31 @@ final class IptvHttp {
 
     static Reply open(URI initialUri, String userAgent, String referer, String rangeHeader,
                       boolean head, int connectTimeoutMs, int readTimeoutMs, BooleanSupplier alive) throws IOException {
-        return open(initialUri, userAgent, referer, rangeHeader, head, connectTimeoutMs, readTimeoutMs, 0L, alive);
+        return open(initialUri, userAgent, referer, null, rangeHeader, head, connectTimeoutMs, readTimeoutMs, 0L, false, alive);
+    }
+
+    static Reply open(URI initialUri, String userAgent, String referer, Map<String, String> extraHeaders,
+                      String rangeHeader, boolean head, int connectTimeoutMs, int readTimeoutMs,
+                      BooleanSupplier alive) throws IOException {
+        return open(initialUri, userAgent, referer, extraHeaders, rangeHeader, head, connectTimeoutMs, readTimeoutMs, 0L, false, alive);
     }
 
     static Reply open(URI initialUri, String userAgent, String referer, String rangeHeader,
                       boolean head, int connectTimeoutMs, int readTimeoutMs, long deadlineNanos,
                       BooleanSupplier alive) throws IOException {
-        return open(initialUri, userAgent, referer, rangeHeader, head, connectTimeoutMs, readTimeoutMs,
+        return open(initialUri, userAgent, referer, null, rangeHeader, head, connectTimeoutMs, readTimeoutMs,
             deadlineNanos, false, alive);
     }
 
     static Reply open(URI initialUri, String userAgent, String referer, String rangeHeader,
                       boolean head, int connectTimeoutMs, int readTimeoutMs, long deadlineNanos,
+                      boolean allowCompression, BooleanSupplier alive) throws IOException {
+        return open(initialUri, userAgent, referer, null, rangeHeader, head, connectTimeoutMs, readTimeoutMs,
+            deadlineNanos, allowCompression, alive);
+    }
+
+    static Reply open(URI initialUri, String userAgent, String referer, Map<String, String> extraHeaders,
+                      String rangeHeader, boolean head, int connectTimeoutMs, int readTimeoutMs, long deadlineNanos,
                       boolean allowCompression, BooleanSupplier alive) throws IOException {
         int safeConnect = Math.max(800, connectTimeoutMs);
         int safeRead = Math.max(800, readTimeoutMs);
@@ -126,8 +139,8 @@ final class IptvHttp {
             current = valid;
 
             RawReply raw = "https".equalsIgnoreCase(current.getScheme())
-                ? openHttps(current, userAgent, referer, rangeHeader, head, hopConnect, hopRead, callBudgetMs, allowCompression)
-                : openPlainHttp(current, userAgent, referer, rangeHeader, head, hopConnect, hopRead, deadlineNanos);
+                ? openHttps(current, userAgent, referer, extraHeaders, rangeHeader, head, hopConnect, hopRead, callBudgetMs, allowCompression)
+                : openPlainHttp(current, userAgent, referer, extraHeaders, rangeHeader, head, hopConnect, hopRead, deadlineNanos);
 
             int code = raw.code;
             if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
@@ -170,7 +183,8 @@ final class IptvHttp {
         }
     }
 
-    private static RawReply openHttps(URI uri, String ua, String referer, String range, boolean head,
+    private static RawReply openHttps(URI uri, String ua, String referer, Map<String, String> extraHeaders,
+                                      String range, boolean head,
                                       int connectTimeoutMs, int readTimeoutMs, int callTimeoutMs,
                                       boolean allowCompression) throws IOException {
         Request.Builder req = new Request.Builder()
@@ -182,6 +196,13 @@ final class IptvHttp {
             req.header("Accept-Encoding", "identity");
         }
         if (referer != null && !referer.isEmpty()) req.header("Referer", referer);
+        if (extraHeaders != null && !extraHeaders.isEmpty()) {
+            for (Map.Entry<String, String> h : extraHeaders.entrySet()) {
+                String k = IptvDrmHelper.sanitizeHeaderName(h.getKey());
+                String v = IptvDrmHelper.sanitizeHeaderValue(h.getValue());
+                if (!k.isEmpty() && !v.isEmpty()) req.header(k, v);
+            }
+        }
         if (range != null && !range.isEmpty()) req.header("Range", range);
         if (head) req.head();
         OkHttpClient client = (connectTimeoutMs == CONNECT_TIMEOUT_MS && readTimeoutMs == READ_TIMEOUT_MS && callTimeoutMs <= 0)
@@ -206,7 +227,8 @@ final class IptvHttp {
         );
     }
 
-    private static RawReply openPlainHttp(URI uri, String ua, String referer, String range, boolean head,
+    private static RawReply openPlainHttp(URI uri, String ua, String referer, Map<String, String> extraHeaders,
+                                          String range, boolean head,
                                           int connectTimeoutMs, int readTimeoutMs, long deadlineNanos) throws IOException {
         String rawHost = uri.getHost();
         if (rawHost == null || rawHost.isEmpty()) throw new IOException("主机地址为空");
@@ -261,6 +283,13 @@ final class IptvHttp {
             req.append("Accept: */*\r\n");
             req.append("Accept-Encoding: identity\r\n");
             if (referer != null && !referer.isEmpty()) req.append("Referer: ").append(referer).append("\r\n");
+            if (extraHeaders != null && !extraHeaders.isEmpty()) {
+                for (Map.Entry<String, String> h : extraHeaders.entrySet()) {
+                    String k = IptvDrmHelper.sanitizeHeaderName(h.getKey());
+                    String v = IptvDrmHelper.sanitizeHeaderValue(h.getValue());
+                    if (!k.isEmpty() && !v.isEmpty()) req.append(k).append(": ").append(v).append("\r\n");
+                }
+            }
             if (range != null && !range.isEmpty()) req.append("Range: ").append(range).append("\r\n");
             req.append("Connection: close\r\n\r\n");
 

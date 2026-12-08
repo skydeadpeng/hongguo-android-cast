@@ -51,7 +51,9 @@ EOF
   "$SRC/DlnaXml.java" \
   "$SRC/DlnaDevice.java" \
   "$SRC/DlnaControl.java" \
+  "$SRC/IptvDrmHelper.java" \
   "$SRC/IptvParser.java" \
+  "$SRC/IptvLogoResolver.java" \
   "$SRC/IptvDefaults.java" \
   "$SRC/IptvHttp.java" \
   "$SRC/IptvEpgEngine.java" \

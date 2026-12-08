@@ -29,6 +29,8 @@ def methods(name):
 names=['onProtocolCastSnapshot','browserCastCommand','browserCastStatusDetail','castWifiAddress','casting','castCommand','onCastSnapshot','saveProgressBeforeCast','renderCastControls','saveProgress','loadAt','togglePlayback','seekBy','canHideControls','detachCast','playbackDuration','format','qualityLabel','castStatusDetail','notifyCastError','castDiagnosticValue','castDiagnostics','showCastDiagnostics','copyCastDiagnostics','showCastDevices','castMergeWindow','setCastMergeWindow','showMergeCastDialog']
 if 'PlaybackPlaylist.' in source:names += ['owner','closeLocalWindow']
 if 'void recordProgress(' in source:names+=['recordProgress']
+for extra in ('persistProgress','safeCurrentPosition','safeDuration'):
+ if f' {extra}(' in source:names.append(extra)
 parts=[]
 for name in names:
  found=methods(name)
@@ -37,6 +39,9 @@ for name in names:
 header='''package io.github.jackotom.hongguo.android;
 import org.json.*;import java.util.*;import java.util.concurrent.*;
 final class BuildConfig {static boolean IS_TV=false;static final String VERSION_NAME="fixture";}
+final class Build {static final class VERSION {static final int SDK_INT=35;}}
+final class SourceHistoryStore{static void record(Object ctx,JSONObject s,JSONObject e,long p,long d,boolean flush){}}
+final class SoftDecoder{static boolean isPlaying(Object l){return false;}static void setPlaying(Object l,boolean p){}static long position(Object l){return 0;}static long duration(Object l){return 0;}static void seekTo(Object l,long ms){}static void flushProgress(Object l){}}
 class TextView {String text="";boolean enabled;void setText(String s){text=s;}String getText(){return text;}void setEnabled(boolean b){enabled=b;}void setContentDescription(String s){}}
 class Button extends TextView {}
 class SeekBar extends TextView {int max,progress;void setMax(int n){max=n;}void setProgress(int n){progress=n;}}
@@ -47,7 +52,7 @@ class ClipboardManager {int writes;ClipData clip;void setPrimaryClip(ClipData c)
 class DialogInterface {void dismiss(){}}
 class AlertDialog extends DialogInterface {interface OnClickListener{void onClick(DialogInterface dialog,int which);}String title,message;String[]items,choices;OnClickListener itemAction,positiveAction,choiceAction;int choiceSelected=-1;void clickItem(int n){itemAction.onClick(this,n);}void clickPositive(){positiveAction.onClick(this,-1);}void clickChoice(int n){choiceAction.onClick(this,n);}static class Builder {final AlertDialog dialog=new AlertDialog();Builder(Object c){}Builder setTitle(String s){dialog.title=s;return this;}Builder setMessage(String s){dialog.message=s;return this;}Builder setItems(String[]s,OnClickListener a){dialog.items=s;dialog.itemAction=a;return this;}Builder setSingleChoiceItems(String[]s,int selected,OnClickListener a){dialog.choices=s;dialog.choiceSelected=selected;dialog.choiceAction=a;return this;}Builder setPositiveButton(String s,OnClickListener a){dialog.positiveAction=a;return this;}Builder setNegativeButton(String s,OnClickListener a){return this;}Builder setNeutralButton(String s,OnClickListener a){return this;}AlertDialog create(){return dialog;}}}
 class SystemClock {static long elapsedRealtime(){return 0;}}
-class LibraryStore {int writes,lastPosition;String lastSeries;void history(JSONObject s,JSONObject e,int p){history(s,e,p,0);}void history(JSONObject s,JSONObject e,long p,long d){writes++;lastPosition=(int)p;lastSeries=s.optString("seriesId");}}
+class LibraryStore {int writes,lastPosition;String lastSeries;void history(JSONObject s,JSONObject e,int p){history(s,e,p,0);}void history(JSONObject s,JSONObject e,long p,long d){history(s,e,p,d,false);}void history(JSONObject s,JSONObject e,long p,long d,boolean flush){writes++;lastPosition=(int)p;lastSeries=s.optString("seriesId");}}
 class PlaybackCache {static class QueueWindow {boolean closed;void close(){closed=true;}}}
 class DlnaSession {static class Snapshot {boolean active,preparing,playing,autoplay=true;int current,targetCurrent,episodeIndex;long positionMs,durationMs;String title="",deviceName="MOCK TV",state="PLAYING",error="",actualQuality="720p",preferredQuality="1080p",seriesId="123";}}
 class DlnaCastService {interface Listener {void onSnapshot(DlnaSession.Snapshot s);}DlnaSession.Snapshot state=new DlnaSession.Snapshot();DlnaSession.Snapshot snapshot(){return state;}List<String>calls=new ArrayList<>();void select(int n){calls.add("select:"+n);}void play(){calls.add("play");}void pause(){calls.add("pause");}void seek(long n){calls.add("seek:"+n);}void setAutoplay(boolean b){calls.add("autoplay:"+b);}void removeListener(Listener l){calls.add("removeListener");}void stopCast(){calls.add("stopCast");}String diagnosticText="";String diagnostics(){return diagnosticText;}}
@@ -68,13 +73,14 @@ class DlnaUiHarness {
  DlnaCastService castService=new DlnaCastService();DlnaSession.Snapshot castSnapshot;boolean castWasActive,castBound=true;String lastCastError="";AlertDialog dialog;int searches;
  final DlnaCastService.Listener castListener=s->{};final Object castConnection=new Object();final ExecutorService castDiscoveryWorker=Executors.newSingleThreadExecutor();
  final VideoView video=new VideoView();final LibraryStore store=new LibraryStore();Object mediaPlayer;
- final List<JSONObject>queue=new ArrayList<>();JSONObject series,episode,queueSeries;String queueIdentity="123";PlaybackCache.QueueWindow localWindow;int current,generation=3,resumeAt,lastGoodPosition,loads,loadedAt,loadedPosition,cancelled,released,discards,unbinds;
- boolean destroyed,prepared=true,completed,buffering,dragging,autoplay=true,active=true,userPaused,touchingControls,offline,decoderPreparing,externalSource;int hudDialogs;Object qualitySwitch;String quality="1080p",actualQuality="1080p";
+ final List<JSONObject>queue=new ArrayList<>();JSONObject series,episode,queueSeries;String queueIdentity="123";PlaybackCache.QueueWindow localWindow;int current,generation=3,resumeAt,lastGoodPosition,pendingSeekTarget=-1,loads,loadedAt,loadedPosition,cancelled,released,discards,unbinds;long lastKnownDuration;
+ boolean destroyed,prepared=true,completed,buffering,dragging,autoplay=true,active=true,userPaused,touchingControls,offline,decoderPreparing,externalSource,softActive,listenMode,audioOnlyActive;int hudDialogs;Object qualitySwitch,softLayer;String quality="1080p",actualQuality="1080p";
  final TextView title=new TextView(),status=new TextView(),time=new TextView();final Button previous=new Button(),next=new Button(),toggle=new Button(),qualityButton=new Button(),speedButton=new Button(),autoplayButton=new Button(),castButton=new Button();final SeekBar seek=new SeekBar();Future<?> resolution;
  DlnaUiHarness()throws Exception {series=new JSONObject().put("seriesId","123").put("title","MOCK剧");for(int i=1;i<=4;i++)queue.add(new JSONObject().put("vid","v"+i).put("index",i));episode=queue.get(0);queueSeries=series;video.playing=true;}
  void showPlayerDialog(AlertDialog d){dialog=d;}void searchCastDevices(){searches++;}
  String castBackgroundButtonLabel(){return "后台保活：关闭省电限制";}void openCastBackgroundSettings(){}
  boolean isFinishing(){return false;}void cancelQualitySwitch(){cancelled++;}void cancelPlaybackWatchdogs(){}void discardPendingMedia(){discards++;}void releaseCurrent(){released++;}void showControls(){}void updateControlsState(){}void updateButtons(){renderCastControls();}void cancelCastDiscovery(){}void unbindService(Object c){unbinds++;}
+ int audioOnlyPosition(){return lastGoodPosition;}long audioOnlyDuration(){return lastKnownDuration;}boolean syncListenNotification(boolean b){return true;}void stopListenMode(boolean u){listenMode=false;}void toggleAudioOnlyPlayback(){}void seekAudioOnly(long ms){}
  void loadAtInternal(int n,String u,int p,boolean paused,boolean recovering,boolean failedWeb){loads++;loadedAt=n;loadedPosition=p;}
  METHODS
 }

@@ -74,6 +74,7 @@ final class TvBoxEngine {
         jarLoader.clearAll();
         jsEngine.clearAll();
         TvBoxRuleEngine.clearCache();
+        TvBoxWebDavSite.clearCache();
     }
 
     JSONObject home(String siteKey) throws Exception {
@@ -87,6 +88,8 @@ final class TvBoxEngine {
             raw = TvBoxRuleEngine.home(site);
         } else if ("js".equals(kind)) {
             raw = jsEngine.home(site);
+        } else if ("webdav".equals(kind)) {
+            raw = TvBoxWebDavSite.home(store);
         } else if ("jar".equals(kind)) {
             Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
             raw = parseSpiderJson(spider.homeContent(true));
@@ -118,6 +121,8 @@ final class TvBoxEngine {
             raw = TvBoxRuleEngine.category(site, tid, pg, filters);
         } else if ("js".equals(kind)) {
             raw = jsEngine.category(site, tid, pg, filters);
+        } else if ("webdav".equals(kind)) {
+            raw = TvBoxWebDavSite.category(store, tid, pg);
         } else if ("jar".equals(kind)) {
             Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
             raw = parseSpiderJson(spider.categoryContent(tid == null ? "" : tid, pg, !filters.isEmpty(), filters));
@@ -138,6 +143,8 @@ final class TvBoxEngine {
             raw = TvBoxRuleEngine.detail(site, vodId);
         } else if ("js".equals(kind)) {
             raw = jsEngine.detail(site, vodId);
+        } else if ("webdav".equals(kind)) {
+            raw = TvBoxWebDavSite.detail(store, vodId);
         } else if ("jar".equals(kind)) {
             Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
             raw = parseSpiderJson(spider.detailContent(Collections.singletonList(vodId)));
@@ -334,6 +341,8 @@ final class TvBoxEngine {
             raw = TvBoxRuleEngine.search(site, keyword, pg);
         } else if ("js".equals(kind)) {
             raw = jsEngine.search(site, keyword, pg);
+        } else if ("webdav".equals(kind)) {
+            raw = TvBoxWebDavSite.search(store, keyword);
         } else if ("jar".equals(kind)) {
             Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
             String res;
@@ -352,9 +361,10 @@ final class TvBoxEngine {
 
     TvBoxParserResolver.ResolvedStream resolvePlay(String siteKey, String flag, String epUrl, String preferredParseName) throws Exception {
         JSONObject payload = store.getActiveConfigPayload();
-        // Direct pushed URL bypasses site lookup
-        if ("__push__".equals(siteKey)) {
-            JSONObject directRaw = new JSONObject().put("parse", TvBoxStandardSite.looksDirectMedia(epUrl) ? 0 : 1).put("url", epUrl);
+        // Direct pushed URL or built-in DLNA DMR stream bypasses site lookup
+        if ("__push__".equals(siteKey) || "__dmr__".equals(siteKey)) {
+            int parseFlag = ("__dmr__".equals(siteKey) || TvBoxStandardSite.looksDirectMedia(epUrl)) ? 0 : 1;
+            JSONObject directRaw = new JSONObject().put("parse", parseFlag).put("url", epUrl);
             return TvBoxParserResolver.resolve(appContext, payload, null, flag, directRaw, preferredParseName);
         }
         JSONObject site = requireSite(payload, siteKey);
@@ -367,6 +377,8 @@ final class TvBoxEngine {
             rawPlay = TvBoxRuleEngine.play(site, flag, epUrl);
         } else if ("js".equals(kind)) {
             rawPlay = jsEngine.play(site, flag, epUrl);
+        } else if ("webdav".equals(kind)) {
+            rawPlay = TvBoxWebDavSite.play(store, flag, epUrl);
         } else if ("jar".equals(kind)) {
             Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
             List<String> flagList = new ArrayList<>();
@@ -485,6 +497,8 @@ final class TvBoxEngine {
                     String tid = firstClassId(raw);
                     if (!tid.isEmpty()) vodCount = countVodItems(jsEngine.category(site, tid, "1", new HashMap<>()));
                 }
+            } else if ("webdav".equals(kind)) {
+                vodCount = TvBoxWebDavSite.probeCount(store, false);
             } else if ("jar".equals(kind)) {
                 Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
                 JSONObject raw = parseSpiderJson(spider.homeContent(true));

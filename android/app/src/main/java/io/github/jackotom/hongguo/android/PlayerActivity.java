@@ -202,7 +202,9 @@ public final class PlayerActivity extends Activity {
             boolean restored = restoreSelection(state);
             series = owner(queue.get(current));
             buildViews();
+            int intentStart = state == null ? getIntent().getIntExtra("startPositionMs", -1) : -1;
             int position = restored ? Math.max(0, state.getInt("position"))
+                : intentStart >= 0 ? intentStart
                 : externalSource ? SourceHistoryStore.position(this, series.optString("seriesId", ""), queue.get(current).optString("vid", ""))
                 : store.position(series, queue.get(current));
             String initial = state == null ? getIntent().getStringExtra("url") : null;
@@ -2397,11 +2399,18 @@ public final class PlayerActivity extends Activity {
         final java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean();
         castDiscoveryCancelled = cancelled;
         final ArrayList<DlnaDevice> devices = new ArrayList<>();
+        final ArrayList<PeerDirectCast.PeerTarget> peerTargets = new ArrayList<>();
         final ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1);
         final TextView hint = label(14); hint.setPadding(dp(20), dp(12), dp(20), dp(12));
-        hint.setText("正在搜索同一 Wi-Fi 下的 DLNA 电视…\n请打开电视的 DLNA／无线投屏接收页面。");
-        final AlertDialog picker = new AlertDialog.Builder(this).setTitle("选择电视 · DLNA").setView(hint)
-            .setAdapter(adapter, (dialog, which) -> { if (which >= 0 && which < devices.size()) connectCast(devices.get(which)); })
+        hint.setText("正在搜索同一 Wi-Fi 下的红果 TV 与 DLNA 电视…\n红果 TV 支持免手机中转原生直投，其他电视走标准 DLNA。");
+        final AlertDialog picker = new AlertDialog.Builder(this).setTitle("选择电视 · 红果直投 / DLNA").setView(hint)
+            .setAdapter(adapter, (dialog, which) -> {
+                if (which >= 0 && which < devices.size()) {
+                    PeerDirectCast.PeerTarget peer = peerTargets.get(which);
+                    if (peer != null) connectPeerDirectCast(peer);
+                    else connectCast(devices.get(which));
+                }
+            })
             .setNegativeButton("取消", null).create();
         ++hudDialogs; showControls();
         picker.setOnDismissListener(dialog -> { cancelled.set(true); if (castDiscovery != null) castDiscovery.cancel(true); hudDialogs = Math.max(0, hudDialogs - 1); showControls(); });
@@ -2412,17 +2421,84 @@ public final class PlayerActivity extends Activity {
                 android.net.wifi.WifiManager wifi = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
                 if (wifi == null) throw new IllegalStateException("请连接 Wi-Fi 后重试");
                 multicast = wifi.createMulticastLock("hongguo-dlna-discovery"); multicast.setReferenceCounted(false); multicast.acquire();
-                DlnaDiscovery.discover(castWifiAddress(), 6000, device -> main.post(() -> {
-                    if (destroyed || cancelled.get() || !picker.isShowing()) return;
-                    devices.add(device); adapter.add(device.name + " · " + device.host); adapter.notifyDataSetChanged();
-                }), cancelled::get);
+                DlnaDiscovery.discover(castWifiAddress(), 6000, device -> {
+                    main.post(() -> {
+                        if (destroyed || cancelled.get() || !picker.isShowing()) return;
+                        devices.add(device);
+                        peerTargets.add(null);
+                        adapter.add(device.name + " · " + device.host + " (DLNA)");
+                        adapter.notifyDataSetChanged();
+                    });
+                    Thread probe = new Thread(() -> {
+                        PeerDirectCast.PeerTarget peer = PeerDirectCast.probeFromDlnaDevice(device, false);
+                        String cap = externalSource ? "source" : "hongguo";
+                        if (peer != null && peer.supports(cap) && !cancelled.get()) {
+                            main.post(() -> {
+                                if (destroyed || cancelled.get() || !picker.isShowing()) return;
+                                devices.add(0, device);
+                                peerTargets.add(0, peer);
+                                adapter.insert("⚡ " + peer.name + " · 红果原生直投（免手机中转 · 电视独立连播）", 0);
+                                adapter.notifyDataSetChanged();
+                            });
+                        }
+                    }, "hongguo-peer-probe");
+                    probe.setDaemon(true);
+                    probe.start();
+                }, cancelled::get);
                 main.post(() -> { if (!destroyed && !cancelled.get() && picker.isShowing()) hint.setText(devices.isEmpty()
-                    ? "没有找到 DLNA 电视。请检查同一 Wi-Fi、电视接收入口，以及路由器是否开启了设备隔离。关闭后可重新搜索。"
-                    : "请选择电视；列表仅包含支持 DLNA 媒体播放的接收端。"); });
+                    ? "没有找到 DLNA 或红果 TV 电视。请检查同一 Wi-Fi、电视接收入口，以及路由器是否开启了设备隔离。"
+                    : "请选择电视；带 ⚡ 为红果 TV 原生直投（投送后手机可息屏或切其他应用）。"); });
             } catch (Exception error) {
                 main.post(() -> { if (!destroyed && !cancelled.get() && picker.isShowing()) hint.setText("搜索未完成，请检查 Wi-Fi 与电视投屏入口后重试。"); });
             } finally { if (multicast != null && multicast.isHeld()) multicast.release(); }
         });
+    }
+    private void connectPeerDirectCast(PeerDirectCast.PeerTarget peer) {
+        if (destroyed || peer == null || current < 0 || current >= queue.size()) return;
+        final long position = casting() ? castSnapshot.positionMs : prepared ? Math.max(0, video.getCurrentPosition()) : Math.max(0, resumeAt);
+        flushProgress();
+        if (casting() && castService != null) castService.stopCast();
+        if (video != null && prepared && video.isPlaying()) { userPaused = true; video.pause(); updateButtons(); }
+        if (softActive && softLayer != null && SoftDecoder.isPlaying(softLayer)) { SoftDecoder.setPlaying(softLayer, false); updateButtons(); }
+        final JSONObject curSeries = series;
+        final JSONObject curEp = queue.get(current);
+        final List<JSONObject> curQueue = new ArrayList<>(queue);
+        final boolean isExt = externalSource;
+        final String curQuality = quality;
+        final double curSpeed = requestedSpeed;
+        final boolean curAuto = autoplay;
+        Toast.makeText(this, "正在直投到 " + peer.name + "…", Toast.LENGTH_SHORT).show();
+        Thread t = new Thread(() -> {
+            try {
+                if (isExt) {
+                    PeerDirectCast.sendExternalSource(
+                        peer,
+                        curSeries.optString("seriesId", ""),
+                        curSeries.optString("title", ""),
+                        curSeries.optString("coverUrl", ""),
+                        curEp.optInt("index", current + 1),
+                        curEp.optString("vid", ""),
+                        position,
+                        false
+                    );
+                } else {
+                    PeerDirectCast.sendHongguoDrama(peer, curSeries, curEp, curQueue, position, curQuality, curSpeed, curAuto, false);
+                }
+                main.post(() -> {
+                    if (!destroyed) {
+                        Toast.makeText(this, "已直投到 " + peer.name + "，电视正在独立连播（手机可息屏或自由切应用）", Toast.LENGTH_LONG).show();
+                    }
+                });
+            } catch (Exception err) {
+                main.post(() -> {
+                    if (!destroyed) {
+                        Toast.makeText(this, "直投未成功：" + (err.getMessage() == null ? "请改选下方 DLNA 投屏" : err.getMessage()), Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        }, "hongguo-peer-send");
+        t.setDaemon(true);
+        t.start();
     }
     private String castWifiAddress() throws java.io.IOException {
         if (Build.VERSION.SDK_INT >= 21) {
@@ -3206,6 +3282,7 @@ public final class PlayerActivity extends Activity {
     }
     @Override protected void onStop() {
         flushProgress();
+        WebDavAutoSync.triggerAfterPlayback(this);
         if (!BuildConfig.IS_TV && !isDeviceInteractive()) {
             onSystemBackgroundTrigger(BackgroundAudioPolicy.Trigger.SCREEN_OFF);
         }

@@ -10,7 +10,7 @@ const METHODS = new Set([
   'syncLivesToIptv', 'savePanCredentials', 'openPanLogin', 'clearCaches',
   'toggleFavorite', 'recordHistory', 'removeHistory', 'clearHistory',
   'startLanPush', 'stopLanPush', 'getLanPushStatus', 'probeSites',
-  'saveWebDavConfig', 'testWebDav', 'webDavUpload', 'webDavRestore', 'webDavCheckUpdate',
+  'saveWebDavConfig', 'testWebDav', 'webDavUpload', 'webDavRestore', 'webDavCheckUpdate', 'webDavMergeSync',
   'home', 'category', 'detail', 'search', 'searchAll', 'searchAllStream', 'cancelSearchAll', 'play', 'siteAction', 'openPlayer',
 ]);
 

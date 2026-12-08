@@ -36,6 +36,8 @@ final class HuangguoApi {
  static int decodeEpisodeIndex(String vid){throw new AssertionError("Unexpected Huangguo request");}
  static String episodeUrl(String sid,int index){throw new AssertionError("Unexpected Huangguo request");}
 }
+final class SourceService { String openPlaybackSession(String s,String id,String v,int vi)throws Exception{throw new IOException("offline");} }
+final class SourceMediaProxy { static String openBySessionId(String s)throws Exception{throw new IOException("offline");} }
 final class PublicPlaybackVerifier {static final long MAX_FILE_BYTES=96L*1024*1024;static void verify(java.io.File f,double seconds,int w,int h)throws Exception{throw new AssertionError("Unexpected guest verification");}}
 final class EpisodeResolver {static class GuestFailure extends java.io.IOException {GuestFailure(String message){super(message);}}static final class GuestCodecFailure extends GuestFailure {GuestCodecFailure(String message){super(message);}}static final class GuestPublicUnavailable extends GuestFailure {GuestPublicUnavailable(String message){super(message);}}
  static boolean noWebRoute;static boolean hasKnownNoWebRoute(String sid,String vid){return noWebRoute;}static void trace(String message){}

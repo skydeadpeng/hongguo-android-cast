@@ -29,6 +29,7 @@ final class OfficialWebAccount {
     private final Store store;
     private final Gateway gateway;
     private final Clock clock;
+    private final Clock wallClock;
     private OfficialWebPassport.CookieJar jar=new OfficialWebPassport.CookieJar();
     private JSONObject profile;
     private String token="",image="",phase=PHASE_IDLE,error="",diagnostic="",scanState="",scanHint="";
@@ -41,7 +42,11 @@ final class OfficialWebAccount {
     private UpstreamDeviceRegister.Identity upstreamIdentity;
 
     OfficialWebAccount(Store store,Gateway gateway,Clock clock)throws Exception {
-        this.store=store;this.gateway=gateway;this.clock=clock;
+        this(store,gateway,clock,clock);
+    }
+
+    OfficialWebAccount(Store store,Gateway gateway,Clock clock,Clock wallClock)throws Exception {
+        this.store=store;this.gateway=gateway;this.clock=clock;this.wallClock=wallClock==null?clock:wallClock;
         try{
             JSONObject loaded=store.load();
             if(loaded!=null){
@@ -71,7 +76,7 @@ final class OfficialWebAccount {
                 String image=source.regionMatches(true,0,"data:image/",0,11)?source:"data:image/png;base64,"+(at>=0?source.substring(at+7):source);
                 if(image.length()>MAX_IMAGE_BYTES)throw new IOException("红果登录二维码过大");
                 long raw=data.optLong("expire_time",0);
-                int expiresIn=raw>1000000000L?(int)Math.max(0,Math.min(600,raw-clock.now()/1000)):(int)Math.max(0,Math.min(600,raw>0?raw:180));
+                int expiresIn=computeExpiresIn(raw,wallClock.now());
                 token=sessionToken;this.image=image;expiresAt=clock.now()+expiresIn*1000L;phase=PHASE_QRCODE;scanState="";scanHint=scanHint(data);
                 AccountLog.warn("official_web_qrcode_started");
                 return status().put("image",image).put("expiresIn",expiresIn);
@@ -109,11 +114,21 @@ final class OfficialWebAccount {
         }
     }
 
+    /** Computes bounded QR TTL in seconds while tolerating drifted Android TV system wall clocks. */
+    static int computeExpiresIn(long raw,long wallNowMs){
+        if(raw<=0L)return 180;
+        if(raw<=86_400L)return (int)Math.max(30L,Math.min(600L,raw));
+        long epochSec=raw>1_000_000_000_000L?raw/1000L:raw;
+        long diff=epochSec-(wallNowMs/1000L);
+        if(diff<60L||diff>600L)return 180;
+        return (int)diff;
+    }
+
     /** Re-checks a stored session in the background and drops it when the official site rejects it. */
     void restore(){
         synchronized(lock){
             if(profile==null||busy)return;
-            if(clock.now()-lastVerified<300_000L)return;
+            if(lastVerified!=0L&&clock.now()-lastVerified<300_000L)return;
             lastVerified=clock.now();
             busy=true;
         }

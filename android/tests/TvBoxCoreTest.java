@@ -48,6 +48,7 @@ public final class TvBoxCoreTest {
         testPanQrAuthAndVirtualFileServing();
         testStage3VaultSubtitleAndWebDav();
         testLegacyApi21VaultAndTvPosterNormalization();
+        testWebDavLwwHistoryMergeAndSpeedMeter();
         System.out.println("TVBOX_CORE_TESTS_OK passed=" + passed);
     }
 
@@ -1093,6 +1094,66 @@ public final class TvBoxCoreTest {
         } finally {
             deleteRec(keyDir);
         }
+    }
+
+    private static void testWebDavLwwHistoryMergeAndSpeedMeter() throws Exception {
+        File tvDir = Files.createTempDirectory("tvbox-lww-tv-").toFile();
+        File phoneDir = Files.createTempDirectory("tvbox-lww-phone-").toFile();
+        try {
+            TvBoxStore tvStore = new TvBoxStore(tvDir);
+            TvBoxStore phoneStore = new TvBoxStore(phoneDir);
+
+            // Simulate TV watched Episode 1 at t=1000, Phone watched Episode 10 at t=5000,
+            // while TV watched another show B at t=9000 (newer than Phone's t=2000 for show B).
+            JSONObject tvInit = new JSONObject()
+                .put("history", new JSONArray()
+                    .put(new JSONObject().put("id", "modu::100").put("siteKey", "modu").put("vodId", "100")
+                        .put("vodName", "剧集A").put("epName", "第1集").put("epIndex", 0).put("positionMs", 12000L).put("updatedAt", 1000L))
+                    .put(new JSONObject().put("id", "modu::200").put("siteKey", "modu").put("vodId", "200")
+                        .put("vodName", "剧集B").put("epName", "第8集").put("epIndex", 7).put("positionMs", 45000L).put("updatedAt", 9000L)))
+                .put("favorites", new JSONArray()
+                    .put(new JSONObject().put("id", "modu::100").put("siteKey", "modu").put("vodId", "100")
+                        .put("vodName", "剧集A").put("vodRemarks", "更新至1集").put("addedAt", 1000L)));
+            tvStore.importBackup(tvInit);
+
+            JSONObject phoneBackup = new JSONObject()
+                .put("history", new JSONArray()
+                    .put(new JSONObject().put("id", "modu::100").put("siteKey", "modu").put("vodId", "100")
+                        .put("vodName", "剧集A").put("epName", "第10集").put("epIndex", 9).put("positionMs", 88000L).put("updatedAt", 5000L))
+                    .put(new JSONObject().put("id", "modu::200").put("siteKey", "modu").put("vodId", "200")
+                        .put("vodName", "剧集B").put("epName", "第2集").put("epIndex", 1).put("positionMs", 10000L).put("updatedAt", 2000L)))
+                .put("favorites", new JSONArray()
+                    .put(new JSONObject().put("id", "modu::100").put("siteKey", "modu").put("vodId", "100")
+                        .put("vodName", "剧集A").put("vodRemarks", "更新至10集").put("addedAt", 5000L)));
+            phoneStore.importBackup(phoneBackup);
+
+            // Now TV pulls Phone's backup from WebDAV:
+            tvStore.importBackup(phoneStore.exportBackup());
+            JSONArray mergedHist = tvStore.exportBackup().getJSONArray("history");
+            check("LWW merge keeps 2 distinct series", mergedHist.length() == 2);
+            check("LWW merge orders most recently watched show B (t=9000) first and preserves local newer Ep 8",
+                "modu::200".equals(mergedHist.getJSONObject(0).getString("id"))
+                    && mergedHist.getJSONObject(0).getInt("epIndex") == 7);
+            check("LWW merge upgrades local stale Ep 1 (t=1000) to Phone's newer Ep 10 (t=5000)",
+                "modu::100".equals(mergedHist.getJSONObject(1).getString("id"))
+                    && mergedHist.getJSONObject(1).getInt("epIndex") == 9
+                    && mergedHist.getJSONObject(1).getLong("positionMs") == 88000L);
+
+            JSONArray mergedFavs = tvStore.exportBackup().getJSONArray("favorites");
+            check("LWW favorite merge updates remarks from newer addedAt",
+                mergedFavs.length() == 1 && "更新至10集".equals(mergedFavs.getJSONObject(0).getString("vodRemarks")));
+        } finally {
+            deleteRec(tvDir);
+            deleteRec(phoneDir);
+        }
+
+        // NetworkSpeedMeter deterministic math checks
+        check("NetworkSpeedMeter computes exact 2 MB/s over 500ms",
+            NetworkSpeedMeter.computeBytesPerSec(1024L * 1024L, 2L * 1024L * 1024L, 500L) == 2L * 1024L * 1024L);
+        check("NetworkSpeedMeter formats KB/s and MB/s cleanly",
+            "512 KB/s".equals(NetworkSpeedMeter.formatBytesPerSec(512L * 1024L))
+                && "2.50 MB/s".equals(NetworkSpeedMeter.formatBytesPerSec((long) (2.5 * 1024 * 1024)))
+                && "0 KB/s".equals(NetworkSpeedMeter.formatBytesPerSec(0L)));
     }
 
     private static byte[] pad16(byte[] src) {

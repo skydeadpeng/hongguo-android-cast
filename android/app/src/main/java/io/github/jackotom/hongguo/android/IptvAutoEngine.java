@@ -1184,7 +1184,7 @@ final class IptvAutoEngine {
             ChannelBucket bucket = buckets.get(nameKey);
             if (bucket == null) {
                 String grp = (c.group == null || c.group.trim().isEmpty()) ? IptvParser.DEFAULT_GROUP : c.group.trim();
-                bucket = new ChannelBucket(c.name.trim(), grp, c.logo, c.tvgId);
+                bucket = new ChannelBucket(IptvLogoResolver.cleanDisplayName(c.name), grp, c.logo, c.tvgId);
                 buckets.put(nameKey, bucket);
             } else {
                 if (isGenericGroup(bucket.group) && !isGenericGroup(c.group)) {
@@ -1231,7 +1231,7 @@ final class IptvAutoEngine {
                 topLines.add(new IptvParser.Line(sl.line.url, sl.line.userAgent, sl.line.referer, label));
             }
             if (topLines.isEmpty()) continue;
-            String grp = bucket.group.isEmpty() ? IptvParser.DEFAULT_GROUP : bucket.group;
+            String grp = IptvLogoResolver.inferGroupIfGeneric(bucket.group, bucket.displayName, preferredProvince);
             String id = IptvParser.channelId(IptvParser.channelKey(grp, bucket.displayName));
             IptvParser.Channel ch = new IptvParser.Channel(id, bucket.displayName, grp, bucket.logo, bucket.tvgId, topLines);
             byGroup.computeIfAbsent(grp, k -> new ArrayList<>()).add(ch);
@@ -1263,7 +1263,7 @@ final class IptvAutoEngine {
             ChannelBucket bucket = buckets.get(nameKey);
             if (bucket == null) {
                 String grp = (c.group == null || c.group.trim().isEmpty()) ? IptvParser.DEFAULT_GROUP : c.group.trim();
-                bucket = new ChannelBucket(c.name.trim(), grp, c.logo, c.tvgId);
+                bucket = new ChannelBucket(IptvLogoResolver.cleanDisplayName(c.name), grp, c.logo, c.tvgId);
                 buckets.put(nameKey, bucket);
             } else {
                 if (isGenericGroup(bucket.group) && !isGenericGroup(c.group)) {
@@ -1295,7 +1295,7 @@ final class IptvAutoEngine {
                 topLines.add(new IptvParser.Line(sl.line.url, sl.line.userAgent, sl.line.referer, label));
             }
             if (topLines.isEmpty()) continue;
-            String grp = bucket.group.isEmpty() ? IptvParser.DEFAULT_GROUP : bucket.group;
+            String grp = IptvLogoResolver.inferGroupIfGeneric(bucket.group, bucket.displayName, preferredProvince);
             String id = IptvParser.channelId(IptvParser.channelKey(grp, bucket.displayName));
             IptvParser.Channel ch = new IptvParser.Channel(id, bucket.displayName, grp, bucket.logo, bucket.tvgId, topLines);
             byGroup.computeIfAbsent(grp, k -> new ArrayList<>()).add(ch);
@@ -1313,7 +1313,7 @@ final class IptvAutoEngine {
     }
 
     private static final Pattern CHANNEL_QUALITY_NOISE = Pattern.compile(
-        "(?i)(?:[\\[(（【]\\s*(?:超高清|超清|高清|标清|蓝光|原画|极速|流畅|fhd|hd|sd|1080p?|720p?|576p?|480p?)\\s*[\\])）】]|(?:超清|高清|标清|蓝光|原画|极速|流畅)|(?<![a-z0-9])(?:fhd|hd|sd|1080p?|720p?|576p?|480p?)(?![a-z0-9])|(?<=[0-9+\\u4e00-\\u9fa5])(?:fhd|hd|sd)$)");
+        "(?i)(?:[\\[(（【]\\s*(?:超高清|超清|高清|标清|蓝光|原画|极速|流畅|fhd|hd|sd|1080p?|720p?|576p?|480p?)\\s*[\\])）】]|(?:超清|高清|标清|蓝光|原画|极速|流畅)|(?<![a-z0-9])[0-9]{1,2}(?:\\.[0-9]+)?m(?:1080p?|720p?|576p?|4k)?(?![a-z0-9])|(?<![a-z0-9])(?:fhd|hd|sd|1080p?|720p?|576p?|480p?)(?![a-z0-9])|(?<=[0-9+\\u4e00-\\u9fa5])(?:fhd|hd|sd)$)");
     private static final Pattern CCTV_PREFIX = Pattern.compile("(?i)^cctv[\\s\\-_]*([0-9]{1,2}\\+?|4k|8k)\\b");
     private static final Pattern CETV_PREFIX = Pattern.compile("(?i)^cetv[\\s\\-_]*([0-9]{1,2})\\b");
 

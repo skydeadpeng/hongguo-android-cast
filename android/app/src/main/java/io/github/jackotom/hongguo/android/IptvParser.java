@@ -36,12 +36,34 @@ final class IptvParser {
         final String userAgent;
         final String referer;
         final String label;
+        final String drmType;
+        final String drmKey;
+        final Map<String, String> drmLicenseHeaders;
+        final String manifestType;
+        final Map<String, String> extraHeaders;
 
         Line(String url, String userAgent, String referer, String label) {
+            this(url, userAgent, referer, label, "", "", null, "", null);
+        }
+
+        Line(String url, String userAgent, String referer, String label,
+             String drmType, String drmKey, Map<String, String> drmLicenseHeaders,
+             String manifestType, Map<String, String> extraHeaders) {
             this.url = url;
             this.userAgent = userAgent == null ? "" : userAgent;
             this.referer = referer == null ? "" : referer;
             this.label = label == null ? "" : label;
+            this.drmType = drmType == null ? "" : drmType;
+            this.drmKey = drmKey == null ? "" : drmKey;
+            this.drmLicenseHeaders = (drmLicenseHeaders == null || drmLicenseHeaders.isEmpty())
+                ? Collections.emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<>(drmLicenseHeaders));
+            this.manifestType = manifestType == null ? "" : manifestType;
+            this.extraHeaders = (extraHeaders == null || extraHeaders.isEmpty())
+                ? Collections.emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<>(extraHeaders));
+        }
+
+        boolean hasDrm() {
+            return !drmType.isEmpty() && !drmKey.isEmpty();
         }
     }
 
@@ -162,6 +184,10 @@ final class IptvParser {
         String pendingCatchup = "";
         String pendingCatchupSource = "";
         int pendingCatchupDays = 0;
+        String pendingRawDrmType = "";
+        String pendingRawDrmKey = "";
+        String pendingManifestType = "";
+        Map<String, String> pendingExtraHeaders = new LinkedHashMap<>();
         boolean hasExtinf = false;
 
         int len = text.length();
@@ -191,13 +217,20 @@ final class IptvParser {
                         }
                     }
                 } else if (line.startsWith("#EXTINF")) {
+                    if (hasExtinf) {
+                        // Orphan EXTINF without a stream URL; reset stale per-item options.
+                        pendingUa = "";
+                        pendingReferer = "";
+                        pendingRawDrmType = "";
+                        pendingRawDrmKey = "";
+                        pendingManifestType = "";
+                        pendingExtraHeaders.clear();
+                    }
                     hasExtinf = true;
                     pendingName = "";
                     pendingGroup = DEFAULT_GROUP;
                     pendingLogo = "";
                     pendingTvgId = "";
-                    pendingUa = "";
-                    pendingReferer = "";
                     pendingCatchup = "";
                     pendingCatchupSource = "";
                     pendingCatchupDays = 0;
@@ -261,6 +294,34 @@ final class IptvParser {
                     } else if (opt.regionMatches(true, 0, "http-referrer=", 0, 14)) {
                         pendingReferer = cleanHeader(opt.substring(14));
                     }
+                } else if (line.regionMatches(true, 0, "#KODIPROP:", 0, 10)
+                        || line.regionMatches(true, 0, "#EXTVLCOPT:inputstream", 0, 22)) {
+                    int colon = line.indexOf(':');
+                    String prop = colon >= 0 ? line.substring(colon + 1).trim() : "";
+                    int eq = prop.indexOf('=');
+                    if (eq > 0) {
+                        String pk = prop.substring(0, eq).trim().toLowerCase(Locale.ROOT);
+                        String pv = prop.substring(eq + 1).trim();
+                        if (pk.endsWith("license_type")) {
+                            String dt = IptvDrmHelper.normalizeDrmType(pv);
+                            if (!dt.isEmpty()) pendingRawDrmType = dt;
+                        } else if (pk.endsWith("license_key")) {
+                            pendingRawDrmKey = pv;
+                        } else if (pk.endsWith("manifest_type")) {
+                            String mt = IptvDrmHelper.normalizeManifestType(pv);
+                            if (!mt.isEmpty()) pendingManifestType = mt;
+                        } else if (pk.endsWith("stream_headers") || pk.endsWith("http-headers")) {
+                            IptvDrmHelper.parseQueryStyleHeaders(pv, pendingExtraHeaders);
+                        }
+                    }
+                } else if (line.regionMatches(true, 0, "#EXTHTTP:", 0, 9)) {
+                    Map<String, String> extHdrs = IptvDrmHelper.parseExtHttpJson(line.substring(9).trim());
+                    for (Map.Entry<String, String> e : extHdrs.entrySet()) {
+                        String lk = e.getKey().toLowerCase(Locale.ROOT);
+                        if ("user-agent".equals(lk)) pendingUa = e.getValue();
+                        else if ("referer".equals(lk) || "referrer".equals(lk)) pendingReferer = e.getValue();
+                        else pendingExtraHeaders.put(e.getKey(), e.getValue());
+                    }
                 }
                 continue;
             }
@@ -268,7 +329,8 @@ final class IptvParser {
             if (!hasExtinf && !line.regionMatches(true, 0, "http://", 0, 7) && !line.regionMatches(true, 0, "https://", 0, 8)) {
                 continue;
             }
-            ParsedUrl parsed = parseStreamUrl(line, pendingUa, pendingReferer);
+            ParsedUrl parsed = parseStreamUrl(line, pendingUa, pendingReferer, pendingExtraHeaders,
+                pendingRawDrmType, pendingRawDrmKey, pendingManifestType);
             if (parsed != null) {
                 String name = pendingName.isEmpty() ? fallbackChannelName(parsed.url) : pendingName;
                 String group = pendingGroup.isEmpty() ? DEFAULT_GROUP : pendingGroup;
@@ -285,6 +347,10 @@ final class IptvParser {
             pendingCatchup = "";
             pendingCatchupSource = "";
             pendingCatchupDays = 0;
+            pendingRawDrmType = "";
+            pendingRawDrmKey = "";
+            pendingManifestType = "";
+            pendingExtraHeaders.clear();
         }
     }
 
@@ -356,9 +422,10 @@ final class IptvParser {
             if (entry.catchupDays <= 0 && catchupDays > 0) entry.catchupDays = catchupDays;
         }
         if (entry.lines.size() >= MAX_LINES_PER_CHANNEL) return;
-        String dedupKey = parsed.url + "\0" + parsed.userAgent + "\0" + parsed.referer;
+        String dedupKey = parsed.url + "\0" + parsed.userAgent + "\0" + parsed.referer + "\0" + parsed.drmType + "\0" + parsed.drmKey;
         if (entry.seenUrls.add(dedupKey)) {
-            entry.lines.add(new Line(parsed.url, parsed.userAgent, parsed.referer, parsed.label));
+            entry.lines.add(new Line(parsed.url, parsed.userAgent, parsed.referer, parsed.label,
+                parsed.drmType, parsed.drmKey, parsed.drmLicenseHeaders, parsed.manifestType, parsed.extraHeaders));
         }
     }
 
@@ -384,17 +451,39 @@ final class IptvParser {
         final String userAgent;
         final String referer;
         final String label;
+        final String drmType;
+        final String drmKey;
+        final Map<String, String> drmLicenseHeaders;
+        final String manifestType;
+        final Map<String, String> extraHeaders;
 
         ParsedUrl(String url, String userAgent, String referer, String label) {
+            this(url, userAgent, referer, label, "", "", Collections.emptyMap(), "", Collections.emptyMap());
+        }
+
+        ParsedUrl(String url, String userAgent, String referer, String label,
+                  String drmType, String drmKey, Map<String, String> drmLicenseHeaders,
+                  String manifestType, Map<String, String> extraHeaders) {
             this.url = url;
             this.userAgent = userAgent;
             this.referer = referer;
             this.label = label;
+            this.drmType = drmType == null ? "" : drmType;
+            this.drmKey = drmKey == null ? "" : drmKey;
+            this.drmLicenseHeaders = drmLicenseHeaders == null ? Collections.emptyMap() : drmLicenseHeaders;
+            this.manifestType = manifestType == null ? "" : manifestType;
+            this.extraHeaders = extraHeaders == null ? Collections.emptyMap() : extraHeaders;
         }
     }
 
     /** Parse a stream line, stripping optional '$label' suffix and '|User-Agent=...&Referer=...' headers. */
     static ParsedUrl parseStreamUrl(String raw, String defaultUa, String defaultReferer) {
+        return parseStreamUrl(raw, defaultUa, defaultReferer, null, "", "", "");
+    }
+
+    static ParsedUrl parseStreamUrl(String raw, String defaultUa, String defaultReferer,
+                                    Map<String, String> defaultExtraHeaders,
+                                    String rawDrmType, String rawDrmKey, String rawManifestType) {
         if (raw == null) return null;
         String value = raw.trim();
         if (value.isEmpty() || value.length() > 4096) return null;
@@ -402,8 +491,10 @@ final class IptvParser {
         String label = "";
         String ua = defaultUa == null ? "" : defaultUa;
         String referer = defaultReferer == null ? "" : defaultReferer;
+        Map<String, String> extra = new LinkedHashMap<>();
+        if (defaultExtraHeaders != null) extra.putAll(defaultExtraHeaders);
 
-        // Handle Kodi/TVBox style inline headers: url|User-Agent=...&Referer=...
+        // Handle Kodi/TVBox style inline headers: url|User-Agent=...&Referer=...&Origin=...
         int pipe = value.indexOf('|');
         if (pipe > 0) {
             String headerPart = value.substring(pipe + 1).trim();
@@ -411,10 +502,17 @@ final class IptvParser {
             for (String pair : headerPart.split("&")) {
                 int eq = pair.indexOf('=');
                 if (eq <= 0) continue;
-                String k = pair.substring(0, eq).trim().toLowerCase(Locale.ROOT);
+                String rawName = pair.substring(0, eq).trim();
+                String k = rawName.toLowerCase(Locale.ROOT);
                 String v = cleanHeader(pair.substring(eq + 1));
                 if (k.equals("user-agent")) ua = v;
                 else if (k.equals("referer") || k.equals("referrer")) referer = v;
+                else {
+                    String safeName = IptvDrmHelper.sanitizeHeaderName(rawName);
+                    if (!safeName.isEmpty() && !v.isEmpty() && extra.size() < 16) {
+                        extra.put(safeName, v);
+                    }
+                }
             }
         }
 
@@ -431,7 +529,31 @@ final class IptvParser {
 
         URI uri = validateStreamUri(value);
         if (uri == null) return null;
-        return new ParsedUrl(uri.toASCIIString(), ua, referer, label);
+
+        String effectiveDrmType = rawDrmType == null ? "" : rawDrmType;
+        if (effectiveDrmType.isEmpty() && rawDrmKey != null && !rawDrmKey.isEmpty()) {
+            // Auto-infer ClearKey vs Widevine when license_key is present without license_type
+            String rk = rawDrmKey.trim();
+            if (rk.startsWith("{") || rk.contains(":") && !rk.regionMatches(true, 0, "http", 0, 4)) {
+                effectiveDrmType = IptvDrmHelper.DRM_CLEARKEY;
+            }
+        }
+        Map<String, String> licenseHeaders = new LinkedHashMap<>();
+        String normalizedDrmKey = "";
+        if (!effectiveDrmType.isEmpty() && rawDrmKey != null && !rawDrmKey.isEmpty()) {
+            normalizedDrmKey = IptvDrmHelper.normalizeLicenseKey(effectiveDrmType, rawDrmKey, licenseHeaders);
+            if (normalizedDrmKey.isEmpty()) effectiveDrmType = "";
+        } else {
+            effectiveDrmType = "";
+        }
+
+        String effectiveManifest = rawManifestType == null ? "" : rawManifestType;
+        if (effectiveManifest.isEmpty() && uri.getPath() != null && uri.getPath().toLowerCase(Locale.ROOT).endsWith(".mpd")) {
+            effectiveManifest = "mpd";
+        }
+
+        return new ParsedUrl(uri.toASCIIString(), ua, referer, label,
+            effectiveDrmType, normalizedDrmKey, licenseHeaders, effectiveManifest, extra);
     }
 
     /** Allow http/https IPTV streams including IPv6 and LAN udpxy; block loopback & unsafe schemes. */

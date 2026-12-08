@@ -29,6 +29,7 @@ public class TvSourcesActivity extends Activity {
     private static final String VIEW_SOURCE = "source";
     private static final String VIEW_AGGREGATE = "aggregate";
     private static final String VIEW_HISTORY = "history";
+    private static final String VIEW_FAVORITES = "favorites";
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService aggPool = Executors.newFixedThreadPool(4, r -> {
@@ -64,7 +65,7 @@ public class TvSourcesActivity extends Activity {
     private ProgressBar busyBar;
     private LinearLayout stateRow, chipRow, quickRow, emptyPanel;
     private HorizontalScrollView chipScroll, quickScroll;
-    private Button switchSourceBtn, aggSearchBtn, sourceSearchBtn, historyBtn, manageBtn, moreBtn, retryBtn;
+    private Button switchSourceBtn, aggSearchBtn, sourceSearchBtn, favoritesBtn, historyBtn, manageBtn, moreBtn, retryBtn;
     private GridView grid;
     private BaseAdapter hubAdapter, itemAdapter;
 
@@ -111,6 +112,10 @@ public class TvSourcesActivity extends Activity {
         sourceSearchBtn.setVisibility(View.GONE);
         sourceSearchBtn.setOnClickListener(v -> promptSourceSearch());
         header.addView(sourceSearchBtn, lpWrap(6));
+
+        favoritesBtn = smallBtn("外源收藏");
+        favoritesBtn.setOnClickListener(v -> showFavorites());
+        header.addView(favoritesBtn, lpWrap(6));
 
         historyBtn = smallBtn("外源续看");
         historyBtn.setOnClickListener(v -> showHistory());
@@ -783,22 +788,92 @@ public class TvSourcesActivity extends Activity {
         }
     }
 
+    private void showFavorites() {
+        generation++;
+        aggregateGen++;
+        viewMode = VIEW_FAVORITES;
+        headingView.setText("外部来源 · 我的收藏");
+        switchSourceBtn.setVisibility(View.VISIBLE);
+        sourceSearchBtn.setVisibility(View.GONE);
+        quickScroll.setVisibility(View.GONE);
+        chipScroll.setVisibility(View.GONE);
+        moreBtn.setVisibility(View.GONE);
+
+        items.clear();
+        JSONArray arr = SourceFavoritesStore.list(this);
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject f = arr.optJSONObject(i);
+            if (f == null) continue;
+            try {
+                String sid = f.optString("sourceId", "");
+                String sname = sourceNames.getOrDefault(sid, sid);
+                int epCount = f.optInt("episodeCount", 0);
+                JSONObject card = new JSONObject()
+                    .put("seriesId", f.optString("seriesId", ""))
+                    .put("title", f.optString("title", "未命名"))
+                    .put("coverUrl", f.optString("coverUrl", ""))
+                    .put("episodeCount", epCount)
+                    .put("historyLabel", epCount > 0 ? ("共 " + epCount + " 集") : "已收藏")
+                    .put("trendBadge", sname)
+                    .put("trendTone", "score")
+                    .put("_sourceId", sid)
+                    .put("_sourceName", sname)
+                    .put("_favoriteKey", f.optString("key", ""));
+                items.add(card);
+            } catch (JSONException ignored) {}
+        }
+        grid.setNumColumns(TvUi.posterColumns(this));
+        grid.setAdapter(itemAdapter);
+        itemAdapter.notifyDataSetChanged();
+        summaryView.setText(items.size() + " 部收藏");
+        setBusy(items.isEmpty() ? "" : "长按卡片可取消收藏；支持 WebDAV 跨端同步且与红果剧库隔离", false, null);
+
+        if (items.isEmpty()) {
+            showEmpty("暂无外部来源收藏", "在任意外部影视来源详情页点击「收藏」即可加入此处。", "返回来源大厅", this::showHub);
+        } else {
+            emptyPanel.setVisibility(View.GONE);
+            grid.setVisibility(View.VISIBLE);
+        }
+    }
+
     // ---- Source Management (25 sources + Adult confirmation) ----
 
     private void showManageSourcesDialog() {
         if (allSources.isEmpty()) return;
+        int hotActive = 0;
+        for (JSONObject s : allSources) {
+            if (s.optBoolean("hotUpdated", false)) hotActive++;
+        }
         List<String> labels = new ArrayList<>();
+        labels.add("🔄 检查 25 源模块远端热更新" + (hotActive > 0 ? "（已生效 " + hotActive + " 个补丁）" : ""));
+        final boolean hasHot = hotActive > 0;
+        if (hasHot) {
+            labels.add("↩ 恢复内置默认来源模块");
+        }
+        final int actionPrefix = labels.size();
         List<JSONObject> entries = new ArrayList<>();
         for (JSONObject s : allSources) {
             boolean adult = s.optBoolean("adult", false);
             boolean on = s.optBoolean("enabled", false);
-            labels.add((on ? "[已启用] " : "[已关闭] ") + s.optString("name", s.optString("id")) + (adult ? "（18+ 限制级）" : ""));
+            String ver = s.optString("version", "");
+            boolean hot = s.optBoolean("hotUpdated", false);
+            String verTag = ver.isEmpty() ? "" : (" · v" + ver + (hot ? " 热更" : ""));
+            labels.add((on ? "[已启用] " : "[已关闭] ") + s.optString("name", s.optString("id")) + verTag + (adult ? "（18+ 限制级）" : ""));
             entries.add(s);
         }
         labels.add("清空全部外部来源观看历史");
         new AlertDialog.Builder(this).setTitle("内置 25 个影视来源管理")
             .setItems(labels.toArray(new String[0]), (d, which) -> {
-                if (which == entries.size()) {
+                if (which == 0) {
+                    runHotUpdateAction("checkHotUpdate", "正在连接镜像校验 25 源模块热更新…");
+                    return;
+                }
+                if (hasHot && which == 1) {
+                    runHotUpdateAction("resetHotUpdate", "正在恢复内置默认来源模块…");
+                    return;
+                }
+                int entryIdx = which - actionPrefix;
+                if (entryIdx == entries.size()) {
                     new AlertDialog.Builder(this).setTitle("清空全部外部来源历史？")
                         .setMessage("仅清除外部影视来源续播记录，不影响红果本机追剧和云同步。")
                         .setNegativeButton("取消", null)
@@ -810,7 +885,8 @@ public class TvSourcesActivity extends Activity {
                         }).show();
                     return;
                 }
-                JSONObject s = entries.get(which);
+                if (entryIdx < 0 || entryIdx >= entries.size()) return;
+                JSONObject s = entries.get(entryIdx);
                 boolean currentOn = s.optBoolean("enabled", false);
                 boolean adult = s.optBoolean("adult", false);
                 if (!currentOn && adult && !TvNativePrefs.adultSourcesConfirmed(this)) {
@@ -825,6 +901,30 @@ public class TvSourcesActivity extends Activity {
                     toggleSourceEnabled(s.optString("id", ""), !currentOn);
                 }
             }).setNegativeButton("关闭", null).show();
+    }
+
+    private void runHotUpdateAction(String operation, String busyMsg) {
+        setBusy(busyMsg, true, null);
+        try {
+            submitSource(new JSONObject().put("operation", operation), new SourceService.Reply() {
+                @Override public void success(Object result, String playbackSession) {
+                    JSONObject obj = result instanceof JSONObject ? (JSONObject) result : new JSONObject();
+                    JSONArray updatedList = obj.optJSONArray("sources");
+                    if (updatedList != null) {
+                        applySourceList(updatedList);
+                        if (VIEW_HUB.equals(viewMode)) showHub();
+                    }
+                    String msg = obj.optString("message", "模块热更新检查完成");
+                    setBusy(msg, false, null);
+                    Toast.makeText(TvSourcesActivity.this, msg, Toast.LENGTH_LONG).show();
+                }
+                @Override public void failure(String code, String message) {
+                    String err = (message == null || message.isEmpty()) ? "模块热更新检查失败" : message;
+                    setBusy(err, false, null);
+                    TvUi.error(TvSourcesActivity.this, err, null);
+                }
+            });
+        } catch (JSONException ignored) {}
     }
 
     private void toggleSourceEnabled(String sourceId, boolean enable) {
@@ -857,7 +957,21 @@ public class TvSourcesActivity extends Activity {
     }
 
     private boolean onGridItemLongClick(int position) {
-        if (!VIEW_HISTORY.equals(viewMode) || position < 0 || position >= items.size()) return false;
+        if (position < 0 || position >= items.size()) return false;
+        if (VIEW_FAVORITES.equals(viewMode)) {
+            JSONObject row = items.get(position);
+            String key = row.optString("_favoriteKey", "");
+            if (key.isEmpty()) return false;
+            new AlertDialog.Builder(this).setTitle("取消收藏该部外部源影片？")
+                .setMessage(row.optString("title", ""))
+                .setNegativeButton("保留", null)
+                .setPositiveButton("取消收藏", (d, w) -> {
+                    SourceFavoritesStore.remove(this, key);
+                    showFavorites();
+                }).show();
+            return true;
+        }
+        if (!VIEW_HISTORY.equals(viewMode)) return false;
         JSONObject row = items.get(position);
         String key = row.optString("_historyKey", "");
         if (key.isEmpty()) return false;
@@ -933,7 +1047,7 @@ public class TvSourcesActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (VIEW_AGGREGATE.equals(viewMode) || VIEW_HISTORY.equals(viewMode) || VIEW_SOURCE.equals(viewMode)) {
+        if (VIEW_AGGREGATE.equals(viewMode) || VIEW_HISTORY.equals(viewMode) || VIEW_FAVORITES.equals(viewMode) || VIEW_SOURCE.equals(viewMode)) {
             showHub();
             return;
         }
@@ -945,6 +1059,7 @@ public class TvSourcesActivity extends Activity {
         TvBoxHook.onActivityResumed(this);
         if (VIEW_HUB.equals(viewMode) && !allSources.isEmpty()) rebuildQuickRow();
         else if (VIEW_HISTORY.equals(viewMode)) showHistory();
+        else if (VIEW_FAVORITES.equals(viewMode)) showFavorites();
     }
 
     @Override protected void onPause() {

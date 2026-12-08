@@ -9,6 +9,7 @@ on:
       - 'scripts/build-android-source-modules.cjs'
       - 'scripts/check-android-source-*.cjs'
       - 'vendor/source-modules/**'
+      - 'iptv/isp-registry.json'
       - 'package-lock.json'
       - '.github/workflows/android-cast.yml'
   pull_request:
@@ -20,6 +21,7 @@ on:
       - 'scripts/build-android-source-modules.cjs'
       - 'scripts/check-android-source-*.cjs'
       - 'vendor/source-modules/**'
+      - 'iptv/isp-registry.json'
       - 'package-lock.json'
       - '.github/workflows/android-cast.yml'
 permissions:
@@ -27,7 +29,7 @@ permissions:
 jobs:
   android-cast:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -47,9 +49,11 @@ jobs:
           packages: 'ndk;28.2.13676358 cmake;3.22.1'
       - name: Install source asset build dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Compile all Android production Java against SDK 35
+      - name: Compile all Android flavors (phone, tv, tvNative) against SDK 35
         shell: bash
-        run: gradle -p android :app:compilePhoneDebugJavaWithJavac --no-daemon --console=plain
+        run: |
+          node scripts/build-android-source-modules.cjs
+          gradle -p android :app:compilePhoneDebugJavaWithJavac :app:compileTvDebugJavaWithJavac :app:compileTvNativeDebugJavaWithJavac --no-daemon --console=plain
       - name: Verify all locked Android source modules
         run: |
           node --test scripts/check-android-source-bundle.test.cjs
@@ -80,6 +84,24 @@ jobs:
           bash android/tests/run-browser-cast-session-tests.sh
           bash android/tests/run-dlna-prefetch-tests.sh
           bash android/tests/run-cast-cache-window-tests.sh
+          bash android/tests/run-official-web-passport-tests.sh
+          bash android/tests/run-official-account-flow-tests.sh
+          bash android/tests/run-iptv-tests.sh
+          bash android/tests/run-iptv-player-hud-tests.sh
+          bash android/tests/run-tvbox-core-tests.sh
+          bash android/tests/run-background-audio-tests.sh
+          bash android/tests/run-source-cast-tests.sh
+          bash android/tests/run-drama-radar-tests.sh
+          bash android/tests/run-playback-progress-tests.sh
+          bash android/tests/run-player-hud-tests.sh
+          bash android/tests/run-update-policy-tests.sh
+          bash android/tests/run-legacy-compat-tests.sh
+          bash android/tests/run-dlna-ui-tests.sh
+          bash android/tests/run-browser-cast-ui-tests.sh
+          bash android/tests/run-p2-features-tests.sh
+          bash android/tests/run-p3-features-tests.sh
+          node --test scripts/check-android-search-suggestions.test.mjs
+          node scripts/check-android-browser-receiver.mjs
       - name: Build phone debug APK
         run: |
           node scripts/check-android-signer-offsets.cjs

@@ -1,6 +1,7 @@
 package io.github.jackotom.hongguo.android;
 
 import android.content.Context;
+import android.media.audiofx.LoudnessEnhancer;
 import android.view.SurfaceView;
 import android.view.View;
 import androidx.media3.common.C;
@@ -18,8 +19,18 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.drm.DefaultDrmSessionManager;
+import androidx.media3.exoplayer.drm.DrmSessionManager;
+import androidx.media3.exoplayer.drm.FrameworkMediaDrm;
+import androidx.media3.exoplayer.drm.HttpMediaDrmCallback;
+import androidx.media3.exoplayer.drm.LocalMediaDrmCallback;
+import androidx.media3.exoplayer.drm.MediaDrmCallback;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.UUID;
 import java.net.InetAddress;
 import java.net.Proxy;
 import java.net.UnknownHostException;
@@ -37,13 +48,19 @@ import okhttp3.OkHttpClient;
 final class IptvExoSurface implements IptvPlayerSurface {
     private static volatile OkHttpClient loopbackClient;
 
+    private final Context appContext;
     private final SurfaceView surfaceView;
     private final ExoPlayer player;
+    private final OkHttpDataSource.Factory loopbackDataSourceFactory;
     private Callbacks callbacks;
     private boolean notifiedPrepared;
     private boolean released;
+    private boolean loudnessBoostEnabled;
+    private LoudnessEnhancer loudnessEnhancer;
+    private int loudnessSessionId;
 
     IptvExoSurface(Context context) {
+        this.appContext = context.getApplicationContext();
         this.surfaceView = new SurfaceView(context);
         this.surfaceView.setFocusable(false);
 
@@ -63,10 +80,10 @@ final class IptvExoSurface implements IptvPlayerSurface {
             .setBufferDurationsMs(12_000, 30_000, 1_000, 2_000)
             .build();
 
-        OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(loopbackHttpClient())
+        this.loopbackDataSourceFactory = new OkHttpDataSource.Factory(loopbackHttpClient())
             .setUserAgent(IptvStore.SUB_UA);
         DefaultMediaSourceFactory msFactory = new DefaultMediaSourceFactory(context)
-            .setDataSourceFactory(httpFactory);
+            .setDataSourceFactory(this.loopbackDataSourceFactory);
 
         this.player = new ExoPlayer.Builder(context, renderers)
             .setTrackSelector(trackSelector)
@@ -112,6 +129,10 @@ final class IptvExoSurface implements IptvPlayerSurface {
                 if (released) return;
                 Callbacks cb = callbacks;
                 if (cb != null) cb.onError(describeError(error));
+            }
+
+            @Override public void onAudioSessionIdChanged(int audioSessionId) {
+                if (!released) syncLoudnessEnhancer(audioSessionId);
             }
         });
     }
@@ -163,17 +184,62 @@ final class IptvExoSurface implements IptvPlayerSurface {
     @Override public void setCallbacks(Callbacks callbacks) { this.callbacks = callbacks; }
 
     @Override public void open(String playbackUrl, boolean isHls) {
+        open(playbackUrl, isHls, false, null);
+    }
+
+    @Override public void open(String playbackUrl, boolean isHls, boolean isMpd, IptvParser.Line line) {
         if (released || playbackUrl == null || playbackUrl.isEmpty()) return;
         notifiedPrepared = false;
         MediaItem.Builder item = new MediaItem.Builder().setUri(playbackUrl);
-        if (isHls) {
+        if (isMpd) {
+            item.setMimeType(MimeTypes.APPLICATION_MPD);
+        } else if (isHls) {
             item.setMimeType(MimeTypes.APPLICATION_M3U8);
         }
+        MediaItem mediaItem = item.build();
         player.stop();
         player.clearMediaItems();
-        player.setMediaItem(item.build());
+
+        DrmSessionManager drmMgr = buildDrmSessionManager(line);
+        if (drmMgr != null) {
+            MediaSource drmSource = new DefaultMediaSourceFactory(appContext)
+                .setDataSourceFactory(loopbackDataSourceFactory)
+                .setDrmSessionManagerProvider(unused -> drmMgr)
+                .createMediaSource(mediaItem);
+            player.setMediaSource(drmSource);
+        } else {
+            player.setMediaItem(mediaItem);
+        }
         player.setPlayWhenReady(true);
         player.prepare();
+    }
+
+    private static DrmSessionManager buildDrmSessionManager(IptvParser.Line line) {
+        if (line == null || !line.hasDrm()) return null;
+        try {
+            boolean isWidevine = IptvDrmHelper.DRM_WIDEVINE.equals(line.drmType);
+            UUID uuid = isWidevine ? C.WIDEVINE_UUID : C.CLEARKEY_UUID;
+            MediaDrmCallback callback;
+            if (!isWidevine && !IptvDrmHelper.isLicenseServerUrl(line.drmKey)) {
+                callback = new LocalMediaDrmCallback(line.drmKey.getBytes(StandardCharsets.UTF_8));
+            } else {
+                String ua = line.userAgent.isEmpty() ? IptvStore.SUB_UA : line.userAgent;
+                OkHttpDataSource.Factory licenseDs = new OkHttpDataSource.Factory(IptvMediaProxy.liveHttpClient())
+                    .setUserAgent(ua);
+                HttpMediaDrmCallback httpCb = new HttpMediaDrmCallback(line.drmKey, licenseDs);
+                if (!line.referer.isEmpty()) httpCb.setKeyRequestProperty("Referer", line.referer);
+                for (Map.Entry<String, String> h : line.drmLicenseHeaders.entrySet()) {
+                    httpCb.setKeyRequestProperty(h.getKey(), h.getValue());
+                }
+                callback = httpCb;
+            }
+            return new DefaultDrmSessionManager.Builder()
+                .setUuidAndExoMediaDrmProvider(uuid, FrameworkMediaDrm.DEFAULT_PROVIDER)
+                .setMultiSession(isWidevine)
+                .build(callback);
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     @Override public void start() {
@@ -196,8 +262,46 @@ final class IptvExoSurface implements IptvPlayerSurface {
         if (released) return;
         released = true;
         callbacks = null;
+        releaseLoudnessEnhancer();
         try { player.clearVideoSurfaceView(surfaceView); } catch (Exception ignored) {}
         try { player.release(); } catch (Exception ignored) {}
+    }
+
+    @Override public void setLoudnessBoost(boolean enabled) {
+        if (released) return;
+        loudnessBoostEnabled = enabled;
+        syncLoudnessEnhancer(player.getAudioSessionId());
+    }
+
+    private void syncLoudnessEnhancer(int sessionId) {
+        if (!loudnessBoostEnabled || sessionId <= 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) {
+            releaseLoudnessEnhancer();
+            return;
+        }
+        try {
+            if (loudnessEnhancer != null && loudnessSessionId != sessionId) {
+                releaseLoudnessEnhancer();
+            }
+            if (loudnessEnhancer == null) {
+                loudnessEnhancer = new LoudnessEnhancer(sessionId);
+                loudnessSessionId = sessionId;
+            }
+            // +600 mB (+6 dB) broadcast loudness normalization for quiet IPTV streams
+            loudnessEnhancer.setTargetGain(600);
+            loudnessEnhancer.setEnabled(true);
+        } catch (Throwable ignored) {
+            // Gracefully ignore vendor DSPs that do not implement LoudnessEnhancer
+            releaseLoudnessEnhancer();
+        }
+    }
+
+    private void releaseLoudnessEnhancer() {
+        if (loudnessEnhancer != null) {
+            try { loudnessEnhancer.setEnabled(false); } catch (Throwable ignored) {}
+            try { loudnessEnhancer.release(); } catch (Throwable ignored) {}
+            loudnessEnhancer = null;
+        }
+        loudnessSessionId = 0;
     }
 
     @Override public boolean isPlaying() {

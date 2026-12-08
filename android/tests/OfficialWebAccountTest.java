@@ -129,6 +129,36 @@ public final class OfficialWebAccountTest {
             restored.restore("sessionid=PRIVATE_SESSION; passport_csrf_token=PRIVATE_CSRF");
             check(restored.hasSession()&&restored.header().contains("passport_csrf_token=PRIVATE_CSRF"),"a stored cookie header is restored completely");
         });
+        group("drifted TV system clocks and NTP jumps do not falsely expire active QR codes",()->{
+            // Case 1: TV local wall clock is 5 minutes ahead of official server's expire_time
+            long serverNowSec=1_790_000_000L;
+            long tvAheadWallMs=(serverNowSec+300L)*1000L;
+            int ttl=OfficialWebAccount.computeExpiresIn(serverNowSec+180L,tvAheadWallMs);
+            check(ttl==180,"skewed-ahead TV wall clock falls back to safe 180s TTL instead of 0s");
+            check(OfficialWebAccount.computeExpiresIn((serverNowSec+240L)*1000L,serverNowSec*1000L)==240,"millisecond epoch expire_time is converted accurately");
+            check(OfficialWebAccount.computeExpiresIn(150L,tvAheadWallMs)==150,"relative TTL seconds are preserved");
+
+            // Case 2: Monotonic clock + jumping wallClock during active scan polling
+            Clock mono=new Clock();mono.now=45_000L; // 45s after TV boot (< 300_000L!)
+            Clock wall=new Clock();wall.now=tvAheadWallMs;
+            Store store=new Store();
+            Gateway gw=new Gateway();
+            OfficialWebAccount tvWeb=new OfficialWebAccount(store,gw,mono,wall);
+            JSONObject started=tvWeb.start();
+            check(started.getInt("expiresIn")==180,"start() tolerates skewed TV wall clock");
+            wall.now+=900_000L; // NTP jumps wall clock +15 minutes mid-scan!
+            mono.now+=2_000L;   // Only 2 real seconds elapsed
+            gw.polls.add(confirmed());
+            gw.cookieOnConfirm="sessionid=PRIVATE_SESSION; Path=/; Secure";
+            JSONObject polled=tvWeb.poll();
+            check(polled.getBoolean("authenticated"),"mid-scan NTP wall-clock jump does not trigger false qrcode_expired");
+
+            // Case 3: restore() within first 5 minutes of TV boot (mono.now < 300_000L, lastVerified == 0)
+            OfficialWebAccount rebooted=new OfficialWebAccount(store,gw,mono,wall);
+            gw.profileInvalid=true;
+            rebooted.restore();
+            check(!rebooted.status().getBoolean("authenticated"),"restore() verifies session immediately even within 5 minutes of TV boot");
+        });
         System.out.println("OFFICIAL_WEB_ACCOUNT_OK groups="+groups+" checks="+checks+" networkRequests=0 realScan=not_run");
     }
 }

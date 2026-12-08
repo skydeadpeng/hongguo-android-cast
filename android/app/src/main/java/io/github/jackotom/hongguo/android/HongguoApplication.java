@@ -38,6 +38,17 @@ public final class HongguoApplication extends Application {
         // routing through MainActivity's WebView, which Android pauses when switching apps.
         PlaybackSources.attachNative(RegisteredPlaybackLookup::resolve);
         PlaybackSources.share(SourceService.shared(this));
+        WebDavAutoSync.triggerOnStartup(this);
+        if (BuildConfig.IS_TV) {
+            Thread dmrBoot = new Thread(() -> {
+                try {
+                    Thread.sleep(1500L);
+                    TvCastReceiver.ensureStartedIfTv(HongguoApplication.this);
+                } catch (Throwable ignored) {}
+            }, "hongguo-tv-dmr-boot");
+            dmrBoot.setDaemon(true);
+            dmrBoot.start();
+        }
         // Pre-register (or reload) the identity at process start so the first play tap
         // does not pay the registration round trip; a persisted identity loads locally.
         new Thread(() -> {

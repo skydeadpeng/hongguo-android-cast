@@ -120,6 +120,93 @@ public final class TvBoxPlayerActivity extends Activity {
     private static final long HUD_HIDE_DELAY_MS = 4500L;
     private static final long PERIODIC_SAVE_MS = 10_000L;
     private static volatile java.lang.ref.WeakReference<TvBoxPlayerActivity> activePlayerRef = new java.lang.ref.WeakReference<>(null);
+    private static volatile DmrSnapshot latestDmrSnapshot = new DmrSnapshot("NO_MEDIA_PRESENT", "", "", 0L, 0L);
+
+    static final class DmrSnapshot {
+        final String state;
+        final String uri;
+        final String meta;
+        final long positionMs;
+        final long durationMs;
+
+        DmrSnapshot(String state, String uri, String meta, long positionMs, long durationMs) {
+            this.state = state;
+            this.uri = uri == null ? "" : uri;
+            this.meta = meta == null ? "" : meta;
+            this.positionMs = Math.max(0L, positionMs);
+            this.durationMs = Math.max(0L, durationMs);
+        }
+    }
+
+    static DmrSnapshot dmrSnapshot() {
+        return latestDmrSnapshot;
+    }
+
+    static void launchOrUpdateDmr(Context context, String title, String streamUrl, String didlMeta) {
+        String cleanTitle = (title == null || title.trim().isEmpty()) ? "局域网 DLNA 投屏" : title.trim();
+        latestDmrSnapshot = new DmrSnapshot("TRANSITIONING", streamUrl, didlMeta, 0L, 0L);
+        TvBoxPlayerActivity act = activePlayerRef.get();
+        if (act != null && !act.destroyed && !act.isFinishing() && "__dmr__".equals(act.siteKey)) {
+            act.applyDmrNewStream(cleanTitle, streamUrl, didlMeta);
+            return;
+        }
+        try {
+            JSONObject payload = new JSONObject()
+                .put("siteKey", "__dmr__")
+                .put("siteName", "DLNA 投屏接收")
+                .put("vodId", "")
+                .put("vodName", cleanTitle)
+                .put("dmrRawUri", streamUrl)
+                .put("dmrMeta", didlMeta == null ? "" : didlMeta)
+                .put("lines", new JSONArray().put(new JSONObject()
+                    .put("flag", "DLNA")
+                    .put("episodes", new JSONArray().put(new JSONObject().put("name", cleanTitle).put("url", streamUrl)))))
+                .put("lineIndex", 0)
+                .put("epIndex", 0);
+            String launchId = stashLaunchPayload(payload);
+            Intent intent = new Intent(context, TvBoxPlayerActivity.class)
+                .putExtra("launchId", launchId)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            UpdateInstallCheckpoint.playerLaunching();
+            context.startActivity(intent);
+        } catch (Exception ignored) {}
+    }
+
+    static void dmrPlay() {
+        TvBoxPlayerActivity act = activePlayerRef.get();
+        if (act != null && !act.destroyed && "__dmr__".equals(act.siteKey) && act.player != null) {
+            act.player.play();
+            act.updatePlayPauseLabel();
+            act.publishDmrSnapshot(null);
+        }
+    }
+
+    static void dmrPause() {
+        TvBoxPlayerActivity act = activePlayerRef.get();
+        if (act != null && !act.destroyed && "__dmr__".equals(act.siteKey) && act.player != null) {
+            act.player.pause();
+            act.updatePlayPauseLabel();
+            act.publishDmrSnapshot("PAUSED_PLAYBACK");
+        }
+    }
+
+    static void dmrStop() {
+        DmrSnapshot prev = latestDmrSnapshot;
+        latestDmrSnapshot = new DmrSnapshot("STOPPED", prev.uri, prev.meta, 0L, prev.durationMs);
+        TvBoxPlayerActivity act = activePlayerRef.get();
+        if (act != null && !act.destroyed && "__dmr__".equals(act.siteKey)) {
+            if (act.player != null) act.player.stop();
+            act.finish();
+        }
+    }
+
+    static void dmrSeek(long positionMs) {
+        TvBoxPlayerActivity act = activePlayerRef.get();
+        if (act != null && !act.destroyed && "__dmr__".equals(act.siteKey) && act.player != null) {
+            act.player.seekTo(Math.max(0L, positionMs));
+            act.publishDmrSnapshot(null);
+        }
+    }
 
     static boolean pushLiveDanmaku(String url, String rawContent) {
         TvBoxPlayerActivity act = activePlayerRef.get();
@@ -201,6 +288,9 @@ public final class TvBoxPlayerActivity extends Activity {
     private Button castPairBtn;
 
     private final PlayerGestures gestures = new PlayerGestures();
+    private final NetworkSpeedMeter speedMeter = new NetworkSpeedMeter();
+    private String loadingBaseMsg = "";
+    private Runnable loadingSpeedTask;
     private Runnable longPressTask;
     private Runnable hudHideTask;
     private Runnable progressTickTask;
@@ -247,6 +337,8 @@ public final class TvBoxPlayerActivity extends Activity {
     private boolean wasPlayingBeforePause = false;
     private long lastPeriodicSaveMs = 0L;
     private String rawLaunchPayloadJson = "";
+    private String dmrRawUri = "";
+    private String dmrMeta = "";
     private final Set<Integer> failedLineIndices = new HashSet<>();
     private int openGeneration = 0;
     private Future<?> pendingResolve;
@@ -347,6 +439,8 @@ public final class TvBoxPlayerActivity extends Activity {
         rawLaunchPayloadJson = data.toString();
         siteKey = data.optString("siteKey", "");
         siteName = data.optString("siteName", siteKey);
+        dmrRawUri = data.optString("dmrRawUri", "");
+        dmrMeta = data.optString("dmrMeta", "");
         vodId = data.optString("vodId", "");
         vodName = data.optString("vodName", "TVBox 播放");
         vodPic = data.optString("vodPic", "");
@@ -828,6 +922,7 @@ public final class TvBoxPlayerActivity extends Activity {
                         setHudVisible(true);
                         updatePlayPauseLabel();
                     }
+                    publishDmrSnapshot("STOPPED");
                 }
             }
 
@@ -835,6 +930,7 @@ public final class TvBoxPlayerActivity extends Activity {
                 updatePlayPauseLabel();
                 if (isPlaying) scheduleHudHide();
                 else cancelHudHide();
+                publishDmrSnapshot(null);
             }
 
             @Override public void onVideoSizeChanged(VideoSize videoSize) {
@@ -1083,6 +1179,7 @@ public final class TvBoxPlayerActivity extends Activity {
             if (dur > 0) seekBar.setProgress((int) Math.min(1000L, (pos * 1000L) / dur));
             timeView.setText(formatTime(pos) + " / " + formatTime(dur));
         }
+        publishDmrSnapshot(null);
         if (player.isPlaying() && pos > 0L) {
             if (danmakuOverlay != null && danmakuEnabled && !danmakuItems.isEmpty()) {
                 danmakuOverlay.pulse();
@@ -1110,8 +1207,56 @@ public final class TvBoxPlayerActivity extends Activity {
         }
     }
 
+    private void applyDmrNewStream(String cleanTitle, String streamUrl, String didlMeta) {
+        try {
+            this.vodName = cleanTitle;
+            this.dmrRawUri = streamUrl == null ? "" : streamUrl;
+            this.dmrMeta = didlMeta == null ? "" : didlMeta;
+            this.lines = new JSONArray().put(new JSONObject()
+                .put("flag", "DLNA")
+                .put("episodes", new JSONArray().put(new JSONObject().put("name", cleanTitle).put("url", streamUrl))));
+            this.currentLineIdx = 0;
+            this.currentEpIdx = 0;
+            this.pendingSeekMs = 0L;
+            startCurrentEpisode(0L);
+        } catch (Exception ignored) {}
+    }
+
+    private void publishDmrSnapshot(String forcedState) {
+        if (!"__dmr__".equals(siteKey) || dmrRawUri.isEmpty()) return;
+        long pos = 0L;
+        long dur = 0L;
+        String st = forcedState;
+        if (player != null) {
+            pos = Math.max(0L, player.getCurrentPosition());
+            long rawDur = player.getDuration();
+            dur = rawDur == C.TIME_UNSET ? 0L : Math.max(0L, rawDur);
+            if ("STOPPED".equals(forcedState) && dur > 0L) {
+                pos = dur;
+            }
+            if (st == null) {
+                int ps = player.getPlaybackState();
+                if (ps == Player.STATE_ENDED) {
+                    st = "STOPPED";
+                    if (dur > 0L) pos = dur;
+                } else if (ps == Player.STATE_BUFFERING && pos == 0L) {
+                    st = "TRANSITIONING";
+                } else if (player.isPlaying()) {
+                    st = "PLAYING";
+                } else if (ps == Player.STATE_READY) {
+                    st = "PAUSED_PLAYBACK";
+                } else {
+                    st = "TRANSITIONING";
+                }
+            }
+        } else if (st == null) {
+            st = "STOPPED";
+        }
+        latestDmrSnapshot = new DmrSnapshot(st, dmrRawUri, dmrMeta, pos, dur);
+    }
+
     private void saveCurrentProgress(boolean finished) {
-        if (vodId.isEmpty() || siteKey.isEmpty() || player == null) return;
+        if ("__dmr__".equals(siteKey) || vodId.isEmpty() || siteKey.isEmpty() || player == null) return;
         long pos = finished ? 0L : Math.max(0L, player.getCurrentPosition());
         long rawDur = player.getDuration();
         long dur = rawDur == C.TIME_UNSET ? 0L : Math.max(0L, rawDur);
@@ -2052,12 +2197,13 @@ public final class TvBoxPlayerActivity extends Activity {
             return;
         }
         List<DlnaDevice> found = new ArrayList<>();
+        List<PeerDirectCast.PeerTarget> foundPeers = new ArrayList<>();
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<>());
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(16), dp(10), dp(16), dp(10));
         TextView hint = new TextView(this);
-        hint.setText("正在搜索同一 Wi-Fi（" + localIp + "）下的 DLNA 电视…");
+        hint.setText("正在搜索同一 Wi-Fi（" + localIp + "）下的红果 TV 与 DLNA 电视…");
         box.addView(hint);
         ListView lv = new ListView(this);
         lv.setAdapter(adapter);
@@ -2065,7 +2211,7 @@ public final class TvBoxPlayerActivity extends Activity {
 
         AtomicBoolean cancelled = new AtomicBoolean(false);
         AlertDialog dialog = new AlertDialog.Builder(this)
-            .setTitle("选择 DLNA 投屏设备")
+            .setTitle("选择投屏电视（支持红果直投 / DLNA）")
             .setView(box)
             .setNegativeButton("取消", null)
             .create();
@@ -2073,11 +2219,20 @@ public final class TvBoxPlayerActivity extends Activity {
             if (pos >= 0 && pos < found.size()) {
                 cancelled.set(true);
                 dialog.dismiss();
-                connectDlna(found.get(pos));
+                PeerDirectCast.PeerTarget peer = foundPeers.get(pos);
+                if (peer != null) {
+                    connectPeerDirectStream(peer);
+                } else {
+                    connectDlna(found.get(pos));
+                }
             }
         });
         dialog.setOnDismissListener(d -> cancelled.set(true));
         dialog.show();
+
+        final boolean canDirectPushStream = currentStream != null
+            && currentStream.originalUrl != null
+            && TvBoxHttp.validateUri(currentStream.originalUrl, false) != null;
 
         castDiscoverPool.submit(() -> {
             WifiManager.MulticastLock lock = null;
@@ -2088,15 +2243,34 @@ public final class TvBoxPlayerActivity extends Activity {
                     lock.setReferenceCounted(false);
                     lock.acquire();
                 }
-                DlnaDiscovery.discover(localIp, 6000, dev -> main.post(() -> {
-                    if (destroyed || cancelled.get() || !dialog.isShowing()) return;
-                    found.add(dev);
-                    adapter.add(dev.name + " · " + dev.host);
-                    adapter.notifyDataSetChanged();
-                }), cancelled::get);
+                DlnaDiscovery.discover(localIp, 6000, dev -> {
+                    main.post(() -> {
+                        if (destroyed || cancelled.get() || !dialog.isShowing()) return;
+                        found.add(dev);
+                        foundPeers.add(null);
+                        adapter.add(dev.name + " · " + dev.host + " (DLNA)");
+                        adapter.notifyDataSetChanged();
+                    });
+                    if (canDirectPushStream) {
+                        Thread probe = new Thread(() -> {
+                            PeerDirectCast.PeerTarget peer = PeerDirectCast.probeFromDlnaDevice(dev, false);
+                            if (peer != null && peer.supports("stream") && !cancelled.get()) {
+                                main.post(() -> {
+                                    if (destroyed || cancelled.get() || !dialog.isShowing()) return;
+                                    found.add(0, dev);
+                                    foundPeers.add(0, peer);
+                                    adapter.insert("⚡ " + peer.name + " · 红果直投（免手机中转 · 电视原画解码）", 0);
+                                    adapter.notifyDataSetChanged();
+                                });
+                            }
+                        }, "tvbox-peer-probe");
+                        probe.setDaemon(true);
+                        probe.start();
+                    }
+                }, cancelled::get);
                 main.post(() -> {
                     if (!destroyed && !cancelled.get() && dialog.isShowing()) {
-                        hint.setText(found.isEmpty() ? "未发现 DLNA 设备，请检查同一 Wi-Fi 或改用浏览器投屏。" : "点击设备开始 TVBox 投屏：");
+                        hint.setText(found.isEmpty() ? "未发现 DLNA 设备，请检查同一 Wi-Fi 或改用浏览器投屏。" : "点击设备开始投屏（红果直投无需手机持续转发）：");
                     }
                 });
             } catch (Exception e) {
@@ -2105,6 +2279,37 @@ public final class TvBoxPlayerActivity extends Activity {
                 if (lock != null && lock.isHeld()) lock.release();
             }
         });
+    }
+
+    private void connectPeerDirectStream(PeerDirectCast.PeerTarget peer) {
+        if (currentStream == null || currentStream.originalUrl == null) {
+            Toast.makeText(this, "当前流尚未就绪，请稍候重试", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String streamUrl = currentStream.originalUrl;
+        final long resumeMs = stopLocalPlaybackForCast();
+        JSONObject ep = currentEpisodes().optJSONObject(currentEpIdx);
+        final String epName = ep == null ? ("第" + (currentEpIdx + 1) + "集") : ep.optString("name", "第" + (currentEpIdx + 1) + "集");
+        final String title = vodName + " · " + epName;
+        showOsd("正在直投到 " + peer.name + "…");
+        Thread t = new Thread(() -> {
+            try {
+                PeerDirectCast.sendDirectStream(peer, title, epName, streamUrl, resumeMs, false);
+                main.post(() -> {
+                    if (destroyed) return;
+                    showOsd("已直投到 " + peer.name);
+                    Toast.makeText(this, "已直投到 " + peer.name + "，电视正在独立播放", Toast.LENGTH_LONG).show();
+                });
+            } catch (Exception err) {
+                main.post(() -> {
+                    if (destroyed) return;
+                    Toast.makeText(this, "直投未成功：" + (err.getMessage() == null ? "请改用下方 DLNA 投屏" : err.getMessage()), Toast.LENGTH_LONG).show();
+                    startCurrentEpisode(resumeMs);
+                });
+            }
+        }, "tvbox-peer-cast");
+        t.setDaemon(true);
+        t.start();
     }
 
     private int buildCastQueue(boolean dlna, JSONObject outSeries, JSONArray outEpisodes) throws Exception {
@@ -2595,14 +2800,40 @@ public final class TvBoxPlayerActivity extends Activity {
     }
 
     private void showLoading(String msg) {
+        loadingBaseMsg = msg == null ? "正在缓冲…" : msg;
         loadingSpinner.setVisibility(View.VISIBLE);
-        statusHintView.setText(msg);
+        statusHintView.setText(loadingBaseMsg);
         statusHintView.setVisibility(View.VISIBLE);
+        speedMeter.reset();
+        startLoadingSpeedTick();
     }
 
     private void hideLoading() {
+        stopLoadingSpeedTick();
         loadingSpinner.setVisibility(View.GONE);
         statusHintView.setVisibility(View.GONE);
+    }
+
+    private void startLoadingSpeedTick() {
+        stopLoadingSpeedTick();
+        loadingSpeedTask = new Runnable() {
+            @Override public void run() {
+                if (destroyed || loadingSpinner == null || loadingSpinner.getVisibility() != View.VISIBLE) return;
+                String rate = speedMeter.sampleFormatted();
+                if (!rate.isEmpty() && statusHintView != null) {
+                    statusHintView.setText(loadingBaseMsg + " · " + rate);
+                }
+                main.postDelayed(this, 1000L);
+            }
+        };
+        main.postDelayed(loadingSpeedTask, 1000L);
+    }
+
+    private void stopLoadingSpeedTick() {
+        if (loadingSpeedTask != null) {
+            main.removeCallbacks(loadingSpeedTask);
+            loadingSpeedTask = null;
+        }
     }
 
     private void showOsd(String text) {
@@ -2760,6 +2991,7 @@ public final class TvBoxPlayerActivity extends Activity {
 
     @Override protected void onStop() {
         saveCurrentProgress(false);
+        WebDavAutoSync.triggerAfterPlayback(this);
         if (!isCastingActive() && player != null && player.isPlaying()) {
             wasPlayingBeforePause = true;
             player.pause();
@@ -2771,10 +3003,16 @@ public final class TvBoxPlayerActivity extends Activity {
         destroyed = true;
         cancelHudHide();
         cancelLongPress();
+        stopLoadingSpeedTick();
         if (progressTickTask != null) main.removeCallbacks(progressTickTask);
         if (pendingResolve != null) pendingResolve.cancel(true);
         if (pendingDanmaku != null) pendingDanmaku.cancel(true);
-        if (activePlayerRef.get() == this) activePlayerRef.clear();
+        if (activePlayerRef.get() == this) {
+            if ("__dmr__".equals(siteKey)) {
+                latestDmrSnapshot = new DmrSnapshot("STOPPED", dmrRawUri, dmrMeta, 0L, latestDmrSnapshot.durationMs);
+            }
+            activePlayerRef.clear();
+        }
         if (player != null) {
             try { player.release(); } catch (Throwable ignored) {}
             player = null;

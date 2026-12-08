@@ -134,7 +134,8 @@ public final class IptvPlayerActivity extends Activity {
     private TextView titleView, liveBadge, statusView, osdView, digitOsdView, gestureBadge, catchupPosView, catchupDurView;
     private SeekBar catchupSeekBar;
     private Button backBtn, backToLiveBtn, lineBtn, audioTrackBtn, ratioBtn, pipBtn, rotateBtn, castBtn, catchupToggleBtn;
-    private Button prevBtn, reloadBtn, nextBtn, drawerBtn, epgBtn, favBtn, sleepBtn, lockBtn, deleteLineBtn, deleteBtn, unlockBtn;
+    private Button prevBtn, reloadBtn, nextBtn, drawerBtn, epgBtn, favBtn, loudnessBtn, sleepBtn, lockBtn, deleteLineBtn, deleteBtn, unlockBtn;
+    private boolean loudnessBoost;
     private volatile IptvEpgEngine.EpgSnapshot currentEpg;
     private Future<?> pendingEpg, drawerEpgTask;
     private boolean playingCatchup, catchupSeeking;
@@ -144,7 +145,8 @@ public final class IptvPlayerActivity extends Activity {
     private Runnable catchupTickTask;
     private PlayerHud hud;
     private int hudDialogs;
-    private Runnable hideOsdTask, hideGestureBadgeTask, hideUnlockTask, sleepTickTask;
+    private Runnable hideOsdTask, hideGestureBadgeTask, hideUnlockTask, sleepTickTask, bufferSpeedTask;
+    private final NetworkSpeedMeter speedMeter = new NetworkSpeedMeter();
     private final PlayerSleepTimer sleepTimer = new PlayerSleepTimer();
     private boolean screenLocked;
     private int safeLeft, safeTop, safeRight, safeBottom;
@@ -327,6 +329,8 @@ public final class IptvPlayerActivity extends Activity {
         if (playerSurface == null) {
             playerSurface = new VideoViewSurface(this);
         }
+        loudnessBoost = store.loudnessBoost();
+        playerSurface.setLoudnessBoost(loudnessBoost);
         View videoView = playerSurface.view();
         videoView.setFocusable(false);
         FrameLayout.LayoutParams vlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER);
@@ -336,6 +340,7 @@ public final class IptvPlayerActivity extends Activity {
         playerSurface.setCallbacks(new IptvPlayerSurface.Callbacks() {
             @Override public void onPrepared(int w, int h, float sar) {
                 if (destroyed) return;
+                stopBufferSpeedTick();
                 cancelPrepareTimeout();
                 cancelBufferStallTimeout();
                 prepared = true;
@@ -376,8 +381,11 @@ public final class IptvPlayerActivity extends Activity {
                 if (destroyed || casting()) return;
                 if (buffering) {
                     statusView.setText("正在缓冲直播流…");
+                    speedMeter.reset();
+                    startBufferSpeedTick();
                     if (prepared) armBufferStallTimeout(generation);
                 } else {
+                    stopBufferSpeedTick();
                     cancelBufferStallTimeout();
                     IptvStore.ChannelRecord ch = currentChannel();
                     if (ch != null) statusView.setText(channelSubText(ch));
@@ -387,6 +395,7 @@ public final class IptvPlayerActivity extends Activity {
 
             @Override public void onFirstFrame() {
                 if (destroyed || casting()) return;
+                stopBufferSpeedTick();
                 firstFrameRendered = true;
                 cancelFirstFrameTimeout();
                 cancelBufferStallTimeout();
@@ -569,6 +578,7 @@ public final class IptvPlayerActivity extends Activity {
         drawerBtn = makePillButton("频道列表", true, v -> openChannelDrawer());
         epgBtn = makePillButton("节目单", false, v -> showEpgScheduleDialog());
         favBtn = makePillButton("收藏", false, v -> toggleCurrentFavorite());
+        loudnessBtn = makePillButton(loudnessBoost ? "音量增强·开" : "音量增强", false, v -> toggleLoudnessBoost());
         sleepBtn = makePillButton("定时", false, v -> showSleepTimerPicker());
         if (!BuildConfig.IS_TV) lockBtn = makePillButton("锁屏", false, v -> setScreenLocked(true));
         deleteLineBtn = makePillButton("删此线", false, v -> confirmDeleteLine(currentChannel(), currentLine));
@@ -582,6 +592,7 @@ public final class IptvPlayerActivity extends Activity {
         bottomRow.addView(drawerBtn, marginStartLp(btnGap));
         bottomRow.addView(epgBtn, marginStartLp(btnGap));
         bottomRow.addView(favBtn, marginStartLp(btnGap));
+        bottomRow.addView(loudnessBtn, marginStartLp(btnGap));
         bottomRow.addView(sleepBtn, marginStartLp(btnGap));
         if (lockBtn != null) bottomRow.addView(lockBtn, marginStartLp(btnGap));
         bottomRow.addView(deleteLineBtn, marginStartLp(btnGap));
@@ -966,7 +977,7 @@ public final class IptvPlayerActivity extends Activity {
                     currentProxySession = opened.sessionId;
                     if (casting()) return;
                     armPrepareTimeout(token);
-                    playerSurface.open(opened.playbackUrl, opened.isHls);
+                    playerSurface.open(opened.playbackUrl, opened.isHls, opened.isMpd, line);
                 });
             } catch (IOException error) {
                 main.post(() -> {
@@ -1045,6 +1056,28 @@ public final class IptvPlayerActivity extends Activity {
             }
         };
         main.postDelayed(catchupTickTask, 500L);
+    }
+
+    private void startBufferSpeedTick() {
+        stopBufferSpeedTick();
+        bufferSpeedTask = new Runnable() {
+            @Override public void run() {
+                if (destroyed || casting()) return;
+                String rate = speedMeter.sampleFormatted();
+                if (!rate.isEmpty() && statusView != null) {
+                    statusView.setText("正在缓冲直播流… · " + rate);
+                }
+                main.postDelayed(this, 1000L);
+            }
+        };
+        main.postDelayed(bufferSpeedTask, 1000L);
+    }
+
+    private void stopBufferSpeedTick() {
+        if (bufferSpeedTask != null) {
+            main.removeCallbacks(bufferSpeedTask);
+            bufferSpeedTask = null;
+        }
     }
 
     private void stopCatchupTick() {
@@ -1779,7 +1812,16 @@ public final class IptvPlayerActivity extends Activity {
         return base.toString();
     }
 
+    private void toggleLoudnessBoost() {
+        loudnessBoost = !loudnessBoost;
+        store.setLoudnessBoost(loudnessBoost);
+        if (playerSurface != null) playerSurface.setLoudnessBoost(loudnessBoost);
+        updateHudButtons();
+        showGestureBadge(loudnessBoost ? "音量均衡增强：已开启（+6 dB）" : "音量均衡增强：已关闭");
+    }
+
     private void updateHudButtons() {
+        if (loudnessBtn != null) loudnessBtn.setText(loudnessBoost ? "音量增强·开" : "音量增强");
         IptvStore.ChannelRecord ch = currentChannel();
         if (ch != null) {
             titleView.setText(playingCatchup ? (ch.name + " · 回看") : ch.name);
@@ -2363,15 +2405,22 @@ public final class IptvPlayerActivity extends Activity {
         final AtomicBoolean cancelled = new AtomicBoolean();
         castDiscoveryCancelled = cancelled;
         final ArrayList<DlnaDevice> devices = new ArrayList<>();
+        final ArrayList<PeerDirectCast.PeerTarget> peerTargets = new ArrayList<>();
         final ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1);
         final TextView hint = new TextView(this);
         hint.setTextSize(14);
         hint.setPadding(dp(20), dp(12), dp(20), dp(12));
-        hint.setText("正在搜索同一 Wi-Fi 下的 DLNA 电视…");
+        hint.setText("正在搜索同一 Wi-Fi 下的红果 TV 与 DLNA 电视…");
         AlertDialog picker = new AlertDialog.Builder(this)
-            .setTitle("选择电视 · DLNA 直播投屏")
+            .setTitle("选择电视 · 红果直播直投 / DLNA")
             .setView(hint)
-            .setAdapter(adapter, (d, which) -> { if (which >= 0 && which < devices.size()) connectDlnaCast(devices.get(which)); })
+            .setAdapter(adapter, (d, which) -> {
+                if (which >= 0 && which < devices.size()) {
+                    PeerDirectCast.PeerTarget peer = peerTargets.get(which);
+                    if (peer != null) connectPeerDirectLive(peer);
+                    else connectDlnaCast(devices.get(which));
+                }
+            })
             .setNegativeButton("取消", null).create();
         ++hudDialogs;
         picker.setOnDismissListener(d -> {
@@ -2390,17 +2439,34 @@ public final class IptvPlayerActivity extends Activity {
                 lock = wm.createMulticastLock("hongguo-iptv-dlna");
                 lock.setReferenceCounted(false);
                 lock.acquire();
-                DlnaDiscovery.discover(wifiIpv4Address(), 6000, device -> main.post(() -> {
-                    if (destroyed || cancelled.get() || !picker.isShowing()) return;
-                    devices.add(device);
-                    adapter.add(device.name + " · " + device.host);
-                    adapter.notifyDataSetChanged();
-                }), cancelled::get);
+                DlnaDiscovery.discover(wifiIpv4Address(), 6000, device -> {
+                    main.post(() -> {
+                        if (destroyed || cancelled.get() || !picker.isShowing()) return;
+                        devices.add(device);
+                        peerTargets.add(null);
+                        adapter.add(device.name + " · " + device.host + " (DLNA)");
+                        adapter.notifyDataSetChanged();
+                    });
+                    Thread probe = new Thread(() -> {
+                        PeerDirectCast.PeerTarget peer = PeerDirectCast.probeFromDlnaDevice(device, false);
+                        if (peer != null && peer.supports("iptv") && !cancelled.get()) {
+                            main.post(() -> {
+                                if (destroyed || cancelled.get() || !picker.isShowing()) return;
+                                devices.add(0, device);
+                                peerTargets.add(0, peer);
+                                adapter.insert("⚡ " + peer.name + " · 红果直播直投（免手机中转 · 电视独立拉流）", 0);
+                                adapter.notifyDataSetChanged();
+                            });
+                        }
+                    }, "iptv-peer-probe");
+                    probe.setDaemon(true);
+                    probe.start();
+                }, cancelled::get);
                 main.post(() -> {
                     if (!destroyed && !cancelled.get() && picker.isShowing()) {
                         hint.setText(devices.isEmpty()
-                            ? "未发现 DLNA 电视，请检查同一 Wi-Fi 与电视投屏接收入口。"
-                            : "请选择电视开始直播投屏（手机与通知栏均可换台）。");
+                            ? "未发现 DLNA 或红果 TV 电视，请检查同一 Wi-Fi 与电视投屏接收入口。"
+                            : "请选择电视开始直播投屏（⚡ 红果直投由电视直接拉流，免手机转发）。");
                     }
                 });
             } catch (Exception error) {
@@ -2413,6 +2479,40 @@ public final class IptvPlayerActivity extends Activity {
                 if (lock != null && lock.isHeld()) lock.release();
             }
         });
+    }
+
+    private void connectPeerDirectLive(PeerDirectCast.PeerTarget peer) {
+        IptvStore.ChannelRecord ch = currentChannel();
+        if (destroyed || peer == null || ch == null || ch.lines.isEmpty()) return;
+        final List<String> orderedUrls = new ArrayList<>();
+        int startLine = Math.max(0, Math.min(ch.lines.size() - 1, currentLine));
+        orderedUrls.add(ch.lines.get(startLine).url);
+        for (int i = 0; i < ch.lines.size(); i++) {
+            if (i != startLine) orderedUrls.add(ch.lines.get(i).url);
+        }
+        final String chName = ch.name;
+        final String chGroup = ch.group;
+        stopLocalPlaybackForCast();
+        Toast.makeText(this, "正在直投直播频道到 " + peer.name + "…", Toast.LENGTH_SHORT).show();
+        Thread t = new Thread(() -> {
+            try {
+                PeerDirectCast.sendIptvChannel(peer, chName, chGroup, orderedUrls, false);
+                main.post(() -> {
+                    if (!destroyed) {
+                        Toast.makeText(this, "已直投「" + chName + "」到 " + peer.name + "（电视正在独立拉流播放）", Toast.LENGTH_LONG).show();
+                    }
+                });
+            } catch (Exception err) {
+                main.post(() -> {
+                    if (!destroyed) {
+                        Toast.makeText(this, "直播直投未成功：" + (err.getMessage() == null ? "请改选下方 DLNA 投屏" : err.getMessage()), Toast.LENGTH_LONG).show();
+                        if (!casting()) playCurrent(false);
+                    }
+                });
+            }
+        }, "iptv-peer-send");
+        t.setDaemon(true);
+        t.start();
     }
 
     private int prepareCastQueue(JSONObject outSeries, JSONArray outEpisodes) throws Exception {
@@ -2666,6 +2766,7 @@ public final class IptvPlayerActivity extends Activity {
 
     @Override protected void onStop() {
         cancelAllStreamTimers();
+        WebDavAutoSync.triggerAfterPlayback(this);
         if (!casting() && playerSurface != null && prepared) {
             try { playerSurface.pause(); } catch (Exception ignored) {}
         }

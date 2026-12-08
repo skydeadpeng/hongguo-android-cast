@@ -6,7 +6,11 @@ JSON_JAR="${JSON_JAR:-$HOME/.m2/repository/com/vaadin/external/google/android-js
 TMP="$(mktemp -d -t hongguo-official-web.XXXXXX)"
 trap 'rm -rf "$TMP"' EXIT
 SOURCE="$ROOT/android/app/src/main/java/io/github/jackotom/hongguo/android"
-mkdir -p "$TMP/io/github/jackotom/hongguo/android"
+mkdir -p "$TMP/android/os" "$TMP/io/github/jackotom/hongguo/android" "$TMP/classes"
+cat > "$TMP/android/os/Build.java" <<'STUB'
+package android.os;
+public final class Build { public static final class VERSION { public static final int SDK_INT = 35; } }
+STUB
 cat > "$TMP/io/github/jackotom/hongguo/android/OfficialLibrary.java" <<'STUB'
 package io.github.jackotom.hongguo.android;
 import org.json.JSONObject;
@@ -54,6 +58,7 @@ final class AccountSigner {
 }
 STUB
 "$JAVA_HOME/bin/javac" --release 17 -encoding UTF-8 -cp "$JSON_JAR" -d "$TMP/classes" \
+  "$TMP/android/os/Build.java" \
   "$TMP/io/github/jackotom/hongguo/android/OfficialLibrary.java" "$TMP/io/github/jackotom/hongguo/android/AppTransport.java" "$TMP/io/github/jackotom/hongguo/android/UpstreamDeviceRegister.java" "$TMP/io/github/jackotom/hongguo/android/OfficialApiClient.java" "$TMP/io/github/jackotom/hongguo/android/AccountSigner.java" \
   "$SOURCE/AccountLog.java" "$SOURCE/OfficialWebPassport.java" "$SOURCE/OfficialWebAccount.java" "$SOURCE/NetworkGuard.java" "$SOURCE/DanmakuSigner.java" \
   "$ROOT/android/tests/OfficialWebAccountTest.java"

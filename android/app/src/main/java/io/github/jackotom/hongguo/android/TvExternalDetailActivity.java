@@ -37,7 +37,7 @@ public class TvExternalDetailActivity extends Activity {
     private TextView titleView, metaView, descView, statusView;
     private LinearLayout posterSlot, episodeGroups;
     private HorizontalScrollView groupScroll;
-    private Button resumeBtn, lineBtn, moreBtn, retryBtn;
+    private Button resumeBtn, favBtn, lineBtn, moreBtn, retryBtn;
     private GridView grid;
     private BaseAdapter adapter;
 
@@ -111,6 +111,8 @@ public class TvExternalDetailActivity extends Activity {
         resumeBtn = TvUi.button(this, "开始观看");
         resumeBtn.setSelected(true);
         resumeBtn.setOnClickListener(v -> playEpisode(resolveResumeIndex()));
+        favBtn = TvUi.button(this, "收藏");
+        favBtn.setOnClickListener(v -> toggleFavorite());
         lineBtn = TvUi.button(this, "线路：默认");
         lineBtn.setVisibility(View.GONE);
         lineBtn.setOnClickListener(v -> chooseLine());
@@ -119,7 +121,7 @@ public class TvExternalDetailActivity extends Activity {
         retryBtn = TvUi.button(this, "重新加载");
         retryBtn.setVisibility(View.GONE);
         retryBtn.setOnClickListener(v -> loadDetail());
-        for (Button b : new Button[]{ resumeBtn, lineBtn, moreBtn, retryBtn }) {
+        for (Button b : new Button[]{ resumeBtn, favBtn, lineBtn, moreBtn, retryBtn }) {
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, dp(40));
             blp.rightMargin = dp(8);
             actions.addView(b, blp);
@@ -244,6 +246,7 @@ public class TvExternalDetailActivity extends Activity {
 
         metaView.setText(sourceName + " · 共 " + episodes.size() + " 集" + (lineOptions.size() > 1 ? " · " + lineOptions.size() + " 条线路" : ""));
         refreshHistoryState();
+        refreshFavoriteButton();
         int resumePos = resolveResumeIndex();
         episodeGroupIndex = episodes.size() > GROUP_SIZE ? resumePos / GROUP_SIZE : 0;
         renderEpisodeGroups();
@@ -251,6 +254,24 @@ public class TvExternalDetailActivity extends Activity {
         resumeBtn.setEnabled(!episodes.isEmpty());
         statusView.setText(episodes.isEmpty() ? "该片暂无可播分集" : "选集 · 按确认键开始播放（进度独立保存，不混入红果剧库）");
         resumeBtn.requestFocus();
+    }
+
+    private void refreshFavoriteButton() {
+        if (favBtn == null) return;
+        String rawId = detail != null ? detail.optString("seriesId", seriesId) : seriesId;
+        boolean fav = SourceFavoritesStore.isFavorite(this, sourceId + ":" + rawId);
+        favBtn.setText(fav ? "★ 已收藏" : "☆ 收藏");
+        favBtn.setSelected(fav);
+    }
+
+    private void toggleFavorite() {
+        String rawId = detail != null ? detail.optString("seriesId", seriesId) : seriesId;
+        String title = detail != null ? detail.optString("title", fallbackTitle) : fallbackTitle;
+        String cover = detail != null ? detail.optString("coverUrl", detail.optString("cover", fallbackCover)) : fallbackCover;
+        SourceFavoritesStore.toggle(this, sourceId, rawId, title, cover, episodes.size());
+        boolean fav = SourceFavoritesStore.isFavorite(this, sourceId + ":" + rawId);
+        refreshFavoriteButton();
+        Toast.makeText(this, fav ? "已加入外源收藏" : "已取消外源收藏", Toast.LENGTH_SHORT).show();
     }
 
     private void refreshHistoryState() {
@@ -493,6 +514,7 @@ public class TvExternalDetailActivity extends Activity {
         TvBoxHook.onActivityResumed(this);
         if (detail != null) {
             refreshHistoryState();
+            refreshFavoriteButton();
             adapter.notifyDataSetChanged();
         }
     }

@@ -225,6 +225,145 @@ final class LibraryStore {
             if (!preferences.edit().putString("history", new JSONArray().toString()).commit()) throw new JSONException("观看记录清空未成功");
         }
     }
+    /** 批量删除多条观看记录；账号登录时逐条委托账号库，未登录单次原子落盘。 */
+    int removeHistoryBatch(JSONArray seriesIds) throws JSONException {
+        if (seriesIds == null || seriesIds.length() == 0) return 0;
+        Set<String> targets = new LinkedHashSet<>();
+        for (int i = 0; i < seriesIds.length() && targets.size() <= 200; i++) {
+            String id = seriesIds.optString(i, "").trim();
+            if (!id.matches("[0-9]{6,30}")) throw new JSONException("剧集编号无效");
+            targets.add(id);
+        }
+        synchronized (LibraryStore.class) {
+            if (accountHistory != null) {
+                int removed = 0;
+                for (String id : targets) {
+                    accountHistory.remove(id);
+                    removed++;
+                }
+                return removed;
+            }
+            JSONArray old = read("history"), next = new JSONArray();
+            int removed = 0;
+            for (int i = 0; i < old.length(); i++) {
+                JSONObject item = old.optJSONObject(i);
+                if (item != null && targets.contains(item.optString("seriesId"))) {
+                    removed++;
+                    continue;
+                }
+                next.put(old.opt(i));
+            }
+            if (removed > 0 && !preferences.edit().putString("history", next.toString()).commit()) {
+                throw new JSONException("观看记录批量删除未成功");
+            }
+            return removed;
+        }
+    }
+    /** 仅导出本机游客态红果收藏与观看进度（不触碰已登录官方账号与云端库，绝不混入外部源）。 */
+    static JSONObject exportGuestBackup(Context context) throws JSONException {
+        if (context == null) return new JSONObject();
+        synchronized (LibraryStore.class) {
+            SharedPreferences prefs = context.getApplicationContext().getSharedPreferences("hongguo_library_v1", Context.MODE_PRIVATE);
+            JSONArray favs;
+            JSONArray hist;
+            try { favs = new JSONArray(prefs.getString("favorites", "[]")); } catch (JSONException ignored) { favs = new JSONArray(); }
+            try { hist = new JSONArray(prefs.getString("history", "[]")); } catch (JSONException ignored) { hist = new JSONArray(); }
+            JSONArray outFavs = new JSONArray();
+            for (int i = 0; i < favs.length() && outFavs.length() < 200; i++) {
+                JSONObject f = favs.optJSONObject(i);
+                if (f != null && f.optString("seriesId", "").matches("[0-9]{6,30}")) outFavs.put(f);
+            }
+            JSONArray outHist = new JSONArray();
+            for (int i = 0; i < hist.length() && outHist.length() < 100; i++) {
+                JSONObject h = hist.optJSONObject(i);
+                if (h != null && h.optString("seriesId", "").matches("[0-9]{6,30}")) outHist.put(h);
+            }
+            return new JSONObject().put("favorites", outFavs).put("history", outHist);
+        }
+    }
+    /** 按时间戳（updatedAt / favoriteAt）增量合并恢复本机游客态红果收藏与观看记录。 */
+    static String importGuestBackup(Context context, JSONObject data) throws JSONException {
+        if (context == null || data == null) return "";
+        synchronized (LibraryStore.class) {
+            SharedPreferences prefs = context.getApplicationContext().getSharedPreferences("hongguo_library_v1", Context.MODE_PRIVATE);
+            int restoredFavs = 0;
+            int restoredHist = 0;
+            SharedPreferences.Editor editor = prefs.edit();
+
+            JSONArray inFavs = data.optJSONArray("favorites");
+            if (inFavs != null && inFavs.length() > 0) {
+                JSONArray curFavs;
+                try { curFavs = new JSONArray(prefs.getString("favorites", "[]")); } catch (JSONException ignored) { curFavs = new JSONArray(); }
+                Map<String, JSONObject> favMap = new LinkedHashMap<>();
+                for (int i = 0; i < curFavs.length(); i++) {
+                    JSONObject f = curFavs.optJSONObject(i);
+                    String id = f == null ? "" : f.optString("seriesId", "");
+                    if (id.matches("[0-9]{6,30}") && !favMap.containsKey(id)) favMap.put(id, f);
+                }
+                for (int i = 0; i < inFavs.length() && i < 400; i++) {
+                    JSONObject raw = inFavs.optJSONObject(i);
+                    if (raw == null || !raw.optString("seriesId", "").matches("[0-9]{6,30}")) continue;
+                    try {
+                        JSONObject clean = series(raw).put("favoriteAt", Math.max(1L, raw.optLong("favoriteAt", 1L)));
+                        String id = clean.getString("seriesId");
+                        JSONObject prev = favMap.get(id);
+                        if (prev == null || clean.optLong("favoriteAt", 0L) > prev.optLong("favoriteAt", 0L)) {
+                            favMap.put(id, clean);
+                            restoredFavs++;
+                        }
+                    } catch (JSONException ignored) { }
+                }
+                List<JSONObject> sorted = new ArrayList<>(favMap.values());
+                sorted.sort((a, b) -> Long.compare(b.optLong("favoriteAt", 0L), a.optLong("favoriteAt", 0L)));
+                JSONArray merged = new JSONArray();
+                for (int i = 0; i < sorted.size() && merged.length() < 200; i++) merged.put(sorted.get(i));
+                editor.putString("favorites", merged.toString());
+            }
+
+            JSONArray inHist = data.optJSONArray("history");
+            if (inHist != null && inHist.length() > 0) {
+                JSONArray curHist;
+                try { curHist = new JSONArray(prefs.getString("history", "[]")); } catch (JSONException ignored) { curHist = new JSONArray(); }
+                Map<String, JSONObject> histMap = new LinkedHashMap<>();
+                for (int i = 0; i < curHist.length(); i++) {
+                    JSONObject h = curHist.optJSONObject(i);
+                    String id = h == null ? "" : h.optString("seriesId", "");
+                    if (id.matches("[0-9]{6,30}") && !histMap.containsKey(id)) histMap.put(id, h);
+                }
+                for (int i = 0; i < inHist.length() && i < 200; i++) {
+                    JSONObject raw = inHist.optJSONObject(i);
+                    if (raw == null || !raw.optString("seriesId", "").matches("[0-9]{6,30}")) continue;
+                    try {
+                        JSONObject cleanSeries = series(raw);
+                        JSONObject cleanEp = episode(new JSONObject().put("vid", raw.optString("vid", "")).put("index", raw.optInt("index", 0)));
+                        JSONObject clean = new JSONObject(cleanSeries.toString())
+                            .put("vid", cleanEp.getString("vid"))
+                            .put("index", cleanEp.getInt("index"))
+                            .put("positionMs", Math.max(0L, raw.optLong("positionMs", 0L)))
+                            .put("durationMs", Math.max(0L, Math.min(86_400_000L, raw.optLong("durationMs", 0L))))
+                            .put("updatedAt", Math.max(0L, raw.optLong("updatedAt", 0L)));
+                        String id = clean.getString("seriesId");
+                        JSONObject prev = histMap.get(id);
+                        if (prev == null || clean.optLong("updatedAt", 0L) > prev.optLong("updatedAt", 0L)) {
+                            histMap.put(id, clean);
+                            restoredHist++;
+                        }
+                    } catch (JSONException ignored) { }
+                }
+                List<JSONObject> sorted = new ArrayList<>(histMap.values());
+                sorted.sort((a, b) -> Long.compare(b.optLong("updatedAt", 0L), a.optLong("updatedAt", 0L)));
+                JSONArray merged = new JSONArray();
+                for (int i = 0; i < sorted.size() && merged.length() < 100; i++) merged.put(sorted.get(i));
+                editor.putString("history", merged.toString());
+            }
+
+            if (restoredFavs > 0 || restoredHist > 0) {
+                editor.commit();
+                return "红果本机 +" + restoredFavs + "收藏/+" + restoredHist + "历史";
+            }
+            return "";
+        }
+    }
     int position(JSONObject series, JSONObject episode) {
         synchronized (LibraryStore.class) {
             if (accountHistory != null) try { int position = accountHistory.position(series, episode); if (position >= 0) return position; } catch (JSONException failure) { return 0; }

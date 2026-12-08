@@ -517,6 +517,26 @@ final class TvBoxHttp {
                 }
                 URI next = resolveSafe(current, loc, currentAllowLoopback);
                 if (next == null) throw new IOException("重定向地址无效");
+                // Strip sensitive Authorization header across origins (prevents credential leaks and
+                // avoids S3/OSS/AliyunDrive 400 InvalidArgument on Alist 302 presigned redirects).
+                if (!isSameOrigin(current, next) && findHeaderIgnoreCase(opt.headers, "Authorization") != null) {
+                    Options stripped = new Options();
+                    stripped.method = opt.method;
+                    stripped.body = opt.body;
+                    stripped.contentType = opt.contentType;
+                    stripped.connectTimeoutMs = opt.connectTimeoutMs;
+                    stripped.readTimeoutMs = opt.readTimeoutMs;
+                    stripped.followRedirects = opt.followRedirects;
+                    stripped.allowLoopback = opt.allowLoopback;
+                    stripped.decodeGzip = opt.decodeGzip;
+                    stripped.maxBytes = opt.maxBytes;
+                    for (Map.Entry<String, String> he : opt.headers.entrySet()) {
+                        if (he.getKey() != null && !"authorization".equalsIgnoreCase(he.getKey())) {
+                            stripped.headers.put(he.getKey(), he.getValue());
+                        }
+                    }
+                    opt = stripped;
+                }
                 if (code == 303 || ((code == 301 || code == 302) && "POST".equals(method))) {
                     method = "GET";
                     body = null;
@@ -526,6 +546,19 @@ final class TvBoxHttp {
             }
             return raw;
         }
+    }
+
+    private static boolean isSameOrigin(URI a, URI b) {
+        if (a == null || b == null) return false;
+        String sa = a.getScheme() == null ? "" : a.getScheme().toLowerCase(Locale.ROOT);
+        String sb = b.getScheme() == null ? "" : b.getScheme().toLowerCase(Locale.ROOT);
+        if (!sa.equals(sb)) return false;
+        String ha = a.getHost() == null ? "" : a.getHost().toLowerCase(Locale.ROOT);
+        String hb = b.getHost() == null ? "" : b.getHost().toLowerCase(Locale.ROOT);
+        if (!ha.equals(hb)) return false;
+        int pa = a.getPort() > 0 ? a.getPort() : ("https".equals(sa) ? 443 : 80);
+        int pb = b.getPort() > 0 ? b.getPort() : ("https".equals(sb) ? 443 : 80);
+        return pa == pb;
     }
 
     private static StreamReply openHttps(URI uri, String method, Options opt, byte[] body, int connectMs, int readMs) throws IOException {
@@ -549,12 +582,15 @@ final class TvBoxHttp {
 
         if ("HEAD".equals(method)) {
             rb.head();
-        } else if ("POST".equals(method) || "PUT".equals(method) || "PATCH".equals(method)) {
+        } else if ("POST".equals(method) || "PUT".equals(method) || "PATCH".equals(method)
+                || "PROPFIND".equals(method) || "MKCOL".equals(method)) {
             byte[] payload = body == null ? new byte[0] : body;
             String ct = opt.contentType != null && !opt.contentType.isEmpty()
                 ? opt.contentType
                 : findHeaderIgnoreCase(opt.headers, "Content-Type");
-            MediaType mt = (ct == null || ct.isEmpty()) ? MediaType.parse("application/x-www-form-urlencoded; charset=utf-8") : MediaType.parse(ct);
+            MediaType mt = (ct == null || ct.isEmpty())
+                ? (payload.length == 0 ? null : MediaType.parse("application/x-www-form-urlencoded; charset=utf-8"))
+                : MediaType.parse(ct);
             rb.method(method, RequestBody.create(payload, mt));
         } else if ("DELETE".equals(method)) {
             rb.delete();
@@ -766,6 +802,7 @@ final class TvBoxHttp {
         String up = m.trim().toUpperCase(Locale.ROOT);
         switch (up) {
             case "GET": case "POST": case "HEAD": case "PUT": case "DELETE": case "PATCH":
+            case "PROPFIND": case "MKCOL":
                 return up;
             default:
                 return "GET";

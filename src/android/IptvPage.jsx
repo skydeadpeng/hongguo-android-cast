@@ -102,6 +102,8 @@ export default function IptvPage({ isTv, notify }) {
   const [epgUrlDraft, setEpgUrlDraft] = useState('');
   const [epgMap, setEpgMap] = useState({});
   const [autoPlayLastDraft, setAutoPlayLastDraft] = useState(false);
+  const [bootToLiveDraft, setBootToLiveDraft] = useState(false);
+  const [loudnessBoostDraft, setLoudnessBoostDraft] = useState(false);
   const [provinceLoading, setProvinceLoading] = useState(false);
   const [manageMode, setManageMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -157,15 +159,25 @@ export default function IptvPage({ isTv, notify }) {
       if (!hasSubs && !next?.bootstrapped && !autoSeedAttempted.current) {
         autoSeedAttempted.current = true;
         runStarterSeed(false);
-      } else if (!silent && next?.autoPlayLast && !iptvAutoPlayDoneInSession && next?.lastWatched?.sourceId && next?.lastWatched?.channelId) {
-        const subExists = hasSubs && next.subscriptions.some(s => s.id === next.lastWatched.sourceId);
-        if (subExists) {
+      } else if (!silent && (next?.autoPlayLast || next?.bootToLive) && !iptvAutoPlayDoneInSession) {
+        if (next?.lastWatched?.sourceId && next?.lastWatched?.channelId) {
+          const subExists = hasSubs && next.subscriptions.some(s => s.id === next.lastWatched.sourceId);
+          if (subExists) {
+            iptvAutoPlayDoneInSession = true;
+            iptvCall('playChannel', {
+              sourceId: next.lastWatched.sourceId,
+              channelId: next.lastWatched.channelId,
+              group: next.lastWatched.group || '__all__',
+              lineIndex: Number.isFinite(Number(next.lastWatched.lineIndex)) ? Number(next.lastWatched.lineIndex) : -1,
+            }, 10000).catch(() => {});
+          }
+        } else if (next?.bootToLive && next?.activeSourceId && Array.isArray(next?.channels) && next.channels.length > 0) {
           iptvAutoPlayDoneInSession = true;
           iptvCall('playChannel', {
-            sourceId: next.lastWatched.sourceId,
-            channelId: next.lastWatched.channelId,
-            group: next.lastWatched.group || '__all__',
-            lineIndex: Number.isFinite(Number(next.lastWatched.lineIndex)) ? Number(next.lastWatched.lineIndex) : -1,
+            sourceId: next.activeSourceId,
+            channelId: next.channels[0].id,
+            group: '__all__',
+            lineIndex: -1,
           }, 10000).catch(() => {});
         }
       }
@@ -832,16 +844,23 @@ export default function IptvPage({ isTv, notify }) {
     setEpgEnabledDraft(state?.epgEnabled !== false);
     setEpgUrlDraft(state?.epgUrl || '');
     setAutoPlayLastDraft(state?.autoPlayLast === true);
-  }, [state?.epgEnabled, state?.epgUrl, state?.autoPlayLast]);
+    setBootToLiveDraft(state?.bootToLive === true);
+    setLoudnessBoostDraft(state?.loudnessBoost === true);
+  }, [state?.epgEnabled, state?.epgUrl, state?.autoPlayLast, state?.bootToLive, state?.loudnessBoost]);
 
-  const handleSavePlaybackPrefs = async (nextAutoPlay) => {
+  const handleSavePlaybackPrefs = async (patch, noticeMsg) => {
     if (working) return;
     setWorking(true);
     try {
-      const next = await iptvCall('savePlaybackPrefs', { autoPlayLast: !!nextAutoPlay }, 10000);
+      const payload = {
+        autoPlayLast: patch.autoPlayLast !== undefined ? !!patch.autoPlayLast : !!autoPlayLastDraft,
+        bootToLive: patch.bootToLive !== undefined ? !!patch.bootToLive : !!bootToLiveDraft,
+        loudnessBoost: patch.loudnessBoost !== undefined ? !!patch.loudnessBoost : !!loudnessBoostDraft,
+      };
+      const next = await iptvCall('savePlaybackPrefs', payload, 10000);
       if (mounted.current) {
         setState(next);
-        notify(nextAutoPlay ? '已开启：进直播自动续播上次频道' : '已关闭：进直播自动续播上次频道');
+        if (noticeMsg) notify(noticeMsg);
       }
     } catch (err) {
       notify(err?.message || '直播偏好保存失败');
@@ -1140,8 +1159,26 @@ export default function IptvPage({ isTv, notify }) {
         <section className="iptv-import-box" aria-label="直播播放与电子节目单 EPG 设置">
           <div className="playback-setting" style={{ paddingTop: 0 }}>
             <div>
+              <h2 style={{ fontSize: '0.98rem' }}>启动应用直进电视直播（长辈模式）</h2>
+              <p>每次打开本应用时，直接进入直播并全屏播放上次观看的频道；按返回键仍可正常回到首页追短剧。</p>
+            </div>
+            <button
+              type="button"
+              className="setting-switch"
+              role="switch"
+              aria-checked={!!bootToLiveDraft}
+              disabled={working}
+              onClick={() => {
+                const nextVal = !bootToLiveDraft;
+                setBootToLiveDraft(nextVal);
+                handleSavePlaybackPrefs({ bootToLive: nextVal }, nextVal ? '已开启：启动应用直进电视直播' : '已关闭：启动应用直进电视直播');
+              }}
+            >{bootToLiveDraft ? '开启' : '关闭'}</button>
+          </div>
+          <div className="playback-setting">
+            <div>
               <h2 style={{ fontSize: '0.98rem' }}>进直播自动续播上次频道</h2>
-              <p>每次启动应用首次进入「直播」页时，自动全屏直达上次观看的频道（适合电视端开机看直播）。</p>
+              <p>每次启动应用首次切换到「直播」页时，自动全屏直达上次观看的频道。</p>
             </div>
             <button
               type="button"
@@ -1152,9 +1189,27 @@ export default function IptvPage({ isTv, notify }) {
               onClick={() => {
                 const nextVal = !autoPlayLastDraft;
                 setAutoPlayLastDraft(nextVal);
-                handleSavePlaybackPrefs(nextVal);
+                handleSavePlaybackPrefs({ autoPlayLast: nextVal }, nextVal ? '已开启：进直播自动续播上次频道' : '已关闭：进直播自动续播上次频道');
               }}
             >{autoPlayLastDraft ? '开启' : '关闭'}</button>
+          </div>
+          <div className="playback-setting">
+            <div>
+              <h2 style={{ fontSize: '0.98rem' }}>直播音量均衡增强（+6 dB）</h2>
+              <p>放大偏小声直播源的语音响度，缓解不同电视台换台时音量忽大忽小（播放器底栏亦可随时开关）。</p>
+            </div>
+            <button
+              type="button"
+              className="setting-switch"
+              role="switch"
+              aria-checked={!!loudnessBoostDraft}
+              disabled={working}
+              onClick={() => {
+                const nextVal = !loudnessBoostDraft;
+                setLoudnessBoostDraft(nextVal);
+                handleSavePlaybackPrefs({ loudnessBoost: nextVal }, nextVal ? '已开启：直播音量均衡增强' : '已关闭：直播音量均衡增强');
+              }}
+            >{loudnessBoostDraft ? '开启' : '关闭'}</button>
           </div>
           <div className="playback-setting" style={{ borderBottom: 0 }}>
             <div>

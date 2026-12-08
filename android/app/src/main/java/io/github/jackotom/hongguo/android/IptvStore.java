@@ -178,11 +178,17 @@ final class IptvStore {
         JSONObject toJson() throws JSONException {
             JSONArray lineArr = new JSONArray();
             for (IptvParser.Line line : lines) {
-                lineArr.put(new JSONObject()
+                JSONObject lo = new JSONObject()
                     .put("url", line.url)
                     .put("ua", line.userAgent)
                     .put("referer", line.referer)
-                    .put("label", line.label));
+                    .put("label", line.label);
+                if (!line.drmType.isEmpty()) lo.put("drmType", line.drmType);
+                if (!line.drmKey.isEmpty()) lo.put("drmKey", line.drmKey);
+                if (!line.manifestType.isEmpty()) lo.put("manifestType", line.manifestType);
+                if (!line.drmLicenseHeaders.isEmpty()) lo.put("drmHeaders", new JSONObject(line.drmLicenseHeaders));
+                if (!line.extraHeaders.isEmpty()) lo.put("headers", new JSONObject(line.extraHeaders));
+                lineArr.put(lo);
             }
             JSONObject obj = new JSONObject()
                 .put("id", id)
@@ -199,11 +205,12 @@ final class IptvStore {
         }
 
         JSONObject toSummaryJson() throws JSONException {
+            String effectiveLogo = (logo == null || logo.isEmpty()) ? IptvLogoResolver.resolve(name, tvgId) : logo;
             JSONObject obj = new JSONObject()
                 .put("id", id)
                 .put("name", name)
                 .put("group", group)
-                .put("logo", logo)
+                .put("logo", effectiveLogo)
                 .put("lineCount", lines.size());
             if (hasCatchup()) obj.put("hasCatchup", true);
             return obj;
@@ -227,12 +234,35 @@ final class IptvStore {
                     if (row == null) continue;
                     String url = row.optString("url", "");
                     if (!url.isEmpty()) {
-                        lines.add(new IptvParser.Line(url, row.optString("ua", ""), row.optString("referer", ""), row.optString("label", "")));
+                        lines.add(new IptvParser.Line(
+                            url,
+                            row.optString("ua", ""),
+                            row.optString("referer", ""),
+                            row.optString("label", ""),
+                            row.optString("drmType", ""),
+                            row.optString("drmKey", ""),
+                            jsonToStringMap(row.optJSONObject("drmHeaders")),
+                            row.optString("manifestType", ""),
+                            jsonToStringMap(row.optJSONObject("headers"))
+                        ));
                     }
                 }
             }
             if (id.isEmpty() || name.isEmpty() || lines.isEmpty()) return null;
             return new ChannelRecord(id, name, group, logo, tvgId, lines, catchup, catchupSource, catchupDays);
+        }
+
+        private static Map<String, String> jsonToStringMap(JSONObject obj) {
+            if (obj == null || obj.length() == 0) return Collections.emptyMap();
+            Map<String, String> out = new LinkedHashMap<>();
+            java.util.Iterator<String> it = obj.keys();
+            while (it.hasNext()) {
+                String k = IptvDrmHelper.sanitizeHeaderName(it.next());
+                if (k.isEmpty()) continue;
+                String v = IptvDrmHelper.sanitizeHeaderValue(obj.optString(k, ""));
+                if (!v.isEmpty()) out.put(k, v);
+            }
+            return out;
         }
     }
 
@@ -328,6 +358,8 @@ final class IptvStore {
                 .put("epgUrl", index.optString("epgUrl", ""))
                 .put("epgPresets", IptvEpgEngine.freePresetsJson())
                 .put("autoPlayLast", index.optBoolean("autoPlayLast", false))
+                .put("bootToLive", index.optBoolean("bootToLive", false))
+                .put("loudnessBoost", index.optBoolean("loudnessBoost", false))
                 .put("autoConfig", buildAutoConfigJsonLocked(index))
                 .put("autoJob", autoEngine.snapshotJson());
         }
@@ -1099,10 +1131,38 @@ final class IptvStore {
         }
     }
 
+    boolean bootToLive() {
+        synchronized (lock) {
+            return readIndexLocked().optBoolean("bootToLive", false);
+        }
+    }
+
+    boolean loudnessBoost() {
+        synchronized (lock) {
+            return readIndexLocked().optBoolean("loudnessBoost", false);
+        }
+    }
+
+    void setLoudnessBoost(boolean enabled) {
+        synchronized (lock) {
+            try {
+                JSONObject index = readIndexLocked();
+                index.put("loudnessBoost", enabled);
+                writeIndexLocked(index);
+            } catch (JSONException ignored) {}
+        }
+    }
+
     JSONObject savePlaybackPrefs(boolean autoPlayLast) throws JSONException {
+        return savePlaybackPrefs(autoPlayLast, null, null);
+    }
+
+    JSONObject savePlaybackPrefs(boolean autoPlayLast, Boolean bootToLive, Boolean loudnessBoost) throws JSONException {
         synchronized (lock) {
             JSONObject index = readIndexLocked();
             index.put("autoPlayLast", autoPlayLast);
+            if (bootToLive != null) index.put("bootToLive", bootToLive);
+            if (loudnessBoost != null) index.put("loudnessBoost", loudnessBoost);
             writeIndexLocked(index);
         }
         return getState();
@@ -1139,6 +1199,8 @@ final class IptvStore {
             out.put("epgEnabled", index.optBoolean("epgEnabled", true));
             out.put("epgUrl", index.optString("epgUrl", ""));
             out.put("autoPlayLast", index.optBoolean("autoPlayLast", false));
+            out.put("bootToLive", index.optBoolean("bootToLive", false));
+            out.put("loudnessBoost", index.optBoolean("loudnessBoost", false));
             JSONArray favs = index.optJSONArray("favorites");
             out.put("favorites", favs != null ? new JSONArray(favs.toString()) : new JSONArray());
             JSONObject hidden = index.optJSONObject("hiddenBySource");
@@ -1173,6 +1235,8 @@ final class IptvStore {
             JSONObject index = readIndexLocked();
             if (data.has("epgEnabled")) index.put("epgEnabled", data.optBoolean("epgEnabled", true));
             if (data.has("autoPlayLast")) index.put("autoPlayLast", data.optBoolean("autoPlayLast", false));
+            if (data.has("bootToLive")) index.put("bootToLive", data.optBoolean("bootToLive", false));
+            if (data.has("loudnessBoost")) index.put("loudnessBoost", data.optBoolean("loudnessBoost", false));
             String inEpgUrl = data.optString("epgUrl", "").trim();
             String epgProbe = inEpgUrl.replace("{name}", "CCTV1").replace("{ch}", "CCTV1").replace("{date}", "2026-12-04");
             if (!inEpgUrl.isEmpty() && IptvParser.validateStreamUri(epgProbe) != null) {

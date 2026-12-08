@@ -35,7 +35,7 @@ final class NativeBridge {
     private final ThreadPoolExecutor searchWorker = new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
     // Login/cloud control never occupies source or media request workers.
     private final ThreadPoolExecutor accountWorker = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
-    private static final Set<String> METHODS = new HashSet<>(Arrays.asList("getInfo", "httpGet", "cancelHttp", "appRequest", "appDeviceIdentity", "appEpisodeList", "appRegisteredModel", "appResolveResult", "getLibrary", "getSeriesHistory", "removeHistory", "clearHistory", "toggleFavorite", "play", "download", "downloadBatch", "getBatchDownloadStatus", "cancelBatchDownload", "getDownloads", "deleteDownload", "playDownload", "getPlaybackCache", "clearPlaybackCache", "getPlaybackConfig", "refreshPlaybackConfig", "getPlaybackOptions", "setPlaybackOptions", "getSearchHistory", "addSearchHistory", "removeSearchHistory", "clearSearchHistory", "searchQuery", "openExternal", "resetPlaybackIdentity", "getAccount", "officialSendCode", "officialLoginSMS", "officialVerifyMFA", "officialCancelLogin", "officialLogout", "officialSync", "officialImportGuest", "officialWebQrcode", "officialWebPoll", "officialWebLogout", "officialWebCancel", "getAnnouncements", "getDramaRadar", "searchNewReleases", "homeFeed", "seriesReviews", "mergeDownloads", "getMergedVideos", "deleteMergedVideo", "playMergedVideo", "sourceService", "showKeyboard", "hideKeyboard", "promptTextInput"));
+    private static final Set<String> METHODS = new HashSet<>(Arrays.asList("getInfo", "httpGet", "cancelHttp", "appRequest", "appDeviceIdentity", "appEpisodeList", "appRegisteredModel", "appResolveResult", "getLibrary", "getSeriesHistory", "removeHistory", "removeHistoryBatch", "clearHistory", "toggleFavorite", "play", "download", "downloadBatch", "getBatchDownloadStatus", "cancelBatchDownload", "getDownloads", "deleteDownload", "playDownload", "getPlaybackCache", "clearPlaybackCache", "getPlaybackConfig", "refreshPlaybackConfig", "getPlaybackOptions", "setPlaybackOptions", "getSearchHistory", "addSearchHistory", "removeSearchHistory", "clearSearchHistory", "searchQuery", "openExternal", "resetPlaybackIdentity", "getAccount", "officialSendCode", "officialLoginSMS", "officialVerifyMFA", "officialCancelLogin", "officialLogout", "officialSync", "officialImportGuest", "officialWebQrcode", "officialWebPoll", "officialWebLogout", "officialWebCancel", "getAnnouncements", "getDramaRadar", "searchNewReleases", "homeFeed", "seriesReviews", "mergeDownloads", "getMergedVideos", "deleteMergedVideo", "playMergedVideo", "sourceService", "showKeyboard", "hideKeyboard", "promptTextInput", "getTvCastReceiver", "setTvCastReceiver"));
     private final BatchDownloadQueue.Listener batchListener = this::emitBatchDownloadStatus;
     NativeBridge(MainActivity activity) {
         this.activity = activity;
@@ -492,12 +492,14 @@ final class NativeBridge {
             }
             case "getPlaybackOptions": respond(id, PlayerOptions.read(activity), null); break;
             case "setPlaybackOptions": respond(id, PlayerOptions.update(activity, params), null); break;
+            case "getTvCastReceiver": respond(id, TvCastReceiver.statusJson(activity), null); break;
+            case "setTvCastReceiver": respond(id, TvCastReceiver.setEnabled(activity, params.optBoolean("enabled", true)), null); break;
             case "getSearchHistory": respond(id, store.searchHistory(), null); break;
             case "addSearchHistory": respond(id, store.addSearchHistory(params), null); break;
             case "removeSearchHistory": respond(id, store.removeSearchHistory(params), null); break;
             case "clearSearchHistory": respond(id, store.clearSearchHistory(), null); break;
             case "searchQuery": respond(id, SearchClient.search(activity, params), null); break;
-            case "getInfo": respond(id, new JSONObject().put("version", BuildConfig.VERSION_NAME).put("isTv", BuildConfig.IS_TV).put("platform", "android").put("sourceService", true), null); break;
+            case "getInfo": respond(id, new JSONObject().put("version", BuildConfig.VERSION_NAME).put("isTv", BuildConfig.IS_TV).put("platform", "android").put("sourceService", true).put("iptvBootToLive", IptvStore.shared(activity).bootToLive()), null); break;
             case "sourceService": sourceService(id, params); break;
             case "resetPlaybackIdentity": {
                 boolean discarded = RegisteredPlaybackModel.resetSharedIdentity();
@@ -515,6 +517,12 @@ final class NativeBridge {
                 // 观看记录单条删除：返回删除后的最新库视图。
                 String seriesId = params == null ? "" : LibraryStore.text(params, "seriesId", 30);
                 new LibraryStore(activity).removeHistory(seriesId);
+                respond(id, currentLibrary(), null);
+                break;
+            }
+            case "removeHistoryBatch": {
+                JSONArray ids = params == null ? null : params.optJSONArray("seriesIds");
+                new LibraryStore(activity).removeHistoryBatch(ids);
                 respond(id, currentLibrary(), null);
                 break;
             }

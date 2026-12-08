@@ -135,8 +135,7 @@ final class TvBoxStore {
             }
 
             JSONObject activePayload = activeId.isEmpty() ? new JSONObject() : readConfigPayloadLocked(activeId);
-            JSONArray sites = activePayload.optJSONArray("sites");
-            if (sites == null) sites = new JSONArray();
+            JSONArray sites = injectVirtualSitesLocked(idx, activePayload.optJSONArray("sites"));
             String activeSiteKey = idx.optString("activeSiteKey", "");
             boolean siteFound = false;
             for (int i = 0; i < sites.length(); i++) {
@@ -335,6 +334,7 @@ final class TvBoxStore {
     }
 
     static boolean looksUtilityOrBannerSite(String key, String name, String api) {
+        if (TvBoxWebDavSite.SITE_KEY.equals(key)) return false;
         String a = api == null ? "" : api.toLowerCase(java.util.Locale.ROOT);
         if (a.contains("config") || a.contains("mypan") || a.contains("mydrive") || a.contains("local")
                 || a.contains("push") || a.contains("notice")) {
@@ -355,8 +355,41 @@ final class TvBoxStore {
         synchronized (lock) {
             JSONObject idx = readIndexLocked();
             String activeId = idx.optString("activeConfigId", "");
-            return activeId.isEmpty() ? new JSONObject() : readConfigPayloadLocked(activeId);
+            JSONObject base = activeId.isEmpty() ? new JSONObject() : readConfigPayloadLocked(activeId);
+            if (!isWebDavMediaMountedLocked(idx)) return base;
+            try {
+                JSONObject copy = new JSONObject(base.toString());
+                copy.put("sites", injectVirtualSitesLocked(idx, base.optJSONArray("sites")));
+                return copy;
+            } catch (JSONException ignored) {
+                return base;
+            }
         }
+    }
+
+    private static JSONArray injectVirtualSitesLocked(JSONObject idx, JSONArray rawSites) throws JSONException {
+        JSONArray out = new JSONArray();
+        boolean hasWebDav = false;
+        if (rawSites != null) {
+            for (int i = 0; i < rawSites.length(); i++) {
+                JSONObject s = rawSites.optJSONObject(i);
+                if (s == null) continue;
+                if (TvBoxWebDavSite.SITE_KEY.equals(s.optString("key"))) hasWebDav = true;
+                out.put(s);
+            }
+        }
+        if (!hasWebDav && isWebDavMediaMountedLocked(idx)) {
+            out.put(TvBoxWebDavSite.buildSiteDescriptor());
+        }
+        return out;
+    }
+
+    private static boolean isWebDavMediaMountedLocked(JSONObject idx) {
+        JSONObject wd = idx == null ? null : idx.optJSONObject("webdav");
+        if (wd == null || !wd.optBoolean("mountMedia", true)) return false;
+        String mediaUrl = wd.optString("mediaUrl", "").trim();
+        String backupUrl = wd.optString("url", "").trim();
+        return !mediaUrl.isEmpty() || !backupUrl.isEmpty();
     }
 
     JSONObject findSite(String siteKey) {
@@ -848,45 +881,69 @@ final class TvBoxStore {
             }
             JSONArray inFavs = data.optJSONArray("favorites");
             if (inFavs != null && inFavs.length() > 0) {
-                LinkedHashSet<String> seen = new LinkedHashSet<>();
-                JSONArray merged = new JSONArray();
+                Map<String, JSONObject> favMap = new LinkedHashMap<>();
                 JSONArray cur = idx.optJSONArray("favorites");
                 if (cur != null) {
                     for (int i = 0; i < cur.length(); i++) {
                         JSONObject f = cur.optJSONObject(i);
-                        if (f != null && !f.optString("id", "").isEmpty() && seen.add(f.optString("id")) && merged.length() < MAX_FAVORITES) {
-                            merged.put(f);
+                        String fid = f == null ? "" : f.optString("id", "").trim();
+                        if (!fid.isEmpty() && !favMap.containsKey(fid)) {
+                            favMap.put(fid, f);
                         }
                     }
                 }
-                for (int i = 0; i < inFavs.length() && merged.length() < MAX_FAVORITES; i++) {
+                for (int i = 0; i < inFavs.length() && i < MAX_FAVORITES * 2; i++) {
                     JSONObject f = inFavs.optJSONObject(i);
-                    if (f != null && !f.optString("id", "").isEmpty() && seen.add(f.optString("id"))) {
-                        merged.put(f);
+                    String fid = f == null ? "" : f.optString("id", "").trim();
+                    if (fid.isEmpty()) continue;
+                    JSONObject prev = favMap.get(fid);
+                    if (prev == null) {
+                        favMap.put(fid, f);
+                        restoredFavs++;
+                    } else if (f.optLong("addedAt", 0L) > prev.optLong("addedAt", 0L)) {
+                        favMap.put(fid, f);
                         restoredFavs++;
                     }
+                }
+                List<JSONObject> sortedFavs = new ArrayList<>(favMap.values());
+                sortedFavs.sort((a, b) -> Long.compare(b.optLong("addedAt", 0L), a.optLong("addedAt", 0L)));
+                JSONArray merged = new JSONArray();
+                for (int i = 0; i < sortedFavs.size() && merged.length() < MAX_FAVORITES; i++) {
+                    merged.put(sortedFavs.get(i));
                 }
                 idx.put("favorites", merged);
             }
             JSONArray inHist = data.optJSONArray("history");
             if (inHist != null && inHist.length() > 0) {
-                LinkedHashSet<String> seen = new LinkedHashSet<>();
-                JSONArray merged = new JSONArray();
+                Map<String, JSONObject> histMap = new LinkedHashMap<>();
                 JSONArray cur = idx.optJSONArray("history");
                 if (cur != null) {
                     for (int i = 0; i < cur.length(); i++) {
                         JSONObject h = cur.optJSONObject(i);
-                        if (h != null && !h.optString("id", "").isEmpty() && seen.add(h.optString("id")) && merged.length() < MAX_HISTORY) {
-                            merged.put(h);
+                        String hid = h == null ? "" : h.optString("id", "").trim();
+                        if (!hid.isEmpty() && !histMap.containsKey(hid)) {
+                            histMap.put(hid, h);
                         }
                     }
                 }
-                for (int i = 0; i < inHist.length() && merged.length() < MAX_HISTORY; i++) {
+                for (int i = 0; i < inHist.length() && i < MAX_HISTORY * 2; i++) {
                     JSONObject h = inHist.optJSONObject(i);
-                    if (h != null && !h.optString("id", "").isEmpty() && seen.add(h.optString("id"))) {
-                        merged.put(h);
+                    String hid = h == null ? "" : h.optString("id", "").trim();
+                    if (hid.isEmpty()) continue;
+                    JSONObject prev = histMap.get(hid);
+                    if (prev == null) {
+                        histMap.put(hid, h);
+                        restoredHist++;
+                    } else if (h.optLong("updatedAt", 0L) > prev.optLong("updatedAt", 0L)) {
+                        histMap.put(hid, h);
                         restoredHist++;
                     }
+                }
+                List<JSONObject> sortedHist = new ArrayList<>(histMap.values());
+                sortedHist.sort((a, b) -> Long.compare(b.optLong("updatedAt", 0L), a.optLong("updatedAt", 0L)));
+                JSONArray merged = new JSONArray();
+                for (int i = 0; i < sortedHist.size() && merged.length() < MAX_HISTORY; i++) {
+                    merged.put(sortedHist.get(i));
                 }
                 idx.put("history", merged);
             }
@@ -1072,9 +1129,23 @@ final class TvBoxStore {
     }
 
     JSONObject saveWebDavConfig(String rawUrl, String rawUser, String rawPass, boolean clearPassword, Boolean autoSync) throws Exception {
+        return saveWebDavConfig(rawUrl, rawUser, rawPass, clearPassword, autoSync, false);
+    }
+
+    JSONObject saveWebDavConfig(String rawUrl, String rawUser, String rawPass, boolean clearPassword, Boolean autoSync,
+                                boolean allowLoopbackForTest) throws Exception {
+        return saveWebDavConfig(rawUrl, rawUser, rawPass, clearPassword, autoSync, null, null, allowLoopbackForTest);
+    }
+
+    JSONObject saveWebDavConfig(String rawUrl, String rawUser, String rawPass, boolean clearPassword, Boolean autoSync,
+                                String rawMediaUrl, Boolean mountMedia, boolean allowLoopbackForTest) throws Exception {
         String cleanUrl = rawUrl == null ? "" : rawUrl.trim();
         if (!cleanUrl.isEmpty()) {
-            WebDavSyncClient.resolveBackupUri(cleanUrl);
+            WebDavSyncClient.resolveBackupUri(cleanUrl, allowLoopbackForTest);
+        }
+        String cleanMediaUrl = rawMediaUrl == null ? null : rawMediaUrl.trim();
+        if (cleanMediaUrl != null && !cleanMediaUrl.isEmpty()) {
+            TvBoxWebDavSite.resolveRootCollectionUri(cleanMediaUrl, allowLoopbackForTest);
         }
         String cleanUser = rawUser == null ? "" : rawUser.trim();
         String cleanPass = rawPass == null ? "" : rawPass;
@@ -1085,6 +1156,9 @@ final class TvBoxStore {
             wd.put("url", cleanUrl);
             wd.put("username", cleanUser);
             if (autoSync != null) wd.put("autoSync", autoSync.booleanValue());
+            if (cleanMediaUrl != null) wd.put("mediaUrl", cleanMediaUrl);
+            if (mountMedia != null) wd.put("mountMedia", mountMedia.booleanValue());
+            else if (!wd.has("mountMedia")) wd.put("mountMedia", true);
             idx.put("webdav", wd);
             writeIndexLocked(idx);
 
@@ -1098,6 +1172,7 @@ final class TvBoxStore {
                 writeJsonFile(panFile, rawPan);
             }
         }
+        TvBoxWebDavSite.clearCache();
         return getState();
     }
 
@@ -1109,6 +1184,19 @@ final class TvBoxStore {
             String user = wd == null ? "" : wd.optString("username", "").trim();
             String pass = readWebDavPasswordLocked();
             return new String[]{url, user, pass};
+        }
+    }
+
+    String[] getWebDavMediaCredentials() {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONObject wd = idx.optJSONObject("webdav");
+            String mediaUrl = wd == null ? "" : wd.optString("mediaUrl", "").trim();
+            String backupUrl = wd == null ? "" : wd.optString("url", "").trim();
+            String effective = !mediaUrl.isEmpty() ? mediaUrl : backupUrl;
+            String user = wd == null ? "" : wd.optString("username", "").trim();
+            String pass = readWebDavPasswordLocked();
+            return new String[]{effective, user, pass};
         }
     }
 
@@ -1145,11 +1233,23 @@ final class TvBoxStore {
         }
     }
 
+    boolean isWebDavAutoSyncEnabled() {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONObject wd = idx.optJSONObject("webdav");
+            return wd != null && wd.optBoolean("autoSync", false) && !wd.optString("url", "").trim().isEmpty();
+        }
+    }
+
     private JSONObject getWebDavSummaryLocked(JSONObject idx) throws JSONException {
         JSONObject wd = idx == null ? null : idx.optJSONObject("webdav");
         boolean hasPass = !readWebDavPasswordLocked().isEmpty();
         return new JSONObject()
             .put("url", wd == null ? "" : wd.optString("url", ""))
+            .put("mediaUrl", wd == null ? "" : wd.optString("mediaUrl", ""))
+            .put("mountMedia", wd == null || wd.optBoolean("mountMedia", true))
+            .put("mounted", isWebDavMediaMountedLocked(idx))
+            .put("siteKey", TvBoxWebDavSite.SITE_KEY)
             .put("username", wd == null ? "" : wd.optString("username", ""))
             .put("hasPassword", hasPass)
             .put("autoSync", wd != null && wd.optBoolean("autoSync", false))

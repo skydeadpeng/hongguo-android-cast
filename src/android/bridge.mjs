@@ -1,6 +1,6 @@
 /** Android-only JSON RPC. No Electron or browser networking fallback. */
 const METHODS = new Set([
-  'getInfo', 'httpGet', 'cancelHttp', 'getLibrary', 'getSeriesHistory', 'removeHistory', 'clearHistory', 'toggleFavorite', 'play',
+  'getInfo', 'httpGet', 'cancelHttp', 'getLibrary', 'getSeriesHistory', 'removeHistory', 'removeHistoryBatch', 'clearHistory', 'toggleFavorite', 'play',
   'getAccount', 'officialSendCode', 'officialLoginSMS', 'officialVerifyMFA', 'officialCancelLogin', 'officialLogout', 'officialSync', 'officialImportGuest',
   'officialWebQrcode', 'officialWebPoll', 'officialWebLogout', 'officialWebCancel', 'getAnnouncements', 'getDramaRadar', 'searchNewReleases', 'homeFeed', 'seriesReviews', 'mergeDownloads',
   'getMergedVideos', 'deleteMergedVideo', 'playMergedVideo',
@@ -11,6 +11,7 @@ const METHODS = new Set([
   'resetPlaybackIdentity',
   'sourceService',
   'showKeyboard', 'hideKeyboard', 'promptTextInput',
+  'getTvCastReceiver', 'setTvCastReceiver',
 ]);
 const pending = new Map();
 let sequence = 0;

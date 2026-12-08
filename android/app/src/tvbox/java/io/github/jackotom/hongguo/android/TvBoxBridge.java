@@ -117,52 +117,24 @@ final class TvBoxBridge {
                 activity.runOnUiThread(() -> { if (!closed) activity.script(js); });
                 emitEvent("notice", new JSONObject().put("text", "已接收手机推送搜索：" + keyword));
             }
+            @Override public void onPushHongguoSeries(String seriesId) throws Exception {
+                if (seriesId == null || !seriesId.matches("[1-9][0-9]{5,29}")) throw new IOException("剧集 ID 无效");
+                String js = "window.__androidOpenSeries && window.__androidOpenSeries('" + seriesId + "')";
+                activity.runOnUiThread(() -> { if (!closed) activity.script(js); });
+                emitEvent("notice", new JSONObject().put("text", "已在页面打开红果剧集：" + seriesId));
+            }
         });
     }
 
     private JSONObject buildFullBackup() throws Exception {
-        JSONObject backup = new JSONObject();
-        backup.put("schemaVersion", 2);
-        backup.put("exportedAt", System.currentTimeMillis());
-        backup.put("appVersion", BuildConfig.VERSION_NAME);
-        backup.put("tvbox", store.exportBackup());
-        backup.put("iptv", IptvStore.shared(activity).exportBackup());
-        try { backup.put("playerOptions", PlayerOptions.read(activity)); } catch (Exception ignored) {}
-        try {
-            JSONArray extHist = SourceHistoryStore.exportBackup(activity);
-            if (extHist.length() > 0) backup.put("sourceHistory", extHist);
-        } catch (Exception ignored) {}
-        return backup;
+        return TvSyncHelper.buildFullBackup(activity);
     }
 
     private String applyFullBackup(JSONObject backup, String sourceLabel) throws Exception {
-        if (backup == null) throw new IOException("备份数据无效");
-        java.util.List<String> parts = new java.util.ArrayList<>();
-        JSONObject tvb = backup.optJSONObject("tvbox");
-        if (tvb != null) {
-            String s = store.importBackup(tvb);
-            if (!s.isEmpty()) parts.add(s);
-            engine.resetRuntimes();
-            emitEvent("state", store.getState());
-        }
-        JSONObject iptv = backup.optJSONObject("iptv");
-        if (iptv != null) {
-            String s = IptvStore.shared(activity).importBackup(iptv);
-            if (!s.isEmpty()) parts.add(s);
-        }
-        JSONObject opts = backup.optJSONObject("playerOptions");
-        if (opts != null) {
-            try { PlayerOptions.update(activity, opts); parts.add("播放偏好"); } catch (Exception ignored) {}
-        }
-        JSONArray extHist = backup.optJSONArray("sourceHistory");
-        if (extHist != null && extHist.length() > 0) {
-            try {
-                int added = SourceHistoryStore.importBackup(activity, extHist);
-                if (added > 0) parts.add(added + " 条外源续播");
-            } catch (Exception ignored) {}
-        }
-        String summary = parts.isEmpty() ? "配置已校验（无新增项）" : String.join("，", parts);
-        emitEvent("notice", new JSONObject().put("text", "已还原" + sourceLabel + "：" + summary));
+        String summary = TvSyncHelper.applyFullBackup(activity, backup, sourceLabel);
+        activity.runOnUiThread(() -> {
+            if (!closed) activity.script("window.__androidResume && window.__androidResume()");
+        });
         return summary;
     }
 
@@ -328,14 +300,27 @@ final class TvBoxBridge {
                 return lanPush.statusJson();
             case "probeSites":
                 return engine.probeActiveSites();
-            case "saveWebDavConfig":
-                return store.saveWebDavConfig(
+            case "saveWebDavConfig": {
+                Boolean nextAuto = params.has("autoSync") ? Boolean.valueOf(params.optBoolean("autoSync", false)) : null;
+                String nextMediaUrl = params.has("mediaUrl") ? params.optString("mediaUrl", "") : null;
+                Boolean nextMount = params.has("mountMedia") ? Boolean.valueOf(params.optBoolean("mountMedia", true)) : null;
+                JSONObject savedState = store.saveWebDavConfig(
                     params.optString("url", ""),
                     params.optString("username", ""),
                     params.optString("password", ""),
                     params.optBoolean("clearPassword", false),
-                    params.has("autoSync") ? Boolean.valueOf(params.optBoolean("autoSync", false)) : null
+                    nextAuto,
+                    nextMediaUrl,
+                    nextMount,
+                    false
                 );
+                if (Boolean.TRUE.equals(nextAuto)) {
+                    WebDavAutoSync.triggerOnStartup(activity);
+                }
+                return savedState;
+            }
+            case "webDavMergeSync":
+                return WebDavAutoSync.syncNow(activity, false, "手动双向合并同步", true);
             case "webDavCheckUpdate": {
                 String[] saved = store.getWebDavCredentials();
                 if (saved[0].isEmpty()) {

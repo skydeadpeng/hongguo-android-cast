@@ -35,6 +35,9 @@ interface IptvPlayerSurface {
     boolean usesExplicitSurfaceSizing();
     void setCallbacks(Callbacks callbacks);
     void open(String playbackUrl, boolean isHls);
+    default void open(String playbackUrl, boolean isHls, boolean isMpd, IptvParser.Line line) {
+        open(playbackUrl, isHls);
+    }
     void start();
     void pause();
     void stop();
@@ -45,4 +48,5 @@ interface IptvPlayerSurface {
     default void seekTo(long positionMs) { }
     default List<AudioTrackOption> audioTracks() { return Collections.emptyList(); }
     default boolean selectAudioTrack(int groupIndex, int trackIndex) { return false; }
+    default void setLoudnessBoost(boolean enabled) { }
 }

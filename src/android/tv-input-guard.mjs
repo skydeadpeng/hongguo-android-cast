@@ -33,6 +33,8 @@ export const TV_GRID_SELECTORS = [
   '.tvbox-search-form',
   '.tvbox-pan-manual',
   '.search-controls',
+  '.search-suggestions-grid',
+  '.search-history-list',
   '.iptv-search-bar',
   '.iptv-pool-add',
   '.iptv-rename-row',

@@ -430,20 +430,38 @@ function fallbackChannelName(url) {
   }
 }
 
-function mergeEntries(entryLists) {
+function inferGroupForDefault(group, channelName, provinceName = '') {
+  const g = (group || '').trim();
+  if (g && g !== '默认分组' && g !== '未分组' && g !== '全部' && g !== '默认') return g;
+  const n = (channelName || '').trim();
+  const upper = n.toUpperCase();
+  if (upper.includes('4K') || upper.includes('8K')) return '4K超高清';
+  if (upper.startsWith('CCTV') || upper.startsWith('CGTN') || upper.startsWith('CETV')
+      || n.startsWith('中央') || n.startsWith('央视') || n.startsWith('中国教育') || upper.startsWith('CHC')) {
+    return '央视频道';
+  }
+  if (n.includes('卫视')) return '卫视频道';
+  if (n.includes('少儿') || n.includes('卡通') || n.includes('动漫') || n.includes('动画')) return '少儿动画';
+  if (provinceName && n.includes(provinceName)) return `${provinceName}频道`;
+  return g || '默认分组';
+}
+
+function mergeEntries(entryLists, provinceName = '') {
   // Deduplicate by exact URL, keeping richest metadata; order IPv4 entries before IPv6 entries
   // while preserving relative channel order within each family.
   const byUrl = new Map();
   for (const list of entryLists) {
     for (const e of list) {
+      const cleanedName = (e.name || '').replace(/\s+[0-9]{1,2}(?:\.[0-9]+)?m(?:1080p?|720p?|576p?|4k)?$/i, '').trim() || e.name;
+      const inferredGroup = inferGroupForDefault(e.group, cleanedName, provinceName);
       const existing = byUrl.get(e.url);
       if (!existing) {
-        byUrl.set(e.url, { ...e });
+        byUrl.set(e.url, { ...e, name: cleanedName, group: inferredGroup });
       } else {
         if (!existing.logo && e.logo) existing.logo = e.logo;
         if (!existing.tvgId && e.tvgId) existing.tvgId = e.tvgId;
-        if ((existing.group === '默认分组' || !existing.group) && e.group && e.group !== '默认分组') {
-          existing.group = e.group;
+        if ((existing.group === '默认分组' || !existing.group) && inferredGroup && inferredGroup !== '默认分组') {
+          existing.group = inferredGroup;
         }
         if (!existing.ua && e.ua) existing.ua = e.ua;
         if (!existing.referer && e.referer) existing.referer = e.referer;

@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- Android 4.x/5.x and legacy Android 6.0 sdcardfs ROMs (e.g. Xiaomi/Amlogic) need
          storage group membership (sdcard_rw) to write app-private external downloads. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- Keep leanback optional so Android 4.x TVs/boxes (pre-API 21) can install cleanly. -->

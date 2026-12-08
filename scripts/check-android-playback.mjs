@@ -42,7 +42,7 @@ const officialSeriesModule = fs.existsSync(officialSeriesModulePath) ? await imp
 // These adjacent UI modules are pure at import. Load their real exports while the
 // Detail-only gate keeps native network operations behind its existing bridge stub.
 const adjacentModules = new Map();
-for (const name of ['update-bridge', 'announcements', 'history-view', 'tv-navigation']) {
+for (const name of ['update-bridge', 'announcements', 'history-view', 'tv-navigation', 'tvbox-bridge', 'android-sources', 'drama-radar', 'tv-input-guard', 'search-suggestions']) {
   adjacentModules.set(`./${name}.mjs`, await import(pathToFileURL(path.join(root, `src/android/${name}.mjs`)).href));
 }
 await group('FUNCTION source preview=3 leaves episode 4 unknown in full 5-episode directory', async () => {
@@ -125,6 +125,11 @@ await group('FUNCTION rendered Detail controls allow episode 4 and submit queue/
     // register its import without executing or weakening any playback assertions.
     if (name === './AccountPanel.jsx') return { __esModule: true, default() { accountPanelRenders++; throw new Error('AccountPanel must not render in the Detail playback gate'); } };
     if (name === './UpdatePanel.jsx') return { __esModule: true, default() { updatePanelRenders++; throw new Error('UpdatePanel must not render in the Detail playback gate'); } };
+    if (name === './IptvPage.jsx') return { __esModule: true, default() { throw new Error('IptvPage must not render in the Detail playback gate'); } };
+    if (name === './TvBoxPage.jsx') return { __esModule: true, default() { throw new Error('TvBoxPage must not render in the Detail playback gate'); } };
+    if (name === './SourcesDesktop.jsx') return { SourcesDesktop() { throw new Error('SourcesDesktop must not render in the Detail playback gate'); } };
+    if (name === './TvSelect.jsx') return { __esModule: true, default: props => react.createElement('select', { id: props.id, value: props.value, disabled: props.disabled }) };
+    if (name.endsWith('.css')) return {};
     if (name === './JuguoDesktop.jsx') {
       const unexpected = () => { throw new Error('Standalone source page must not render in the Detail playback gate'); };
       return { JuguoPage: unexpected, JuguoSettings: unexpected, useJuguoSettings: unexpected };

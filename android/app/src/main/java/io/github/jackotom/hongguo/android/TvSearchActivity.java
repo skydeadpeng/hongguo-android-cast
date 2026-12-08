@@ -6,8 +6,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Parcelable;
+import android.text.Editable;
 import android.text.InputFilter;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,8 +17,11 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.*;
 import org.json.JSONArray;
@@ -24,18 +29,23 @@ import org.json.JSONObject;
 
 /** Native TV search. Each query owns its cursor, deduplication set and generation. */
 public class TvSearchActivity extends Activity {
+    private static final long HOT_SUGGEST_TTL_MS = 10L * 60L * 1000L;
+    private static volatile List<JSONObject> cachedHotItems = Collections.emptyList();
+    private static volatile long cachedHotExpiresMs = 0L;
+
     // A cancelled transport may take a moment to exit. The second worker lets a new
     // query reach the transport without waiting for an obsolete UI operation.
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(1));
     private final ExecutorService historyWorker = Executors.newSingleThreadExecutor();
     private final List<JSONObject> items = new ArrayList<>();
+    private final List<String> recentKeywords = new ArrayList<>();
     private final Set<String> seen = new HashSet<>();
     private EditText input;
     private GridView grid;
     private BaseAdapter adapter;
     private Button submit, more, retry, historyToggle, clearHistory;
-    private TextView heading, status, historyNote;
-    private LinearLayout historyRow, historyPanel, footer;
+    private TextView heading, status, historyNote, hotNote;
+    private LinearLayout historyRow, historyPanel, hotRow, hotPanel, footer;
     private String keyword = "";
     private JSONObject cursor;
     private boolean hasMore, limitedResults, generationBusy, historyOpen = true, returningFromDetail;
@@ -66,6 +76,11 @@ public class TvSearchActivity extends Activity {
         input.setOnEditorActionListener((view, action, event) -> {
             if (action == EditorInfo.IME_ACTION_SEARCH) { search(); return true; }
             return false;
+        });
+        input.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) { renderHotSuggestions(); }
         });
         LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(0, TvUi.dp(this, 42), 1f);
         inputParams.leftMargin = TvUi.dp(this, 12); inputParams.rightMargin = TvUi.dp(this, 12);
@@ -103,6 +118,19 @@ public class TvSearchActivity extends Activity {
         historyPanel.addView(historyNote, new LinearLayout.LayoutParams(-1, -2));
         root.addView(historyPanel, new LinearLayout.LayoutParams(-1, -2));
 
+        hotPanel = new LinearLayout(this);
+        hotPanel.setOrientation(LinearLayout.VERTICAL);
+        hotPanel.setPadding(0, TvUi.dp(this, 4), 0, TvUi.dp(this, 2));
+        hotPanel.setVisibility(View.GONE);
+        hotNote = TvUi.text(this, "🔥 热播热搜 · 遥控器一键直搜", 12, TvUi.MUTED);
+        hotPanel.addView(hotNote, new LinearLayout.LayoutParams(-1, -2));
+        HorizontalScrollView hotScroll = new HorizontalScrollView(this);
+        hotScroll.setHorizontalScrollBarEnabled(false);
+        hotRow = TvUi.row(this);
+        hotScroll.addView(hotRow, new HorizontalScrollView.LayoutParams(-2, -2));
+        hotPanel.addView(hotScroll, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(hotPanel, new LinearLayout.LayoutParams(-1, -2));
+
         LinearLayout stateRow = TvUi.row(this);
         stateRow.setPadding(0, TvUi.dp(this, 4), 0, TvUi.dp(this, 2));
         status = TvUi.text(this, "输入剧名，或选择最近搜索。", 13, TvUi.MUTED);
@@ -134,7 +162,7 @@ public class TvSearchActivity extends Activity {
         root.addView(footer, new LinearLayout.LayoutParams(-1, -2));
         setContentView(root);
         if (state != null) restore(state);
-        updateHistoryVisibility(); loadHistory();
+        updateHistoryVisibility(); loadHistory(); loadHotSuggestions();
         String pushed = state == null ? getIntent().getStringExtra("keyword") : null;
         if (pushed != null && !pushed.trim().isEmpty()) {
             input.setText(pushed.trim());
@@ -166,10 +194,12 @@ public class TvSearchActivity extends Activity {
     }
     private void renderHistory(JSONArray keywords, String note) {
         historyRow.removeAllViews();
+        recentKeywords.clear();
         historyToggle.setOnClickListener(view -> { historyOpen = !historyOpen; updateHistoryVisibility(); });
         for (int i = 0; i < keywords.length() && i < 20; i++) {
             String value = keywords.optString(i);
             if (value.isEmpty()) continue;
+            recentKeywords.add(value);
             Button chip = TvUi.button(this, value); chip.setTextSize(13);
             chip.setContentDescription("搜索：" + value + "。长按可删除这条搜索历史");
             chip.setOnClickListener(view -> { input.setText(value); search(); });
@@ -184,6 +214,104 @@ public class TvSearchActivity extends Activity {
         if (historyRow.getChildCount() == 0) historyRow.addView(TvUi.text(this, "还没有搜索记录", 13, TvUi.MUTED));
         clearHistory.setEnabled(!historyBusy && keywords.length() > 0);
         historyNote.setText(!note.isEmpty() ? note : "最近搜索 · 长按关键词可删除单条");
+        renderHotSuggestions();
+    }
+
+    private void loadHotSuggestions() {
+        long now = System.currentTimeMillis();
+        if (!cachedHotItems.isEmpty() && cachedHotExpiresMs > now) {
+            renderHotSuggestions();
+            return;
+        }
+        historyWorker.execute(() -> {
+            try (OfficialApiClient client = new OfficialApiClient(OfficialApiClient.newSession())) {
+                client.deadlineNanos(System.nanoTime() + 15_000_000_000L);
+                client.registerDevice();
+                JSONObject feed = NewReleaseCatalog.rankFeed(client, "hot-drama", 0, "");
+                JSONArray arr = feed == null ? null : feed.optJSONArray("items");
+                if (arr == null || arr.length() == 0) return;
+                List<JSONObject> parsed = new ArrayList<>();
+                Set<String> seenTitles = new HashSet<>();
+                for (int i = 0; i < arr.length() && parsed.size() < 16; i++) {
+                    JSONObject row = arr.optJSONObject(i);
+                    if (row == null) continue;
+                    String title = row.optString("title", "").trim();
+                    if (title.isEmpty() || !seenTitles.add(title.toLowerCase(Locale.ROOT))) continue;
+                    parsed.add(row);
+                }
+                if (!parsed.isEmpty()) {
+                    cachedHotItems = Collections.unmodifiableList(parsed);
+                    cachedHotExpiresMs = System.currentTimeMillis() + HOT_SUGGEST_TTL_MS;
+                    runOnUiThread(() -> { if (alive()) renderHotSuggestions(); });
+                }
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private void renderHotSuggestions() {
+        if (hotPanel == null || hotRow == null) return;
+        String typed = input == null ? "" : input.getText().toString().trim();
+        hotRow.removeAllViews();
+
+        if (!typed.isEmpty() && !typed.equals(keyword)) {
+            String lower = typed.toLowerCase(Locale.ROOT);
+            Set<String> dedup = new LinkedHashSet<>();
+            for (String kw : recentKeywords) {
+                if (kw.toLowerCase(Locale.ROOT).contains(lower)) dedup.add(kw);
+                if (dedup.size() >= 10) break;
+            }
+            for (JSONObject row : cachedHotItems) {
+                if (dedup.size() >= 10) break;
+                String title = row.optString("title", "").trim();
+                if (title.isEmpty()) continue;
+                if (title.toLowerCase(Locale.ROOT).contains(lower) || matchesTags(row.optJSONArray("tags"), lower)) {
+                    dedup.add(title);
+                }
+            }
+            if (dedup.isEmpty()) {
+                hotPanel.setVisibility(View.GONE);
+                return;
+            }
+            hotNote.setText("💡 实时联想 · 按下方向键一键直搜");
+            for (String title : dedup) {
+                addHotChip(title, title);
+            }
+            hotPanel.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        if (keyword.isEmpty() && !cachedHotItems.isEmpty()) {
+            hotNote.setText("🔥 热播热搜 · 遥控器一键直搜");
+            int limit = Math.min(12, cachedHotItems.size());
+            for (int i = 0; i < limit; i++) {
+                JSONObject row = cachedHotItems.get(i);
+                String title = row.optString("title", "").trim();
+                int rank = row.optInt("rank", i + 1);
+                addHotChip((rank > 0 ? rank : (i + 1)) + ". " + title, title);
+            }
+            hotPanel.setVisibility(View.VISIBLE);
+            return;
+        }
+        hotPanel.setVisibility(View.GONE);
+    }
+
+    private static boolean matchesTags(JSONArray tags, String lowerQuery) {
+        if (tags == null || lowerQuery.isEmpty()) return false;
+        for (int i = 0; i < tags.length(); i++) {
+            String t = tags.optString(i, "").toLowerCase(Locale.ROOT);
+            if (!t.isEmpty() && (t.contains(lowerQuery) || lowerQuery.contains(t))) return true;
+        }
+        return false;
+    }
+
+    private void addHotChip(String label, String searchTitle) {
+        Button chip = TvUi.button(this, label);
+        chip.setTextSize(13);
+        chip.setContentDescription("搜索推荐：" + searchTitle);
+        chip.setOnClickListener(v -> startSearch(searchTitle));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.rightMargin = TvUi.dp(this, 8);
+        hotRow.addView(chip, lp);
     }
     private void changeHistory(String value, boolean clear) {
         if (historyBusy) return;
@@ -224,7 +352,7 @@ public class TvSearchActivity extends Activity {
         hasMore = false; limitedResults = false; generationBusy = false;
         adapter.notifyDataSetChanged(); footer.setVisibility(View.GONE);
         retry.setVisibility(View.GONE); retryAction = null;
-        historyOpen = false; updateHistoryVisibility();
+        historyOpen = false; updateHistoryVisibility(); renderHotSuggestions();
         heading.setText("“" + query + "”的搜索结果");
         InputMethodManager ime = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         if (ime != null) ime.hideSoftInputFromWindow(input.getWindowToken(), 0);

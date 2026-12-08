@@ -187,7 +187,11 @@ final class IptvBridge {
                     params.optString("url", "")
                 );
             case "savePlaybackPrefs":
-                return store.savePlaybackPrefs(params.optBoolean("autoPlayLast", false));
+                return store.savePlaybackPrefs(
+                    params.optBoolean("autoPlayLast", store.autoPlayLast()),
+                    params.has("bootToLive") ? params.optBoolean("bootToLive", false) : null,
+                    params.has("loudnessBoost") ? params.optBoolean("loudnessBoost", false) : null
+                );
             case "getChannelEpgBatch": {
                 if (!store.epgEnabled()) return new JSONObject().put("items", new JSONObject());
                 String sid = params.optString("sourceId", "");

@@ -272,11 +272,15 @@ public class TvIptvActivity extends Activity {
                 runOnUiThread(() -> {
                     if (!alive(ticket)) return;
                     applyState(finalState);
-                    if (allowBootstrapAndAutoPlay && !autoPlayedOnce && finalState.optBoolean("autoPlayLast", false)) {
+                    boolean bootLaunch = getIntent() != null && getIntent().getBooleanExtra("bootToLive", false);
+                    if (allowBootstrapAndAutoPlay && !autoPlayedOnce && (bootLaunch || finalState.optBoolean("autoPlayLast", false) || finalState.optBoolean("bootToLive", false))) {
                         JSONObject last = finalState.optJSONObject("lastWatched");
                         if (last != null && !last.optString("channelId", "").isEmpty()) {
                             autoPlayedOnce = true;
                             playLastWatched();
+                        } else if (bootLaunch && !visibleChannels.isEmpty()) {
+                            autoPlayedOnce = true;
+                            openChannel(visibleChannels.get(0), -1);
                         }
                     }
                 });
@@ -709,13 +713,17 @@ public class TvIptvActivity extends Activity {
 
     private void showMoreMenu() {
         boolean autoPlay = state != null && state.optBoolean("autoPlayLast", false);
+        boolean bootLive = state != null && state.optBoolean("bootToLive", false);
+        boolean loudness = state != null && state.optBoolean("loudnessBoost", false);
         int hiddenCount = state == null ? 0 : state.optInt("hiddenCount", 0);
         int blockedCount = state == null ? 0 : state.optInt("blockedLineCount", 0);
         String[] items = {
             "刷新当前直播源",
             "EPG 电子节目单设置",
             "回收站（已删 " + hiddenCount + " 台 / 屏蔽 " + blockedCount + " 线）",
-            "进直播自动续播上次频道（当前：" + (autoPlay ? "开启" : "关闭") + "）",
+            "启动应用直进电视直播·长辈模式（当前：" + (bootLive ? "开启" : "关闭") + "）",
+            "进直播页自动续播上次频道（当前：" + (autoPlay ? "开启" : "关闭") + "）",
+            "直播音量均衡增强 +6dB（当前：" + (loudness ? "开启" : "关闭") + "）",
             "恢复默认精选直播源（vbskycn）",
             "局域网扫码伴侣推送直播源"
         };
@@ -728,10 +736,14 @@ public class TvIptvActivity extends Activity {
                 } else if (which == 2) {
                     showTrashDialog();
                 } else if (which == 3) {
-                    runStoreAction("正在保存偏好…", () -> store.savePlaybackPrefs(!autoPlay));
+                    runStoreAction("正在保存偏好…", () -> store.savePlaybackPrefs(autoPlay, !bootLive, loudness));
                 } else if (which == 4) {
-                    runStoreAction("正在拉取精选直播源…", () -> store.seedStarterDefault(true));
+                    runStoreAction("正在保存偏好…", () -> store.savePlaybackPrefs(!autoPlay, bootLive, loudness));
                 } else if (which == 5) {
+                    runStoreAction("正在保存偏好…", () -> store.savePlaybackPrefs(autoPlay, bootLive, !loudness));
+                } else if (which == 6) {
+                    runStoreAction("正在拉取精选直播源…", () -> store.seedStarterDefault(true));
+                } else if (which == 7) {
                     TvSyncHelper.showLanCompanionDialog(this);
                 }
             }).setNegativeButton("关闭", null).show();

@@ -25,6 +25,14 @@ const androidSourcesApi = Object.freeze({
   history: () => nativeCall('sourceService', { operation: 'history' }, 5000),
   removeHistory: ({ key }) => nativeCall('sourceService', { operation: 'removeHistory', key }, 5000),
   clearHistory: () => nativeCall('sourceService', { operation: 'clearHistory' }, 5000),
+  favorites: () => nativeCall('sourceService', { operation: 'favorites' }, 5000),
+  toggleFavorite: ({ sourceId, seriesId, title, coverUrl, episodeCount }) =>
+    nativeCall('sourceService', { operation: 'toggleFavorite', sourceId, seriesId, title, coverUrl, episodeCount }, 5000),
+  removeFavorite: ({ key }) => nativeCall('sourceService', { operation: 'removeFavorite', key }, 5000),
+  clearFavorites: () => nativeCall('sourceService', { operation: 'clearFavorites' }, 5000),
+  hotUpdateStatus: () => nativeCall('sourceService', { operation: 'hotUpdateStatus' }, 8000),
+  checkHotUpdate: () => nativeCall('sourceService', { operation: 'checkHotUpdate' }, 35000),
+  resetHotUpdate: () => nativeCall('sourceService', { operation: 'resetHotUpdate' }, 10000),
 });
 
 export function getAndroidSourcesApi(info, bridge = globalThis.window?.AndroidBridge) {
