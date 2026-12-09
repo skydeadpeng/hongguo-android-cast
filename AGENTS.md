@@ -261,6 +261,11 @@
 - **IPTV 增强、搜索实时联想与单调时钟修复**：IPTV 支持 `#KODIPROP` ClearKey/Widevine DRM 与 `#EXTHTTP` DASH `.mpd` 代理（`IptvDrmHelper`）、`fanmingming/live` 标准高清台标兜底与分组/码率清洗（`IptvLogoResolver`）、开机直进直播（长辈模式）、`+6 dB` `LoudnessEnhancer` 音量均衡及实时缓冲网速（`NetworkSpeedMeter`）；三端搜索页新增热播热搜与实时联想（`search-suggestions.mjs` / `TvSearchActivity`），观看历史支持多选批量删除，二维码有效期改用单调时钟消除电视壁钟漂移误报过期。
 - 手机 / TV WebView **0.13.27 / code 150**（标签 `v0.13.27`）与原生 TV **0.1.50 / code 51**（标签 `v0.1.50`，`minSdk = 21`）已于 2026-12-08 正式发布（冻结提交 `b5e69ee`，全部 8 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 8/8 一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 均已更新并带 `abis` 字段，`P3FeaturesTest` 35/35、`P2FeaturesTest` 31/31、`IptvTest` 507/507、`TvBoxCoreTest` 146/146、三端 `lintVital*` 与 `ANDROID_RELEASE_OK (11/11)` 全部通过）；发行记录见 `docs/android-release-2026-12-08-0.13.27.md`。
 
+## TV 软解控制栏自动隐藏、遥控焦点隔离修复（Issue #19）与 0.13.28 / `tvNative` 0.1.51 联合发行（2026-12-09）
+
+- **两套软解层统一接入 `PlayerHud` 与 TV 遥控焦点闭环**：针对 GitHub Issue #19 反馈的「TV 版软解时关闭/暂停/进度条一直在屏幕显示」，重构 `VlcSoftLayer`（`tvNative` libVLC 内置软解）与 `Media3VodLayer`（手机 / TV WebView / `tvNative` Media3 兼容软解）统一接入 `PlayerHud` 4s 空闲自动隐藏状态机（解决 `VlcSoftLayer` 无自动隐藏及 `Media3VodLayer` 首帧缓冲 `>4s` 或暂停后恢复播放未重新调度隐藏定时器的问题）；两套软解覆盖层均新增 `focusSearch` 焦点围栏、TV 按钮焦点高亮边框、隐藏态左右键 `±10s` 快进快退、确认键暂停/继续、上下/菜单键唤出、聚焦 `SeekBar` 左右键跳转，以及倍速、画面比例（适应/铺满）、上一集/下一集与 `SoftDecoder` 反射接口对齐；`PlayerActivity` 在 `softActive` 期间自动挂起并隐藏底层顶/底栏（`View.GONE`），透传遥控与触屏事件，播放中控制栏可见时按一次返回键优先收起软解进度条（`SoftDecoder.hideHudIfVisible`），再按一次退出播放器。
+- 手机 / TV WebView **0.13.28 / code 151**（标签 `v0.13.28`）与原生 TV **0.1.51 / code 52**（标签 `v0.1.51`，`minSdk = 21`）已于 2026-12-09 正式发布（冻结提交 `e173763`，全部 8 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 8/8 一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 均已更新并带 `abis` 字段，`PlayerHudActivityTest` 90/90、`PlayerHudTest` 71/71、三端 `lintVital*` 与 `ANDROID_RELEASE_OK (11/11)` 全部通过）；发行记录见 `docs/android-release-2026-12-09-0.13.28.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

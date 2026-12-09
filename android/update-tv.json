@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 150,
-  "versionName": "0.13.27",
+  "versionCode": 151,
+  "versionName": "0.13.28",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.27/Hongguo-0.13.27-tv-release-compatible.apk",
-  "size": 8926675,
-  "sha256": "af99f8d23c50fee53feb381f50adc099e0aa6763e40f976fba85d0278736a23f",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.28/Hongguo-0.13.28-tv-release-compatible.apk",
+  "size": 8928651,
+  "sha256": "a021ef128cbef21834c78d42bd5f3df62a97a698617ecf171b2d709a7a9ff767",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.27/Hongguo-0.13.27-tv-release-compatible-arm64-v8a.apk",
-      "size": 7014607,
-      "sha256": "1638bd2291a6199f4ae28ed1c9fbcc340a07ad4052c45841af4467ece437c255"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.28/Hongguo-0.13.28-tv-release-compatible-arm64-v8a.apk",
+      "size": 7016579,
+      "sha256": "e2f916d40f99e6e6677e79f3a02dfb8eb7cd201956f748402dd99a627776f5a2"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.27/Hongguo-0.13.27-tv-release-compatible-armeabi-v7a.apk",
-      "size": 7153624,
-      "sha256": "7c57d9a0491082f8604f83126972045c0a89e7c51679ba4409472ae4ea06a9e6"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.28/Hongguo-0.13.28-tv-release-compatible-armeabi-v7a.apk",
+      "size": 7155600,
+      "sha256": "68a8bc223bc8d922390bf59feffba2f9916d54c93f92051e57a72e71054ffb30"
     }
   },
-  "notes": "## 红果短剧 Android `0.13.27`（手机 + TV WebView，code 150）\n\n### 核心升级\n- **TV 端内置标准 DLNA DMR 接收器 & 红果手机 ↔ 红果 TV 局域网原生一碰直投**：\n  - **TV 内置 DLNA 接收端**：TV WebView 版开箱在局域网广播标准 UPnP/DLNA `MediaRenderer:1` 服务（可在「关于 → 局域网投屏接收」随时开关），支持哔哩哔哩、夸克等任意第三方视频 App 直接将画面投屏至红果 TV。\n  - **⚡ 红果原生直投（免手机中转）**：手机版点击「投屏」发现局域网内的红果 TV 时，置顶显示「⚡ 红果原生直投」——红果短剧（整剧选集队列 + 当前毫秒进度 + 弹幕开关）、25 个影视来源、IPTV 多线路直播与 TVBox 直链直接交由电视独立取源连播，手机可随时息屏或退出。\n  - **扫码伴侣分享链接直开**：局域网手机扫码伴侣新增红果短剧分享口令/链接识别，粘贴分享文案即可让电视直接打开对应剧集详情。\n- **25 个内置影视来源：远端 SHA-256 热更新 & 独立收藏夹**：\n  - 支持从多镜像拉取热补丁清单，经严格版本号递增、双文件 SHA-256 锁定与零网络 Rhino 沙箱预检后热替换（源站域名变更免升级 APK 在线修复，APK 升级后自动淘汰旧补丁，支持一键恢复内置版本）。\n  - 新增外部源独立收藏夹（与红果官方账号剧库物理隔离，并纳入 WebDAV 同步）。\n- **WebDAV 后台自动双向增量同步 & TVBox 内置「📂 WebDAV / Alist 云盘」4K 直连挂载**：\n  - **自动双向 LWW 同步**：应用启动与退出播放器时防抖自动触发「拉取云端 → 按时间戳 LWW 合并 → 指纹比对去重回传」，修复旧进度覆盖新进度问题，并将红果游客本机剧库与外源收藏纳入 `schemaVersion: 3` 备份。\n  - **WebDAV / Alist 影视目录直连**：配置 WebDAV 后自动在 TVBox 站源列表挂载「📂 WebDAV / Alist 云盘」（公网强制 HTTPS，家庭局域网支持 `http://192.168.x.x:5244/dav/` 等私有 NAS/Alist）；支持目录层级浏览、`S01E01` 自然集序与多季分线、同目录 `.srt/.ass/.ssa/.vtt` 外挂字幕自动识别、`206 Range` 4K 原盘播放及 Alist 跨源 `302` 鉴权头自动剥离。\n- **IPTV 直播增强、全端搜索实时联想与体验修复**：\n  - IPTV 支持 `#KODIPROP` ClearKey / Widevine DRM、`#EXTHTTP` 自定义请求头与 DASH `.mpd` 清单回环代理；内置标准高清台标库自动兜底、自动清洗默认分组与码率后缀；新增「启动应用直进电视直播（长辈模式）」、`+6 dB` 直播音量均衡增强与播放器实时缓冲网速显示。\n  - 搜索页新增「热播热搜」实时榜单芯片与输入实时联想；观看历史支持多选批量删除；修复电视系统时钟漂移误判扫码登录二维码过期的问题。\n\n### 安装包选择（分架构兼容签名版，Android 8.0+）\n- **手机 / 平板（64 位推荐）**：`Hongguo-0.13.27-phone-release-compatible-arm64-v8a.apk`（32 位老手机选 `-armeabi-v7a.apk`）\n- **Android TV / 盒子 WebView 版（64 位推荐）**：`Hongguo-0.13.27-tv-release-compatible-arm64-v8a.apk`（32 位电视选 `-armeabi-v7a.apk`）\n- **无系统 WebView / Android 5.0–7.1 老电视**：请前往同步发布的 **[原生 TV 版 `tvNative v0.1.50`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.50)**（Android 4.2–4.4 远古盒子请使用 **[`v0.1.48` 专版](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)**）。\n",
-  "publishedAt": "2026-12-08T15:19:46.685Z"
+  "notes": "## 红果短剧 Android `0.13.28`（手机 + TV WebView，code 151）\n\n### 热修复与优化（修复 GitHub Issue #19）\n- **修复 TV / 手机 Media3 兼容软解层控制栏与进度条常驻不消失**：\n  - `Media3VodLayer` 正式接入 `PlayerHud` 4 秒空闲自动隐藏状态机；彻底解决首帧缓冲超过 4 秒，或用户暂停后再恢复播放（取消暂停）时进度条与按钮一直停留在屏幕上的问题。\n  - 暂停与缓冲期间自动保持控制栏可见；起播就绪、取消暂停或拖动进度结束后自动重新计时 4 秒隐藏。\n- **TV 遥控器交互闭环与软解态焦点隔离**：\n  - 兼容软解覆盖层新增 `focusSearch` 焦点围栏与 TV 按钮焦点高亮边框，防止遥控器方向键焦点逃逸至底层被遮挡控件；补齐隐藏态左右键 `±10 秒` 快进快退、确认键暂停/继续、上下/菜单键唤出控制栏，以及上一集/下一集、倍速、画面比例（适应/铺满）切换。\n  - `PlayerActivity` 在软解激活期间自动隐藏底层控制栏并透传方向键；播放中控制栏可见时按一次遥控器返回键优先收起进度条，再按一次退出播放器。\n\n### 安装包选择（分架构兼容签名版，Android 8.0+）\n- **手机 / 平板（64 位推荐）**：`Hongguo-0.13.28-phone-release-compatible-arm64-v8a.apk`（32 位老手机选 `-armeabi-v7a.apk`）\n- **Android TV / 盒子 WebView 版（64 位推荐）**：`Hongguo-0.13.28-tv-release-compatible-arm64-v8a.apk`（32 位电视选 `-armeabi-v7a.apk`）\n- **无系统 WebView / Android 5.0–7.1 老电视**：请前往同步发布的 **[原生 TV 版 `tvNative v0.1.51`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.51)**（Android 4.2–4.4 远古盒子请使用 **[`v0.1.48` 专版](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)**）。\n",
+  "publishedAt": "2026-12-09T05:10:51.980Z"
 }

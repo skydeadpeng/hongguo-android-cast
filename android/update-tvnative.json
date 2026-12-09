@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 51,
-  "versionName": "0.1.50",
+  "versionCode": 52,
+  "versionName": "0.1.51",
   "minSdk": 21,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.50/HongguoNative-0.1.50-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 28468095,
-  "sha256": "c6ce64c13e1659d5d4fe30c513648d79ecf29ecca712fee8af1e300d178b7e8b",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.51/HongguoNative-0.1.51-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 28472965,
+  "sha256": "2a4ec90b1e792c23f3e43ebac922eb5abbf9289e18c8937afea18601be864155",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.50/HongguoNative-0.1.50-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 28468095,
-      "sha256": "c6ce64c13e1659d5d4fe30c513648d79ecf29ecca712fee8af1e300d178b7e8b"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.51/HongguoNative-0.1.51-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 28472965,
+      "sha256": "2a4ec90b1e792c23f3e43ebac922eb5abbf9289e18c8937afea18601be864155"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.50/HongguoNative-0.1.50-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 28260908,
-      "sha256": "34175999bff3c625eded6d72e6b52261c9ac6b0f3d1e150651357f3238d0376a"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.51/HongguoNative-0.1.51-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 28265772,
+      "sha256": "a77fa737f388b8c673feb028a2c2b2a7e4cecc775ac3e9aae78048346df55b5f"
     }
   },
-  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.50`（code 51，`minSdk 21`）\n\n### 核心升级（零 WebView 原生大屏端同步全套重磅能力）\n- **内置标准 DLNA DMR 投屏接收端 & 红果手机原生直投接收**：\n  - 开箱在局域网广播标准 UPnP/DLNA `MediaRenderer:1` 服务（可在「设置 → 局域网投屏接收」随时开关），可直接接收哔哩哔哩、夸克等第三方 App 投屏，并支持红果手机端「⚡ 红果原生直投」（红果整剧队列 + 毫秒进度 + 弹幕、25 源、IPTV 多线直播、直链原画直接由电视独立接力播放）。\n  - 局域网手机扫码伴侣支持粘贴红果分享口令/链接一键在电视打开对应剧集。\n- **TVBox 内置「📂 WebDAV / Alist 云盘」4K 直连挂载 & WebDAV 自动双向增量同步**：\n  - 配置 WebDAV 后自动在 TVBox 站源列表挂载「📂 WebDAV / Alist 云盘」（公网强制 HTTPS，家庭局域网支持 `http://192.168.x.x:5244/dav/` 等私有 NAS/Alist），支持目录层级浏览、`S01E01` 自然集序连播、同目录 `.srt/.ass/.ssa/.vtt` 外挂字幕自动识别与 `206 Range` 4K 原盘播放。\n  - 新增 WebDAV 启动与退播后台自动双向 LWW 增量合并同步（`schemaVersion: 3` 纳入红果游客剧库与外部源收藏）。\n- **25 源远端 SHA-256 热更新 & 独立收藏夹**：\n  - 原生大屏「影视来源」支持检查应用远端 SHA-256 + 零网络 Rhino 沙箱校验热补丁（源站换域名免升级 APK 在线恢复）与一键恢复内置模块，并补齐外部源独立收藏夹。\n- **IPTV 长辈模式 / DRM / 台标兜底 & 大屏遥控搜索实时联想**：\n  - IPTV 新增「启动应用直进电视直播（长辈模式）」、`+6 dB` 音量均衡增强、`#KODIPROP` ClearKey / Widevine DRM 与 `#EXTHTTP` DASH `.mpd` 代理、标准高清台标自动兜底及播放器实时缓冲网速显示。\n  - 原生大屏搜索页新增「🔥 热播热搜」与输入实时联想芯片，遥控器方向键一键直搜；观看历史支持多选批量删除；修复电视时钟漂移误判扫码登录二维码过期。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子（推荐）**：`HongguoNative-0.1.50-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子（含 Android 5.0–7.1 老电视）**：`HongguoNative-0.1.50-tvNative-release-compatible-armeabi-v7a.apk`\n",
-  "publishedAt": "2026-12-08T15:19:47.761Z"
+  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.51`（code 52，`minSdk 21`）\n\n### 热修复与优化（修复 GitHub Issue #19）\n- **修复内置 libVLC 软解与 Media3 兼容软解控制栏/进度条常驻**：\n  - `VlcSoftLayer`（libVLC 内置软解）与 `Media3VodLayer`（Media3 兼容解码）统一接入 `PlayerHud` 4 秒空闲自动隐藏状态机；彻底解决软解播放时屏幕上方「关闭」、下方「暂停」与「进度条」一直常驻不隐藏，以及缓冲超过 4 秒或取消暂停恢复播放后进度条不消失的问题。\n- **大屏遥控器交互升级与焦点隔离**：\n  - 内置软解层升级完整上下渐变控制栏，新增 `focusSearch` 焦点围栏、TV 焦点高亮边框、隐藏态左右键 `±10 秒` 快进快退、确认键暂停/继续、上下/菜单键唤出控制栏，并补齐倍速（`0.5x–3.0x`）、画面比例（适应/铺满）、上一集/下一集快捷切换。\n  - 软解激活期间自动隐藏底层播放器控制栏防止焦点串扰；播放中控制栏可见时按一次遥控器返回键优先收起进度条，再按一次退出播放器。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子（推荐）**：`HongguoNative-0.1.51-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子（含 Android 5.0–7.1 老电视）**：`HongguoNative-0.1.51-tvNative-release-compatible-armeabi-v7a.apk`\n",
+  "publishedAt": "2026-12-09T05:10:53.091Z"
 }
