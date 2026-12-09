@@ -1,23 +1,23 @@
 #EXTM3U
-#EXTINF:-1 group-title="默认分组",广东影视4K
+#EXTINF:-1 group-title="4K超高清",广东影视4K
 http://27.36.62.163:9090/live/gdyingshi4k_30000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",广东综艺4K
+#EXTINF:-1 group-title="4K超高清",广东综艺4K
 http://27.36.62.163:9090/live/GDZYHD4K_38000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-女性时尚
+#EXTINF:-1 group-title="央视频道",CCTV-女性时尚
 http://27.36.62.163:9090/live/DOXyuanxianHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-世界地理
+#EXTINF:-1 group-title="央视频道",CCTV-世界地理
 http://27.36.62.163:9090/live/DOXhanliuHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-文化精品
+#EXTINF:-1 group-title="央视频道",CCTV-文化精品
 http://27.36.62.163:9090/live/DOXyijiaHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-央视台球
+#EXTINF:-1 group-title="央视频道",CCTV-央视台球
 http://27.36.62.163:9090/live/DOXyinglunHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-风云音乐
+#EXTINF:-1 group-title="央视频道",CCTV-风云音乐
 http://27.36.62.163:9090/live/DOXxinyiHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-风云剧场
+#EXTINF:-1 group-title="央视频道",CCTV-风云剧场
 http://27.36.62.163:9090/live/DOXxinzhiHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-第一剧场
+#EXTINF:-1 group-title="央视频道",CCTV-第一剧场
 http://27.36.62.163:9090/live/DOXyinghuaHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-怀旧剧场
+#EXTINF:-1 group-title="央视频道",CCTV-怀旧剧场
 http://27.36.62.163:9090/live/DOXjuchangHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",新视觉HD
 http://27.36.62.163:9090/live/xinshijueHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
@@ -41,7 +41,7 @@ http://27.36.62.163:9090/live/TheaterHD_7000.m3u8?ci=123&srchost=172.16.149.181:
 http://27.36.62.163:9090/live/zongheHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",高清演示HD
 http://27.36.62.163:9090/live/HDChanneldemo_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",粤语高清HD
+#EXTINF:-1 group-title="央视频道",粤语高清HD
 http://27.36.62.163:9090/live/yueyuHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",劲爆体育HD
 http://27.36.62.163:9090/live/jinbaotiyuHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
@@ -61,141 +61,141 @@ http://27.36.62.163:9090/live/shantouertaogaoqing_4500.m3u8?ci=123&srchost=172.1
 http://27.36.62.163:9090/live/shantousantaogaoqing_4500.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",G导视高清
 http://27.36.62.163:9090/live/GHDdaoshi_7500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-1HD
+#EXTINF:-1 group-title="央视频道",CCTV-1HD
 http://27.36.62.163:9090/live/CCTV1HD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-2HD
+#EXTINF:-1 group-title="央视频道",CCTV-2HD
 http://27.36.62.163:9090/live/CCTV2HD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-3HD
+#EXTINF:-1 group-title="央视频道",CCTV-3HD
 http://27.36.62.163:9090/live/CCTV3HD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-5HD
+#EXTINF:-1 group-title="央视频道",CCTV-5HD
 http://27.36.62.163:9090/live/CCTV5HD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-5+HD
+#EXTINF:-1 group-title="央视频道",CCTV-5+HD
 http://27.36.62.163:9090/live/CCTV5plusHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-6HD
+#EXTINF:-1 group-title="央视频道",CCTV-6HD
 http://27.36.62.163:9090/live/CCTV6HD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-7HD
+#EXTINF:-1 group-title="央视频道",CCTV-7HD
 http://27.36.62.163:9090/live/CCTV7HD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-8HD
+#EXTINF:-1 group-title="央视频道",CCTV-8HD
 http://27.36.62.163:9090/live/CCTV8HD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-9HD
+#EXTINF:-1 group-title="央视频道",CCTV-9HD
 http://27.36.62.163:9090/live/CCTV9HD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-10HD
+#EXTINF:-1 group-title="央视频道",CCTV-10HD
 http://27.36.62.163:9090/live/CCTV10HD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-12HD
+#EXTINF:-1 group-title="央视频道",CCTV-12HD
 http://27.36.62.163:9090/live/CCTV12HD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-14HD
+#EXTINF:-1 group-title="央视频道",CCTV-14HD
 http://27.36.62.163:9090/live/CCTV14HD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CHC高清电影HD
+#EXTINF:-1 group-title="央视频道",CHC高清电影HD
 http://27.36.62.163:9090/live/CHCHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",广东卫视HD
+#EXTINF:-1 group-title="卫视频道",广东卫视HD
 http://27.36.62.163:9090/live/guangdongHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",深圳卫视HD
+#EXTINF:-1 group-title="卫视频道",深圳卫视HD
 http://27.36.62.163:9090/live/shenzhenHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",东方卫视HD
+#EXTINF:-1 group-title="卫视频道",东方卫视HD
 http://27.36.62.163:9090/live/dongfangHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",北京卫视HD
+#EXTINF:-1 group-title="卫视频道",北京卫视HD
 http://27.36.62.163:9090/live/beijingHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",湖南卫视HD
+#EXTINF:-1 group-title="卫视频道",湖南卫视HD
 http://27.36.62.163:9090/live/hunanHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",浙江卫视HD
+#EXTINF:-1 group-title="卫视频道",浙江卫视HD
 http://27.36.62.163:9090/live/zhejiangHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",四川卫视HD
+#EXTINF:-1 group-title="卫视频道",四川卫视HD
 http://27.36.62.163:9090/live/sichuanHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",江苏卫视HD
+#EXTINF:-1 group-title="卫视频道",江苏卫视HD
 http://27.36.62.163:9090/live/jiangsuHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",重庆卫视HD
+#EXTINF:-1 group-title="卫视频道",重庆卫视HD
 http://27.36.62.163:9090/live/chongqingHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",贵州卫视HD
+#EXTINF:-1 group-title="卫视频道",贵州卫视HD
 http://27.36.62.163:9090/live/guizhouHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",河北卫视HD
+#EXTINF:-1 group-title="卫视频道",河北卫视HD
 http://27.36.62.163:9090/live/hebeiHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",辽宁卫视HD
+#EXTINF:-1 group-title="卫视频道",辽宁卫视HD
 http://27.36.62.163:9090/live/liaoningHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",天津卫视HD
+#EXTINF:-1 group-title="卫视频道",天津卫视HD
 http://27.36.62.163:9090/live/tianjinHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",山东卫视HD
+#EXTINF:-1 group-title="卫视频道",山东卫视HD
 http://27.36.62.163:9090/live/shandongHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",湖北卫视HD
+#EXTINF:-1 group-title="卫视频道",湖北卫视HD
 http://27.36.62.163:9090/live/hubeiHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",安徽卫视HD
+#EXTINF:-1 group-title="卫视频道",安徽卫视HD
 http://27.36.62.163:9090/live/anhuiHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",黑龙江卫视HD
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视HD
 http://27.36.62.163:9090/live/heilongjiangHD_7000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",DOX4K
+#EXTINF:-1 group-title="4K超高清",DOX4K
 http://27.36.62.163:9090/live/dox4k_16000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",天华4K
+#EXTINF:-1 group-title="4K超高清",天华4K
 http://27.36.62.163:9090/live/tianhua4k_16000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",自办4K
+#EXTINF:-1 group-title="4K超高清",自办4K
 http://27.36.62.163:9090/live/ziban4k_16000.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",极K纪录
 http://27.36.62.163:9090/live/jikjilu_16000.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",极K测试
 http://27.36.62.163:9090/live/jikceshi_30000.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-1
+#EXTINF:-1 group-title="央视频道",CCTV-1
 http://27.36.62.163:9090/live/CCTV1_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-2
+#EXTINF:-1 group-title="央视频道",CCTV-2
 http://27.36.62.163:9090/live/CCTV2_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-3
+#EXTINF:-1 group-title="央视频道",CCTV-3
 http://27.36.62.163:9090/live/CCTV3_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-4
+#EXTINF:-1 group-title="央视频道",CCTV-4
 http://27.36.62.163:9090/live/CCTV4_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-5
+#EXTINF:-1 group-title="央视频道",CCTV-5
 http://27.36.62.163:9090/live/CCTV5_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-6
+#EXTINF:-1 group-title="央视频道",CCTV-6
 http://27.36.62.163:9090/live/CCTV6_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-7
+#EXTINF:-1 group-title="央视频道",CCTV-7
 http://27.36.62.163:9090/live/CCTV7_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-8
+#EXTINF:-1 group-title="央视频道",CCTV-8
 http://27.36.62.163:9090/live/CCTV8_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-9
+#EXTINF:-1 group-title="央视频道",CCTV-9
 http://27.36.62.163:9090/live/CCTV9_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-10
+#EXTINF:-1 group-title="央视频道",CCTV-10
 http://27.36.62.163:9090/live/CCTV10_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-11
+#EXTINF:-1 group-title="央视频道",CCTV-11
 http://27.36.62.163:9090/live/CCTV11_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-12
+#EXTINF:-1 group-title="央视频道",CCTV-12
 http://27.36.62.163:9090/live/CCTV12_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-13
+#EXTINF:-1 group-title="央视频道",CCTV-13
 http://27.36.62.163:9090/live/CCTV13_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-14
+#EXTINF:-1 group-title="央视频道",CCTV-14
 http://27.36.62.163:9090/live/CCTV14_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV-15
+#EXTINF:-1 group-title="央视频道",CCTV-15
 http://27.36.62.163:9090/live/CCTV15music_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CETV-1
+#EXTINF:-1 group-title="央视频道",CETV-1
 http://27.36.62.163:9090/live/CETV-1_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CGTN国际
+#EXTINF:-1 group-title="央视频道",CGTN国际
 http://27.36.62.163:9090/live/CCTV15news_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV老故事
+#EXTINF:-1 group-title="央视频道",CCTV老故事
 http://27.36.62.163:9090/live/laogushi_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV风云剧场
+#EXTINF:-1 group-title="央视频道",CCTV风云剧场
 http://27.36.62.163:9090/live/fengyunjuchang_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV风云足球
+#EXTINF:-1 group-title="央视频道",CCTV风云足球
 http://27.36.62.163:9090/live/fengyunzuqiu_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV风云音乐
+#EXTINF:-1 group-title="央视频道",CCTV风云音乐
 http://27.36.62.163:9090/live/fengyunyinyue_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV怀旧剧场
+#EXTINF:-1 group-title="央视频道",CCTV怀旧剧场
 http://27.36.62.163:9090/live/huaijiujuchang_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV世界地理
+#EXTINF:-1 group-title="央视频道",CCTV世界地理
 http://27.36.62.163:9090/live/shijiedili_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV第一剧场
+#EXTINF:-1 group-title="央视频道",CCTV第一剧场
 http://27.36.62.163:9090/live/diyijuchang_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV发现之旅
+#EXTINF:-1 group-title="央视频道",CCTV发现之旅
 http://27.36.62.163:9090/live/faxianzhilv_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV女性时尚
+#EXTINF:-1 group-title="央视频道",CCTV女性时尚
 http://27.36.62.163:9090/live/nvxingshishang_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV央视精品
+#EXTINF:-1 group-title="央视频道",CCTV央视精品
 http://27.36.62.163:9090/live/yangshijingpin_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV卫生健康
+#EXTINF:-1 group-title="央视频道",CCTV卫生健康
 http://27.36.62.163:9090/live/weishengjiankang_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CCTV电视指南
+#EXTINF:-1 group-title="央视频道",CCTV电视指南
 http://27.36.62.163:9090/live/dianshizhinan_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CHC家庭影院
+#EXTINF:-1 group-title="央视频道",CHC家庭影院
 http://27.36.62.163:9090/live/CHChometheatre_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",CHC动作电影
+#EXTINF:-1 group-title="央视频道",CHC动作电影
 http://27.36.62.163:9090/live/CHCactionmovie_1500.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",凤凰中文
 http://27.36.62.163:9090/live/fhzw_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",星空卫视
+#EXTINF:-1 group-title="卫视频道",星空卫视
 http://27.36.62.163:9090/live/xingkong_1500.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",MTV
 http://27.36.62.163:9090/live/MTV_1500.m3u8?ci=123&srchost=172.16.149.181:8060
@@ -205,57 +205,57 @@ http://27.36.62.163:9090/live/DOXTV_1500.m3u8?ci=123&srchost=172.16.149.181:8060
 http://27.36.62.163:9090/live/xgmingzhu_1500.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",TVB翡翠台
 http://27.36.62.163:9090/live/xgfeicui_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",广东卫视
+#EXTINF:-1 group-title="卫视频道",广东卫视
 http://27.36.62.163:9090/live/guangdong_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",深圳卫视
+#EXTINF:-1 group-title="卫视频道",深圳卫视
 http://27.36.62.163:9090/live/shenzhen_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",东方卫视
+#EXTINF:-1 group-title="卫视频道",东方卫视
 http://27.36.62.163:9090/live/dongfang_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",北京卫视
+#EXTINF:-1 group-title="卫视频道",北京卫视
 http://27.36.62.163:9090/live/beijing_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",湖南卫视
+#EXTINF:-1 group-title="卫视频道",湖南卫视
 http://27.36.62.163:9090/live/hunan_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",浙江卫视
+#EXTINF:-1 group-title="卫视频道",浙江卫视
 http://27.36.62.163:9090/live/zhejiang_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",江苏卫视
+#EXTINF:-1 group-title="卫视频道",江苏卫视
 http://27.36.62.163:9090/live/jiangsu_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",安徽卫视
+#EXTINF:-1 group-title="卫视频道",安徽卫视
 http://27.36.62.163:9090/live/anhui_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",天津卫视
+#EXTINF:-1 group-title="卫视频道",天津卫视
 http://27.36.62.163:9090/live/tianjin_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",山东卫视
+#EXTINF:-1 group-title="卫视频道",山东卫视
 http://27.36.62.163:9090/live/shandong_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",四川卫视
+#EXTINF:-1 group-title="卫视频道",四川卫视
 http://27.36.62.163:9090/live/sichuan_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",江西卫视
+#EXTINF:-1 group-title="卫视频道",江西卫视
 http://27.36.62.163:9090/live/jiangxi_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",重庆卫视
+#EXTINF:-1 group-title="卫视频道",重庆卫视
 http://27.36.62.163:9090/live/chongqing_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",云南卫视
+#EXTINF:-1 group-title="卫视频道",云南卫视
 http://27.36.62.163:9090/live/yunnan_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",贵州卫视
+#EXTINF:-1 group-title="卫视频道",贵州卫视
 http://27.36.62.163:9090/live/guizhou_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",新疆卫视
+#EXTINF:-1 group-title="卫视频道",新疆卫视
 http://27.36.62.163:9090/live/xinjiang_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",河南卫视
+#EXTINF:-1 group-title="卫视频道",河南卫视
 http://27.36.62.163:9090/live/henan_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",东南卫视
+#EXTINF:-1 group-title="卫视频道",东南卫视
 http://27.36.62.163:9090/live/dongnan_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",辽宁卫视
+#EXTINF:-1 group-title="卫视频道",辽宁卫视
 http://27.36.62.163:9090/live/liaoning_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",山西卫视
+#EXTINF:-1 group-title="卫视频道",山西卫视
 http://27.36.62.163:9090/live/shanxi_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",河北卫视
+#EXTINF:-1 group-title="卫视频道",河北卫视
 http://27.36.62.163:9090/live/hebei_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",陕西卫视
+#EXTINF:-1 group-title="卫视频道",陕西卫视
 http://27.36.62.163:9090/live/shanxi2_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",兵团卫视
+#EXTINF:-1 group-title="卫视频道",兵团卫视
 http://27.36.62.163:9090/live/bingtuan_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",湖北卫视
+#EXTINF:-1 group-title="卫视频道",湖北卫视
 http://27.36.62.163:9090/live/hubei_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",内蒙古卫视
+#EXTINF:-1 group-title="卫视频道",内蒙古卫视
 http://27.36.62.163:9090/live/neimenggu_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",黑龙江卫视
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视
 http://27.36.62.163:9090/live/heilongjiang_1500.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",广东珠江
 http://27.36.62.163:9090/live/gdzhujiang_1500.m3u8?ci=123&srchost=172.16.149.181:8060
@@ -265,7 +265,7 @@ http://27.36.62.163:9090/live/gdpublic_1500.m3u8?ci=123&srchost=172.16.149.181:8
 http://27.36.62.163:9090/live/gdnews_1500.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",广东体育
 http://27.36.62.163:9090/live/gdsports_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",南方卫视
+#EXTINF:-1 group-title="卫视频道",南方卫视
 http://27.36.62.163:9090/live/gdnanfang_1500.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",广东经视
 http://27.36.62.163:9090/live/GDjingjikejiaoHD_3000.m3u8?ci=123&srchost=172.16.149.181:8060
@@ -273,7 +273,7 @@ http://27.36.62.163:9090/live/GDjingjikejiaoHD_3000.m3u8?ci=123&srchost=172.16.1
 http://27.36.62.163:9090/live/gdzongyi_1500.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",广东影视
 http://27.36.62.163:9090/live/gdyingshi_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",广东少儿
+#EXTINF:-1 group-title="少儿动画",广东少儿
 http://27.36.62.163:9090/live/gdshaoer_1500.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",广东房产
 http://27.36.62.163:9090/live/fangchan_1500.m3u8?ci=123&srchost=172.16.149.181:8060
@@ -295,7 +295,7 @@ http://27.36.62.163:9090/live/gzlife_1500.m3u8?ci=123&srchost=172.16.149.181:806
 http://27.36.62.163:9090/live/gzcompetition_1500.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",广州影视
 http://27.36.62.163:9090/live/gzfilms_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",广州少儿
+#EXTINF:-1 group-title="少儿动画",广州少儿
 http://27.36.62.163:9090/live/gzchild_1500.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",南海综合
 http://27.36.62.163:9090/live/nanhaitai_2000.m3u8?ci=123&srchost=172.16.149.181:8060
@@ -367,7 +367,7 @@ http://27.36.62.163:9090/live/shantouertaogaoqing_1500.m3u8?ci=123&srchost=172.1
 http://27.36.62.163:9090/live/shantousantaogaoqing_1500.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",全纪实
 http://27.36.62.163:9090/live/quanjishi_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",新动漫
+#EXTINF:-1 group-title="少儿动画",新动漫
 http://27.36.62.163:9090/live/xindongman_1500.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",幸福彩
 http://27.36.62.163:9090/live/xingfucai_1500.m3u8?ci=123&srchost=172.16.149.181:8060
@@ -409,11 +409,11 @@ http://27.36.62.163:9090/live/pingyu_1500.m3u8?ci=123&srchost=172.16.149.181:806
 http://27.36.62.163:9090/live/CETV-4_1500.m3u8?ci=123&srchost=172.16.149.181:8060
 #EXTINF:-1 group-title="默认分组",中国气象
 http://27.36.62.163:9090/live/zgqixiang_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",动漫秀场
+#EXTINF:-1 group-title="少儿动画",动漫秀场
 http://27.36.62.163:9090/live/dongmanxiuchang_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",嘉佳卡通
+#EXTINF:-1 group-title="少儿动画",嘉佳卡通
 http://27.36.62.163:9090/live/gdjiajiacartoon_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",优漫卡通
+#EXTINF:-1 group-title="少儿动画",优漫卡通
 http://27.36.62.163:9090/live/youmankatong_1500.m3u8?ci=123&srchost=172.16.149.181:8060
-#EXTINF:-1 group-title="默认分组",金鹰卡通
+#EXTINF:-1 group-title="少儿动画",金鹰卡通
 http://27.36.62.163:9090/live/jinyingkatong_1500.m3u8?ci=123&srchost=172.16.149.181:8060

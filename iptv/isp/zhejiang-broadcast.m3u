@@ -1,27 +1,27 @@
 #EXTM3U
-#EXTINF:-1 group-title="默认分组",CCTV1 1080
+#EXTINF:-1 group-title="央视频道",CCTV1 1080
 http://hw-m-l.cztv.com/channels/lantian/channel14/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV1 1080
+#EXTINF:-1 group-title="央视频道",CCTV1 1080
 http://yd-m-l.cztv.com/channels/lantian/channel14/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV13拉伸 1080
+#EXTINF:-1 group-title="央视频道",CCTV13拉伸 1080
 http://hw-m-l.cztv.com/channels/lantian/channel16/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV13拉伸 1080
+#EXTINF:-1 group-title="央视频道",CCTV13拉伸 1080
 http://yd-m-l.cztv.com/channels/lantian/channel16/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 1080
+#EXTINF:-1 group-title="卫视频道",浙江卫视 1080
 http://hw-m-l.cztv.com/channels/lantian/channel001/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 1080
+#EXTINF:-1 group-title="卫视频道",浙江卫视 1080
 http://hw-m-l.cztv.com/channels/lantian/channel01/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 1080
+#EXTINF:-1 group-title="卫视频道",浙江卫视 1080
 http://yd-m-l.cztv.com/channels/lantian/channel001/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 1080
+#EXTINF:-1 group-title="卫视频道",浙江卫视 1080
 http://yd-m-l.cztv.com/channels/lantian/channel01/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 1080
+#EXTINF:-1 group-title="卫视频道",浙江卫视 1080
 http://hw-m-l.cztv.com/channels/lantian/channel13/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 1080
+#EXTINF:-1 group-title="卫视频道",浙江卫视 1080
 http://yd-m-l.cztv.com/channels/lantian/channel13/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 1080
+#EXTINF:-1 group-title="卫视频道",浙江卫视 1080
 http://hw-m-l.cztv.com/channels/lantian/channel15/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 1080
+#EXTINF:-1 group-title="卫视频道",浙江卫视 1080
 http://yd-m-l.cztv.com/channels/lantian/channel15/1080p.m3u8
 #EXTINF:-1 group-title="默认分组",浙江公共新闻 1080
 http://hw-m-l.cztv.com/channels/lantian/channel007/1080p.m3u8
@@ -39,13 +39,13 @@ http://hw-m-l.cztv.com/channels/lantian/channel10/1080p.m3u8
 http://yd-m-l.cztv.com/channels/lantian/channel010/1080p.m3u8
 #EXTINF:-1 group-title="默认分组",浙江国际 1080
 http://yd-m-l.cztv.com/channels/lantian/channel10/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",浙江少儿 1080
+#EXTINF:-1 group-title="少儿动画",浙江少儿 1080
 http://hw-m-l.cztv.com/channels/lantian/channel008/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",浙江少儿 1080
+#EXTINF:-1 group-title="少儿动画",浙江少儿 1080
 http://hw-m-l.cztv.com/channels/lantian/channel08/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",浙江少儿 1080
+#EXTINF:-1 group-title="少儿动画",浙江少儿 1080
 http://yd-m-l.cztv.com/channels/lantian/channel008/1080p.m3u8
-#EXTINF:-1 group-title="默认分组",浙江少儿 1080
+#EXTINF:-1 group-title="少儿动画",浙江少儿 1080
 http://yd-m-l.cztv.com/channels/lantian/channel08/1080p.m3u8
 #EXTINF:-1 group-title="默认分组",浙江教科影视 1080
 http://hw-m-l.cztv.com/channels/lantian/channel004/1080p.m3u8

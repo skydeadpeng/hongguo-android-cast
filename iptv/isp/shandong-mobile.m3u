@@ -719,61 +719,61 @@ https://play.redbull.com/main/v1/rbtv/en_US/cn/personal_computer/http/rrn:conten
 https://play.redbull.com/main/v1/rbtv/en_US/cn/personal_computer/http/rrn:content:video-channels:69a66f02-21fd-42a1-be5b-6965541cfe6a.m3u8?device_group=group_5
 #EXTINF:-1 tvg-id="CloudflareTV" tvg-logo="https://logo.laobaitv.net/CloudflareTV" group-title="老白TV赞助：免费！请勿相信各类广告",Cloudflare TV
 https://cloudflare.tv/hls/live.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV3 5M1080HEVC
+#EXTINF:-1 group-title="央视频道",CCTV3 5M1080HEVC
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000371/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5 5M1080HEVC
+#EXTINF:-1 group-title="央视频道",CCTV5 5M1080HEVC
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000372/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV6 5M1080HEVC
+#EXTINF:-1 group-title="央视频道",CCTV6 5M1080HEVC
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000374/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV8 5M1080HEVC
+#EXTINF:-1 group-title="央视频道",CCTV8 5M1080HEVC
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000376/index.m3u8
-#EXTINF:-1 group-title="默认分组",海洋频道 8M1080
+#EXTINF:-1 group-title="默认分组",海洋频道
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000662/index.m3u8
 #EXTINF:-1 group-title="默认分组",山东体育休闲 5M1080HEVC
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000373/index.m3u8
-#EXTINF:-1 group-title="默认分组",山东少儿 8M1080
+#EXTINF:-1 group-title="少儿动画",山东少儿
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00004003/index.m3u8
-#EXTINF:-1 group-title="默认分组",山东少儿 5M1080HEVC
+#EXTINF:-1 group-title="少儿动画",山东少儿 5M1080HEVC
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000375/index.m3u8
 #EXTINF:-1 group-title="默认分组",山东文旅 5M1080HEVC
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000377/index.m3u8
 #EXTINF:-1 group-title="默认分组",山东综艺 5M1080HEVC
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000378/index.m3u8
-#EXTINF:-1 group-title="默认分组",云南卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",云南卫视
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000367/index.m3u8
-#EXTINF:-1 group-title="默认分组",山东卫视 5M1080HEVC
+#EXTINF:-1 group-title="卫视频道",山东卫视 5M1080HEVC
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000370/index.m3u8
-#EXTINF:-1 group-title="默认分组",河南卫视 5M1080HEVC
+#EXTINF:-1 group-title="卫视频道",河南卫视 5M1080HEVC
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000369/index.m3u8
-#EXTINF:-1 group-title="默认分组",上海纪实人文 8M1080
+#EXTINF:-1 group-title="默认分组",上海纪实人文
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000333/index.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV魅力足球 8M1080
+#EXTINF:-1 group-title="默认分组",SiTV魅力足球
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00002021/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV1 576
+#EXTINF:-1 group-title="央视频道",CCTV1 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000001/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV2 576
+#EXTINF:-1 group-title="央视频道",CCTV2 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000002/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV3 576
+#EXTINF:-1 group-title="央视频道",CCTV3 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000003/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV4 576
+#EXTINF:-1 group-title="央视频道",CCTV4 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000004/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV6 576
+#EXTINF:-1 group-title="央视频道",CCTV6 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000006/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV7 576
+#EXTINF:-1 group-title="央视频道",CCTV7 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000007/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV8 576
+#EXTINF:-1 group-title="央视频道",CCTV8 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000008/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV11 576
+#EXTINF:-1 group-title="央视频道",CCTV11 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000011/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV13 576
+#EXTINF:-1 group-title="央视频道",CCTV13 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000013/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV14 576
+#EXTINF:-1 group-title="央视频道",CCTV14 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000014/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV15 576
+#EXTINF:-1 group-title="央视频道",CCTV15 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000015/index.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN 576
+#EXTINF:-1 group-title="央视频道",CGTN 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000009/index.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育4 576
+#EXTINF:-1 group-title="央视频道",中国教育4 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000070/index.m3u8
 #EXTINF:-1 group-title="默认分组",山东齐鲁 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000052/index.m3u8
@@ -783,61 +783,61 @@ http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000057/index.m3u8
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000053/index.m3u8
 #EXTINF:-1 group-title="默认分组",山东农科 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000058/index.m3u8
-#EXTINF:-1 group-title="默认分组",山东少儿 576
+#EXTINF:-1 group-title="少儿动画",山东少儿 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000059/index.m3u8
-#EXTINF:-1 group-title="默认分组",东南卫视 576
+#EXTINF:-1 group-title="卫视频道",东南卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000028/index.m3u8
-#EXTINF:-1 group-title="默认分组",东方卫视 576
+#EXTINF:-1 group-title="卫视频道",东方卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000022/index.m3u8
-#EXTINF:-1 group-title="默认分组",北京卫视 576
+#EXTINF:-1 group-title="卫视频道",北京卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000019/index.m3u8
-#EXTINF:-1 group-title="默认分组",吉林卫视 576
+#EXTINF:-1 group-title="卫视频道",吉林卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000036/index.m3u8
-#EXTINF:-1 group-title="默认分组",四川卫视 576
+#EXTINF:-1 group-title="卫视频道",四川卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000033/index.m3u8
-#EXTINF:-1 group-title="默认分组",天津卫视 576
+#EXTINF:-1 group-title="卫视频道",天津卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000021/index.m3u8
-#EXTINF:-1 group-title="默认分组",宁夏卫视 576
+#EXTINF:-1 group-title="卫视频道",宁夏卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000043/index.m3u8
-#EXTINF:-1 group-title="默认分组",安徽卫视 576
+#EXTINF:-1 group-title="卫视频道",安徽卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000020/index.m3u8
-#EXTINF:-1 group-title="默认分组",山东卫视 576
+#EXTINF:-1 group-title="卫视频道",山东卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000051/index.m3u8
-#EXTINF:-1 group-title="默认分组",山东卫视 576
+#EXTINF:-1 group-title="卫视频道",山东卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000655/index.m3u8
-#EXTINF:-1 group-title="默认分组",广东卫视 576
+#EXTINF:-1 group-title="卫视频道",广东卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000025/index.m3u8
-#EXTINF:-1 group-title="默认分组",广西卫视 576
+#EXTINF:-1 group-title="卫视频道",广西卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000038/index.m3u8
-#EXTINF:-1 group-title="默认分组",新疆卫视 576
+#EXTINF:-1 group-title="卫视频道",新疆卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000044/index.m3u8
-#EXTINF:-1 group-title="默认分组",江苏卫视 576
+#EXTINF:-1 group-title="卫视频道",江苏卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000018/index.m3u8
-#EXTINF:-1 group-title="默认分组",江西卫视 576
+#EXTINF:-1 group-title="卫视频道",江西卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000035/index.m3u8
-#EXTINF:-1 group-title="默认分组",河南卫视 576
+#EXTINF:-1 group-title="卫视频道",河南卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000037/index.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 576
+#EXTINF:-1 group-title="卫视频道",浙江卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000016/index.m3u8
-#EXTINF:-1 group-title="默认分组",海南卫视 576
+#EXTINF:-1 group-title="卫视频道",海南卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000030/index.m3u8
-#EXTINF:-1 group-title="默认分组",深圳卫视 576
+#EXTINF:-1 group-title="卫视频道",深圳卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000024/index.m3u8
-#EXTINF:-1 group-title="默认分组",湖南卫视 576
+#EXTINF:-1 group-title="卫视频道",湖南卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000017/index.m3u8
-#EXTINF:-1 group-title="默认分组",甘肃卫视 576
+#EXTINF:-1 group-title="卫视频道",甘肃卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000046/index.m3u8
-#EXTINF:-1 group-title="默认分组",西藏卫视 576
+#EXTINF:-1 group-title="卫视频道",西藏卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000045/index.m3u8
-#EXTINF:-1 group-title="默认分组",贵州卫视 576
+#EXTINF:-1 group-title="卫视频道",贵州卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000041/index.m3u8
-#EXTINF:-1 group-title="默认分组",重庆卫视 576
+#EXTINF:-1 group-title="卫视频道",重庆卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000023/index.m3u8
-#EXTINF:-1 group-title="默认分组",青海卫视 576
+#EXTINF:-1 group-title="卫视频道",青海卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000042/index.m3u8
-#EXTINF:-1 group-title="默认分组",黑龙江卫视 576
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000027/index.m3u8
-#EXTINF:-1 group-title="默认分组",广东大湾区卫视 576
+#EXTINF:-1 group-title="卫视频道",广东大湾区卫视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000670/index.m3u8
 #EXTINF:-1 group-title="默认分组",SiTV都市剧场 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000630/index.m3u8
@@ -849,7 +849,7 @@ http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000640/index.m3u8
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000650/index.m3u8
 #EXTINF:-1 group-title="默认分组",车迷频道 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000645/index.m3u8
-#EXTINF:-1 group-title="默认分组",武城综艺影视 8M1080
+#EXTINF:-1 group-title="默认分组",武城综艺影视
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00001060/index.m3u8
 #EXTINF:-1 group-title="默认分组",寿光蔬菜
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00004009/index.m3u8
@@ -865,7 +865,7 @@ http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000665/index.m3u8
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000710/index.m3u8
 #EXTINF:-1 group-title="默认分组",山东综合广播
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00004008/index.m3u8
-#EXTINF:-1 group-title="默认分组",损坏 金乡综合 8M1080
+#EXTINF:-1 group-title="默认分组",损坏 金乡综合
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00001034/index.m3u8
 #EXTINF:-1 group-title="默认分组",损坏 淄博影视 576
 http://ucdn.sd.chinamobile.com:8089/00/SNM/CHANNEL00000295/index.m3u8

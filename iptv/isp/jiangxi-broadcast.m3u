@@ -1,149 +1,149 @@
 #EXTM3U
-#EXTINF:-1 group-title="默认分组",CCTV1 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV1
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000105.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV2 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV2
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000137.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV3 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV3
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000131.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV4 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV4
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000122.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV5
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000132.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5+ 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV5+
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000106.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV6 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV6
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000133.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV7 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV7
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000138.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV8 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV8
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000134.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV9 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV9
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000139.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV10 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV10
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000140.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV12 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV12
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000128.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV14 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV14
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000150.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN纪录 8M1080
+#EXTINF:-1 group-title="央视频道",CGTN纪录
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000123.m3u8
-#EXTINF:-1 group-title="默认分组",东方卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",东方卫视
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000110.m3u8
-#EXTINF:-1 group-title="默认分组",北京卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",北京卫视
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000101.m3u8
-#EXTINF:-1 group-title="默认分组",安徽卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",安徽卫视
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000135.m3u8
-#EXTINF:-1 group-title="默认分组",广东卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",广东卫视
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000112.m3u8
-#EXTINF:-1 group-title="默认分组",江苏卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",江苏卫视
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000104.m3u8
-#EXTINF:-1 group-title="默认分组",江西卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",江西卫视
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000107.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",浙江卫视
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000103.m3u8
-#EXTINF:-1 group-title="默认分组",深圳卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",深圳卫视
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000111.m3u8
-#EXTINF:-1 group-title="默认分组",湖北卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",湖北卫视
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000109.m3u8
-#EXTINF:-1 group-title="默认分组",湖南卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",湖南卫视
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000102.m3u8
-#EXTINF:-1 group-title="默认分组",贵州卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",贵州卫视
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000124.m3u8
-#EXTINF:-1 group-title="默认分组",辽宁卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",辽宁卫视
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000147.m3u8
-#EXTINF:-1 group-title="默认分组",黑龙江卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000113.m3u8
-#EXTINF:-1 group-title="默认分组",CHC高清电影 8M1080
+#EXTINF:-1 group-title="央视频道",CHC高清电影
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000115.m3u8
-#EXTINF:-1 group-title="默认分组",Hot精彩影视 8M1080
+#EXTINF:-1 group-title="默认分组",Hot精彩影视
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000149.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV劲爆体育 8M1080
+#EXTINF:-1 group-title="默认分组",SiTV劲爆体育
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000116.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV极速汽车 8M1080
+#EXTINF:-1 group-title="默认分组",SiTV极速汽车
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000146.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV游戏风云 8M1080
+#EXTINF:-1 group-title="默认分组",SiTV游戏风云
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000148.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV生活时尚 8M1080
+#EXTINF:-1 group-title="默认分组",SiTV生活时尚
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000141.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV都市剧场 8M1080
+#EXTINF:-1 group-title="默认分组",SiTV都市剧场
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000142.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV魅力足球 8M1080
+#EXTINF:-1 group-title="默认分组",SiTV魅力足球
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000117.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV全纪实 8M1080
+#EXTINF:-1 group-title="默认分组",SiTV全纪实
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000119.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV新视觉 8M1080
+#EXTINF:-1 group-title="默认分组",SiTV新视觉
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000114.m3u8
-#EXTINF:-1 group-title="默认分组",北京冬奥纪实 8M1080
+#EXTINF:-1 group-title="默认分组",北京冬奥纪实
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000145.m3u8
-#EXTINF:-1 group-title="默认分组",湖南快乐垂钓 8M1080
+#EXTINF:-1 group-title="默认分组",湖南快乐垂钓
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000080.m3u8
-#EXTINF:-1 group-title="默认分组",湖南快乐垂钓 8M1080
+#EXTINF:-1 group-title="默认分组",湖南快乐垂钓
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000143.m3u8
-#EXTINF:-1 group-title="默认分组",湖南茶频道 8M1080
+#EXTINF:-1 group-title="默认分组",湖南茶频道
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000118.m3u8
-#EXTINF:-1 group-title="默认分组",甘肃家政 8M1080
+#EXTINF:-1 group-title="默认分组",甘肃家政
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000108.m3u8
-#EXTINF:-1 group-title="默认分组",DoxTV测试 8M1080
+#EXTINF:-1 group-title="默认分组",DoxTV测试
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000126.m3u8
-#EXTINF:-1 group-title="默认分组",四海钓鱼 8M1080
+#EXTINF:-1 group-title="默认分组",四海钓鱼
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000129.m3u8
-#EXTINF:-1 group-title="默认分组",求索纪录 8M1080
+#EXTINF:-1 group-title="默认分组",求索纪录
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000144.m3u8
-#EXTINF:-1 group-title="默认分组",江苏靓妆 8M1080
+#EXTINF:-1 group-title="默认分组",江苏靓妆
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000127.m3u8
-#EXTINF:-1 group-title="默认分组",内蒙古足球 8M1080
+#EXTINF:-1 group-title="默认分组",内蒙古足球
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000130.m3u8
-#EXTINF:-1 group-title="默认分组",江西3经济生活 8M1080
+#EXTINF:-1 group-title="默认分组",江西3经济生活
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000551.m3u8
-#EXTINF:-1 group-title="默认分组",江西6少儿 8M1080
+#EXTINF:-1 group-title="少儿动画",江西6少儿
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000549.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV13 576
+#EXTINF:-1 group-title="央视频道",CCTV13 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000021.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV15 576
+#EXTINF:-1 group-title="央视频道",CCTV15 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000015.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育1 576
+#EXTINF:-1 group-title="央视频道",中国教育1 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000042.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育4 576
+#EXTINF:-1 group-title="央视频道",中国教育4 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000056.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育早教 576
+#EXTINF:-1 group-title="央视频道",中国教育早教 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000071.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV世界地理 576
+#EXTINF:-1 group-title="央视频道",CCTV世界地理 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000050.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV兵器科技 576
+#EXTINF:-1 group-title="央视频道",CCTV兵器科技 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000053.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV文化精品 576
+#EXTINF:-1 group-title="央视频道",CCTV文化精品 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000046.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV女性时尚 576
+#EXTINF:-1 group-title="央视频道",CCTV女性时尚 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000091.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV怀旧剧场 576
+#EXTINF:-1 group-title="央视频道",CCTV怀旧剧场 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000048.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV第一剧场 576
+#EXTINF:-1 group-title="央视频道",CCTV第一剧场 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000049.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV风云剧场 576
+#EXTINF:-1 group-title="央视频道",CCTV风云剧场 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000047.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV风云足球 576
+#EXTINF:-1 group-title="央视频道",CCTV风云足球 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000052.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV高尔夫网球 576
+#EXTINF:-1 group-title="央视频道",CCTV高尔夫网球 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000051.m3u8
-#EXTINF:-1 group-title="默认分组",中央新影中学生 576
+#EXTINF:-1 group-title="央视频道",中央新影中学生 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000093.m3u8
-#EXTINF:-1 group-title="默认分组",中央新影发现之旅 576
+#EXTINF:-1 group-title="央视频道",中央新影发现之旅 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000099.m3u8
-#EXTINF:-1 group-title="默认分组",中央新影新科动漫 576
+#EXTINF:-1 group-title="央视频道",中央新影新科动漫 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000094.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN 576
+#EXTINF:-1 group-title="央视频道",CGTN 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000054.m3u8
-#EXTINF:-1 group-title="默认分组",东南卫视 576
+#EXTINF:-1 group-title="卫视频道",东南卫视 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000025.m3u8
-#EXTINF:-1 group-title="默认分组",四川卫视 576
+#EXTINF:-1 group-title="卫视频道",四川卫视 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000038.m3u8
-#EXTINF:-1 group-title="默认分组",天津卫视 576
+#EXTINF:-1 group-title="卫视频道",天津卫视 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000079.m3u8
-#EXTINF:-1 group-title="默认分组",宁夏卫视 576
+#EXTINF:-1 group-title="卫视频道",宁夏卫视 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000090.m3u8
-#EXTINF:-1 group-title="默认分组",山西卫视 576
+#EXTINF:-1 group-title="卫视频道",山西卫视 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000034.m3u8
-#EXTINF:-1 group-title="默认分组",河北卫视 576
+#EXTINF:-1 group-title="卫视频道",河北卫视 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000028.m3u8
 #EXTINF:-1 group-title="默认分组",凤凰中文 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000044.m3u8
@@ -163,7 +163,7 @@ http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000097.m3u8
 #EXTINF:-1 group-title="默认分组",湖南先锋乒羽 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000082.m3u8
-#EXTINF:-1 group-title="默认分组",湖南金鹰卡通 576
+#EXTINF:-1 group-title="少儿动画",湖南金鹰卡通 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000041.m3u8
 #EXTINF:-1 group-title="默认分组",青岛中华美食 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000085.m3u8
@@ -191,7 +191,7 @@ http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000004.m3u8
 #EXTINF:-1 group-title="默认分组",江西5公共农业 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000005.m3u8
-#EXTINF:-1 group-title="默认分组",江西6少儿 576
+#EXTINF:-1 group-title="少儿动画",江西6少儿 576
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000006.m3u8
 #EXTINF:-1 group-title="默认分组",江西7新闻 SAR8M1080
 http://stream.slave.jxtvnet.tv:14311/playurl?accesstoken=R5DC2A42FU309BB004K7738E848ICA43ED17PBM345713AV0Z57EA5W15D48CE92ED319F0&playtype=live&protocol=http&playtoken=ABCDEFGH&auth=no&programid=4200000217.m3u8

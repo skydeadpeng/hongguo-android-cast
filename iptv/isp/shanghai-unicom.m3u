@@ -1,33 +1,33 @@
 #EXTM3U
-#EXTINF:-1 group-title="默认分组",CCTV1 1080
+#EXTINF:-1 group-title="央视频道",CCTV1 1080
 http://140.207.241.2:8080/live/program/live/cctv1hd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV2 540
+#EXTINF:-1 group-title="央视频道",CCTV2 540
 http://140.207.241.2:8080/live/program/live/cctv2/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV3 1080
+#EXTINF:-1 group-title="央视频道",CCTV3 1080
 http://140.207.241.2:8080/live/program/live/cctv3hd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV4 540
+#EXTINF:-1 group-title="央视频道",CCTV4 540
 http://140.207.241.2:8080/live/program/live/cctv4/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5 1080
+#EXTINF:-1 group-title="央视频道",CCTV5 1080
 http://140.207.241.2:8080/live/program/live/cctv5hd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5+ 1080
+#EXTINF:-1 group-title="央视频道",CCTV5+ 1080
 http://140.207.241.2:8080/live/program/live/cctv5phd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV6 1080
+#EXTINF:-1 group-title="央视频道",CCTV6 1080
 http://140.207.241.2:8080/live/program/live/cctv6hd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV7 540
+#EXTINF:-1 group-title="央视频道",CCTV7 540
 http://140.207.241.2:8080/live/program/live/cctv7/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV8 1080
+#EXTINF:-1 group-title="央视频道",CCTV8 1080
 http://140.207.241.2:8080/live/program/live/cctv8hd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV10 1080
+#EXTINF:-1 group-title="央视频道",CCTV10 1080
 http://140.207.241.2:8080/live/program/live/cctv10hd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV11 540
+#EXTINF:-1 group-title="央视频道",CCTV11 540
 http://140.207.241.2:8080/live/program/live/cctv11/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV12 540
+#EXTINF:-1 group-title="央视频道",CCTV12 540
 http://140.207.241.2:8080/live/program/live/cctv12/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV13 540
+#EXTINF:-1 group-title="央视频道",CCTV13 540
 http://140.207.241.2:8080/live/program/live/cctvxw/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV14 1080
+#EXTINF:-1 group-title="央视频道",CCTV14 1080
 http://140.207.241.2:8080/live/program/live/cctvsehd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV15 540
+#EXTINF:-1 group-title="央视频道",CCTV15 540
 http://140.207.241.2:8080/live/program/live/cctvyy/1300000/mnf.m3u8
 #EXTINF:-1 group-title="默认分组",中国天气 576
 http://140.207.241.2:8080/live/program/live/zgqx/1300000/mnf.m3u8
@@ -49,77 +49,77 @@ http://140.207.241.2:8080/live/program/live/hhxdhd/4000000/mnf.m3u8
 http://140.207.241.2:8080/live/program/live/ylpdhd/4000000/mnf.m3u8
 #EXTINF:-1 group-title="默认分组",上海教育 540
 http://140.207.241.2:8080/live/program/live/setv/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",东南卫视 1080
+#EXTINF:-1 group-title="卫视频道",东南卫视 1080
 http://140.207.241.2:8080/live/program/live/dnwshd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",东方卫视 1080
+#EXTINF:-1 group-title="卫视频道",东方卫视 1080
 http://140.207.241.2:8080/live/program/live/hddfws/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",北京卫视 1080
+#EXTINF:-1 group-title="卫视频道",北京卫视 1080
 http://140.207.241.2:8080/live/program/live/bjwshd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",天津卫视 1080
+#EXTINF:-1 group-title="卫视频道",天津卫视 1080
 http://140.207.241.2:8080/live/program/live/tjwshd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",安徽卫视 1080
+#EXTINF:-1 group-title="卫视频道",安徽卫视 1080
 http://140.207.241.2:8080/live/program/live/ahwshd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",山东卫视 1080
+#EXTINF:-1 group-title="卫视频道",山东卫视 1080
 http://140.207.241.2:8080/live/program/live/sdwshd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",广东卫视 1080
+#EXTINF:-1 group-title="卫视频道",广东卫视 1080
 http://140.207.241.2:8080/live/program/live/gdwshd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",江苏卫视 1080
+#EXTINF:-1 group-title="卫视频道",江苏卫视 1080
 http://140.207.241.2:8080/live/program/live/jswshd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",江西卫视 1080
+#EXTINF:-1 group-title="卫视频道",江西卫视 1080
 http://140.207.241.2:8080/live/program/live/jxwshd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 1080
+#EXTINF:-1 group-title="卫视频道",浙江卫视 1080
 http://140.207.241.2:8080/live/program/live/zjwshd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",辽宁卫视 1080
+#EXTINF:-1 group-title="卫视频道",辽宁卫视 1080
 http://140.207.241.2:8080/live/program/live/lnwshd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",深圳卫视 1080
+#EXTINF:-1 group-title="卫视频道",深圳卫视 1080
 http://140.207.241.2:8080/live/program/live/szwshd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",湖北卫视 1080
+#EXTINF:-1 group-title="卫视频道",湖北卫视 1080
 http://140.207.241.2:8080/live/program/live/hbwshd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",湖南卫视 1080
+#EXTINF:-1 group-title="卫视频道",湖南卫视 1080
 http://140.207.241.2:8080/live/program/live/hnwshd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",黑龙江卫视 1080
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视 1080
 http://140.207.241.2:8080/live/program/live/hljwshd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",厦门卫视 540
+#EXTINF:-1 group-title="卫视频道",厦门卫视 540
 http://140.207.241.2:8080/live/program/live/xmws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",吉林卫视 540
+#EXTINF:-1 group-title="卫视频道",吉林卫视 540
 http://140.207.241.2:8080/live/program/live/jlws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",四川卫视 540
+#EXTINF:-1 group-title="卫视频道",四川卫视 540
 http://140.207.241.2:8080/live/program/live/scws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",宁夏卫视 540
+#EXTINF:-1 group-title="卫视频道",宁夏卫视 540
 http://140.207.241.2:8080/live/program/live/nxws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",云南卫视 540
+#EXTINF:-1 group-title="卫视频道",云南卫视 540
 http://140.207.241.2:8080/live/program/live/ynws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",兵团卫视 540
+#EXTINF:-1 group-title="卫视频道",兵团卫视 540
 http://140.207.241.2:8080/live/program/live/btws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",内蒙古卫视 540
+#EXTINF:-1 group-title="卫视频道",内蒙古卫视 540
 http://140.207.241.2:8080/live/program/live/nmgws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",广西卫视 540
+#EXTINF:-1 group-title="卫视频道",广西卫视 540
 http://140.207.241.2:8080/live/program/live/gxws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",新疆卫视 540
+#EXTINF:-1 group-title="卫视频道",新疆卫视 540
 http://140.207.241.2:8080/live/program/live/xjws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",河北卫视 540
+#EXTINF:-1 group-title="卫视频道",河北卫视 540
 http://140.207.241.2:8080/live/program/live/hbws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",河南卫视 540
+#EXTINF:-1 group-title="卫视频道",河南卫视 540
 http://140.207.241.2:8080/live/program/live/hnws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",海南卫视 540
+#EXTINF:-1 group-title="卫视频道",海南卫视 540
 http://140.207.241.2:8080/live/program/live/lyws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",甘肃卫视 540
+#EXTINF:-1 group-title="卫视频道",甘肃卫视 540
 http://140.207.241.2:8080/live/program/live/gsws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",贵州卫视 540
+#EXTINF:-1 group-title="卫视频道",贵州卫视 540
 http://140.207.241.2:8080/live/program/live/gzws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",重庆卫视 540
+#EXTINF:-1 group-title="卫视频道",重庆卫视 540
 http://140.207.241.2:8080/live/program/live/cqws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",陕西卫视 540
+#EXTINF:-1 group-title="卫视频道",陕西卫视 540
 http://140.207.241.2:8080/live/program/live/sxws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",青海卫视 540
+#EXTINF:-1 group-title="卫视频道",青海卫视 540
 http://140.207.241.2:8080/live/program/live/qhws/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",湖南金鹰卡通 540
+#EXTINF:-1 group-title="少儿动画",湖南金鹰卡通 540
 http://140.207.241.2:8080/live/program/live/jykt/1300000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",广东嘉佳卡通 540
+#EXTINF:-1 group-title="少儿动画",广东嘉佳卡通 540
 http://140.207.241.2:8080/live/program/live/jjkt/1300000/mnf.m3u8
 #EXTINF:-1 group-title="默认分组",SiTV新视觉 1080
 http://140.207.241.2:8080/live/program/live/xsjhd/4000000/mnf.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV动漫秀场 1080
+#EXTINF:-1 group-title="少儿动画",SiTV动漫秀场 1080
 http://140.207.241.2:8080/live/program/live/dmxchd/4000000/mnf.m3u8
 #EXTINF:-1 group-title="默认分组",SiTV游戏风云 1080
 http://140.207.241.2:8080/live/program/live/yxfyhd/4000000/mnf.m3u8

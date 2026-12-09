@@ -1,255 +1,255 @@
 #EXTM3U
-#EXTINF:-1 group-title="默认分组",CCTV1 3.5M1080
+#EXTINF:-1 group-title="央视频道",CCTV1
 http://39.130.215.222:6410/gitv_live/CCTV-1-HD/CCTV-1-HD.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV1 7M1080
+#EXTINF:-1 group-title="央视频道",CCTV1
 http://39.130.215.222:6410/gitv_live/G_CCTV-1-CQ/G_CCTV-1-CQ.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV2 3.5M1080
+#EXTINF:-1 group-title="央视频道",CCTV2
 http://39.130.215.222:6410/gitv_live/G_CCTV-2-HD/G_CCTV-2-HD.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV3 3.5M1080
+#EXTINF:-1 group-title="央视频道",CCTV3
 http://39.130.215.222:6410/gitv_live/CCTV-3/CCTV-3.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV4 3.5M1080
+#EXTINF:-1 group-title="央视频道",CCTV4
 http://39.130.215.222:6410/gitv_live/G_CCTV-4-HD/G_CCTV-4-HD.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5测试 3.5M1080
+#EXTINF:-1 group-title="央视频道",CCTV5测试
 http://39.130.215.222:6410/gitv_live/CCTV-5/CCTV-5.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5+ 3.5M1080
+#EXTINF:-1 group-title="央视频道",CCTV5+
 http://39.130.215.222:6410/gitv_live/G_CCTV-5PLUS/G_CCTV-5PLUS.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV6测试 3.5M1080
+#EXTINF:-1 group-title="央视频道",CCTV6测试
 http://39.130.215.222:6410/gitv_live/CCTV-6/CCTV-6.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV7 3.5M1080
+#EXTINF:-1 group-title="央视频道",CCTV7
 http://39.130.215.222:6410/gitv_live/G_CCTV-7-HD/G_CCTV-7-HD.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV8测试 3.5M1080
+#EXTINF:-1 group-title="央视频道",CCTV8测试
 http://39.130.215.222:6410/gitv_live/G_CCTV-8/G_CCTV-8.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV9 3.5M1080
+#EXTINF:-1 group-title="央视频道",CCTV9
 http://39.130.215.222:6410/gitv_live/G_CCTV-9-HD/G_CCTV-9-HD.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV10 3.5M1080
+#EXTINF:-1 group-title="央视频道",CCTV10
 http://39.130.215.222:6410/gitv_live/G_CCTV-10-HD/G_CCTV-10-HD.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV12 3.5M1080
+#EXTINF:-1 group-title="央视频道",CCTV12
 http://39.130.215.222:6410/gitv_live/G_CCTV-12-HD/G_CCTV-12-HD.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV14 3.5M1080
+#EXTINF:-1 group-title="央视频道",CCTV14
 http://39.130.215.222:6410/gitv_live/G_CCTV-14-HD/G_CCTV-14-HD.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV17 3.5M1080
+#EXTINF:-1 group-title="央视频道",CCTV17
 http://39.130.215.222:6410/gitv_live/G_CCTV-17-HD/G_CCTV-17-HD.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN纪录 3.5M1080
+#EXTINF:-1 group-title="央视频道",CGTN纪录
 http://39.130.215.222:6410/gitv_live/G_CGTVJL-HD/G_CGTVJL-HD.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育1 3.5M1080
+#EXTINF:-1 group-title="央视频道",中国教育1
 http://39.130.215.222:6410/gitv_live/G_CETV-1-HD/G_CETV-1-HD.m3u8
-#EXTINF:-1 group-title="默认分组",北京冬奥纪实 3.5M1080
+#EXTINF:-1 group-title="默认分组",北京冬奥纪实
 http://39.130.215.222:6410/gitv_live/G_BEIJINGJS-HD/G_BEIJINGJS-HD.m3u8
-#EXTINF:-1 group-title="默认分组",上海纪实人文 3.5M1080
+#EXTINF:-1 group-title="默认分组",上海纪实人文
 http://39.130.215.222:6410/gitv_live/G_SHANGHAIJS-HD/G_SHANGHAIJS-HD.m3u8
-#EXTINF:-1 group-title="默认分组",湖南金鹰纪实 3.5M1080
+#EXTINF:-1 group-title="默认分组",湖南金鹰纪实
 http://39.130.215.222:6410/gitv_live/G_JINYINGJS-HD/G_JINYINGJS-HD.m3u8
-#EXTINF:-1 group-title="默认分组",东南卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",东南卫视
 http://39.130.215.222:6410/gitv_live/G_DONGNAN-HD/G_DONGNAN-HD.m3u8
-#EXTINF:-1 group-title="默认分组",东方卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",东方卫视
 http://39.130.215.222:6410/gitv_live/DFWS-HD/DFWS-HD.m3u8
-#EXTINF:-1 group-title="默认分组",北京卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",北京卫视
 http://39.130.215.222:6410/gitv_live/BTV-1/BTV-1.m3u8
-#EXTINF:-1 group-title="默认分组",吉林卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",吉林卫视
 http://39.130.215.222:6410/gitv_live/G_JILIN-HQ/G_JILIN-HQ.m3u8
-#EXTINF:-1 group-title="默认分组",四川卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",四川卫视
 http://39.130.215.222:6410/gitv_live/G_SICHUAN-HD/G_SICHUAN-HD.m3u8
-#EXTINF:-1 group-title="默认分组",天津卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",天津卫视
 http://39.130.215.222:6410/gitv_live/G_TIANJIN-HD/G_TIANJIN-HD.m3u8
-#EXTINF:-1 group-title="默认分组",安徽卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",安徽卫视
 http://39.130.215.222:6410/gitv_live/G_ANHUI-HD/G_ANHUI-HD.m3u8
-#EXTINF:-1 group-title="默认分组",山东卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",山东卫视
 http://39.130.215.222:6410/gitv_live/G_SHANDONG-HD/G_SHANDONG-HD.m3u8
-#EXTINF:-1 group-title="默认分组",江苏卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",江苏卫视
 http://39.130.215.222:6410/gitv_live/G_JIANGSU-HD/G_JIANGSU-HD.m3u8
-#EXTINF:-1 group-title="默认分组",江西卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",江西卫视
 http://39.130.215.222:6410/gitv_live/G_JIANGXI-HD/G_JIANGXI-HD.m3u8
-#EXTINF:-1 group-title="默认分组",河北卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",河北卫视
 http://39.130.215.222:6410/gitv_live/G_HEBEI-HQ/G_HEBEI-HQ.m3u8
-#EXTINF:-1 group-title="默认分组",河南卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",河南卫视
 http://39.130.215.222:6410/gitv_live/G_HENAN-HQ/G_HENAN-HQ.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",浙江卫视
 http://39.130.215.222:6410/gitv_live/ZJWS-HD/ZJWS-HD.m3u8
-#EXTINF:-1 group-title="默认分组",深圳卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",深圳卫视
 http://39.130.215.222:6410/gitv_live/SZWS-HD/SZWS-HD.m3u8
-#EXTINF:-1 group-title="默认分组",湖北卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",湖北卫视
 http://39.130.215.222:6410/gitv_live/G_HUBEI-HD/G_HUBEI-HD.m3u8
-#EXTINF:-1 group-title="默认分组",湖南卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",湖南卫视
 http://39.130.215.222:6410/gitv_live/HNWS-HD/HNWS-HD.m3u8
-#EXTINF:-1 group-title="默认分组",贵州卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",贵州卫视
 http://39.130.215.222:6410/gitv_live/G_GUIZHOU-HD/G_GUIZHOU-HD.m3u8
-#EXTINF:-1 group-title="默认分组",重庆卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",重庆卫视
 http://39.130.215.222:6410/gitv_live/G_CHONGQING-HD/G_CHONGQING-HD.m3u8
-#EXTINF:-1 group-title="默认分组",黑龙江卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视
 http://39.130.215.222:6410/gitv_live/G_HEILONGJIANG-HD/G_HEILONGJIANG-HD.m3u8
-#EXTINF:-1 group-title="默认分组",云南卫视 3.5M1080
+#EXTINF:-1 group-title="卫视频道",云南卫视
 http://39.130.215.222:6410/gitv_live/G_YUNNAN-HD/G_YUNNAN-HD.m3u8
-#EXTINF:-1 group-title="默认分组",云南都市 3.5M1080
+#EXTINF:-1 group-title="默认分组",云南都市
 http://39.130.215.222:6410/gitv_live/G_YNTV-2-HD/G_YNTV-2-HD.m3u8
-#EXTINF:-1 group-title="默认分组",云南娱乐 3.5M1080
+#EXTINF:-1 group-title="默认分组",云南娱乐
 http://39.130.215.222:6410/gitv_live/G_YNTV-3-HD/G_YNTV-3-HD.m3u8
-#EXTINF:-1 group-title="默认分组",云南生活资讯 3.5M1080
+#EXTINF:-1 group-title="默认分组",云南生活资讯
 http://39.130.215.222:6410/gitv_live/G_YNTV-4-HD/G_YNTV-4-HD.m3u8
-#EXTINF:-1 group-title="默认分组",云南影视 3.5M1080
+#EXTINF:-1 group-title="默认分组",云南影视
 http://39.130.215.222:6410/gitv_live/G_YNTV-5-HD/G_YNTV-5-HD.m3u8
-#EXTINF:-1 group-title="默认分组",云南公共 3.5M1080
+#EXTINF:-1 group-title="默认分组",云南公共
 http://39.130.215.222:6410/gitv_live/G_YNTV-6-HD/G_YNTV-6-HD.m3u8
-#EXTINF:-1 group-title="默认分组",云南少儿 3.5M1080
+#EXTINF:-1 group-title="少儿动画",云南少儿
 http://39.130.215.222:6410/gitv_live/G_YNTVSE-HD/G_YNTVSE-HD.m3u8
-#EXTINF:-1 group-title="默认分组",孟连 3.6M1080
+#EXTINF:-1 group-title="默认分组",孟连
 http://39.130.215.222:6410/gitv_live/G_MENGLIAN/G_MENGLIAN.m3u8
-#EXTINF:-1 group-title="默认分组",宾川 1.2M1080
+#EXTINF:-1 group-title="默认分组",宾川
 http://39.130.215.222:6410/gitv_live/G_BINCHUANTV-1/G_BINCHUANTV-1.m3u8
-#EXTINF:-1 group-title="默认分组",宾川2 1.2M1080
+#EXTINF:-1 group-title="默认分组",宾川2
 http://39.130.215.222:6410/gitv_live/G_BINCHUANTV-2/G_BINCHUANTV-2.m3u8
-#EXTINF:-1 group-title="默认分组",弥勒 3M1080
+#EXTINF:-1 group-title="默认分组",弥勒
 http://39.130.215.222:6410/gitv_live/G_MILE/G_MILE.m3u8
-#EXTINF:-1 group-title="默认分组",普洱1 1.2M1080
+#EXTINF:-1 group-title="默认分组",普洱1
 http://39.130.215.222:6410/gitv_live/G_PUERTV-2/G_PUERTV-2.m3u8
-#EXTINF:-1 group-title="默认分组",景东 3.6M1080
+#EXTINF:-1 group-title="默认分组",景东
 http://39.130.215.222:6410/gitv_live/G_JINGDONG/G_JINGDONG.m3u8
-#EXTINF:-1 group-title="默认分组",楚雄公共 2M1080
+#EXTINF:-1 group-title="默认分组",楚雄公共
 http://39.130.215.222:6410/gitv_live/G_CHUXIONGGG/G_CHUXIONGGG.m3u8
-#EXTINF:-1 group-title="默认分组",楚雄市台 2M1080
+#EXTINF:-1 group-title="默认分组",楚雄市台
 http://39.130.215.222:6410/gitv_live/G_CHUXIONGSHI/G_CHUXIONGSHI.m3u8
-#EXTINF:-1 group-title="默认分组",楚雄新闻 2M1080
+#EXTINF:-1 group-title="默认分组",楚雄新闻
 http://39.130.215.222:6410/gitv_live/G_CHUXIONGXW/G_CHUXIONGXW.m3u8
-#EXTINF:-1 group-title="默认分组",永仁 1.2M1080
+#EXTINF:-1 group-title="默认分组",永仁
 http://39.130.215.222:6410/gitv_live/G_YONGREN/G_YONGREN.m3u8
-#EXTINF:-1 group-title="默认分组",江城 2.5M1080
+#EXTINF:-1 group-title="默认分组",江城
 http://39.130.215.169:6610/gitv_live/G_JIANGCHENG/G_JIANGCHENG.m3u8
-#EXTINF:-1 group-title="默认分组",澜沧 1.2M1080
+#EXTINF:-1 group-title="默认分组",澜沧
 http://39.130.215.222:6410/gitv_live/G_LANCANG/G_LANCANG.m3u8
-#EXTINF:-1 group-title="默认分组",红河公共 1M1080
+#EXTINF:-1 group-title="默认分组",红河公共
 http://39.130.215.222:6410/gitv_live/G_HONGHETV-2/G_HONGHETV-2.m3u8
-#EXTINF:-1 group-title="默认分组",红河新闻综合 1M1080
+#EXTINF:-1 group-title="默认分组",红河新闻综合
 http://39.130.215.222:6410/gitv_live/G_HONGHETV-1/G_HONGHETV-1.m3u8
-#EXTINF:-1 group-title="默认分组",迪庆新闻综合 4M1080
+#EXTINF:-1 group-title="默认分组",迪庆新闻综合
 http://39.130.215.222:6410/gitv_live/G_DIQING-1/G_DIQING-1.m3u8
-#EXTINF:-1 group-title="默认分组",迪庆藏语 4M1080
+#EXTINF:-1 group-title="默认分组",迪庆藏语
 http://39.130.215.222:6410/gitv_live/G_DIQINGZY/G_DIQINGZY.m3u8
-#EXTINF:-1 group-title="默认分组",隆阳 3.6M1080
+#EXTINF:-1 group-title="默认分组",隆阳
 http://39.130.215.222:6410/gitv_live/G_LONGYANG/G_LONGYANG.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV1 576
+#EXTINF:-1 group-title="央视频道",CCTV1 576
 http://39.130.215.222:6410/gitv_live/G_CCTV-1/G_CCTV-1.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV2 576
+#EXTINF:-1 group-title="央视频道",CCTV2 576
 http://39.130.215.222:6410/gitv_live/G_CCTV-2/G_CCTV-2.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV4 576
+#EXTINF:-1 group-title="央视频道",CCTV4 576
 http://39.130.215.222:6410/gitv_live/CCTV-4/CCTV-4.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV7 576
+#EXTINF:-1 group-title="央视频道",CCTV7 576
 http://39.130.215.222:6410/gitv_live/CCTV-7/CCTV-7.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV10 675
+#EXTINF:-1 group-title="央视频道",CCTV10 675
 http://39.130.215.222:6410/gitv_live/CCTV-10/CCTV-10.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV11 576
+#EXTINF:-1 group-title="央视频道",CCTV11 576
 http://39.130.215.222:6410/gitv_live/CCTV-11/CCTV-11.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV12 576
+#EXTINF:-1 group-title="央视频道",CCTV12 576
 http://39.130.215.222:6410/gitv_live/CCTV-12/CCTV-12.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV13 576
+#EXTINF:-1 group-title="央视频道",CCTV13 576
 http://39.130.215.222:6410/gitv_live/CCTV-13/CCTV-13.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV14 576
+#EXTINF:-1 group-title="央视频道",CCTV14 576
 http://39.130.215.222:6410/gitv_live/G_CCTV-14/G_CCTV-14.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV15 576
+#EXTINF:-1 group-title="央视频道",CCTV15 576
 http://39.130.215.222:6410/gitv_live/G_CCTV-15/G_CCTV-15.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV17 576
+#EXTINF:-1 group-title="央视频道",CCTV17 576
 http://39.130.215.222:6410/gitv_live/G_CCTV-17/G_CCTV-17.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN 576
+#EXTINF:-1 group-title="央视频道",CGTN 576
 http://39.130.215.222:6410/gitv_live/G_CCTV-NEWS/G_CCTV-NEWS.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN纪录 576
+#EXTINF:-1 group-title="央视频道",CGTN纪录 576
 http://39.130.215.222:6410/gitv_live/G_CGTVJL/G_CGTVJL.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育1 576
+#EXTINF:-1 group-title="央视频道",中国教育1 576
 http://39.130.215.222:6410/gitv_live/G_CETV-1/G_CETV-1.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育2 576
+#EXTINF:-1 group-title="央视频道",中国教育2 576
 http://39.130.215.222:6410/gitv_live/G_CETV-2/G_CETV-2.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育4 576
+#EXTINF:-1 group-title="央视频道",中国教育4 576
 http://39.130.215.222:6410/gitv_live/G_CETV-4/G_CETV-4.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育早教 576
+#EXTINF:-1 group-title="央视频道",中国教育早教 576
 http://39.130.215.222:6410/gitv_live/G_CETV-ZQJY/G_CETV-ZQJY.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV电视指南 576
+#EXTINF:-1 group-title="央视频道",CCTV电视指南 576
 http://39.130.215.222:6410/gitv_live/G_DIANSHIZN/G_DIANSHIZN.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV中视购物 576
+#EXTINF:-1 group-title="央视频道",CCTV中视购物 576
 http://39.130.215.222:6410/gitv_live/G_ZHONGSHIGOU/G_ZHONGSHIGOU.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 576
+#EXTINF:-1 group-title="卫视频道",浙江卫视 576
 http://39.130.215.222:6410/gitv_live/G_ZHEJIANG/G_ZHEJIANG.m3u8
-#EXTINF:-1 group-title="默认分组",江苏卫视 576
+#EXTINF:-1 group-title="卫视频道",江苏卫视 576
 http://39.130.215.222:6410/gitv_live/JSWS-HD/JSWS-HD.m3u8
-#EXTINF:-1 group-title="默认分组",湖南卫视 576
+#EXTINF:-1 group-title="卫视频道",湖南卫视 576
 http://39.130.215.222:6410/gitv_live/G_HUNAN/G_HUNAN.m3u8
-#EXTINF:-1 group-title="默认分组",东方卫视 576
+#EXTINF:-1 group-title="卫视频道",东方卫视 576
 http://39.130.215.222:6410/gitv_live/G_DONGFANG/G_DONGFANG.m3u8
-#EXTINF:-1 group-title="默认分组",北京卫视 576
+#EXTINF:-1 group-title="卫视频道",北京卫视 576
 http://39.130.215.222:6410/gitv_live/G_BEIJING/G_BEIJING.m3u8
-#EXTINF:-1 group-title="默认分组",天津卫视 576
+#EXTINF:-1 group-title="卫视频道",天津卫视 576
 http://39.130.215.222:6410/gitv_live/TJWS/TJWS.m3u8
-#EXTINF:-1 group-title="默认分组",安徽卫视 576
+#EXTINF:-1 group-title="卫视频道",安徽卫视 576
 http://39.130.215.222:6410/gitv_live/AHWS/AHWS.m3u8
-#EXTINF:-1 group-title="默认分组",深圳卫视 576
+#EXTINF:-1 group-title="卫视频道",深圳卫视 576
 http://39.130.215.222:6410/gitv_live/G_SHENZHEN/G_SHENZHEN.m3u8
-#EXTINF:-1 group-title="默认分组",重庆卫视 576
+#EXTINF:-1 group-title="卫视频道",重庆卫视 576
 http://39.130.215.222:6410/gitv_live/G_CHONGQING/G_CHONGQING.m3u8
-#EXTINF:-1 group-title="默认分组",山东卫视 576
+#EXTINF:-1 group-title="卫视频道",山东卫视 576
 http://39.130.215.222:6410/gitv_live/SDWS/SDWS.m3u8
-#EXTINF:-1 group-title="默认分组",辽宁卫视 576
+#EXTINF:-1 group-title="卫视频道",辽宁卫视 576
 http://39.130.215.222:6410/gitv_live/LNWS/LNWS.m3u8
-#EXTINF:-1 group-title="默认分组",湖北卫视 576
+#EXTINF:-1 group-title="卫视频道",湖北卫视 576
 http://39.130.215.222:6410/gitv_live/G_HUBEI/G_HUBEI.m3u8
-#EXTINF:-1 group-title="默认分组",四川卫视 576
+#EXTINF:-1 group-title="卫视频道",四川卫视 576
 http://39.130.215.222:6410/gitv_live/SCWS/SCWS.m3u8
-#EXTINF:-1 group-title="默认分组",辽宁卫视 576
+#EXTINF:-1 group-title="卫视频道",辽宁卫视 576
 http://39.130.215.222:6410/gitv_live/G_LIAONING-HD/G_LIAONING-HD.m3u8
-#EXTINF:-1 group-title="默认分组",河南卫视 576
+#EXTINF:-1 group-title="卫视频道",河南卫视 576
 http://39.130.215.222:6410/gitv_live/HENAN/HENAN.m3u8
-#EXTINF:-1 group-title="默认分组",吉林卫视 576
+#EXTINF:-1 group-title="卫视频道",吉林卫视 576
 http://39.130.215.222:6410/gitv_live/G_JILIN/G_JILIN.m3u8
-#EXTINF:-1 group-title="默认分组",河北卫视 576
+#EXTINF:-1 group-title="卫视频道",河北卫视 576
 http://39.130.215.222:6410/gitv_live/G_HEBEI/G_HEBEI.m3u8
-#EXTINF:-1 group-title="默认分组",广东卫视 576
+#EXTINF:-1 group-title="卫视频道",广东卫视 576
 http://39.130.215.222:6410/gitv_live/G_GUANGDONG/G_GUANGDONG.m3u8
-#EXTINF:-1 group-title="默认分组",山西卫视 576
+#EXTINF:-1 group-title="卫视频道",山西卫视 576
 http://39.130.215.222:6410/gitv_live/SXWS/SXWS.m3u8
-#EXTINF:-1 group-title="默认分组",广西卫视 576
+#EXTINF:-1 group-title="卫视频道",广西卫视 576
 http://39.130.215.222:6410/gitv_live/GXWS/GXWS.m3u8
-#EXTINF:-1 group-title="默认分组",宁夏卫视 576
+#EXTINF:-1 group-title="卫视频道",宁夏卫视 576
 http://39.130.215.222:6410/gitv_live/G_NINGXIA/G_NINGXIA.m3u8
-#EXTINF:-1 group-title="默认分组",陕西卫视 576
+#EXTINF:-1 group-title="卫视频道",陕西卫视 576
 http://39.130.215.222:6410/gitv_live/G_SHANXI/G_SHANXI.m3u8
-#EXTINF:-1 group-title="默认分组",甘肃卫视 576
+#EXTINF:-1 group-title="卫视频道",甘肃卫视 576
 http://39.130.215.222:6410/gitv_live/G_GANSU/G_GANSU.m3u8
-#EXTINF:-1 group-title="默认分组",青海卫视 576
+#EXTINF:-1 group-title="卫视频道",青海卫视 576
 http://39.130.215.222:6410/gitv_live/G_QINGHAI/G_QINGHAI.m3u8
-#EXTINF:-1 group-title="默认分组",内蒙古卫视 576
+#EXTINF:-1 group-title="卫视频道",内蒙古卫视 576
 http://39.130.215.222:6410/gitv_live/G_NEIMENGGU/G_NEIMENGGU.m3u8
-#EXTINF:-1 group-title="默认分组",新疆卫视 576
+#EXTINF:-1 group-title="卫视频道",新疆卫视 576
 http://39.130.215.222:6410/gitv_live/G_XINJIANG/G_XINJIANG.m3u8
-#EXTINF:-1 group-title="默认分组",西藏卫视 576
+#EXTINF:-1 group-title="卫视频道",西藏卫视 576
 http://39.130.215.222:6410/gitv_live/G_XIZANG/G_XIZANG.m3u8
-#EXTINF:-1 group-title="默认分组",海南卫视 576
+#EXTINF:-1 group-title="卫视频道",海南卫视 576
 http://39.130.215.222:6410/gitv_live/LYWS/LYWS.m3u8
-#EXTINF:-1 group-title="默认分组",东南卫视 576
+#EXTINF:-1 group-title="卫视频道",东南卫视 576
 http://39.130.215.222:6410/gitv_live/DNWS/DNWS.m3u8
-#EXTINF:-1 group-title="默认分组",黑龙江卫视 576
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视 576
 http://39.130.215.222:6410/gitv_live/G_HEILONGJIANG/G_HEILONGJIANG.m3u8
-#EXTINF:-1 group-title="默认分组",江西卫视 576
+#EXTINF:-1 group-title="卫视频道",江西卫视 576
 http://39.130.215.222:6410/gitv_live/JXWS/JXWS.m3u8
-#EXTINF:-1 group-title="默认分组",贵州卫视 576
+#EXTINF:-1 group-title="卫视频道",贵州卫视 576
 http://39.130.215.222:6410/gitv_live/G_GUIZHOU/G_GUIZHOU.m3u8
-#EXTINF:-1 group-title="默认分组",广东南方卫视 576
+#EXTINF:-1 group-title="卫视频道",广东南方卫视 576
 http://39.130.215.222:6410/gitv_live/G_NANFANG/G_NANFANG.m3u8
-#EXTINF:-1 group-title="默认分组",陕西农林卫视 576
+#EXTINF:-1 group-title="卫视频道",陕西农林卫视 576
 http://39.130.215.222:6410/gitv_live/G_NONGLIN/G_NONGLIN.m3u8
-#EXTINF:-1 group-title="默认分组",新疆兵团卫视 576
+#EXTINF:-1 group-title="卫视频道",新疆兵团卫视 576
 http://39.130.215.222:6410/gitv_live/G_BINGTUAN/G_BINGTUAN.m3u8
-#EXTINF:-1 group-title="默认分组",山东教育卫视 576
+#EXTINF:-1 group-title="卫视频道",山东教育卫视 576
 http://39.130.215.222:6410/gitv_live/G_SDETV/G_SDETV.m3u8
-#EXTINF:-1 group-title="默认分组",湖南金鹰卡通 576
+#EXTINF:-1 group-title="少儿动画",湖南金鹰卡通 576
 http://39.130.215.222:6410/gitv_live/G_JINYING/G_JINYING.m3u8
-#EXTINF:-1 group-title="默认分组",广东嘉佳卡通 576
+#EXTINF:-1 group-title="少儿动画",广东嘉佳卡通 576
 http://39.130.215.222:6410/gitv_live/G_JIAJIA/G_JIAJIA.m3u8
 #EXTINF:-1 group-title="默认分组",上海哈哈炫动 576
 http://39.130.215.222:6410/gitv_live/G_XUANDONG/G_XUANDONG.m3u8
-#EXTINF:-1 group-title="默认分组",北京卡酷少儿 576
+#EXTINF:-1 group-title="少儿动画",北京卡酷少儿 576
 http://39.130.215.222:6410/gitv_live/G_KAKU/G_KAKU.m3u8
-#EXTINF:-1 group-title="默认分组",江苏优漫卡通 576
+#EXTINF:-1 group-title="少儿动画",江苏优漫卡通 576
 http://39.130.215.222:6410/gitv_live/G_YOUMAN/G_YOUMAN.m3u8
 #EXTINF:-1 group-title="默认分组",云南国际 576
 http://39.130.215.222:6410/gitv_live/G_YNTVGJ/G_YNTVGJ.m3u8
 #EXTINF:-1 group-title="默认分组",七彩公交 576
 http://39.130.215.222:6410/gitv_live/G_QICAIGONGJIAO/G_QICAIGONGJIAO.m3u8
-#EXTINF:-1 group-title="默认分组",云南卫视 576
+#EXTINF:-1 group-title="卫视频道",云南卫视 576
 http://39.130.215.222:6410/gitv_live/G_YUNNAN/G_YUNNAN.m3u8
 #EXTINF:-1 group-title="默认分组",云南都市 576
 http://39.130.215.222:6410/gitv_live/G_YNTV-2/G_YNTV-2.m3u8
@@ -259,7 +259,7 @@ http://39.130.215.222:6410/gitv_live/G_YNTV-3/G_YNTV-3.m3u8
 http://39.130.215.222:6410/gitv_live/G_YNTV-5/G_YNTV-5.m3u8
 #EXTINF:-1 group-title="默认分组",云南公共 576
 http://39.130.215.222:6410/gitv_live/G_YNTV-6/G_YNTV-6.m3u8
-#EXTINF:-1 group-title="默认分组",云南少儿 576
+#EXTINF:-1 group-title="少儿动画",云南少儿 576
 http://39.130.215.222:6410/gitv_live/G_YNTVSE/G_YNTVSE.m3u8
 #EXTINF:-1 group-title="默认分组",云南生活资讯 576
 http://39.130.215.222:6410/gitv_live/G_YNTV-4/G_YNTV-4.m3u8
