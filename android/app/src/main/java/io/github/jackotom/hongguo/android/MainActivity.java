@@ -65,8 +65,10 @@ public final class MainActivity extends Activity {
         if (!host.equals("hongguoduanju.com") && !host.equals("www.hongguoduanju.com")) return;
         String id = data.getQueryParameter("video_series_id");
         if (id == null) id = data.getQueryParameter("series_id");
+        if (id == null) id = data.getQueryParameter("book_id");
         if (id == null) {
-            java.util.regex.Matcher match = java.util.regex.Pattern.compile("^/player/(\\d{1,30})(?:/\\d{1,30})?/?$")
+            java.util.regex.Matcher match = java.util.regex.Pattern
+                    .compile("^/(?:player|detail)/(\\d{1,30})(?:/[A-Za-z0-9_-]{1,120})?/?$")
                     .matcher(data.getPath() == null ? "" : data.getPath());
             if (match.find()) id = match.group(1);
         }
@@ -685,8 +687,10 @@ public final class MainActivity extends Activity {
     private static WebResourceResponse error(int status) { return new WebResourceResponse("text/plain", "UTF-8", status, "Blocked", Collections.emptyMap(), new ByteArrayInputStream(new byte[0])); }
     boolean trusted() { return web != null && web.getUrl() != null && local(Uri.parse(web.getUrl())); }
     void script(String source) { runOnUiThread(() -> { if (!isFinishing() && trusted()) web.evaluateJavascript(source, null); }); }
+    @Override protected void onStart() { super.onStart(); if (web != null) web.onResume(); }
     @Override protected void onResume() { super.onResume(); TvBoxHook.onActivityResumed(this); if (officialSeries != null) officialSeries.resume(); if (updates != null) updates.resume(); AccountSync.get().setListener(accountChanged); AccountSync.get().foreground(); if (web != null) { web.onResume(); if (loaded) script("window.__androidResume && window.__androidResume()"); } }
-    @Override protected void onPause() { TvBoxHook.onActivityPaused(this); if (updates != null) updates.pause(); AccountSync.get().flush(); if (web != null) web.onPause(); super.onPause(); }
+    @Override protected void onPause() { TvBoxHook.onActivityPaused(this); if (updates != null) updates.pause(); AccountSync.get().flush(); super.onPause(); }
+    @Override protected void onStop() { if (web != null) web.onPause(); super.onStop(); }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (BuildConfig.IS_TV && event.getKeyCode() == KeyEvent.KEYCODE_MENU) {
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) showManualDiagnostics();

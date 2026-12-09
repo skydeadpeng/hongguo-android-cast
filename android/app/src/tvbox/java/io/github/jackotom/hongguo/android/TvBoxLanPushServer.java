@@ -41,6 +41,10 @@ final class TvBoxLanPushServer {
         default String onImportBackup(JSONObject backup) throws Exception { throw new IOException("当前版本不支持配置导入"); }
         default void onPushSearch(String target, String keyword) throws Exception { throw new IOException("当前版本不支持搜索推送"); }
         default void onPushHongguoSeries(String seriesId) throws Exception { throw new IOException("当前版本不支持短剧直达推送"); }
+        default String onPushHongguoTitle(String dramaTitle) throws Exception {
+            onPushSearch("hongguo", dramaTitle);
+            return "已在电视搜索红果短剧《" + dramaTitle + "》";
+        }
     }
 
     private static final int MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -255,10 +259,19 @@ final class TvBoxLanPushServer {
                         listener.onPushSearch(tgt, kw);
                         writeJson(out, 200, new JSONObject().put("ok", true).put("message", "已推送搜索词「" + kw + "」到设备"));
                     } else if ("hongguo_open".equals(action)) {
-                        String sid = extractHongguoSeriesId(req.optString("input", ""));
-                        if (sid.isEmpty()) throw new IOException("未识别到有效的红果短剧链接或数字剧集 ID");
-                        listener.onPushHongguoSeries(sid);
-                        writeJson(out, 200, new JSONObject().put("ok", true).put("message", "已在设备打开红果剧集（ID: " + sid + "）"));
+                        String rawIn = req.optString("input", "");
+                        ShareResolution resolved = resolveHongguoShareInput(rawIn, false);
+                        if (!resolved.seriesId.isEmpty()) {
+                            listener.onPushHongguoSeries(resolved.seriesId);
+                            writeJson(out, 200, new JSONObject().put("ok", true)
+                                .put("message", "已在电视打开红果剧集（ID: " + resolved.seriesId + "）"));
+                        } else if (!resolved.dramaTitle.isEmpty()) {
+                            String msg = listener.onPushHongguoTitle(resolved.dramaTitle);
+                            writeJson(out, 200, new JSONObject().put("ok", true)
+                                .put("message", (msg == null || msg.isEmpty()) ? ("已在电视查找《" + resolved.dramaTitle + "》") : msg));
+                        } else {
+                            throw new IOException("未识别到有效的红果分享短链、口令剧名或数字剧集 ID");
+                        }
                     } else {
                         writeJson(out, 400, new JSONObject().put("ok", false).put("error", "不支持的推送动作"));
                     }
@@ -367,18 +380,254 @@ final class TvBoxLanPushServer {
         }
     }
 
+    static final class ShareResolution {
+        final String seriesId;
+        final String dramaTitle;
+        ShareResolution(String seriesId, String dramaTitle) {
+            this.seriesId = seriesId == null ? "" : seriesId;
+            this.dramaTitle = dramaTitle == null ? "" : dramaTitle;
+        }
+    }
+
+    private static volatile okhttp3.OkHttpClient shareResolveClient;
+
+    private static okhttp3.OkHttpClient getShareResolveClient() {
+        okhttp3.OkHttpClient existing = shareResolveClient;
+        if (existing != null) return existing;
+        synchronized (TvBoxLanPushServer.class) {
+            if (shareResolveClient == null) {
+                okhttp3.OkHttpClient.Builder b = new okhttp3.OkHttpClient.Builder()
+                    .proxy(java.net.Proxy.NO_PROXY)
+                    .followRedirects(false)
+                    .followSslRedirects(false)
+                    .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                    .dns(host -> {
+                        java.util.List<InetAddress> addrs = IptvStore.safeIptvDns().lookup(host);
+                        java.util.List<InetAddress> safe = new java.util.ArrayList<>();
+                        for (InetAddress a : addrs) {
+                            if (a == null) continue;
+                            if (a.isLoopbackAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress()
+                                || a.isAnyLocalAddress() || a.isMulticastAddress()) {
+                                continue;
+                            }
+                            if (a instanceof Inet4Address && DlnaNetwork.isPrivateIpv4(a.getHostAddress())) {
+                                continue;
+                            }
+                            safe.add(a);
+                        }
+                        if (safe.isEmpty()) throw new java.net.UnknownHostException("Blocked non-public share host: " + host);
+                        return safe;
+                    });
+                LegacyTlsCompat.configure(b);
+                shareResolveClient = b.build();
+            }
+            return shareResolveClient;
+        }
+    }
+
     static String extractHongguoSeriesId(String rawInput) {
         if (rawInput == null) return "";
         String s = rawInput.trim();
+        if (s.isEmpty()) return "";
         if (s.matches("[1-9][0-9]{5,29}")) return s;
+        String id = matchHongguoSeriesIdOnce(s);
+        if (!id.isEmpty()) return id;
+        // Nested deep-link parameters (e.g. schema=dragon1967%3A%2F%2Fpay_short_video%3Fbook_id%3D74...)
+        if (s.contains("%")) {
+            String cur = s;
+            for (int pass = 0; pass < 2; pass++) {
+                try {
+                    String decoded = URLDecoder.decode(cur.replace("+", "%2B"), "UTF-8");
+                    if (decoded.equals(cur)) break;
+                    id = matchHongguoSeriesIdOnce(decoded);
+                    if (!id.isEmpty()) return id;
+                    cur = decoded;
+                } catch (Exception ignored) {
+                    break;
+                }
+            }
+        }
+        return "";
+    }
+
+    private static String matchHongguoSeriesIdOnce(String s) {
         java.util.regex.Matcher qMatch = java.util.regex.Pattern
-            .compile("(?:video_series_id|series_id)=([1-9][0-9]{5,29})")
+            .compile("(?i)(?:video_series_id|series_id|book_id|seriesId|bookId|short_play_id)\\s*=\\s*([1-9][0-9]{5,29})")
             .matcher(s);
         if (qMatch.find()) return qMatch.group(1);
         java.util.regex.Matcher pMatch = java.util.regex.Pattern
-            .compile("/player/([1-9][0-9]{5,29})(?:[/#?]|$)")
+            .compile("(?i)/(?:player|detail|series|short_video|playlet|book)/([1-9][0-9]{5,29})(?:[/#?&\"'\\s]|$)")
             .matcher(s);
         if (pMatch.find()) return pMatch.group(1);
+        java.util.regex.Matcher jMatch = java.util.regex.Pattern
+            .compile("(?i)\\\\?\"(?:video_series_id|series_id|series_id_str|book_id|seriesId|bookId)\\\\?\"\\s*:\\s*\\\\?\"?([1-9][0-9]{5,29})(?:\\\\?\"|[,}\\s])")
+            .matcher(s);
+        if (jMatch.find()) return jMatch.group(1);
+        return "";
+    }
+
+    static String extractFirstShareUrl(String rawInput) {
+        if (rawInput == null || rawInput.isEmpty()) return "";
+        java.util.regex.Matcher m = java.util.regex.Pattern
+            .compile("(https?://[A-Za-z0-9._~:/?#\\[\\]@!$&'()*+,;=%-]+)")
+            .matcher(rawInput);
+        if (!m.find()) return "";
+        String url = m.group(1);
+        while (!url.isEmpty()) {
+            char last = url.charAt(url.length() - 1);
+            if (".,;:!?)>'\"】》」".indexOf(last) >= 0) {
+                url = url.substring(0, url.length() - 1);
+            } else {
+                break;
+            }
+        }
+        return url;
+    }
+
+    static String extractShareDramaTitle(String rawInput) {
+        if (rawInput == null) return "";
+        String s = rawInput.trim();
+        if (s.isEmpty()) return "";
+        java.util.regex.Matcher mBook = java.util.regex.Pattern.compile("《([^》\\r\\n]{1,60})》").matcher(s);
+        if (mBook.find()) {
+            String t = mBook.group(1).trim();
+            if (!t.isEmpty()) return t;
+        }
+        java.util.regex.Matcher mBracket = java.util.regex.Pattern.compile("【([^】\\r\\n]{1,60})】").matcher(s);
+        if (mBracket.find()) {
+            String t = mBracket.group(1).trim();
+            if (!t.isEmpty() && !t.contains("红果") && !t.contains("免费短剧")) return t;
+        }
+        if (!s.contains("://") && !s.startsWith("http") && s.length() <= 60 && !s.matches("[0-9]+")) {
+            return s;
+        }
+        return "";
+    }
+
+    /** Resolves numeric IDs, official share short links (novelquickapp.com / changdunovel.com /
+     *  s.hongguoduanju.com / fqnovel.com 302 redirects & SSR landing HTML), or口令《剧名》. */
+    static ShareResolution resolveHongguoShareInput(String rawInput, boolean allowLoopbackForTest) {
+        String directId = extractHongguoSeriesId(rawInput);
+        if (!directId.isEmpty()) return new ShareResolution(directId, "");
+
+        String shareUrl = extractFirstShareUrl(rawInput);
+        String htmlTitle = "";
+        if (!shareUrl.isEmpty()) {
+            ShareResolution fromNet = followHongguoShareRedirects(shareUrl, allowLoopbackForTest);
+            if (!fromNet.seriesId.isEmpty()) return fromNet;
+            htmlTitle = fromNet.dramaTitle;
+        }
+
+        String textTitle = extractShareDramaTitle(rawInput);
+        if (!textTitle.isEmpty()) return new ShareResolution("", textTitle);
+        if (!htmlTitle.isEmpty()) return new ShareResolution("", htmlTitle);
+        return new ShareResolution("", "");
+    }
+
+    private static boolean isAllowedShareHost(String host, boolean allowLoopbackForTest) {
+        if (host == null || host.trim().isEmpty()) return false;
+        String h = host.trim().toLowerCase(Locale.ROOT);
+        if (allowLoopbackForTest && ("127.0.0.1".equals(h) || "localhost".equals(h))) return true;
+        if (TvBoxHttp.isLoopbackHost(h) || DlnaNetwork.isPrivateIpv4(h)) return false;
+        if (h.endsWith(".local") || h.endsWith(".lan") || h.contains(":")) return false;
+        return h.contains(".");
+    }
+
+    static ShareResolution followHongguoShareRedirects(String initialUrl, boolean allowLoopbackForTest) {
+        String current = initialUrl == null ? "" : initialUrl.trim();
+        String discoveredTitle = "";
+        okhttp3.OkHttpClient client = allowLoopbackForTest
+            ? new okhttp3.OkHttpClient.Builder()
+                .proxy(java.net.Proxy.NO_PROXY)
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+            : getShareResolveClient();
+
+        for (int hop = 0; hop < 6 && !current.isEmpty(); hop++) {
+            String quickId = extractHongguoSeriesId(current);
+            if (!quickId.isEmpty()) return new ShareResolution(quickId, "");
+            java.net.URI uri;
+            try {
+                uri = new java.net.URI(current);
+                if (!allowLoopbackForTest && "http".equalsIgnoreCase(uri.getScheme())) {
+                    uri = new java.net.URI("https", uri.getUserInfo(), uri.getHost(),
+                        uri.getPort() == 80 ? -1 : uri.getPort(), uri.getPath(), uri.getQuery(), uri.getFragment());
+                }
+            } catch (Exception badUri) {
+                break;
+            }
+            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+            if (!"https".equals(scheme) && !(allowLoopbackForTest && "http".equals(scheme))) break;
+            if (!isAllowedShareHost(uri.getHost(), allowLoopbackForTest)) break;
+
+            okhttp3.Request req = new okhttp3.Request.Builder()
+                .url(uri.toASCIIString())
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
+                .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                .header("Range", "bytes=0-196607")
+                .get()
+                .build();
+            try (okhttp3.Response resp = client.newCall(req).execute()) {
+                int code = resp.code();
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    String loc = resp.header("Location");
+                    if (loc == null || loc.trim().isEmpty()) break;
+                    String idInLoc = extractHongguoSeriesId(loc);
+                    if (!idInLoc.isEmpty()) return new ShareResolution(idInLoc, "");
+                    java.net.URI nextUri = uri.resolve(loc.trim());
+                    String idInResolved = extractHongguoSeriesId(nextUri.toString());
+                    if (!idInResolved.isEmpty()) return new ShareResolution(idInResolved, "");
+                    current = nextUri.toString();
+                    continue;
+                }
+                if (code >= 200 && code < 300 && resp.body() != null) {
+                    InputStream bodyIn = resp.body().byteStream();
+                    ByteArrayOutputStream buf = new ByteArrayOutputStream(16384);
+                    byte[] chunk = new byte[4096];
+                    int maxRead = 192 * 1024;
+                    int n;
+                    while (buf.size() < maxRead && (n = bodyIn.read(chunk, 0, Math.min(chunk.length, maxRead - buf.size()))) != -1) {
+                        buf.write(chunk, 0, n);
+                    }
+                    String html = new String(buf.toByteArray(), StandardCharsets.UTF_8);
+                    String idInHtml = extractHongguoSeriesId(html);
+                    if (!idInHtml.isEmpty()) return new ShareResolution(idInHtml, "");
+                    discoveredTitle = extractHtmlDramaTitle(html);
+                }
+                break;
+            } catch (Exception netErr) {
+                break;
+            }
+        }
+        return new ShareResolution("", discoveredTitle);
+    }
+
+    private static String extractHtmlDramaTitle(String html) {
+        if (html == null || html.isEmpty()) return "";
+        java.util.regex.Matcher jTitle = java.util.regex.Pattern
+            .compile("\"(?:series_title|book_name|short_play_title)\"\\s*:\\s*\"([^\"]{1,60})\"")
+            .matcher(html);
+        if (jTitle.find()) {
+            String t = jTitle.group(1).trim();
+            if (!t.isEmpty()) return t;
+        }
+        java.util.regex.Matcher hTitle = java.util.regex.Pattern
+            .compile("(?is)<title[^>]*>([^<]{1,80})</title>")
+            .matcher(html);
+        if (hTitle.find()) {
+            String raw = hTitle.group(1).replaceAll("\\s+", " ").trim();
+            String fromQuotes = extractShareDramaTitle(raw);
+            if (!fromQuotes.isEmpty() && !fromQuotes.equals(raw)) return fromQuotes;
+            int dash = raw.indexOf(" - ");
+            if (dash > 0) raw = raw.substring(0, dash).trim();
+            int bar = raw.indexOf(" | ");
+            if (bar > 0) raw = raw.substring(0, bar).trim();
+            if (!raw.isEmpty() && !raw.contains("红果") && raw.length() <= 40) return raw;
+        }
         return "";
     }
 
@@ -411,7 +660,7 @@ final class TvBoxLanPushServer {
             + "<button style='flex:1' onclick=\"send('search_push',{target:'tvbox',keyword:v('searchKw')},this)\">搜 TVBox 全站</button>"
             + "<button style='flex:1;background:#2f6fed' onclick=\"send('search_push',{target:'hongguo',keyword:v('searchKw')},this)\">搜红果短剧</button>"
             + "</div>"
-            + "<label>粘贴红果短剧分享口令 / 网页链接 / 数字剧集 ID</label><input id='hgOpen' placeholder='https://hongguoduanju.com/player/... 或 剧集ID'/>"
+            + "<label>粘贴红果短剧分享口令 / 短链 / 网页链接 / 剧名 / 数字ID</label><input id='hgOpen' placeholder='支持红果App分享短链(novelquickapp/changdunovel)、口令《剧名》或剧集ID'/>"
             + "<button onclick=\"send('hongguo_open',{input:v('hgOpen')},this)\">立即在电视打开该红果短剧</button></div>"
             + "<div class='card'><h2>1. 推送单仓 / 多仓接口地址</h2>"
             + "<label>配置名称（可选）</label><input id='cfgName' placeholder='例如：常用多仓'/>"

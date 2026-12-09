@@ -30,8 +30,111 @@ public final class TvSyncHelper {
         return t;
     });
     private static TvBoxLanPushServer lanServer;
+    private static volatile AlertDialog activeCompanionDialog;
 
     private TvSyncHelper() {}
+
+    private static void dismissCompanionDialog() {
+        AlertDialog dlg = activeCompanionDialog;
+        activeCompanionDialog = null;
+        if (dlg != null) {
+            try { if (dlg.isShowing()) dlg.dismiss(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private static void launchOnTvOrFallback(Context app, Intent intent) {
+        dismissCompanionDialog();
+        Activity fg = TvBoxHook.foregroundActivity();
+        if (fg != null) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            TvPlay.launch(fg, intent);
+        } else {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            UpdateInstallCheckpoint.playerLaunching();
+            app.startActivity(intent);
+        }
+    }
+
+    /** Searches Hongguo for an exact or top drama title match when a share口令 only carries 《剧名》. */
+    static JSONObject lookupTopHongguoSeriesByTitle(Context context, String rawTitle) {
+        if (context == null || rawTitle == null) return null;
+        String query = rawTitle.trim();
+        if (query.isEmpty() || query.length() > 80) return null;
+        JSONObject page = null;
+        // 1. Fast zero-registration official JSON search API (<500ms)
+        try {
+            page = loadOfficialWebSearchApi(query);
+        } catch (Exception ignored) {}
+        // 2. Signed App search fallback
+        if (page == null || page.optJSONArray("items") == null || page.optJSONArray("items").length() == 0) {
+            try {
+                JSONObject params = new JSONObject().put("keyword", query).put("offset", 0).put("timeoutMs", 10000);
+                page = AppSearchPage.parse(SearchClient.search(context.getApplicationContext(), params), 0, java.util.Collections.emptySet());
+            } catch (Exception ignored) {}
+        }
+        // 3. Legacy HTML web search fallback
+        if (page == null || page.optJSONArray("items") == null || page.optJSONArray("items").length() == 0) {
+            try { page = SiteCatalog.loadSearchWeb(query); } catch (Exception ignored) {}
+        }
+        JSONArray items = page == null ? null : page.optJSONArray("items");
+        if (items == null || items.length() == 0) return null;
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject row = items.optJSONObject(i);
+            if (row == null) continue;
+            String sid = row.optString("seriesId", "");
+            String t = row.optString("title", "").trim();
+            if (sid.matches("[1-9][0-9]{5,29}") && t.equalsIgnoreCase(query)) return row;
+        }
+        JSONObject first = items.optJSONObject(0);
+        if (first != null && first.optString("seriesId", "").matches("[1-9][0-9]{5,29}")) return first;
+        return null;
+    }
+
+    static JSONObject loadOfficialWebSearchApi(String query) throws Exception {
+        String encoded = java.net.URLEncoder.encode(query, java.nio.charset.StandardCharsets.UTF_8.name()).replace("+", "%20");
+        NetworkGuard.Reply reply = NetworkGuard.get("https://hongguoduanju.com/api/search/result?aid=8662&query=" + encoded + "&page=1");
+        if (reply.status < 200 || reply.status >= 300 || reply.body == null || reply.body.trim().isEmpty()) {
+            return null;
+        }
+        JSONObject raw = new JSONObject(reply.body);
+        if (raw.has("code") && raw.optInt("code", -1) != 0) return null;
+        JSONArray searchList = raw.optJSONArray("searchList");
+        if (searchList == null || searchList.length() == 0) return null;
+        JSONArray items = new JSONArray();
+        int limit = Math.min(40, searchList.length());
+        for (int i = 0; i < limit; i++) {
+            JSONObject row = searchList.optJSONObject(i);
+            if (row == null) continue;
+            JSONObject nested = row.optJSONObject("video_data");
+            JSONObject video = (nested != null && nested.length() > 0) ? nested : row;
+            String sid = "";
+            for (String cand : new String[]{
+                video.optString("series_id", ""),
+                row.optString("series_id", ""),
+                row.optString("keyword", "")
+            }) {
+                if (cand != null && cand.matches("[1-9][0-9]{5,29}")) { sid = cand; break; }
+            }
+            String title = firstNonEmpty(
+                video.optString("series_name", ""),
+                video.optString("series_title", ""),
+                row.optString("name", ""),
+                video.optString("title", "")
+            );
+            if (!sid.isEmpty() && !title.isEmpty()) {
+                items.put(new JSONObject().put("seriesId", sid).put("title", title));
+            }
+        }
+        return new JSONObject().put("items", items);
+    }
+
+    private static String firstNonEmpty(String... values) {
+        if (values == null) return "";
+        for (String v : values) {
+            if (v != null && !v.trim().isEmpty()) return v.trim();
+        }
+        return "";
+    }
 
     static synchronized TvBoxLanPushServer ensureLanServer(Context context) {
         if (lanServer != null) return lanServer;
@@ -67,12 +170,9 @@ public final class TvSyncHelper {
                     .put("lineIndex", 0)
                     .put("epIndex", 0);
                 MAIN.post(() -> {
-                    Activity fg = TvBoxHook.foregroundActivity();
-                    if (fg != null) {
-                        String launchId = TvBoxPlayerActivity.stashLaunchPayload(payload);
-                        Intent intent = new Intent(fg, TvBoxPlayerActivity.class).putExtra("launchId", launchId);
-                        TvPlay.launch(fg, intent);
-                    }
+                    String launchId = TvBoxPlayerActivity.stashLaunchPayload(payload);
+                    Intent intent = new Intent(app, TvBoxPlayerActivity.class).putExtra("launchId", launchId);
+                    launchOnTvOrFallback(app, intent);
                 });
             }
             @Override public void onPushIptvUrl(String name, String url) throws Exception {
@@ -103,24 +203,30 @@ public final class TvSyncHelper {
                 String kw = keyword == null ? "" : keyword.trim();
                 if (kw.isEmpty()) throw new IOException("搜索关键词为空");
                 MAIN.post(() -> {
-                    Activity fg = TvBoxHook.foregroundActivity();
-                    if (fg == null) return;
-                    if ("hongguo".equalsIgnoreCase(target)) {
-                        TvPlay.launch(fg, new Intent(fg, TvSearchActivity.class).putExtra("keyword", kw));
-                    } else {
-                        TvPlay.launch(fg, new Intent(fg, TvBoxNativeActivity.class).putExtra("keyword", kw));
-                    }
-                    Toast.makeText(fg, "已接收手机推送搜索：" + kw, Toast.LENGTH_SHORT).show();
+                    Intent intent = "hongguo".equalsIgnoreCase(target)
+                        ? new Intent(app, TvSearchActivity.class).putExtra("keyword", kw)
+                        : new Intent(app, TvBoxNativeActivity.class).putExtra("keyword", kw);
+                    launchOnTvOrFallback(app, intent);
+                    Toast.makeText(app, "已接收手机推送搜索：" + kw, Toast.LENGTH_SHORT).show();
                 });
             }
             @Override public void onPushHongguoSeries(String seriesId) throws Exception {
                 if (seriesId == null || !seriesId.matches("[1-9][0-9]{5,29}")) throw new IOException("剧集 ID 无效");
                 MAIN.post(() -> {
-                    Activity fg = TvBoxHook.foregroundActivity();
-                    if (fg == null) return;
-                    TvPlay.launch(fg, new Intent(fg, TvDetailActivity.class).putExtra("seriesId", seriesId));
-                    Toast.makeText(fg, "已打开手机推送的红果短剧", Toast.LENGTH_SHORT).show();
+                    launchOnTvOrFallback(app, new Intent(app, TvDetailActivity.class).putExtra("seriesId", seriesId));
+                    Toast.makeText(app, "已打开手机推送的红果短剧", Toast.LENGTH_SHORT).show();
                 });
+            }
+            @Override public String onPushHongguoTitle(String dramaTitle) throws Exception {
+                JSONObject matched = lookupTopHongguoSeriesByTitle(app, dramaTitle);
+                if (matched != null) {
+                    String sid = matched.optString("seriesId", "");
+                    String foundTitle = matched.optString("title", dramaTitle);
+                    onPushHongguoSeries(sid);
+                    return "已识别《" + foundTitle + "》并在电视打开详情";
+                }
+                onPushSearch("hongguo", dramaTitle);
+                return "已在电视搜索红果短剧《" + dramaTitle + "》";
             }
         });
         return lanServer;
@@ -251,14 +357,17 @@ public final class TvSyncHelper {
                     tlp.topMargin = TvUi.dp(activity, 8);
                     box.addView(tip, tlp);
 
-                    new AlertDialog.Builder(activity)
+                    dismissCompanionDialog();
+                    AlertDialog dlg = new AlertDialog.Builder(activity)
                         .setTitle("局域网扫码伴侣（服务已启动）")
                         .setView(box)
                         .setPositiveButton("保持后台运行", null)
                         .setNegativeButton("停止扫码服务", (d, w) -> {
                             stopLanServer();
                             Toast.makeText(activity, "已停止局域网扫码伴侣服务", Toast.LENGTH_SHORT).show();
-                        }).show();
+                        }).create();
+                    activeCompanionDialog = dlg;
+                    dlg.show();
                 });
             } catch (Exception err) {
                 MAIN.post(() -> TvUi.error(activity, TvUi.message(err), () -> showLanCompanionDialog(activity)));

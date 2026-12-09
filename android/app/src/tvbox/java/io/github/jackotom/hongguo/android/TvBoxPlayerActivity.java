@@ -2198,6 +2198,7 @@ public final class TvBoxPlayerActivity extends Activity {
         }
         List<DlnaDevice> found = new ArrayList<>();
         List<PeerDirectCast.PeerTarget> foundPeers = new ArrayList<>();
+        java.util.Set<String> seenPeerKeys = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<>());
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -2216,13 +2217,13 @@ public final class TvBoxPlayerActivity extends Activity {
             .setNegativeButton("取消", null)
             .create();
         lv.setOnItemClickListener((p, v, pos, id) -> {
-            if (pos >= 0 && pos < found.size()) {
+            if (pos >= 0 && pos < foundPeers.size()) {
                 cancelled.set(true);
                 dialog.dismiss();
                 PeerDirectCast.PeerTarget peer = foundPeers.get(pos);
                 if (peer != null) {
                     connectPeerDirectStream(peer);
-                } else {
+                } else if (pos < found.size() && found.get(pos) != null) {
                     connectDlna(found.get(pos));
                 }
             }
@@ -2234,6 +2235,18 @@ public final class TvBoxPlayerActivity extends Activity {
             && currentStream.originalUrl != null
             && TvBoxHttp.validateUri(currentStream.originalUrl, false) != null;
 
+        final java.util.function.Consumer<PeerDirectCast.PeerTarget> insertPeer = peer -> {
+            if (!canDirectPushStream || peer == null || !peer.supports("stream") || cancelled.get() || !seenPeerKeys.add(peer.dedupKey())) return;
+            main.post(() -> {
+                if (destroyed || cancelled.get() || !dialog.isShowing()) return;
+                found.add(0, null);
+                foundPeers.add(0, peer);
+                adapter.insert("⚡ " + peer.name + " · 红果直投（免手机中转 · 电视原画解码）", 0);
+                adapter.notifyDataSetChanged();
+                hint.setText("已发现红果 TV！点击带 ⚡ 项免手机中转原画直投：");
+            });
+        };
+
         castDiscoverPool.submit(() -> {
             WifiManager.MulticastLock lock = null;
             try {
@@ -2242,6 +2255,9 @@ public final class TvBoxPlayerActivity extends Activity {
                     lock = wm.createMulticastLock("hongguo-tvbox-dlna");
                     lock.setReferenceCounted(false);
                     lock.acquire();
+                }
+                if (canDirectPushStream) {
+                    PeerDirectCast.discoverPeers(getApplicationContext(), localIp, 5500, "stream", insertPeer, cancelled::get);
                 }
                 DlnaDiscovery.discover(localIp, 6000, dev -> {
                     main.post(() -> {
@@ -2253,16 +2269,8 @@ public final class TvBoxPlayerActivity extends Activity {
                     });
                     if (canDirectPushStream) {
                         Thread probe = new Thread(() -> {
-                            PeerDirectCast.PeerTarget peer = PeerDirectCast.probeFromDlnaDevice(dev, false);
-                            if (peer != null && peer.supports("stream") && !cancelled.get()) {
-                                main.post(() -> {
-                                    if (destroyed || cancelled.get() || !dialog.isShowing()) return;
-                                    found.add(0, dev);
-                                    foundPeers.add(0, peer);
-                                    adapter.insert("⚡ " + peer.name + " · 红果直投（免手机中转 · 电视原画解码）", 0);
-                                    adapter.notifyDataSetChanged();
-                                });
-                            }
+                            PeerDirectCast.PeerTarget peer = PeerDirectCast.probeFromDlnaDevice(getApplicationContext(), dev, false);
+                            if (peer != null) insertPeer.accept(peer);
                         }, "tvbox-peer-probe");
                         probe.setDaemon(true);
                         probe.start();
@@ -2270,7 +2278,7 @@ public final class TvBoxPlayerActivity extends Activity {
                 }, cancelled::get);
                 main.post(() -> {
                     if (!destroyed && !cancelled.get() && dialog.isShowing()) {
-                        hint.setText(found.isEmpty() ? "未发现 DLNA 设备，请检查同一 Wi-Fi 或改用浏览器投屏。" : "点击设备开始投屏（红果直投无需手机持续转发）：");
+                        hint.setText(adapter.isEmpty() ? "未发现 DLNA 或红果 TV 设备，请检查同一 Wi-Fi 或改用浏览器投屏。" : "点击设备开始投屏（红果直投无需手机持续转发）：");
                     }
                 });
             } catch (Exception e) {

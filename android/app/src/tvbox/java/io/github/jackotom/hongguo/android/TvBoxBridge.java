@@ -123,6 +123,20 @@ final class TvBoxBridge {
                 activity.runOnUiThread(() -> { if (!closed) activity.script(js); });
                 emitEvent("notice", new JSONObject().put("text", "已在页面打开红果剧集：" + seriesId));
             }
+            @Override public String onPushHongguoTitle(String dramaTitle) throws Exception {
+                JSONObject matched = TvSyncHelper.lookupTopHongguoSeriesByTitle(activity, dramaTitle);
+                if (matched != null) {
+                    String sid = matched.optString("seriesId", "");
+                    String foundTitle = matched.optString("title", dramaTitle);
+                    String js = "window.__androidOpenSeries && window.__androidOpenSeries("
+                        + JSONObject.quote(sid) + "," + JSONObject.quote(foundTitle) + ")";
+                    activity.runOnUiThread(() -> { if (!closed) activity.script(js); });
+                    emitEvent("notice", new JSONObject().put("text", "已识别并打开《" + foundTitle + "》"));
+                    return "已识别《" + foundTitle + "》并在电视打开详情";
+                }
+                onPushSearch("hongguo", dramaTitle);
+                return "已在电视搜索红果短剧《" + dramaTitle + "》";
+            }
         });
     }
 

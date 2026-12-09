@@ -193,7 +193,9 @@ public final class PlayerActivity extends Activity {
             cleanup = getIntent().getBooleanExtra("cleanupPlaybackCache", true);
             offline = getIntent().getBooleanExtra("download", false);
             JSONObject defaults = PlayerOptions.read(this);
-            danmakuEnabled = defaults.optBoolean("danmaku", false);
+            danmakuEnabled = state == null && getIntent().hasExtra("danmaku")
+                ? getIntent().getBooleanExtra("danmaku", defaults.optBoolean("danmaku", false))
+                : defaults.optBoolean("danmaku", false);
             autoBackgroundAudioEnabled = !BuildConfig.IS_TV && defaults.optBoolean("autoBackgroundAudio", false);
             quality = PlayerOptions.quality(state == null ? getIntent().getStringExtra("quality") == null ? defaults.getString("quality") : getIntent().getStringExtra("quality") : state.getString("quality", defaults.getString("quality")));
             actualQuality = state == null ? quality : MediaQuality.normalize(state.getString("actualQuality", quality));
@@ -2423,28 +2425,43 @@ public final class PlayerActivity extends Activity {
         castDiscoveryCancelled = cancelled;
         final ArrayList<DlnaDevice> devices = new ArrayList<>();
         final ArrayList<PeerDirectCast.PeerTarget> peerTargets = new ArrayList<>();
+        final Set<String> seenPeerKeys = Collections.synchronizedSet(new HashSet<>());
         final ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1);
         final TextView hint = label(14); hint.setPadding(dp(20), dp(12), dp(20), dp(12));
         hint.setText("正在搜索同一 Wi-Fi 下的红果 TV 与 DLNA 电视…\n红果 TV 支持免手机中转原生直投，其他电视走标准 DLNA。");
         final AlertDialog picker = new AlertDialog.Builder(this).setTitle("选择电视 · 红果直投 / DLNA").setView(hint)
             .setAdapter(adapter, (dialog, which) -> {
-                if (which >= 0 && which < devices.size()) {
+                if (which >= 0 && which < peerTargets.size()) {
                     PeerDirectCast.PeerTarget peer = peerTargets.get(which);
                     if (peer != null) connectPeerDirectCast(peer);
-                    else connectCast(devices.get(which));
+                    else if (which < devices.size() && devices.get(which) != null) connectCast(devices.get(which));
                 }
             })
             .setNegativeButton("取消", null).create();
         ++hudDialogs; showControls();
         picker.setOnDismissListener(dialog -> { cancelled.set(true); if (castDiscovery != null) castDiscovery.cancel(true); hudDialogs = Math.max(0, hudDialogs - 1); showControls(); });
         picker.show();
+        final String requiredCap = externalSource ? "source" : "hongguo";
+        final java.util.function.Consumer<PeerDirectCast.PeerTarget> insertPeer = peer -> {
+            if (peer == null || !peer.supports(requiredCap) || cancelled.get() || !seenPeerKeys.add(peer.dedupKey())) return;
+            main.post(() -> {
+                if (destroyed || cancelled.get() || !picker.isShowing()) return;
+                devices.add(0, null);
+                peerTargets.add(0, peer);
+                adapter.insert("⚡ " + peer.name + " · 红果原生直投（免手机中转 · 电视独立连播）", 0);
+                adapter.notifyDataSetChanged();
+                hint.setText("已发现红果 TV！点击带 ⚡ 项即可免手机中转直投（手机可息屏）。");
+            });
+        };
         castDiscovery = castDiscoveryWorker.submit(() -> {
             android.net.wifi.WifiManager.MulticastLock multicast = null;
             try {
                 android.net.wifi.WifiManager wifi = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
                 if (wifi == null) throw new IllegalStateException("请连接 Wi-Fi 后重试");
                 multicast = wifi.createMulticastLock("hongguo-dlna-discovery"); multicast.setReferenceCounted(false); multicast.acquire();
-                DlnaDiscovery.discover(castWifiAddress(), 6000, device -> {
+                String wifiIp = castWifiAddress();
+                PeerDirectCast.discoverPeers(getApplicationContext(), wifiIp, 5500, requiredCap, insertPeer, cancelled::get);
+                DlnaDiscovery.discover(wifiIp, 6000, device -> {
                     main.post(() -> {
                         if (destroyed || cancelled.get() || !picker.isShowing()) return;
                         devices.add(device);
@@ -2453,23 +2470,14 @@ public final class PlayerActivity extends Activity {
                         adapter.notifyDataSetChanged();
                     });
                     Thread probe = new Thread(() -> {
-                        PeerDirectCast.PeerTarget peer = PeerDirectCast.probeFromDlnaDevice(device, false);
-                        String cap = externalSource ? "source" : "hongguo";
-                        if (peer != null && peer.supports(cap) && !cancelled.get()) {
-                            main.post(() -> {
-                                if (destroyed || cancelled.get() || !picker.isShowing()) return;
-                                devices.add(0, device);
-                                peerTargets.add(0, peer);
-                                adapter.insert("⚡ " + peer.name + " · 红果原生直投（免手机中转 · 电视独立连播）", 0);
-                                adapter.notifyDataSetChanged();
-                            });
-                        }
+                        PeerDirectCast.PeerTarget peer = PeerDirectCast.probeFromDlnaDevice(getApplicationContext(), device, false);
+                        if (peer != null) insertPeer.accept(peer);
                     }, "hongguo-peer-probe");
                     probe.setDaemon(true);
                     probe.start();
                 }, cancelled::get);
-                main.post(() -> { if (!destroyed && !cancelled.get() && picker.isShowing()) hint.setText(devices.isEmpty()
-                    ? "没有找到 DLNA 或红果 TV 电视。请检查同一 Wi-Fi、电视接收入口，以及路由器是否开启了设备隔离。"
+                main.post(() -> { if (!destroyed && !cancelled.get() && picker.isShowing()) hint.setText(adapter.isEmpty()
+                    ? "没有找到 DLNA 或红果 TV 电视。请检查同一 Wi-Fi、电视端「局域网投屏接收」开关，以及路由器是否开启了 AP 隔离。"
                     : "请选择电视；带 ⚡ 为红果 TV 原生直投（投送后手机可息屏或切其他应用）。"); });
             } catch (Exception error) {
                 main.post(() -> { if (!destroyed && !cancelled.get() && picker.isShowing()) hint.setText("搜索未完成，请检查 Wi-Fi 与电视投屏入口后重试。"); });
@@ -2490,6 +2498,7 @@ public final class PlayerActivity extends Activity {
         final String curQuality = quality;
         final double curSpeed = requestedSpeed;
         final boolean curAuto = autoplay;
+        final boolean curDanmaku = danmakuEnabled;
         Toast.makeText(this, "正在直投到 " + peer.name + "…", Toast.LENGTH_SHORT).show();
         Thread t = new Thread(() -> {
             try {
@@ -2505,7 +2514,7 @@ public final class PlayerActivity extends Activity {
                         false
                     );
                 } else {
-                    PeerDirectCast.sendHongguoDrama(peer, curSeries, curEp, curQueue, position, curQuality, curSpeed, curAuto, false);
+                    PeerDirectCast.sendHongguoDrama(peer, curSeries, curEp, curQueue, position, curQuality, curSpeed, curAuto, curDanmaku, false);
                 }
                 main.post(() -> {
                     if (!destroyed) {

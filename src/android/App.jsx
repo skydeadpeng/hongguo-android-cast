@@ -12,7 +12,7 @@ import UpdatePanel from './UpdatePanel.jsx';
 import IptvPage from './IptvPage.jsx';
 import TvBoxPage from './TvBoxPage.jsx';
 import TvSelect from './TvSelect.jsx';
-import { hasAndroidTvBox } from './tvbox-bridge.mjs';
+import { hasAndroidTvBox, tvboxCall } from './tvbox-bridge.mjs';
 import { JuguoPage, JuguoSettings, useJuguoSettings } from './JuguoDesktop.jsx';
 import { SourcesDesktop } from './SourcesDesktop.jsx';
 import { getAndroidSourcesApi } from './android-sources.mjs';
@@ -490,7 +490,7 @@ function Discover({ onOpen, library, onSearch, onUpdates, onSources, sourceEntry
   </>;
 }
 
-function SearchPage({ onOpen, isTv = false, library = EMPTY_LIBRARY }) {
+function SearchPage({ onOpen, isTv = false, library = EMPTY_LIBRARY, onOpenLanCompanion = null }) {
   const [keyword, setKeyword] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -652,7 +652,10 @@ function SearchPage({ onOpen, isTv = false, library = EMPTY_LIBRARY }) {
   const submit = (event) => { event.preventDefault(); runSearch(keyword); };
   const cancelClear = () => { setConfirmClear(false); clearButton.current?.focus(); };
   return <>
-    <header className="page-heading"><h1>搜索短剧</h1></header>
+    <header className="page-heading heading-actions">
+      <div><h1>搜索短剧</h1></div>
+      {isTv && onOpenLanCompanion && <div className="heading-buttons"><button type="button" className="button" onClick={onOpenLanCompanion}>手机扫码搜剧 / 粘贴分享链接</button></div>}
+    </header>
     <form className="search-form" onSubmit={submit}><div className="search-controls"><input ref={input} id="search-keyword" type="search" value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder={isTv ? '按确认键输入剧名' : '搜索短剧名称'} aria-label="搜索短剧名称" maxLength={100} enterKeyHint="search" /><button className="button primary" type="submit" disabled={!keyword.trim()}><Search />搜索</button></div></form>
     {!!suggestionView.items.length && <section className="search-suggestions" aria-labelledby="search-suggestions-title">
       <header>
@@ -1103,6 +1106,27 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
   const [autoAudio, setAutoAudio] = useState(false);
   const [autoAudioBusy, setAutoAudioBusy] = useState(false);
   const [tvReceiver, setTvReceiver] = useState({ enabled: true, running: false, deviceName: '红果 TV', ip: '', port: 0, busy: false });
+  const [lanCompanion, setLanCompanion] = useState({ running: false, url: '', qrDataUrl: '', busy: false });
+  const startAboutLanCompanion = async () => {
+    if (!hasAndroidTvBox() || lanCompanion.busy) return;
+    setLanCompanion(prev => ({ ...prev, busy: true }));
+    try {
+      const st = await tvboxCall('startLanPush');
+      if (mounted.current && st) setLanCompanion({ running: !!st.running, url: st.url || '', qrDataUrl: st.qrDataUrl || '', busy: false });
+    } catch (err) {
+      if (mounted.current) { setLanCompanion(prev => ({ ...prev, busy: false })); notify(errorText(err)); }
+    }
+  };
+  const stopAboutLanCompanion = async () => {
+    if (!hasAndroidTvBox() || lanCompanion.busy) return;
+    setLanCompanion(prev => ({ ...prev, busy: true }));
+    try {
+      const st = await tvboxCall('stopLanPush');
+      if (mounted.current) setLanCompanion({ running: !!st?.running, url: st?.url || '', qrDataUrl: st?.qrDataUrl || '', busy: false });
+    } catch (err) {
+      if (mounted.current) setLanCompanion(prev => ({ ...prev, busy: false }));
+    }
+  };
   const loadTvReceiver = useCallback(async () => {
     if (!info.isTv) return;
     try {
@@ -1121,6 +1145,11 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
   }, [info.isTv]);
   useEffect(() => {
     loadTvReceiver();
+    if (hasAndroidTvBox()) {
+      tvboxCall('getLanPushStatus').then(st => {
+        if (mounted.current && st) setLanCompanion({ running: !!st.running, url: st.url || '', qrDataUrl: st.qrDataUrl || '', busy: false });
+      }).catch(() => {});
+    }
     window.addEventListener('androidresume', loadTvReceiver);
     return () => window.removeEventListener('androidresume', loadTvReceiver);
   }, [loadTvReceiver]);
@@ -1233,6 +1262,19 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
         </div>
         <button className="setting-switch" type="button" role="switch" aria-label="内置 DLNA 与红果直投接收端" aria-describedby="tv-cast-receiver-desc" aria-checked={tvReceiver.enabled} disabled={tvReceiver.busy} onClick={toggleTvReceiver}>{tvReceiver.enabled ? '开启' : '关闭'}</button>
       </div>
+      {hasAndroidTvBox() && <div className="playback-setting" style={{ marginTop: 12, flexWrap: 'wrap', gap: 12 }}>
+        <div style={{ flex: 1, minWidth: 220 }}>
+          <strong>手机扫码伴侣（粘贴红果分享链接直开剧集 / 手机打字搜片）</strong>
+          <p>{lanCompanion.running ? `已启动：${lanCompanion.url}（手机扫码即可粘贴红果App分享短链/口令直开剧集、打字搜片或推送配置）` : '无需开启 TVBox，启动后用手机微信/浏览器扫码即可粘贴红果分享口令直开短剧或手机打字搜剧。'}</p>
+        </div>
+        {lanCompanion.running
+          ? <button type="button" className="button" disabled={lanCompanion.busy} onClick={stopAboutLanCompanion}>停止扫码服务</button>
+          : <button type="button" className="button primary" disabled={lanCompanion.busy} onClick={startAboutLanCompanion}>{lanCompanion.busy ? '启动中…' : '显示扫码二维码'}</button>}
+        {lanCompanion.running && lanCompanion.qrDataUrl && <div style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, marginTop: 6 }}>
+          <img src={lanCompanion.qrDataUrl} alt="手机扫码伴侣二维码" style={{ width: 168, height: 168, borderRadius: 10, background: '#fff', padding: 6 }} />
+          <span className="cache-note">同一 Wi-Fi 下手机扫码打开页面，在第 0 栏粘贴红果免费短剧分享口令/短链即可在电视直接打开该剧详情页。</span>
+        </div>}
+      </div>}
     </section>}
     {!info.isTv && <section className="about-section" aria-label="后台与息屏听剧设置">
       <h2>息屏听剧</h2>
@@ -1285,6 +1327,7 @@ function SeasonDetails({ seed, initialVid, ...props }) {
   const [selection, setSelection] = useState({ seed, initialVid, epoch: 0 });
   const [directory, setDirectory] = useState(() => {
     const empty = { items: [], page: 0, busy: false, searched: false, hasMore: false, error: '', errorCode: '', notice: '' };
+    if (!String(seed?.title || '').trim()) return empty;
     try { return { ...empty, items: seasonCandidates(seed, []) }; }
     catch (_) { return { ...empty, searched: true, error: '当前标题暂不适合查找分季，可在搜索页继续查找。' }; }
   });
@@ -2311,7 +2354,7 @@ export default function App() {
     };
     window.__androidBack = back;
     // A share link resolves to a series id natively; only an exact numeric id may open a detail.
-    window.__androidOpenSeries = (seriesId) => { const id = String(seriesId || ''); if (/^\d{1,30}$/.test(id)) openDetail({ seriesId: id, title: '' }); };
+    window.__androidOpenSeries = (seriesId, titleText = '') => { const id = String(seriesId || ''); if (/^\d{1,30}$/.test(id)) openDetail({ seriesId: id, title: String(titleText || '') }); };
     window.__androidSearchPush = (raw) => {
       let msg = raw;
       if (typeof raw === 'string') { try { msg = JSON.parse(raw); } catch { return; } }
@@ -2358,7 +2401,7 @@ export default function App() {
         {tab === 'tvbox' && tvboxSupported && tvboxEntryEnabled && <TvBoxPage isTv={!!info.isTv} notify={notify} />}
         {tab === 'sources' && sourcesApi && sourcesEntryEnabled && <>{mobileSourcesShortcut && <button type="button" className="back-button source-discover-back" autoFocus onClick={closeSources}><ChevronRight />返回发现</button>}<SourcesDesktop api={sourcesApi} PosterGrid={PosterGrid} Status={Status} onOpenHongguo={openDetail} onOpenNativeHongguo={() => navigate('discover')} sourceButtons={!!androidSourcesApi} isTv={!!info.isTv} /></>}
         {tab === 'juguo' && juguoEnabled && <JuguoPage api={juguoApi} PosterGrid={PosterGrid} Status={Status} />}
-        {tab === 'search' && <SearchPage onOpen={openDetail} isTv={!!info.isTv} library={library} />}
+        {tab === 'search' && <SearchPage onOpen={openDetail} isTv={!!info.isTv} library={library} onOpenLanCompanion={info.isTv && tvboxSupported ? () => navigate('about') : null} />}
         {tab === 'library' && <Library library={library} error={libraryError} busy={libraryBusy} onRetry={loadLibrary} onOpen={openDetail} onAccount={() => { navigate('about'); setAccountFocus(value => value + 1); }} onLibrary={replaceLibrary} notify={notify} />}
         {tab === 'downloads' && !detail && <Downloads notify={notify} />}
         {tab === 'about' && <About info={info} notify={notify} accountFocus={accountFocus} announcementsRef={announcements} juguoSettings={juguoApi && juguoSettings} sourcesSettings={sourcesSupported ? { enabled: sourcesEntryEnabled, onToggle: toggleSourcesEntry, onOpen: () => navigate('sources') } : null} tvboxSettings={tvboxSupported ? { enabled: tvboxEntryEnabled, onToggle: toggleTvboxEntry, onOpen: () => navigate('tvbox') } : null} />}

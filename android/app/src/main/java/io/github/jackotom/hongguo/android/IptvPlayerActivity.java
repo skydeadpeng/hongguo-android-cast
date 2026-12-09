@@ -2406,6 +2406,7 @@ public final class IptvPlayerActivity extends Activity {
         castDiscoveryCancelled = cancelled;
         final ArrayList<DlnaDevice> devices = new ArrayList<>();
         final ArrayList<PeerDirectCast.PeerTarget> peerTargets = new ArrayList<>();
+        final java.util.Set<String> seenPeerKeys = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
         final ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1);
         final TextView hint = new TextView(this);
         hint.setTextSize(14);
@@ -2415,10 +2416,10 @@ public final class IptvPlayerActivity extends Activity {
             .setTitle("选择电视 · 红果直播直投 / DLNA")
             .setView(hint)
             .setAdapter(adapter, (d, which) -> {
-                if (which >= 0 && which < devices.size()) {
+                if (which >= 0 && which < peerTargets.size()) {
                     PeerDirectCast.PeerTarget peer = peerTargets.get(which);
                     if (peer != null) connectPeerDirectLive(peer);
-                    else connectDlnaCast(devices.get(which));
+                    else if (which < devices.size() && devices.get(which) != null) connectDlnaCast(devices.get(which));
                 }
             })
             .setNegativeButton("取消", null).create();
@@ -2431,6 +2432,18 @@ public final class IptvPlayerActivity extends Activity {
         });
         picker.show();
 
+        final java.util.function.Consumer<PeerDirectCast.PeerTarget> insertPeer = peer -> {
+            if (peer == null || !peer.supports("iptv") || cancelled.get() || !seenPeerKeys.add(peer.dedupKey())) return;
+            main.post(() -> {
+                if (destroyed || cancelled.get() || !picker.isShowing()) return;
+                devices.add(0, null);
+                peerTargets.add(0, peer);
+                adapter.insert("⚡ " + peer.name + " · 红果直播直投（免手机中转 · 电视独立拉流）", 0);
+                adapter.notifyDataSetChanged();
+                hint.setText("已发现红果 TV！点击带 ⚡ 项由电视独立拉流直播。");
+            });
+        };
+
         castDiscovery = castDiscoveryWorker.submit(() -> {
             WifiManager.MulticastLock lock = null;
             try {
@@ -2439,7 +2452,9 @@ public final class IptvPlayerActivity extends Activity {
                 lock = wm.createMulticastLock("hongguo-iptv-dlna");
                 lock.setReferenceCounted(false);
                 lock.acquire();
-                DlnaDiscovery.discover(wifiIpv4Address(), 6000, device -> {
+                String wifiIp = wifiIpv4Address();
+                PeerDirectCast.discoverPeers(getApplicationContext(), wifiIp, 5500, "iptv", insertPeer, cancelled::get);
+                DlnaDiscovery.discover(wifiIp, 6000, device -> {
                     main.post(() -> {
                         if (destroyed || cancelled.get() || !picker.isShowing()) return;
                         devices.add(device);
@@ -2448,23 +2463,15 @@ public final class IptvPlayerActivity extends Activity {
                         adapter.notifyDataSetChanged();
                     });
                     Thread probe = new Thread(() -> {
-                        PeerDirectCast.PeerTarget peer = PeerDirectCast.probeFromDlnaDevice(device, false);
-                        if (peer != null && peer.supports("iptv") && !cancelled.get()) {
-                            main.post(() -> {
-                                if (destroyed || cancelled.get() || !picker.isShowing()) return;
-                                devices.add(0, device);
-                                peerTargets.add(0, peer);
-                                adapter.insert("⚡ " + peer.name + " · 红果直播直投（免手机中转 · 电视独立拉流）", 0);
-                                adapter.notifyDataSetChanged();
-                            });
-                        }
+                        PeerDirectCast.PeerTarget peer = PeerDirectCast.probeFromDlnaDevice(getApplicationContext(), device, false);
+                        if (peer != null) insertPeer.accept(peer);
                     }, "iptv-peer-probe");
                     probe.setDaemon(true);
                     probe.start();
                 }, cancelled::get);
                 main.post(() -> {
                     if (!destroyed && !cancelled.get() && picker.isShowing()) {
-                        hint.setText(devices.isEmpty()
+                        hint.setText(adapter.isEmpty()
                             ? "未发现 DLNA 或红果 TV 电视，请检查同一 Wi-Fi 与电视投屏接收入口。"
                             : "请选择电视开始直播投屏（⚡ 红果直投由电视直接拉流，免手机转发）。");
                     }

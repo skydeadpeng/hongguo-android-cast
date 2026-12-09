@@ -73,6 +73,11 @@ final class TvCastReceiver {
         t.setDaemon(true);
         return t;
     });
+    private static final ExecutorService BOOT_POOL = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "hongguo-tv-dmr-ensure");
+        t.setDaemon(true);
+        return t;
+    });
 
     private static Engine activeEngine;
     private static WifiManager.MulticastLock multicastLock;
@@ -126,6 +131,8 @@ final class TvCastReceiver {
         private volatile int httpPort = 0;
         private ServerSocket httpServer;
         private MulticastSocket ssdpSocket;
+        private MulticastSocket peerUdpSocket;
+        private volatile int peerUdpPort = 0;
         private ExecutorService workers;
 
         private volatile String lastSetUri = "";
@@ -213,8 +220,47 @@ final class TvCastReceiver {
             }
         }
 
+        synchronized int startPeerUdp(NetworkInterface nif, int preferredUdpPort) {
+            if (!running.get() || peerUdpSocket != null) return peerUdpPort;
+            try {
+                InetAddress bindAddr = allowLoopbackForTest
+                    ? InetAddress.getByName("127.0.0.1")
+                    : InetAddress.getByName("0.0.0.0");
+                MulticastSocket ms = new MulticastSocket(null);
+                ms.setReuseAddress(true);
+                ms.setBroadcast(true);
+                ms.bind(new InetSocketAddress(bindAddr, preferredUdpPort >= 0 ? preferredUdpPort : PeerDirectCast.PEER_UDP_PORT));
+                if (!allowLoopbackForTest) {
+                    try {
+                        InetAddress group = InetAddress.getByName(SSDP_GROUP);
+                        if (nif != null) {
+                            try { ms.joinGroup(new InetSocketAddress(group, ms.getLocalPort()), nif); }
+                            catch (IOException fallback) { ms.joinGroup(group); }
+                        } else {
+                            ms.joinGroup(group);
+                        }
+                    } catch (IOException ignored) {
+                        // Broadcast & unicast on UDP 49151 still operate even if multicast join is restricted.
+                    }
+                }
+                this.peerUdpSocket = ms;
+                this.peerUdpPort = ms.getLocalPort();
+                Thread udpThread = new Thread(this::peerUdpLoop, "hongguo-tv-peer-udp");
+                udpThread.setDaemon(true);
+                udpThread.start();
+                return this.peerUdpPort;
+            } catch (IOException ignored) {
+                return 0;
+            }
+        }
+
         synchronized void stop() {
             running.set(false);
+            if (peerUdpSocket != null) {
+                try { peerUdpSocket.close(); } catch (Exception ignored) {}
+                peerUdpSocket = null;
+            }
+            peerUdpPort = 0;
             if (ssdpSocket != null) {
                 try { ssdpSocket.close(); } catch (Exception ignored) {}
                 ssdpSocket = null;
@@ -231,6 +277,7 @@ final class TvCastReceiver {
         }
 
         int port() { return httpPort; }
+        int udpPort() { return peerUdpPort; }
         String hostIp() { return lanIp; }
         boolean isRunning() { return running.get() && httpServer != null && !httpServer.isClosed(); }
 
@@ -279,6 +326,50 @@ final class TvCastReceiver {
                 + "ST: " + replySt + "\r\n"
                 + "USN: " + usn + "\r\n"
                 + "CONTENT-LENGTH: 0\r\n\r\n";
+        }
+
+        static String buildPeerUdpReply(String packetText, String hostIp, int httpPort,
+                                        String udnUuid, String friendlyName, String appVer) {
+            if (packetText == null || hostIp == null || hostIp.isEmpty() || httpPort <= 0) return null;
+            if (!packetText.trim().startsWith(PeerDirectCast.DISCOVER_REQ_MAGIC)) return null;
+            try {
+                return new JSONObject()
+                    .put("ok", true)
+                    .put("app", "hongguo-tv")
+                    .put("ip", hostIp)
+                    .put("port", httpPort)
+                    .put("udn", "uuid:" + udnUuid)
+                    .put("name", friendlyName == null ? "红果 TV" : friendlyName)
+                    .put("version", appVer == null ? "1.0" : appVer)
+                    .toString();
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        private void peerUdpLoop() {
+            byte[] buf = new byte[1024];
+            while (running.get()) {
+                MulticastSocket ms = peerUdpSocket;
+                if (ms == null || ms.isClosed()) break;
+                try {
+                    DatagramPacket pkt = new DatagramPacket(buf, buf.length);
+                    ms.receive(pkt);
+                    InetAddress sender = pkt.getAddress();
+                    if (!(sender instanceof Inet4Address)) continue;
+                    String senderIp = sender.getHostAddress();
+                    if (!isAllowedPeerIp(senderIp)) continue;
+                    String req = new String(pkt.getData(), pkt.getOffset(), pkt.getLength(), StandardCharsets.UTF_8);
+                    String reply = buildPeerUdpReply(req, lanIp, httpPort, udnUuid, friendlyName, appVersion);
+                    if (reply != null) {
+                        byte[] out = reply.getBytes(StandardCharsets.UTF_8);
+                        DatagramPacket resp = new DatagramPacket(out, out.length, sender, pkt.getPort());
+                        ms.send(resp);
+                    }
+                } catch (IOException e) {
+                    if (!running.get()) break;
+                }
+            }
         }
 
         private void ssdpLoop() {
@@ -828,6 +919,14 @@ final class TvCastReceiver {
         return statusJson(app);
     }
 
+    static void ensureStartedAsync(Context context) {
+        if (!BuildConfig.IS_TV || context == null) return;
+        final Context app = context.getApplicationContext();
+        BOOT_POOL.execute(() -> {
+            try { ensureStartedIfTv(app); } catch (Throwable ignored) {}
+        });
+    }
+
     static synchronized void ensureStartedIfTv(Context context) {
         if (!BuildConfig.IS_TV || context == null || !isEnabled(context)) return;
         Context app = context.getApplicationContext();
@@ -850,8 +949,9 @@ final class TvCastReceiver {
             String udn = readOrCreateUdn(app);
             String name = buildFriendlyName();
             Engine engine = new Engine(udn, name, BuildConfig.VERSION_NAME, buildAndroidController(app), false);
-            engine.startHttp(lan.ip, 0);
+            engine.startHttp(lan.ip, PeerDirectCast.DEFAULT_HTTP_PORT);
             engine.startSsdp(lan.nif);
+            engine.startPeerUdp(lan.nif, PeerDirectCast.PEER_UDP_PORT);
             activeEngine = engine;
         } catch (Throwable ignored) {
             stopService();
@@ -994,6 +1094,8 @@ final class TvCastReceiver {
             final String quality = PlayerOptions.quality(payload.optString("quality", "auto"));
             final double speed = PlayerOptions.speed(payload.optDouble("speed", 1.0));
             final boolean autoplay = payload.optBoolean("autoplay", true);
+            final boolean hasDanmaku = payload.has("danmaku");
+            final boolean danmaku = payload.optBoolean("danmaku", false);
 
             MAIN.post(() -> {
                 Intent intent = new Intent(app, PlayerActivity.class)
@@ -1004,6 +1106,7 @@ final class TvCastReceiver {
                     .putExtra("speed", speed)
                     .putExtra("autoplay", autoplay)
                     .putExtra("startPositionMs", startMs);
+                if (hasDanmaku) intent.putExtra("danmaku", danmaku);
                 launchActivityOnTv(app, intent);
                 Toast.makeText(app, "已接收手机红果直投：《" + series.optString("title", "短剧")
                     + "》第 " + episode.optInt("index", 1) + " 集", Toast.LENGTH_LONG).show();

@@ -6,16 +6,22 @@
 
 | 版本 | 当前发行 | 应用 ID | 界面 |
 | --- | --- | --- | --- |
-| 手机 | 0.13.28 / code151 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含红果原生直投、IPTV 直播、TVBox（含 WebDAV/Alist 直连）、25 源热更新与手机投屏控制 |
-| TV WebView | 0.13.28 / code151 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 内置 DLNA DMR / 红果直投接收端 + 原生/Media3 播放器，含 IPTV、TVBox 与 25 源 |
-| 原生 TV 独立版 | 0.1.51 / code52 | `io.github.jackotom.hongguo.android.tvnative` | 零 WebView 原生 Java 横屏界面（Android 5.0+），完整同步内置 DLNA DMR / 红果直投、IPTV、TVBox、25 源与 libVLC 软解 |
+| 手机 | 0.13.29 / code152 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含红果原生直投、IPTV 直播、TVBox（含 WebDAV/Alist 直连）、25 源热更新与手机投屏控制 |
+| TV WebView | 0.13.29 / code152 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 内置 DLNA DMR / 红果直投接收端 + 原生/Media3 播放器，含 IPTV、TVBox 与 25 源 |
+| 原生 TV 独立版 | 0.1.52 / code53 | `io.github.jackotom.hongguo.android.tvnative` | 零 WebView 原生 Java 横屏界面（Android 5.0+），完整同步内置 DLNA DMR / 红果直投、IPTV、TVBox、25 源与 libVLC 软解 |
 | 远古盒子专版 | 0.1.48 / code49 | `io.github.jackotom.hongguo.android.tvnative` | 面向 Android 4.2–4.4（`minSdk 17`）远古盒子长期保留，专注红果短剧播放与远端线路热切换 |
 
 手机 / TV WebView 版支持 Android 8.0（API26）及以上；原生 TV `0.1.49+` 支持 Android 5.0（API21）及以上（Android 4.2–4.4 老设备自动停留在 `0.1.48`）。三包可以共存；原生 TV 不依赖系统 WebView。各包私有记录与下载独立，不进行跨包自动迁移。`release-compatible` 是非 debuggable 的 release 构建，沿用既有安装证书，在同包内覆盖更新保留本机记录。原生 TV 0.1.22 起内置软解（libVLC，仅 tvNative flavor），手机 / TV WebView 自 0.12.98 起同样按设备架构分发 `arm64-v8a` / `armeabi-v7a` 安装包，应用内更新按设备支持的 ABI 自动选择对应包。
 
 原生 TV 提供海报分类、搜索、收藏、观看历史与续播、分季选集、官方账号入口、下载 / 离线播放 / 删除、遥控焦点及完整滚动设置。自动检查默认开启：成功检查间隔24小时，失败15分钟后重试；下载与系统安装分别确认，播放期间不弹窗。原生版本使用自己的 `update-tvnative.json`，不混用手机 / TV WebView 渠道。
 
-下载：[手机 / TV WebView 0.13.28](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.28) · [原生 TV 0.1.51](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.51) · [Android 4.2–4.4 老盒子专版 0.1.48](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+下载：[手机 / TV WebView 0.13.29](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.29) · [原生 TV 0.1.52](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.52) · [Android 4.2–4.4 老盒子专版 0.1.48](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+
+## 0.13.29 / tvNative 0.1.52 红果原生直投零冲突发现、弹幕同步与分享短链/口令直开剧集修复（2026-12-09）
+
+- **红果原生直投零冲突三重发现与弹幕状态同步**：解决小米/TCL/海信/创维/乐播等真机电视系统自带 DLNA 霸占 UDP `1900` 端口及路由器多播隔离导致搜不到红果 TV 的问题，新增固定 HTTP `49152` 端口 + 专用 UDP `49151` 发现协议（多播 + 子网广播）+ 任意已发现 DLNA 同 IP 协同探测 + 上次成功电视 IP 秒连记忆 + `/24` 子网单连接快速兜底（`650ms` Wi-Fi DTIM 唤醒兼容）；直投红果短剧时完整同步手机端弹幕开关状态，修复 TV WebView 切往全屏播放器时 `onPause` 过早暂停 WebView 偶发触发的 `HardwareRenderer` 阻塞。
+- **扫码伴侣免开 TVBox 直达与红果分享短链 / 口令直开剧集**：TV 端「关于」页与搜索栏直接提供「手机扫码伴侣」入口（无需先开启 TVBox）；全面支持红果 App 分享短链（`novelquickapp.com/s/...`、`changdunovel.com/t/...` 多跳 `302` 重定向 + SSRF 私网拦截与 `dragon1967://...book_id=` 解包）以及纯文字《剧名》口令（首跳接入官网免注册 JSON 搜索接口 `/api/search/result?aid=8662` 毫秒级匹配 `seriesId` 直开详情页，同时自动收起扫码弹窗）。
+- 详情见 [0.13.29 / tvNative 0.1.52 发行记录](docs/android-release-2026-12-09-0.13.29.md) 及近期各版本记录（[README 近期更新](README.md#近期更新0138--01329--tvnative-0152)）。
 
 ## 0.13.28 / tvNative 0.1.51 TV 软解控制栏自动隐藏与遥控焦点隔离热修复（2026-12-09）
 

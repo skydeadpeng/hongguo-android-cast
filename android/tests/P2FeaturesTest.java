@@ -457,7 +457,24 @@ public final class P2FeaturesTest {
             check("ConnectionManager GetProtocolInfo advertises HLS and MP4 Sink protocols",
                 cmResp.status == 200 && cmText.contains("application/vnd.apple.mpegurl") && cmText.contains("video/mp4"));
 
-            // 3E. PeerDirectCast discovery & multi-kind direct handoff
+            // 3E. Dedicated UDP discovery (bypasses UDP 1900 conflict with TV built-in DLNA) + PeerDirectCast handoff
+            int udpPort = engine.startPeerUdp(null, 0);
+            check("TvCastReceiver dedicated UDP discovery port binds cleanly", udpPort > 0);
+            try ( java.net.DatagramSocket ds = new java.net.DatagramSocket() ) {
+                ds.setSoTimeout(2000);
+                byte[] magic = PeerDirectCast.DISCOVER_REQ_MAGIC.getBytes(StandardCharsets.US_ASCII);
+                java.net.DatagramPacket probePkt = new java.net.DatagramPacket(
+                    magic, magic.length, InetAddress.getByName("127.0.0.1"), udpPort);
+                ds.send(probePkt);
+                byte[] rbuf = new byte[1024];
+                java.net.DatagramPacket replyPkt = new java.net.DatagramPacket(rbuf, rbuf.length);
+                ds.receive(replyPkt);
+                int announcedHttpPort = PeerDirectCast.parseUdpAnnouncementPort(
+                    replyPkt.getData(), replyPkt.getOffset(), replyPkt.getLength());
+                check("Dedicated UDP discovery returns exact TvCastReceiver HTTP port without needing SSDP 1900",
+                    announcedHttpPort == port);
+            }
+
             PeerDirectCast.PeerTarget peer = PeerDirectCast.probeHostPort("127.0.0.1", port, true);
             check("PeerDirectCast.probeHostPort identifies Hongguo TV peer and capabilities",
                 peer != null
@@ -468,11 +485,12 @@ public final class P2FeaturesTest {
             JSONObject ep1 = new JSONObject().put("vid", "v1_ep1").put("index", 1);
             JSONObject ep2 = new JSONObject().put("vid", "v1_ep2").put("index", 2);
             JSONObject hgRes = PeerDirectCast.sendHongguoDrama(
-                peer, series, ep2, Arrays.asList(ep1, ep2), 42_000L, "1080p", 1.25, true, true);
-            check("PeerDirectCast.sendHongguoDrama hands off full queue + 42s resume position",
+                peer, series, ep2, Arrays.asList(ep1, ep2), 42_000L, "1080p", 1.25, true, true, true);
+            check("PeerDirectCast.sendHongguoDrama hands off full queue + 42s resume position + danmaku state",
                 hgRes.getBoolean("ok")
                     && "hongguo".equals(lastPeerCast.get().getString("kind"))
                     && lastPeerCast.get().getLong("positionMs") == 42_000L
+                    && lastPeerCast.get().getBoolean("danmaku")
                     && lastPeerCast.get().getJSONArray("episodes").length() == 2);
 
             JSONObject srcRes = PeerDirectCast.sendExternalSource(
@@ -502,16 +520,83 @@ public final class P2FeaturesTest {
         }
     }
 
-    // ==================== 4. QR Companion Share-Link Extraction ====================
+    // ==================== 4. QR Companion Share-Link & Short-URL Extraction ====================
 
-    private static void testHongguoShareLinkExtraction() {
+    private static void testHongguoShareLinkExtraction() throws Exception {
         check("extractHongguoSeriesId parses plain numeric ID",
             "7412345678901234567".equals(TvBoxLanPushServer.extractHongguoSeriesId("  7412345678901234567 ")));
         check("extractHongguoSeriesId parses /player/<id>/<token> share text",
             "7398765432109876".equals(TvBoxLanPushServer.extractHongguoSeriesId("看这部超爽短剧 https://www.hongguoduanju.com/player/7398765432109876/v1_abcdef123")));
         check("extractHongguoSeriesId parses ?video_series_id= query link",
             "720011223344".equals(TvBoxLanPushServer.extractHongguoSeriesId("https://hongguoduanju.com/share?video_series_id=720011223344&from=app")));
+        check("extractHongguoSeriesId parses URL-encoded dragon1967://...book_id= deep link",
+            "7455667788990011223".equals(TvBoxLanPushServer.extractHongguoSeriesId(
+                "https://changdunovel.com/land?schema=dragon1967%3A%2F%2Fpay_short_video%3Fbook_id%3D7455667788990011223%26source%3Dshare")));
         check("extractHongguoSeriesId rejects non-drama garbage text",
             TvBoxLanPushServer.extractHongguoSeriesId("https://example.com/not-a-drama").isEmpty());
+
+        // Mock short-link HTTP redirect server (simulating novelquickapp.com/s/<code>/ & changdunovel.com/t/<token>)
+        try (java.net.ServerSocket mockShort = new java.net.ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))) {
+            int sp = mockShort.getLocalPort();
+            Thread srv = new Thread(() -> {
+                while (!mockShort.isClosed()) {
+                    try (Socket cli = mockShort.accept()) {
+                        cli.setSoTimeout(2000);
+                        java.io.BufferedReader br = new java.io.BufferedReader(
+                            new java.io.InputStreamReader(cli.getInputStream(), StandardCharsets.ISO_8859_1));
+                        String reqLine = br.readLine();
+                        if (reqLine == null) continue;
+                        String h;
+                        while ((h = br.readLine()) != null && !h.isEmpty()) { /* drain headers */ }
+                        OutputStream out = cli.getOutputStream();
+                        if (reqLine.contains("/s/app_deeplink/")) {
+                            String resp = "HTTP/1.1 302 Found\r\n"
+                                + "Location: dragon1967://pay_short_video?book_id=7488990011223344556&enter_from=share\r\n"
+                                + "Content-Length: 0\r\nConnection: close\r\n\r\n";
+                            out.write(resp.getBytes(StandardCharsets.US_ASCII));
+                        } else if (reqLine.contains("/t/two_hop")) {
+                            String resp = "HTTP/1.1 302 Found\r\n"
+                                + "Location: /h5/landing\r\n"
+                                + "Content-Length: 0\r\nConnection: close\r\n\r\n";
+                            out.write(resp.getBytes(StandardCharsets.US_ASCII));
+                        } else if (reqLine.contains("/h5/landing")) {
+                            byte[] html = "<html><head><title>测试短剧</title></head><body><script>window.__DATA__={\"book_id\":\"7477665544332211000\"};</script></body></html>"
+                                .getBytes(StandardCharsets.UTF_8);
+                            String hdr = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: "
+                                + html.length + "\r\nConnection: close\r\n\r\n";
+                            out.write(hdr.getBytes(StandardCharsets.US_ASCII));
+                            out.write(html);
+                        } else {
+                            out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                        }
+                        out.flush();
+                    } catch (IOException ignored) {
+                        break;
+                    }
+                }
+            }, "mock-short-share-srv");
+            srv.setDaemon(true);
+            srv.start();
+
+            TvBoxLanPushServer.ShareResolution r1 = TvBoxLanPushServer.resolveHongguoShareInput(
+                "《家里家外》太上头了，快来红果免费短剧看全集！http://127.0.0.1:" + sp + "/s/app_deeplink/。", true);
+            check("resolveHongguoShareInput resolves short share URL 302 -> dragon1967://...book_id=",
+                "7488990011223344556".equals(r1.seriesId));
+
+            TvBoxLanPushServer.ShareResolution r2 = TvBoxLanPushServer.resolveHongguoShareInput(
+                "复制口令打开 http://127.0.0.1:" + sp + "/t/two_hop 看全集", true);
+            check("resolveHongguoShareInput resolves multi-hop 302 -> SSR HTML book_id",
+                "7477665544332211000".equals(r2.seriesId));
+
+            TvBoxLanPushServer.ShareResolution blocked = TvBoxLanPushServer.resolveHongguoShareInput(
+                "http://127.0.0.1:" + sp + "/s/app_deeplink/", false);
+            check("resolveHongguoShareInput blocks loopback/LAN SSRF in production mode",
+                blocked.seriesId.isEmpty());
+
+            TvBoxLanPushServer.ShareResolution titleOnly = TvBoxLanPushServer.resolveHongguoShareInput(
+                "打开红果免费短剧搜索《好一个乖乖女》看大结局", false);
+            check("resolveHongguoShareInput extracts《剧名》for pure text share口令 fallback",
+                titleOnly.seriesId.isEmpty() && "好一个乖乖女".equals(titleOnly.dramaTitle));
+        }
     }
 }

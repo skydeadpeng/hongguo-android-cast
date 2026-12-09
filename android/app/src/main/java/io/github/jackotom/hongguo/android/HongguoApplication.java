@@ -38,6 +38,23 @@ public final class HongguoApplication extends Application {
         // routing through MainActivity's WebView, which Android pauses when switching apps.
         PlaybackSources.attachNative(RegisteredPlaybackLookup::resolve);
         PlaybackSources.share(SourceService.shared(this));
+        // Track the active foreground Activity across EVERY flavor/screen (including TvDetailActivity,
+        // TvSearchActivity, PlayerActivity, IptvPlayerActivity) so LAN companion push & peer direct
+        // cast always have a live foreground Activity handle, and re-ensure TV receiver if LAN came up late.
+        registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
+            @Override public void onActivityCreated(android.app.Activity activity, android.os.Bundle savedInstanceState) {}
+            @Override public void onActivityStarted(android.app.Activity activity) {}
+            @Override public void onActivityResumed(android.app.Activity activity) {
+                TvBoxHook.onActivityResumed(activity);
+                if (BuildConfig.IS_TV) TvCastReceiver.ensureStartedAsync(HongguoApplication.this);
+            }
+            @Override public void onActivityPaused(android.app.Activity activity) {
+                TvBoxHook.onActivityPaused(activity);
+            }
+            @Override public void onActivityStopped(android.app.Activity activity) {}
+            @Override public void onActivitySaveInstanceState(android.app.Activity activity, android.os.Bundle outState) {}
+            @Override public void onActivityDestroyed(android.app.Activity activity) {}
+        });
         WebDavAutoSync.triggerOnStartup(this);
         if (BuildConfig.IS_TV) {
             Thread dmrBoot = new Thread(() -> {
