@@ -41,11 +41,11 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import okhttp3.OkHttpClient;
 
-/** Media3 ExoPlayer compatibility decoder layer for phone & TV WebView flavors (zero APK growth,
- *  reuses existing Media3 1.5.1 runtime). Loaded reflectively by SoftDecoder when VideoView /
- *  NuPlayer hits an unsupported codec/container or when the user chooses compatibility mode.
- *  Maintains strict usesCleartextTraffic="false" by routing HTTP via OkHttp only to local
- *  loopback proxies (127.0.0.1) while supporting file://, content://, and HTTPS streams. */
+/** Media3 ExoPlayer compatibility decoder layer for phone, TV WebView, and tvNative flavors.
+ *  Loaded reflectively by SoftDecoder when VideoView / NuPlayer hits an unsupported codec or
+ *  container, or when the user chooses compatibility mode. Uses PlayerHud for 4s idle auto-hide
+ *  across slow buffering, pause/resume, and TV D-pad navigation, while maintaining strict
+ *  usesCleartextTraffic="false" (HTTP allowed only to local 127.0.0.1 loopback proxies). */
 @UnstableApi
 public final class Media3VodLayer {
     private static final float[] SPEEDS = {0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f};
@@ -66,6 +66,7 @@ public final class Media3VodLayer {
     private Button toggle;
     private Button speedBtn;
     private Button ratioBtn;
+    private PlayerHud hud;
     private final Handler main = new Handler(Looper.getMainLooper());
     private long length = -1L;
     private long pendingSeekMs;
@@ -75,14 +76,13 @@ public final class Media3VodLayer {
     private boolean started;
     private boolean fillScreen;
     private int speedIndex = 2;
+    private int swallowUpKeyCode = KeyEvent.KEYCODE_UNKNOWN;
     private int videoW;
     private int videoH;
     private float videoSar = 1f;
     private long lastReportAt;
-    private boolean hudVisible = true;
     private Runnable watchdog;
     private Runnable tickTask;
-    private Runnable autoHideTask;
 
     /** Builds the fullscreen overlay and starts Media3 playback. Returns false on init failure. */
     public boolean start(SoftDecoder.Host host, Activity activity, Uri uri,
@@ -108,6 +108,7 @@ public final class Media3VodLayer {
         watchdog = () -> {
             if (!started && !ended) {
                 ended = true;
+                syncHudEligibility();
                 host.onSoftFailed("Media3 兼容解码起播等待超时，请重试");
             }
         };
@@ -161,8 +162,7 @@ public final class Media3VodLayer {
                         cancelWatchdog();
                         long dur = player.getDuration();
                         if (dur > 0 && dur != C.TIME_UNSET) {
-                            length = dur;
-                            if (seek != null) seek.setMax((int) Math.min(Integer.MAX_VALUE, dur));
+                            updateDuration(dur);
                         }
                         if (pendingSeekMs > 0L) {
                             long seekTarget = pendingSeekMs;
@@ -173,9 +173,13 @@ public final class Media3VodLayer {
                             player.setPlaybackParameters(new PlaybackParameters(SPEEDS[speedIndex]));
                         }
                         refreshUi();
+                        syncHudEligibility();
+                    } else if (state == Player.STATE_BUFFERING) {
+                        syncHudEligibility();
                     } else if (state == Player.STATE_ENDED) {
                         ended = true;
                         cancelWatchdog();
+                        if (hud != null) hud.suspend();
                         long finalPos = length > 0 ? length : Math.max(lastKnownTimeMs, Math.max(0L, player.getCurrentPosition()));
                         host.onSoftProgress(finalPos, Math.max(0L, length));
                         host.onSoftEnded();
@@ -183,7 +187,10 @@ public final class Media3VodLayer {
                 }
 
                 @Override public void onIsPlayingChanged(boolean isPlaying) {
-                    if (!ended) refreshToggle();
+                    if (!ended) {
+                        refreshToggle();
+                        syncHudEligibility();
+                    }
                 }
 
                 @Override public void onVideoSizeChanged(VideoSize videoSize) {
@@ -201,6 +208,7 @@ public final class Media3VodLayer {
                     if (ended) return;
                     ended = true;
                     cancelWatchdog();
+                    if (hud != null) hud.suspend();
                     String detail = error == null ? "" : error.getErrorCodeName();
                     host.onSoftFailed("Media3 兼容解码未成功" + (detail.isEmpty() ? "" : "（" + detail + "）"));
                 }
@@ -217,7 +225,7 @@ public final class Media3VodLayer {
             player.prepare();
             player.setPlayWhenReady(true);
             startTicking();
-            scheduleAutoHide();
+            syncHudEligibility();
             return true;
         } catch (Throwable error) {
             stop();
@@ -235,10 +243,11 @@ public final class Media3VodLayer {
     }
 
     public void stop() {
+        if (!ended) flushProgress();
         ended = true;
+        if (hud != null) hud.destroy();
         cancelWatchdog();
         stopTicking();
-        cancelAutoHide();
         releaseEngine();
         final View viewToRemove = overlay;
         overlay = null;
@@ -253,37 +262,39 @@ public final class Media3VodLayer {
     }
 
     private void buildOverlay(String title) {
-        FrameLayout root = new FrameLayout(activity);
+        hud = new PlayerHud(new PlayerHud.Scheduler() {
+            @Override public void cancel(Runnable action) { main.removeCallbacks(action); }
+            @Override public void later(Runnable action, long delay) { main.postDelayed(action, delay); }
+        }, visible -> {
+            int vis = visible ? View.VISIBLE : View.GONE;
+            if (topBar != null) topBar.setVisibility(vis);
+            if (bottomBar != null) bottomBar.setVisibility(vis);
+            if (!visible && overlay != null) overlay.requestFocus();
+        });
+
+        FrameLayout root = new FrameLayout(activity) {
+            @Override public boolean dispatchKeyEvent(KeyEvent event) {
+                if (handleOverlayKeyEvent(event)) return true;
+                return super.dispatchKeyEvent(event);
+            }
+            @Override public View focusSearch(View focused, int direction) {
+                View next = android.view.FocusFinder.getInstance().findNextFocus(this, focused == this ? null : focused, direction);
+                return next != null ? next : (focused != null ? focused : this);
+            }
+        };
         root.setBackgroundColor(Color.BLACK);
         root.setClickable(true);
         root.setFocusable(true);
+        root.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or2, ob) -> {
             if ((r - l) != (or2 - ol) || (b - t) != (ob - ot)) applySurfaceSize();
         });
-        root.setOnClickListener(v -> toggleHud());
-        root.setOnKeyListener((view, code, event) -> {
-            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
-            if (code == KeyEvent.KEYCODE_BACK) { close(); return true; }
-            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
-                togglePlayPause();
-                showHud();
-                return true;
-            }
-            if (code == KeyEvent.KEYCODE_DPAD_LEFT && !hudVisible) {
-                seekBy(-10_000L);
-                showHud();
-                return true;
-            }
-            if (code == KeyEvent.KEYCODE_DPAD_RIGHT && !hudVisible) {
-                seekBy(10_000L);
-                showHud();
-                return true;
-            }
-            if (!hudVisible && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_MENU)) {
-                showHud();
-                return true;
-            }
-            return false;
+        root.setOnClickListener(v -> {
+            if (hud == null) return;
+            syncHudEligibility();
+            if (hud.isVisible() && hud.hideNow()) return;
+            hud.interact();
+            syncHudEligibility();
         });
 
         surface = new SurfaceView(activity);
@@ -296,6 +307,9 @@ public final class Media3VodLayer {
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setPadding(dp(16), dp(28), dp(16), dp(12));
         topBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xCC000000, 0x00000000}));
+        topBar.setClickable(true);
+        topBar.setOnClickListener(v -> touchHud());
+        topBar.setFocusable(false);
 
         LinearLayout titleCol = new LinearLayout(activity);
         titleCol.setOrientation(LinearLayout.VERTICAL);
@@ -318,7 +332,7 @@ public final class Media3VodLayer {
             speedIndex = (speedIndex + 1) % SPEEDS.length;
             if (player != null) player.setPlaybackParameters(new PlaybackParameters(SPEEDS[speedIndex]));
             speedBtn.setText(SPEED_LABELS[speedIndex]);
-            scheduleAutoHide();
+            touchHud();
         });
         topBar.addView(speedBtn, chipMargin());
 
@@ -327,7 +341,7 @@ public final class Media3VodLayer {
             fillScreen = !fillScreen;
             ratioBtn.setText(fillScreen ? "铺满" : "适应");
             applySurfaceSize();
-            scheduleAutoHide();
+            touchHud();
         });
         topBar.addView(ratioBtn, chipMargin());
 
@@ -341,6 +355,9 @@ public final class Media3VodLayer {
         bottomBar.setOrientation(LinearLayout.VERTICAL);
         bottomBar.setPadding(dp(16), dp(12), dp(16), dp(22));
         bottomBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xD9000000, 0x00000000}));
+        bottomBar.setClickable(true);
+        bottomBar.setOnClickListener(v -> touchHud());
+        bottomBar.setFocusable(false);
 
         LinearLayout seekRow = new LinearLayout(activity);
         seekRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -350,19 +367,23 @@ public final class Media3VodLayer {
         seek.setFocusable(true);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
-                if (fromUser && status != null) {
+                if (!fromUser) return;
+                if (status != null) {
                     status.setText(format(value) + " / " + (length > 0 ? format(length) : "--:--"));
                 }
+                if (!seeking) {
+                    commitSeek(Math.max(0L, value));
+                    touchHud();
+                }
             }
-            @Override public void onStartTrackingTouch(SeekBar bar) { seeking = true; cancelAutoHide(); }
+            @Override public void onStartTrackingTouch(SeekBar bar) {
+                seeking = true;
+                syncHudEligibility();
+            }
             @Override public void onStopTrackingTouch(SeekBar bar) {
                 seeking = false;
-                long target = Math.max(0L, bar.getProgress());
-                pendingSeekMs = 0L;
-                lastKnownTimeMs = target;
-                if (player != null) player.seekTo(target);
-                flushProgress();
-                scheduleAutoHide();
+                commitSeek(Math.max(0L, bar.getProgress()));
+                touchHud();
             }
         });
         seekRow.addView(seek, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -379,17 +400,36 @@ public final class Media3VodLayer {
         actionRow.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         arLp.topMargin = dp(8);
+
+        if (host != null && host.hasAdjacentEpisode(-1)) {
+            Button prevBtn = chipButton("上一集", false);
+            prevBtn.setOnClickListener(v -> {
+                SoftDecoder.Host h = host;
+                if (h != null) h.onSoftMoveEpisode(-1);
+            });
+            actionRow.addView(prevBtn, chipMargin());
+        }
+
         Button rewBtn = chipButton("-10秒", false);
-        rewBtn.setOnClickListener(v -> { seekBy(-10_000L); scheduleAutoHide(); });
+        rewBtn.setOnClickListener(v -> { seekBy(-10_000L); touchHud(); });
         actionRow.addView(rewBtn, chipMargin());
 
         toggle = chipButton("暂停", true);
-        toggle.setOnClickListener(v -> { togglePlayPause(); scheduleAutoHide(); });
+        toggle.setOnClickListener(v -> { togglePlayPause(); touchHud(); });
         actionRow.addView(toggle, chipMargin());
 
         Button fwdBtn = chipButton("+10秒", false);
-        fwdBtn.setOnClickListener(v -> { seekBy(10_000L); scheduleAutoHide(); });
+        fwdBtn.setOnClickListener(v -> { seekBy(10_000L); touchHud(); });
         actionRow.addView(fwdBtn, chipMargin());
+
+        if (host != null && host.hasAdjacentEpisode(1)) {
+            Button nextBtn = chipButton("下一集", false);
+            nextBtn.setOnClickListener(v -> {
+                SoftDecoder.Host h = host;
+                if (h != null) h.onSoftMoveEpisode(1);
+            });
+            actionRow.addView(nextBtn, chipMargin());
+        }
         bottomBar.addView(actionRow, arLp);
 
         root.addView(bottomBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
@@ -398,8 +438,133 @@ public final class Media3VodLayer {
         ViewGroup parent = activity.findViewById(android.R.id.content);
         if (parent != null) {
             parent.addView(overlay, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            overlay.requestFocus();
+            if (toggle != null) toggle.requestFocus();
+            else overlay.requestFocus();
         }
+        hud.interact();
+        syncHudEligibility();
+    }
+
+    private boolean handleOverlayKeyEvent(KeyEvent event) {
+        if (event == null || ended) return false;
+        int code = event.getKeyCode();
+        int action = event.getAction();
+        if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_VOLUME_UP
+                || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE) {
+            return false;
+        }
+        if (code == swallowUpKeyCode) {
+            if (action == KeyEvent.ACTION_UP) swallowUpKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+            if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                togglePlayPause();
+                wakeHudAndFocusToggle();
+            }
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_MEDIA_PLAY) {
+            if (action == KeyEvent.ACTION_DOWN) { setPlaying(true); touchHud(); }
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_MEDIA_PAUSE) {
+            if (action == KeyEvent.ACTION_DOWN) { setPlaying(false); touchHud(); }
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || code == KeyEvent.KEYCODE_MEDIA_REWIND) {
+            if (action == KeyEvent.ACTION_DOWN) {
+                seekBy(code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ? 10_000L : -10_000L);
+                wakeHudAndFocusToggle();
+            }
+            return true;
+        }
+
+        boolean hidden = hud != null && !hud.isVisible();
+        if (hidden) {
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (action == KeyEvent.ACTION_DOWN) {
+                    swallowUpKeyCode = code;
+                    seekBy(code == KeyEvent.KEYCODE_DPAD_LEFT ? -10_000L : 10_000L);
+                    wakeHudAndFocusToggle();
+                }
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    swallowUpKeyCode = code;
+                    togglePlayPause();
+                    wakeHudAndFocusToggle();
+                }
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                    || code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_SETTINGS) {
+                if (action == KeyEvent.ACTION_DOWN) {
+                    swallowUpKeyCode = code;
+                    wakeHudAndFocusToggle();
+                }
+                return true;
+            }
+            return false;
+        }
+
+        if (action == KeyEvent.ACTION_DOWN || action == KeyEvent.ACTION_UP) {
+            touchHud();
+        }
+        if (action == KeyEvent.ACTION_DOWN && overlay != null && overlay.isFocused()) {
+            boolean dpad = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
+                || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+            if (dpad && toggle != null) {
+                swallowUpKeyCode = code;
+                toggle.requestFocus();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void wakeHudAndFocusToggle() {
+        touchHud();
+        if (toggle != null) toggle.requestFocus();
+    }
+
+    private void touchHud() {
+        if (hud == null || ended) return;
+        hud.interact();
+        syncHudEligibility();
+    }
+
+    private void syncHudEligibility() {
+        if (hud == null) return;
+        boolean canHide = started && !ended && !seeking && player != null
+            && player.getPlayWhenReady()
+            && player.getPlaybackState() == Player.STATE_READY
+            && player.isPlaying();
+        hud.playback(canHide);
+    }
+
+    public boolean hideHudIfVisible() {
+        if (hud == null || ended) return false;
+        syncHudEligibility();
+        return hud.hideNow();
+    }
+
+    private void updateDuration(long dur) {
+        length = dur;
+        if (seek != null) {
+            seek.setMax((int) Math.min(Integer.MAX_VALUE, dur));
+            seek.setKeyProgressIncrement((int) Math.max(5_000L, Math.min(15_000L, dur / 20L)));
+        }
+    }
+
+    private void commitSeek(long target) {
+        pendingSeekMs = 0L;
+        lastKnownTimeMs = target;
+        if (player != null) player.seekTo(target);
+        flushProgress();
+        syncHudEligibility();
     }
 
     private void applySurfaceSize() {
@@ -417,14 +582,8 @@ public final class Media3VodLayer {
     }
 
     private void togglePlayPause() {
-        if (player == null) return;
-        if (player.isPlaying()) {
-            player.pause();
-            flushProgress();
-        } else {
-            player.play();
-        }
-        refreshToggle();
+        if (player == null || ended) return;
+        setPlaying(!player.getPlayWhenReady());
     }
 
     public boolean isPlaying() {
@@ -433,9 +592,14 @@ public final class Media3VodLayer {
 
     public void setPlaying(boolean play) {
         if (player == null || ended) return;
-        if (play) player.play();
-        else { player.pause(); flushProgress(); }
+        if (play) {
+            player.play();
+        } else {
+            player.pause();
+            flushProgress();
+        }
         refreshToggle();
+        syncHudEligibility();
     }
 
     public void seekTo(long positionMs) {
@@ -445,6 +609,7 @@ public final class Media3VodLayer {
         lastKnownTimeMs = target;
         player.seekTo(target);
         refreshUi();
+        syncHudEligibility();
     }
 
     public long currentPositionMs() {
@@ -477,44 +642,12 @@ public final class Media3VodLayer {
     }
 
     private void seekBy(long deltaMs) {
-        if (player == null) return;
+        if (player == null || ended) return;
         long cur = Math.max(0L, player.getCurrentPosition());
         long target = Math.max(0L, cur + deltaMs);
         if (length > 0) target = Math.min(length, target);
-        lastKnownTimeMs = target;
-        player.seekTo(target);
+        commitSeek(target);
         refreshUi();
-    }
-
-    private void toggleHud() {
-        if (hudVisible) hideHud();
-        else showHud();
-    }
-
-    private void showHud() {
-        hudVisible = true;
-        if (topBar != null) topBar.setVisibility(View.VISIBLE);
-        if (bottomBar != null) bottomBar.setVisibility(View.VISIBLE);
-        scheduleAutoHide();
-    }
-
-    private void hideHud() {
-        hudVisible = false;
-        cancelAutoHide();
-        if (topBar != null) topBar.setVisibility(View.GONE);
-        if (bottomBar != null) bottomBar.setVisibility(View.GONE);
-    }
-
-    private void scheduleAutoHide() {
-        cancelAutoHide();
-        autoHideTask = () -> {
-            if (!ended && !seeking && player != null && player.isPlaying()) hideHud();
-        };
-        main.postDelayed(autoHideTask, 4000L);
-    }
-
-    private void cancelAutoHide() {
-        if (autoHideTask != null) { main.removeCallbacks(autoHideTask); autoHideTask = null; }
     }
 
     private void startTicking() {
@@ -523,6 +656,7 @@ public final class Media3VodLayer {
             @Override public void run() {
                 if (ended || player == null) return;
                 refreshUi();
+                syncHudEligibility();
                 long now = android.os.SystemClock.elapsedRealtime();
                 if (player.isPlaying() && now - lastReportAt >= 2000L) {
                     lastReportAt = now;
@@ -546,8 +680,7 @@ public final class Media3VodLayer {
         if (player == null) return;
         long dur = player.getDuration();
         if (dur > 0 && dur != C.TIME_UNSET && dur != length) {
-            length = dur;
-            if (seek != null) seek.setMax((int) Math.min(Integer.MAX_VALUE, dur));
+            updateDuration(dur);
         }
         long pos = Math.max(0L, player.getCurrentPosition());
         lastKnownTimeMs = pos;
@@ -562,7 +695,8 @@ public final class Media3VodLayer {
 
     private void refreshToggle() {
         if (toggle != null && player != null) {
-            toggle.setText(player.isPlaying() ? "暂停" : "播放");
+            boolean willPlay = player.getPlayWhenReady() && !ended;
+            toggle.setText(willPlay ? "暂停" : "播放");
         }
     }
 
@@ -578,12 +712,19 @@ public final class Media3VodLayer {
         b.setMinimumHeight(dp(36));
         b.setMinWidth(dp(56));
         b.setMinimumWidth(dp(56));
-        GradientDrawable bg = new GradientDrawable();
+        final GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(18));
-        bg.setColor(primary ? 0xFFD93B2B : 0xB31E2228);
-        bg.setStroke(dp(1), primary ? 0xFFE55343 : 0x44FFFFFF);
+        applyChipStyle(bg, b, primary, false);
         b.setBackground(bg);
+        b.setOnFocusChangeListener((v, hasFocus) -> applyChipStyle(bg, b, primary, hasFocus));
         return b;
+    }
+
+    private void applyChipStyle(GradientDrawable bg, Button b, boolean primary, boolean focused) {
+        bg.setColor(primary ? (focused ? 0xFFF04837 : 0xFFD93B2B) : (focused ? 0xE6303842 : 0xB31E2228));
+        bg.setStroke(dp(focused ? 2 : 1), focused ? 0xFFFFFFFF : (primary ? 0xFFE55343 : 0x44FFFFFF));
+        b.setScaleX(focused ? 1.05f : 1.0f);
+        b.setScaleY(focused ? 1.05f : 1.0f);
     }
 
     private LinearLayout.LayoutParams chipMargin() {
@@ -608,7 +749,6 @@ public final class Media3VodLayer {
 
     private void close() {
         SoftDecoder.Host notified = host;
-        flushProgress();
         stop();
         if (notified != null) notified.onSoftClosed();
     }

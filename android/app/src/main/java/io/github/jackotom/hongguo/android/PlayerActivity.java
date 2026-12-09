@@ -854,9 +854,24 @@ public final class PlayerActivity extends Activity {
         if (!active || destroyed || isFinishing() || !prepared || completed || userPaused || buffering || dragging || touchingControls || hudDialogs > 0 || qualitySwitch != null || video == null) return false;
         try { return video.isPlaying(); } catch (RuntimeException ignored) { return false; }
     }
-    private void updateControlsState() { if (controlsHud != null) controlsHud.playback(canHideControls()); }
+    private void updateControlsState() {
+        if (controlsHud == null) return;
+        if (softActive && softLayer != null) {
+            controlsHud.suspend();
+            top.setVisibility(View.GONE);
+            bottom.setVisibility(View.GONE);
+            return;
+        }
+        controlsHud.playback(canHideControls());
+    }
     private void showControls() {
         if (controlsHud == null) return;
+        if (softActive && softLayer != null) {
+            controlsHud.suspend();
+            top.setVisibility(View.GONE);
+            bottom.setVisibility(View.GONE);
+            return;
+        }
         controlsHud.interact(); updateControlsState();
     }
     private void showPlayerDialog(AlertDialog dialog) {
@@ -865,7 +880,7 @@ public final class PlayerActivity extends Activity {
         dialog.show();
     }
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
-        if (screenLocked) return super.dispatchTouchEvent(event);
+        if (screenLocked || (softActive && softLayer != null)) return super.dispatchTouchEvent(event);
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             touchingControls = true;
@@ -1907,7 +1922,15 @@ public final class PlayerActivity extends Activity {
         }
         @Override public void onSoftClosed() {
             softActive = false; softLayer = null;
-            if (!destroyed) { renderStatus(); showControls(); updateButtons(); }
+            if (!destroyed) exitPlayer();
+        }
+        @Override public boolean hasAdjacentEpisode(int delta) {
+            int nextIdx = current + delta;
+            return queue != null && nextIdx >= 0 && nextIdx < queue.size();
+        }
+        @Override public void onSoftMoveEpisode(int delta) {
+            if (destroyed) return;
+            move(delta);
         }
         @Override public void onSoftProgress(long positionMs, long durationMs) {
             if (PlayerActivity.this.episode == null) return;
@@ -3173,6 +3196,10 @@ public final class PlayerActivity extends Activity {
         screenLocked = locked;
         if (locked) {
             if (controlsHud != null) controlsHud.suspend();
+        if (softActive && softLayer != null) {
+            top.setVisibility(View.GONE);
+            bottom.setVisibility(View.GONE);
+        }
             top.setVisibility(View.GONE); bottom.setVisibility(View.GONE);
             showUnlockButtonBriefly();
             showGestureBadge("已锁屏，点击解锁按钮恢复操控", false, 1500L);
@@ -3200,6 +3227,10 @@ public final class PlayerActivity extends Activity {
         if (!PlayerPipHelper.isSupported(this)) { Toast.makeText(this, "当前设备不支持画中画", Toast.LENGTH_SHORT).show(); return; }
         hideUnlockButton();
         if (controlsHud != null) controlsHud.suspend();
+        if (softActive && softLayer != null) {
+            top.setVisibility(View.GONE);
+            bottom.setVisibility(View.GONE);
+        }
         top.setVisibility(View.GONE); bottom.setVisibility(View.GONE);
         if (danmakuOverlay != null) danmakuOverlay.setVisibility(View.GONE);
         enteringPip = true;
@@ -3216,6 +3247,10 @@ public final class PlayerActivity extends Activity {
         if (isInPictureInPictureMode) {
             hideUnlockButton();
             if (controlsHud != null) controlsHud.suspend();
+        if (softActive && softLayer != null) {
+            top.setVisibility(View.GONE);
+            bottom.setVisibility(View.GONE);
+        }
             top.setVisibility(View.GONE); bottom.setVisibility(View.GONE);
             if (danmakuOverlay != null) danmakuOverlay.setVisibility(View.GONE);
         } else {
@@ -3227,6 +3262,21 @@ public final class PlayerActivity extends Activity {
     private void exitPlayer() { if (controlsHud != null) controlsHud.suspend(); flushProgress(); finish(); }
     @Override public void onBackPressed() { exitPlayer(); }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (softActive && softLayer != null) {
+            int key = event.getKeyCode();
+            if (key == KeyEvent.KEYCODE_BACK) {
+                if (event.getAction() == KeyEvent.ACTION_UP) {
+                    if (screenLocked) unlockScreen();
+                    else if (!SoftDecoder.hideHudIfVisible(softLayer)) exitPlayer();
+                }
+                return true;
+            }
+            if (key == KeyEvent.KEYCODE_MEDIA_NEXT || key == KeyEvent.KEYCODE_MEDIA_PREVIOUS) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) move(key == KeyEvent.KEYCODE_MEDIA_NEXT ? 1 : -1);
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
+        }
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) { if (event.getAction() == KeyEvent.ACTION_UP) { if (screenLocked) unlockScreen(); else exitPlayer(); } return true; }
         int key = event.getKeyCode();
         boolean navigation = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN || key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT || key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
@@ -3240,7 +3290,7 @@ public final class PlayerActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
     @Override public boolean onKeyDown(int key, KeyEvent event) {
-        if (video == null) return super.onKeyDown(key, event);
+        if (video == null || (softActive && softLayer != null)) return super.onKeyDown(key, event);
         if (key == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || ((key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER) && video.hasFocus())) { togglePlayback(); showControls(); return true; }
         if (key == KeyEvent.KEYCODE_MEDIA_NEXT) { move(1); return true; }
         if (key == KeyEvent.KEYCODE_MEDIA_PREVIOUS) { move(-1); return true; }
@@ -3266,6 +3316,10 @@ public final class PlayerActivity extends Activity {
         videoTapHideRequested = false;
         wakeKey = KeyEvent.KEYCODE_UNKNOWN;
         if (controlsHud != null) controlsHud.suspend();
+        if (softActive && softLayer != null) {
+            top.setVisibility(View.GONE);
+            bottom.setVisibility(View.GONE);
+        }
         flushProgress();
         if (!BuildConfig.IS_TV && !isDeviceInteractive()) {
             onSystemBackgroundTrigger(BackgroundAudioPolicy.Trigger.SCREEN_OFF);

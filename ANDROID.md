@@ -6,16 +6,22 @@
 
 | 版本 | 当前发行 | 应用 ID | 界面 |
 | --- | --- | --- | --- |
-| 手机 | 0.13.27 / code150 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含红果原生直投、IPTV 直播、TVBox（含 WebDAV/Alist 直连）、25 源热更新与手机投屏控制 |
-| TV WebView | 0.13.27 / code150 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 内置 DLNA DMR / 红果直投接收端 + 原生/Media3 播放器，含 IPTV、TVBox 与 25 源 |
-| 原生 TV 独立版 | 0.1.50 / code51 | `io.github.jackotom.hongguo.android.tvnative` | 零 WebView 原生 Java 横屏界面（Android 5.0+），完整同步内置 DLNA DMR / 红果直投、IPTV、TVBox、25 源与 libVLC 软解 |
+| 手机 | 0.13.28 / code151 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含红果原生直投、IPTV 直播、TVBox（含 WebDAV/Alist 直连）、25 源热更新与手机投屏控制 |
+| TV WebView | 0.13.28 / code151 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 内置 DLNA DMR / 红果直投接收端 + 原生/Media3 播放器，含 IPTV、TVBox 与 25 源 |
+| 原生 TV 独立版 | 0.1.51 / code52 | `io.github.jackotom.hongguo.android.tvnative` | 零 WebView 原生 Java 横屏界面（Android 5.0+），完整同步内置 DLNA DMR / 红果直投、IPTV、TVBox、25 源与 libVLC 软解 |
 | 远古盒子专版 | 0.1.48 / code49 | `io.github.jackotom.hongguo.android.tvnative` | 面向 Android 4.2–4.4（`minSdk 17`）远古盒子长期保留，专注红果短剧播放与远端线路热切换 |
 
 手机 / TV WebView 版支持 Android 8.0（API26）及以上；原生 TV `0.1.49+` 支持 Android 5.0（API21）及以上（Android 4.2–4.4 老设备自动停留在 `0.1.48`）。三包可以共存；原生 TV 不依赖系统 WebView。各包私有记录与下载独立，不进行跨包自动迁移。`release-compatible` 是非 debuggable 的 release 构建，沿用既有安装证书，在同包内覆盖更新保留本机记录。原生 TV 0.1.22 起内置软解（libVLC，仅 tvNative flavor），手机 / TV WebView 自 0.12.98 起同样按设备架构分发 `arm64-v8a` / `armeabi-v7a` 安装包，应用内更新按设备支持的 ABI 自动选择对应包。
 
 原生 TV 提供海报分类、搜索、收藏、观看历史与续播、分季选集、官方账号入口、下载 / 离线播放 / 删除、遥控焦点及完整滚动设置。自动检查默认开启：成功检查间隔24小时，失败15分钟后重试；下载与系统安装分别确认，播放期间不弹窗。原生版本使用自己的 `update-tvnative.json`，不混用手机 / TV WebView 渠道。
 
-下载：[手机 / TV WebView 0.13.27](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.27) · [原生 TV 0.1.50](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.50) · [Android 4.2–4.4 老盒子专版 0.1.48](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+下载：[手机 / TV WebView 0.13.28](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.28) · [原生 TV 0.1.51](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.51) · [Android 4.2–4.4 老盒子专版 0.1.48](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+
+## 0.13.28 / tvNative 0.1.51 TV 软解控制栏自动隐藏与遥控焦点隔离热修复（2026-12-09）
+
+- **修复两套软解层控制栏/进度条常驻（GitHub Issue #19）**：`VlcSoftLayer`（`tvNative` libVLC 内置软解）与 `Media3VodLayer`（手机 / TV WebView / `tvNative` Media3 兼容解码）统一接入 `PlayerHud` 4 秒空闲自动隐藏状态机；彻底解决内置软解「关闭 / 暂停 / 进度条」常驻不消失，以及兼容软解在首帧缓冲超过 4 秒或暂停后恢复播放（取消暂停）时进度条永久停留屏幕的问题。
+- **TV 遥控器交互补齐与底层焦点隔离**：两套软解层均新增 `focusSearch` 焦点围栏、TV 按钮焦点高亮边框、隐藏态左右键 `±10 秒` 快进快退、确认键暂停/继续、上下/菜单键唤出控制栏，并补齐倍速、画面比例（适应/铺满）、上一集/下一集与 `SoftDecoder` 反射接口对齐；`PlayerActivity` 在 `softActive` 期间自动挂起并隐藏底层控制栏，播放中控制栏可见时按一次返回键优先收起软解进度条，再按一次退出播放器。
+- 详情见 [0.13.28 / tvNative 0.1.51 发行记录](docs/android-release-2026-12-09-0.13.28.md) 及近期各版本记录（[README 近期更新](README.md#近期更新0138--01328--tvnative-0151)）。
 
 ## 0.13.27 / tvNative 0.1.50 双端直投 DMR、25 源热更新、WebDAV 自动双向同步与云盘直连、IPTV DRM/长辈模式与搜索联想（2026-12-08）
 

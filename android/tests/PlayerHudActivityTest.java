@@ -122,6 +122,28 @@ public final class PlayerHudActivityTest {
         swipes.video.touch.touch(swipes.video, new MotionEvent(MotionEvent.ACTION_DOWN, 100, 400));
         swipes.video.touch.touch(swipes.video, new MotionEvent(MotionEvent.ACTION_UP, 100, 180));
         check(swipes.moveCalls == moves && Toast.messages.size() == 2 && Toast.messages.get(1).equals("已经是最后一集"), "the last episode reports the boundary instead of moving");
-        System.out.println("PASS PlayerHudActivityTest checks=" + checks + " actualActivityMethods=true topAndBottomTogether=true phoneTouch=true swipeEpisode=true tvWake=true lifecycle=true mediaInfo=true noNetwork=true deviceUntouched=true");
+        // Issue #19 regression: when softActive, PlayerActivity keeps its own covered bars GONE, forwards D-pad to soft overlay, and Back dismisses visible soft HUD first.
+        PlayerHudHarness soft = ready();
+        soft.softActive = true; soft.softLayer = new Object(); soft.current = 1;
+        for (int i = 0; i < 3; i++) soft.queue.add(new JSONObject());
+        soft.showControls();
+        check(soft.top.visibility == View.GONE && soft.bottom.visibility == View.GONE && soft.main.jobs.isEmpty(), "softActive hides covered Activity bars and suspends Activity HUD timer");
+        int softForwarded = soft.baseKeyCalls;
+        key(soft, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.ACTION_DOWN);
+        key(soft, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.ACTION_UP);
+        check(soft.baseKeyCalls == softForwarded + 2 && !soft.toggle.hasFocus() && soft.top.visibility == View.GONE, "softActive forwards D-pad directly to soft overlay without waking covered bars");
+        soft.onPause();
+        check(soft.top.visibility == View.GONE && soft.bottom.visibility == View.GONE, "onPause during softActive keeps covered Activity bars GONE");
+        soft.onResume();
+        check(soft.top.visibility == View.GONE && soft.bottom.visibility == View.GONE, "onResume during softActive keeps covered Activity bars GONE");
+        int savesBeforeBack = soft.saves;
+        SoftDecoder.softHudVisible = true;
+        key(soft, KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN);
+        key(soft, KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_UP);
+        check(!SoftDecoder.softHudVisible && soft.finishes == 0 && soft.saves == savesBeforeBack, "first Back while soft HUD visible dismisses soft HUD without exiting player");
+        key(soft, KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN);
+        key(soft, KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_UP);
+        check(soft.finishes == 1 && soft.saves == savesBeforeBack + 1, "second Back after soft HUD hidden exits player and flushes progress");
+        System.out.println("PASS PlayerHudActivityTest checks=" + checks + " actualActivityMethods=true topAndBottomTogether=true phoneTouch=true swipeEpisode=true tvWake=true softOverlayIsolation=true lifecycle=true mediaInfo=true noNetwork=true deviceUntouched=true");
     }
 }

@@ -57,6 +57,15 @@ public final class PlayerHudTest {
             check(!separate.visible, "each player owns its own timer " + i);
             player.playback(false); check(separate.visible, "completion/loading reveals after idle " + i);
         }
+        // Issue #19 regression: slow software-decode startup (>4s) and unpausing ("关闭暂停") must auto-hide 4s after playback resumes.
+        Clock softClock = new Clock(); PlayerHud softHud = softClock.hud();
+        softHud.interact(); softHud.playback(false);
+        softClock.advance(12000); check(softClock.visible && softClock.jobs.isEmpty(), "slow soft-decode buffering >4s keeps HUD visible without expiring timer");
+        softHud.playback(true); softClock.advance(3999); check(softClock.visible, "HUD remains visible during 4s grace after soft-decode first frame");
+        softClock.advance(1); check(!softClock.visible && !softHud.isVisible(), "HUD hides 4s after slow soft-decode buffering completes");
+        softHud.playback(false); softClock.advance(15000); check(softClock.visible && softHud.isVisible(), "pausing soft decoder reveals and pins HUD");
+        softHud.playback(true); softClock.advance(3999); check(softClock.visible, "unpausing soft decoder grants full 4s countdown");
+        softClock.advance(1); check(!softClock.visible && !softHud.isVisible(), "unpausing soft decoder hides progress bar cleanly after 4s");
         System.out.println("PASS PlayerHudTest checks=" + checks + " actualProductionPolicy=true delayMs=4000 noNetwork=true deviceUntouched=true");
     }
 }

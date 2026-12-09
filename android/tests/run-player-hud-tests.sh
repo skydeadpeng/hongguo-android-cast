@@ -101,7 +101,7 @@ class HudActivityBase {
 final class BuildConfig { static final boolean IS_TV = false; }
 final class PlayerOptions { static JSONObject read(Object ctx) { return new JSONObject(); } }
 final class BackgroundAudioPolicy { enum Trigger { USER_LEAVE, SCREEN_OFF } static boolean shouldStopListenOnResume(boolean listen, boolean auto) { return listen && auto; } }
-final class SoftDecoder { static void stop(Object layer) {} static boolean isPlaying(Object layer) { return false; } static void setPlaying(Object layer, boolean play) {} static void setVideoDisabled(Object layer, boolean d) {} }
+final class SoftDecoder { static boolean softHudVisible; static void stop(Object layer) {} static boolean isPlaying(Object layer) { return false; } static void setPlaying(Object layer, boolean play) {} static void setVideoDisabled(Object layer, boolean d) {} static boolean hideHudIfVisible(Object layer) { if (!softHudVisible || layer == null) return false; softHudVisible = false; return true; } }
 final class SourceMediaProxy { static void shutdownIfIdle() {} }
 final class PlayerHudHarness extends HudActivityBase {
  final MainLoop main=new MainLoop();final Worker resolver=new Worker(),cacheWorker=new Worker();

@@ -16,6 +16,8 @@ final class SoftDecoder {
         void onSoftClosed();                                 // user dismissed the overlay
         void onSoftProgress(long positionMs, long durationMs);
         void onSoftFailed(String message);                   // fallback decode could not play either
+        default boolean hasAdjacentEpisode(int delta) { return false; }
+        default void onSoftMoveEpisode(int delta) {}
     }
     private SoftDecoder() {}
 
@@ -147,6 +149,14 @@ final class SoftDecoder {
             }
         } catch (Throwable ignored) { }
         return 1f;
+    }
+    static boolean hideHudIfVisible(Object layer) {
+        if (layer == null) return false;
+        try {
+            return Boolean.TRUE.equals(layer.getClass().getMethod("hideHudIfVisible").invoke(layer));
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
     /** Android 5.0–5.1 AOSP NuPlayer can deadlock inside mediaserver's NuPlayerDriver::reset()
      *  after an OMX decoder flush error (1/-38). Detaching VideoView's mMediaPlayer and releasing
