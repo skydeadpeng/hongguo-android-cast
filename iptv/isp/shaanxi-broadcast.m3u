@@ -1,249 +1,249 @@
 #EXTM3U
-#EXTINF:-1 group-title="默认分组",CCTV1 6M1080
+#EXTINF:-1 group-title="央视频道",CCTV1
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226013/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV1 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV1
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225490/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV2 6M1080
+#EXTINF:-1 group-title="央视频道",CCTV2
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225612/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV4 6M1080
+#EXTINF:-1 group-title="央视频道",CCTV4
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225610/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5+ 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV5+
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225494/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV7 6M1080
+#EXTINF:-1 group-title="央视频道",CCTV7
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226002/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV9 6M1080
+#EXTINF:-1 group-title="央视频道",CCTV9
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225607/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV10 6M1080
+#EXTINF:-1 group-title="央视频道",CCTV10
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225606/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV11 6M1080
+#EXTINF:-1 group-title="央视频道",CCTV11
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225853/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV12 6M1080
+#EXTINF:-1 group-title="央视频道",CCTV12
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225605/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV13 6M1080
+#EXTINF:-1 group-title="央视频道",CCTV13
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226062/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV14 6M1080
+#EXTINF:-1 group-title="央视频道",CCTV14
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225604/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV15 6M1080
+#EXTINF:-1 group-title="央视频道",CCTV15
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225854/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV17 6M1080
+#EXTINF:-1 group-title="央视频道",CCTV17
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225608/index.m3u8
-#EXTINF:-1 group-title="默认分组",东方卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",东方卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225503/index.m3u8
-#EXTINF:-1 group-title="默认分组",云南卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",云南卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226063/index.m3u8
-#EXTINF:-1 group-title="默认分组",北京卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",北京卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225502/index.m3u8
-#EXTINF:-1 group-title="默认分组",吉林卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",吉林卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225598/index.m3u8
-#EXTINF:-1 group-title="默认分组",四川卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",四川卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225600/index.m3u8
-#EXTINF:-1 group-title="默认分组",天津卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",天津卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225588/index.m3u8
-#EXTINF:-1 group-title="默认分组",安徽卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",安徽卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225590/index.m3u8
-#EXTINF:-1 group-title="默认分组",山东卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",山东卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225591/index.m3u8
-#EXTINF:-1 group-title="默认分组",广东卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",广东卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225589/index.m3u8
-#EXTINF:-1 group-title="默认分组",江苏卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",江苏卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225504/index.m3u8
-#EXTINF:-1 group-title="默认分组",江西卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",江西卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225599/index.m3u8
-#EXTINF:-1 group-title="默认分组",河南卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",河南卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226064/index.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",浙江卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225505/index.m3u8
-#EXTINF:-1 group-title="默认分组",深圳卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",深圳卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225592/index.m3u8
-#EXTINF:-1 group-title="默认分组",湖南卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",湖南卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225506/index.m3u8
-#EXTINF:-1 group-title="默认分组",贵州卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",贵州卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225586/index.m3u8
-#EXTINF:-1 group-title="默认分组",辽宁卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",辽宁卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225593/index.m3u8
-#EXTINF:-1 group-title="默认分组",重庆卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",重庆卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225601/index.m3u8
-#EXTINF:-1 group-title="默认分组",陕西卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",陕西卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225498/index.m3u8
-#EXTINF:-1 group-title="默认分组",黑龙江卫视 6M1080
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225594/index.m3u8
-#EXTINF:-1 group-title="默认分组",北京冬奥纪实 6M1080
+#EXTINF:-1 group-title="默认分组",北京冬奥纪实
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226011/index.m3u8
-#EXTINF:-1 group-title="默认分组",陕西新闻资讯 8M1080
+#EXTINF:-1 group-title="默认分组",陕西新闻资讯
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225500/index.m3u8
-#EXTINF:-1 group-title="默认分组",陕西都市青春 8M1080
+#EXTINF:-1 group-title="默认分组",陕西都市青春
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225830/index.m3u8
-#EXTINF:-1 group-title="默认分组",吴堡 6M1080
+#EXTINF:-1 group-title="默认分组",吴堡
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226010/index.m3u8
-#EXTINF:-1 group-title="默认分组",宁陕 6M1080
+#EXTINF:-1 group-title="默认分组",宁陕
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225848/index.m3u8
-#EXTINF:-1 group-title="默认分组",岚皋 8M1080
+#EXTINF:-1 group-title="默认分组",岚皋
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225850/index.m3u8
-#EXTINF:-1 group-title="默认分组",延安1 2M1080
+#EXTINF:-1 group-title="默认分组",延安1
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225662/index.m3u8
-#EXTINF:-1 group-title="默认分组",延安1 6M1080
+#EXTINF:-1 group-title="默认分组",延安1
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225700/index.m3u8
-#EXTINF:-1 group-title="默认分组",延安公共 6M1080
+#EXTINF:-1 group-title="默认分组",延安公共
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225699/index.m3u8
-#EXTINF:-1 group-title="默认分组",旬阳新闻综合 6M1080
+#EXTINF:-1 group-title="默认分组",旬阳新闻综合
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225844/index.m3u8
-#EXTINF:-1 group-title="默认分组",杨凌 6M1080
+#EXTINF:-1 group-title="默认分组",杨凌
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225900/index.m3u8
-#EXTINF:-1 group-title="默认分组",杨凌现代农业 6M1080
+#EXTINF:-1 group-title="默认分组",杨凌现代农业
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225901/index.m3u8
-#EXTINF:-1 group-title="默认分组",石泉 2M1080
+#EXTINF:-1 group-title="默认分组",石泉
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225879/index.m3u8
-#EXTINF:-1 group-title="默认分组",石泉 6M1080
+#EXTINF:-1 group-title="默认分组",石泉
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226005/index.m3u8
-#EXTINF:-1 group-title="默认分组",神木1 6M1080
+#EXTINF:-1 group-title="默认分组",神木1
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225694/index.m3u8
-#EXTINF:-1 group-title="默认分组",紫阳综合 6M1080
+#EXTINF:-1 group-title="默认分组",紫阳综合
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225845/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV2 576
+#EXTINF:-1 group-title="央视频道",CCTV2 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225487/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV3 576
+#EXTINF:-1 group-title="央视频道",CCTV3 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225558/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV3 576
+#EXTINF:-1 group-title="央视频道",CCTV3 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225741/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV4 576
+#EXTINF:-1 group-title="央视频道",CCTV4 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225493/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5 576
+#EXTINF:-1 group-title="央视频道",CCTV5 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225597/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV6 576
+#EXTINF:-1 group-title="央视频道",CCTV6 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225495/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV7 576
+#EXTINF:-1 group-title="央视频道",CCTV7 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226003/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV8 576
+#EXTINF:-1 group-title="央视频道",CCTV8 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225602/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV8 576
+#EXTINF:-1 group-title="央视频道",CCTV8 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225751/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV9 576
+#EXTINF:-1 group-title="央视频道",CCTV9 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225497/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV10 576
+#EXTINF:-1 group-title="央视频道",CCTV10 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225499/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV11 576
+#EXTINF:-1 group-title="央视频道",CCTV11 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225501/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV11 576
+#EXTINF:-1 group-title="央视频道",CCTV11 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225701/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV12 576
+#EXTINF:-1 group-title="央视频道",CCTV12 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225508/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV13 576
+#EXTINF:-1 group-title="央视频道",CCTV13 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225703/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV14 576
+#EXTINF:-1 group-title="央视频道",CCTV14 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225513/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV15 576
+#EXTINF:-1 group-title="央视频道",CCTV15 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225515/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV15 576
+#EXTINF:-1 group-title="央视频道",CCTV15 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225705/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV17 576
+#EXTINF:-1 group-title="央视频道",CCTV17 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225496/index.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN 576
+#EXTINF:-1 group-title="央视频道",CGTN 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225519/index.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN 576
+#EXTINF:-1 group-title="央视频道",CGTN 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225707/index.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育1 576
+#EXTINF:-1 group-title="央视频道",中国教育1 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225709/index.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育1 576
+#EXTINF:-1 group-title="央视频道",中国教育1 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225516/index.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 576
+#EXTINF:-1 group-title="卫视频道",浙江卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225637/index.m3u8
-#EXTINF:-1 group-title="默认分组",东南卫视 576
+#EXTINF:-1 group-title="卫视频道",东南卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225549/index.m3u8
-#EXTINF:-1 group-title="默认分组",东方卫视 576
+#EXTINF:-1 group-title="卫视频道",东方卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225640/index.m3u8
-#EXTINF:-1 group-title="默认分组",云南卫视 576
+#EXTINF:-1 group-title="卫视频道",云南卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225552/index.m3u8
-#EXTINF:-1 group-title="默认分组",云南卫视 576
+#EXTINF:-1 group-title="卫视频道",云南卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225715/index.m3u8
-#EXTINF:-1 group-title="默认分组",内蒙古卫视 576
+#EXTINF:-1 group-title="卫视频道",内蒙古卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225511/index.m3u8
-#EXTINF:-1 group-title="默认分组",内蒙古卫视 576
+#EXTINF:-1 group-title="卫视频道",内蒙古卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225725/index.m3u8
-#EXTINF:-1 group-title="默认分组",北京卫视 576
+#EXTINF:-1 group-title="卫视频道",北京卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225638/index.m3u8
-#EXTINF:-1 group-title="默认分组",吉林卫视 576
+#EXTINF:-1 group-title="卫视频道",吉林卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225543/index.m3u8
-#EXTINF:-1 group-title="默认分组",吉林卫视 576
+#EXTINF:-1 group-title="卫视频道",吉林卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225717/index.m3u8
-#EXTINF:-1 group-title="默认分组",吉林卫视 576
+#EXTINF:-1 group-title="卫视频道",吉林卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225802/index.m3u8
-#EXTINF:-1 group-title="默认分组",四川卫视 576
+#EXTINF:-1 group-title="卫视频道",四川卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225553/index.m3u8
-#EXTINF:-1 group-title="默认分组",天津卫视 576
+#EXTINF:-1 group-title="卫视频道",天津卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225545/index.m3u8
-#EXTINF:-1 group-title="默认分组",宁夏卫视 576
+#EXTINF:-1 group-title="卫视频道",宁夏卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225522/index.m3u8
-#EXTINF:-1 group-title="默认分组",宁夏卫视 576
+#EXTINF:-1 group-title="卫视频道",宁夏卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225727/index.m3u8
-#EXTINF:-1 group-title="默认分组",安徽卫视 576
+#EXTINF:-1 group-title="卫视频道",安徽卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225539/index.m3u8
-#EXTINF:-1 group-title="默认分组",山东卫视 576
+#EXTINF:-1 group-title="卫视频道",山东卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225540/index.m3u8
-#EXTINF:-1 group-title="默认分组",山东教育卫视 576
+#EXTINF:-1 group-title="卫视频道",山东教育卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225563/index.m3u8
-#EXTINF:-1 group-title="默认分组",山东教育卫视 576
+#EXTINF:-1 group-title="卫视频道",山东教育卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225733/index.m3u8
-#EXTINF:-1 group-title="默认分组",山西卫视 576
+#EXTINF:-1 group-title="卫视频道",山西卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225507/index.m3u8
-#EXTINF:-1 group-title="默认分组",山西卫视 576
+#EXTINF:-1 group-title="卫视频道",山西卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225735/index.m3u8
-#EXTINF:-1 group-title="默认分组",广东卫视 576
+#EXTINF:-1 group-title="卫视频道",广东卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225547/index.m3u8
-#EXTINF:-1 group-title="默认分组",广西卫视 576
+#EXTINF:-1 group-title="卫视频道",广西卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225557/index.m3u8
-#EXTINF:-1 group-title="默认分组",广西卫视 576
+#EXTINF:-1 group-title="卫视频道",广西卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225719/index.m3u8
-#EXTINF:-1 group-title="默认分组",新疆兵团卫视 576
+#EXTINF:-1 group-title="卫视频道",新疆兵团卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225518/index.m3u8
-#EXTINF:-1 group-title="默认分组",新疆兵团卫视 576
+#EXTINF:-1 group-title="卫视频道",新疆兵团卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225731/index.m3u8
-#EXTINF:-1 group-title="默认分组",新疆卫视 576
+#EXTINF:-1 group-title="卫视频道",新疆卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225560/index.m3u8
-#EXTINF:-1 group-title="默认分组",江苏卫视 576
+#EXTINF:-1 group-title="卫视频道",江苏卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225641/index.m3u8
-#EXTINF:-1 group-title="默认分组",江西卫视 576
+#EXTINF:-1 group-title="卫视频道",江西卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225551/index.m3u8
-#EXTINF:-1 group-title="默认分组",河北卫视 576
+#EXTINF:-1 group-title="卫视频道",河北卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225556/index.m3u8
-#EXTINF:-1 group-title="默认分组",河北卫视 576
+#EXTINF:-1 group-title="卫视频道",河北卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225721/index.m3u8
-#EXTINF:-1 group-title="默认分组",河南卫视 576
+#EXTINF:-1 group-title="卫视频道",河南卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225550/index.m3u8
-#EXTINF:-1 group-title="默认分组",河南卫视 576
+#EXTINF:-1 group-title="卫视频道",河南卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225723/index.m3u8
-#EXTINF:-1 group-title="默认分组",海南卫视 576
+#EXTINF:-1 group-title="卫视频道",海南卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225562/index.m3u8
-#EXTINF:-1 group-title="默认分组",深圳卫视 576
+#EXTINF:-1 group-title="卫视频道",深圳卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225541/index.m3u8
-#EXTINF:-1 group-title="默认分组",湖北卫视 576
+#EXTINF:-1 group-title="卫视频道",湖北卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225554/index.m3u8
-#EXTINF:-1 group-title="默认分组",湖北卫视 576
+#EXTINF:-1 group-title="卫视频道",湖北卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225713/index.m3u8
-#EXTINF:-1 group-title="默认分组",湖南卫视 576
+#EXTINF:-1 group-title="卫视频道",湖南卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225636/index.m3u8
-#EXTINF:-1 group-title="默认分组",甘肃卫视 576
+#EXTINF:-1 group-title="卫视频道",甘肃卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225561/index.m3u8
-#EXTINF:-1 group-title="默认分组",西藏卫视 576
+#EXTINF:-1 group-title="卫视频道",西藏卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225559/index.m3u8
-#EXTINF:-1 group-title="默认分组",贵州卫视 576
+#EXTINF:-1 group-title="卫视频道",贵州卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225542/index.m3u8
-#EXTINF:-1 group-title="默认分组",辽宁卫视 576
+#EXTINF:-1 group-title="卫视频道",辽宁卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225544/index.m3u8
-#EXTINF:-1 group-title="默认分组",重庆卫视 576
+#EXTINF:-1 group-title="卫视频道",重庆卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225555/index.m3u8
-#EXTINF:-1 group-title="默认分组",重庆卫视 576
+#EXTINF:-1 group-title="卫视频道",重庆卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225806/index.m3u8
-#EXTINF:-1 group-title="默认分组",陕西农林卫视 576
+#EXTINF:-1 group-title="卫视频道",陕西农林卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225521/index.m3u8
-#EXTINF:-1 group-title="默认分组",陕西卫视 576
+#EXTINF:-1 group-title="卫视频道",陕西卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225613/index.m3u8
-#EXTINF:-1 group-title="默认分组",青海卫视 576
+#EXTINF:-1 group-title="卫视频道",青海卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225528/index.m3u8
-#EXTINF:-1 group-title="默认分组",青海卫视 576
+#EXTINF:-1 group-title="卫视频道",青海卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225729/index.m3u8
-#EXTINF:-1 group-title="默认分组",黑龙江卫视 576
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225548/index.m3u8
-#EXTINF:-1 group-title="默认分组",黑龙江卫视 576
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225782/index.m3u8
 #EXTINF:-1 group-title="默认分组",北广优优宝贝 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226023/index.m3u8
@@ -391,7 +391,7 @@ http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226054/index.m3u8
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226055/index.m3u8
 #EXTINF:-1 group-title="默认分组",安康综合 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226053/index.m3u8
-#EXTINF:-1 group-title="默认分组",安康综合 6M576
+#EXTINF:-1 group-title="默认分组",安康综合
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225855/index.m3u8
 #EXTINF:-1 group-title="默认分组",定边1 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225873/index.m3u8
@@ -405,7 +405,7 @@ http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225885/index.m3u8
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225826/index.m3u8
 #EXTINF:-1 group-title="默认分组",宝鸡1 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226038/index.m3u8
-#EXTINF:-1 group-title="默认分组",宝鸡1 6M1080
+#EXTINF:-1 group-title="默认分组",宝鸡1
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225658/index.m3u8
 #EXTINF:-1 group-title="默认分组",宝鸡2 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226058/index.m3u8
@@ -449,9 +449,9 @@ http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225983/index.m3u8
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225982/index.m3u8
 #EXTINF:-1 group-title="默认分组",志丹 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225888/index.m3u8
-#EXTINF:-1 group-title="默认分组",扶风1 2M1080
+#EXTINF:-1 group-title="默认分组",扶风1
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225935/index.m3u8
-#EXTINF:-1 group-title="默认分组",扶风2 2M1080
+#EXTINF:-1 group-title="默认分组",扶风2
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225936/index.m3u8
 #EXTINF:-1 group-title="默认分组",旬阳新闻综合 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225878/index.m3u8
@@ -653,49 +653,49 @@ http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225931/index.m3u8
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225886/index.m3u8
 #EXTINF:-1 group-title="默认分组",黄龙 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225916/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV3 320
+#EXTINF:-1 group-title="央视频道",CCTV3 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225742/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV8 320
+#EXTINF:-1 group-title="央视频道",CCTV8 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225752/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV11 320
+#EXTINF:-1 group-title="央视频道",CCTV11 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225702/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV13 320
+#EXTINF:-1 group-title="央视频道",CCTV13 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225704/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV15 320
+#EXTINF:-1 group-title="央视频道",CCTV15 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225706/index.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN 320
+#EXTINF:-1 group-title="央视频道",CGTN 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225708/index.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育1 320
+#EXTINF:-1 group-title="央视频道",中国教育1 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225710/index.m3u8
-#EXTINF:-1 group-title="默认分组",云南卫视 320
+#EXTINF:-1 group-title="卫视频道",云南卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225716/index.m3u8
-#EXTINF:-1 group-title="默认分组",内蒙古卫视 320
+#EXTINF:-1 group-title="卫视频道",内蒙古卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225726/index.m3u8
-#EXTINF:-1 group-title="默认分组",吉林卫视 320
+#EXTINF:-1 group-title="卫视频道",吉林卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225718/index.m3u8
-#EXTINF:-1 group-title="默认分组",吉林卫视 320
+#EXTINF:-1 group-title="卫视频道",吉林卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225803/index.m3u8
-#EXTINF:-1 group-title="默认分组",宁夏卫视 320
+#EXTINF:-1 group-title="卫视频道",宁夏卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225728/index.m3u8
-#EXTINF:-1 group-title="默认分组",山东教育卫视 320
+#EXTINF:-1 group-title="卫视频道",山东教育卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225734/index.m3u8
-#EXTINF:-1 group-title="默认分组",山西卫视 320
+#EXTINF:-1 group-title="卫视频道",山西卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225736/index.m3u8
-#EXTINF:-1 group-title="默认分组",广西卫视 320
+#EXTINF:-1 group-title="卫视频道",广西卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225720/index.m3u8
-#EXTINF:-1 group-title="默认分组",新疆兵团卫视 320
+#EXTINF:-1 group-title="卫视频道",新疆兵团卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225732/index.m3u8
-#EXTINF:-1 group-title="默认分组",河北卫视 320
+#EXTINF:-1 group-title="卫视频道",河北卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225722/index.m3u8
-#EXTINF:-1 group-title="默认分组",河南卫视 320
+#EXTINF:-1 group-title="卫视频道",河南卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225724/index.m3u8
-#EXTINF:-1 group-title="默认分组",湖北卫视 320
+#EXTINF:-1 group-title="卫视频道",湖北卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225714/index.m3u8
-#EXTINF:-1 group-title="默认分组",重庆卫视 320
+#EXTINF:-1 group-title="卫视频道",重庆卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225807/index.m3u8
-#EXTINF:-1 group-title="默认分组",青海卫视 320
+#EXTINF:-1 group-title="卫视频道",青海卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225730/index.m3u8
-#EXTINF:-1 group-title="默认分组",陕西卫视 320
+#EXTINF:-1 group-title="卫视频道",陕西卫视 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225783/index.m3u8
 #EXTINF:-1 group-title="默认分组",陕西新闻资讯 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225772/index.m3u8
@@ -727,13 +727,13 @@ http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221226008/index.m3u8
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225819/index.m3u8
 #EXTINF:-1 group-title="默认分组",铜川1 320
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225821/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV3 576
+#EXTINF:-1 group-title="央视频道",CCTV3 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225611/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5 576
+#EXTINF:-1 group-title="央视频道",CCTV5 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225489/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV6 576
+#EXTINF:-1 group-title="央视频道",CCTV6 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225609/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV8 576
+#EXTINF:-1 group-title="央视频道",CCTV8 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225492/index.m3u8
 #EXTINF:-1 group-title="默认分组",黑屏 576
 http://zycfcdn.gdwlcloud.com/PLTV/88888888/224/3221225906/index.m3u8

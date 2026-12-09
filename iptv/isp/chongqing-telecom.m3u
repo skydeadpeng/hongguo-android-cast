@@ -1,37 +1,37 @@
 #EXTM3U
-#EXTINF:-1 group-title="默认分组",CCTV1 720
+#EXTINF:-1 group-title="央视频道",CCTV1 720
 http://219.153.252.50/PLTV/88888888/224/3221225546/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV13 480
+#EXTINF:-1 group-title="央视频道",CCTV13 480
 http://219.153.252.50/PLTV/88888888/224/3221225555/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",黑龙江卫视 480
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视 480
 http://219.153.252.50/PLTV/88888888/224/3221225544/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",东方卫视 480
+#EXTINF:-1 group-title="卫视频道",东方卫视 480
 http://219.153.252.50/PLTV/88888888/224/3221225548/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",云南卫视 480
+#EXTINF:-1 group-title="卫视频道",云南卫视 480
 http://219.153.252.50/PLTV/88888888/224/3221225545/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",四川卫视 480
+#EXTINF:-1 group-title="卫视频道",四川卫视 480
 http://219.153.252.50/PLTV/88888888/224/3221225542/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",天津卫视 480
+#EXTINF:-1 group-title="卫视频道",天津卫视 480
 http://219.153.252.50/PLTV/88888888/224/3221225539/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",安徽卫视 480
+#EXTINF:-1 group-title="卫视频道",安徽卫视 480
 http://219.153.252.50/PLTV/88888888/224/3221225534/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",山东卫视 480
+#EXTINF:-1 group-title="卫视频道",山东卫视 480
 http://219.153.252.50/PLTV/88888888/224/3221225535/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",广东卫视 480
+#EXTINF:-1 group-title="卫视频道",广东卫视 480
 http://219.153.252.50/PLTV/88888888/224/3221225541/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",江西卫视 480
+#EXTINF:-1 group-title="卫视频道",江西卫视 480
 http://219.153.252.50/PLTV/88888888/224/3221225537/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",河北卫视 480
+#EXTINF:-1 group-title="卫视频道",河北卫视 480
 http://219.153.252.50/PLTV/88888888/224/3221225547/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",湖北卫视 480
+#EXTINF:-1 group-title="卫视频道",湖北卫视 480
 http://219.153.252.50/PLTV/88888888/224/3221225538/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",贵州卫视 480
+#EXTINF:-1 group-title="卫视频道",贵州卫视 480
 http://219.153.252.50/PLTV/88888888/224/3221225543/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",辽宁卫视 480
+#EXTINF:-1 group-title="卫视频道",辽宁卫视 480
 http://219.153.252.50/PLTV/88888888/224/3221225540/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",重庆卫视 720
+#EXTINF:-1 group-title="卫视频道",重庆卫视 720
 http://219.153.252.50/PLTV/88888888/224/3221225483/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",重庆卫视 720
+#EXTINF:-1 group-title="卫视频道",重庆卫视 720
 http://219.153.252.50/PLTV/88888888/224/3221225549/chunklist.m3u8
 #EXTINF:-1 group-title="默认分组",重庆公共农村 480
 http://219.153.252.50/PLTV/88888888/224/3221225504/chunklist.m3u8
@@ -43,11 +43,11 @@ http://219.153.252.50/PLTV/88888888/224/3221225647/chunklist.m3u8
 http://219.153.252.50/PLTV/88888888/224/3221225623/chunklist.m3u8
 #EXTINF:-1 group-title="默认分组",重庆国际 480
 http://219.153.252.50/PLTV/88888888/224/3221225644/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",重庆少儿 480
+#EXTINF:-1 group-title="少儿动画",重庆少儿 480
 http://219.153.252.50/PLTV/88888888/224/3221225503/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",重庆少儿 480
+#EXTINF:-1 group-title="少儿动画",重庆少儿 480
 http://219.153.252.50/PLTV/88888888/224/3221225625/chunklist.m3u8
-#EXTINF:-1 group-title="默认分组",重庆少儿 480
+#EXTINF:-1 group-title="少儿动画",重庆少儿 480
 http://219.153.252.50/PLTV/88888888/224/3221225646/chunklist.m3u8
 #EXTINF:-1 group-title="默认分组",重庆影视 480
 http://219.153.252.50/PLTV/88888888/224/3221225487/chunklist.m3u8

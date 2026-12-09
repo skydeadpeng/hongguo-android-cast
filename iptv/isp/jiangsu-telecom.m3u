@@ -571,21 +571,21 @@ https://rt-rtd.rttv.com/dvr/rtdoc/playlist_4500Kb.m3u8
 http://amdlive.ctnd.com.edgesuite.net/arirang_1ch/smil:arirang_1ch.smil/playlist.m3u8
 #EXTINF:-1 tvg-logo="https://gh-proxy.com/raw.githubusercontent.com/dxdragon/IPTV/main/logo/MBC.png" group-title="海外频道",MBC
 https://d3olsdkvjaij5t.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-xr45ydzp0qwbr-prod/Channel_MBC_5.m3u8
-#EXTINF:-1 group-title="默认分组",4K超高清电影 720
+#EXTINF:-1 group-title="4K超高清",4K超高清电影 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51024/index.m3u8
-#EXTINF:-1 group-title="默认分组",4K超高清电影 720
+#EXTINF:-1 group-title="4K超高清",4K超高清电影 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51024/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CHC动作电影 720
+#EXTINF:-1 group-title="央视频道",CHC动作电影 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51011/index.m3u8
-#EXTINF:-1 group-title="默认分组",CHC动作电影 720
+#EXTINF:-1 group-title="央视频道",CHC动作电影 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51011/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CHC家庭影院 720
+#EXTINF:-1 group-title="央视频道",CHC家庭影院 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51010/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CHC家庭影院 720
+#EXTINF:-1 group-title="央视频道",CHC家庭影院 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51010/index.m3u8
-#EXTINF:-1 group-title="默认分组",CHC高清电影 720
+#EXTINF:-1 group-title="央视频道",CHC高清电影 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43063/index.m3u8
-#EXTINF:-1 group-title="默认分组",CHC高清电影 720
+#EXTINF:-1 group-title="央视频道",CHC高清电影 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43063/2300.m3u8
 #EXTINF:-1 group-title="默认分组",CBN幸福剧场 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43055/index.m3u8
@@ -611,181 +611,181 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43093/1300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43093/index.m3u8
 #EXTINF:-1 group-title="默认分组",CBN风尚生活 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43093/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV4K 720
+#EXTINF:-1 group-title="4K超高清",CCTV4K 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51021/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV4K 720
+#EXTINF:-1 group-title="4K超高清",CCTV4K 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51021/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV1 720+576
+#EXTINF:-1 group-title="央视频道",CCTV1 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel1/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV1 720
+#EXTINF:-1 group-title="央视频道",CCTV1 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel1/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV1 576
+#EXTINF:-1 group-title="央视频道",CCTV1 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel1/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV2 720
+#EXTINF:-1 group-title="央视频道",CCTV2 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel2/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV2 720
+#EXTINF:-1 group-title="央视频道",CCTV2 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel2/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV3 720
+#EXTINF:-1 group-title="央视频道",CCTV3 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel3/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV3 720
+#EXTINF:-1 group-title="央视频道",CCTV3 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel3/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV4 720
+#EXTINF:-1 group-title="央视频道",CCTV4 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel4/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV4 720
+#EXTINF:-1 group-title="央视频道",CCTV4 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel4/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5 720
+#EXTINF:-1 group-title="央视频道",CCTV5 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel5/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5 720
+#EXTINF:-1 group-title="央视频道",CCTV5 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel5/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV6 720+576
+#EXTINF:-1 group-title="央视频道",CCTV6 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel6/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV6 720
+#EXTINF:-1 group-title="央视频道",CCTV6 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel6/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV6 576
+#EXTINF:-1 group-title="央视频道",CCTV6 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel6/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV7 2R720
+#EXTINF:-1 group-title="央视频道",CCTV7 2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel7/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV7 720
+#EXTINF:-1 group-title="央视频道",CCTV7 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel7/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV7 720
+#EXTINF:-1 group-title="央视频道",CCTV7 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel7/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV8 720+576
+#EXTINF:-1 group-title="央视频道",CCTV8 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel8/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV8 720
+#EXTINF:-1 group-title="央视频道",CCTV8 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel8/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV8 576
+#EXTINF:-1 group-title="央视频道",CCTV8 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel8/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV9 2R720
+#EXTINF:-1 group-title="央视频道",CCTV9 2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel9/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV9 720
+#EXTINF:-1 group-title="央视频道",CCTV9 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel9/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV9 720
+#EXTINF:-1 group-title="央视频道",CCTV9 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel9/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV10 2R720
+#EXTINF:-1 group-title="央视频道",CCTV10 2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel10/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV10 720
+#EXTINF:-1 group-title="央视频道",CCTV10 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel10/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV10 720
+#EXTINF:-1 group-title="央视频道",CCTV10 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel10/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV12 720+576
+#EXTINF:-1 group-title="央视频道",CCTV12 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV12 720
+#EXTINF:-1 group-title="央视频道",CCTV12 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV12 576
+#EXTINF:-1 group-title="央视频道",CCTV12 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV14 720+576
+#EXTINF:-1 group-title="央视频道",CCTV14 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel12/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV14 720
+#EXTINF:-1 group-title="央视频道",CCTV14 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel12/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV14 576
+#EXTINF:-1 group-title="央视频道",CCTV14 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel12/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5+ 720+576
+#EXTINF:-1 group-title="央视频道",CCTV5+ 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel13/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5+ 720
+#EXTINF:-1 group-title="央视频道",CCTV5+ 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel13/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV5+ 576
+#EXTINF:-1 group-title="央视频道",CCTV5+ 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel13/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV13 720+576
+#EXTINF:-1 group-title="央视频道",CCTV13 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel39/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV13 720
+#EXTINF:-1 group-title="央视频道",CCTV13 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel39/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV13 576
+#EXTINF:-1 group-title="央视频道",CCTV13 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel39/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV15 576
+#EXTINF:-1 group-title="央视频道",CCTV15 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel40/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV15 576
+#EXTINF:-1 group-title="央视频道",CCTV15 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel40/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV11 720+576
+#EXTINF:-1 group-title="央视频道",CCTV11 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel41/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV11 720
+#EXTINF:-1 group-title="央视频道",CCTV11 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel41/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV11 576
+#EXTINF:-1 group-title="央视频道",CCTV11 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel41/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV17 720+576
+#EXTINF:-1 group-title="央视频道",CCTV17 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel90/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV17 720
+#EXTINF:-1 group-title="央视频道",CCTV17 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel90/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV17 576
+#EXTINF:-1 group-title="央视频道",CCTV17 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel90/1300.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育1 576
+#EXTINF:-1 group-title="央视频道",中国教育1 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel10001/1300.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育1 576
+#EXTINF:-1 group-title="央视频道",中国教育1 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel33/1300.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育1 720+576
+#EXTINF:-1 group-title="央视频道",中国教育1 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel10001/index.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育1 720+576
+#EXTINF:-1 group-title="央视频道",中国教育1 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel33/index.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育1 720
+#EXTINF:-1 group-title="央视频道",中国教育1 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel10001/2300.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育1 720
+#EXTINF:-1 group-title="央视频道",中国教育1 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel33/2300.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育4 576
+#EXTINF:-1 group-title="央视频道",中国教育4 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel10000/1300.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育4 576
+#EXTINF:-1 group-title="央视频道",中国教育4 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel10000/index.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育4 576
+#EXTINF:-1 group-title="央视频道",中国教育4 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel38/1300.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育4 576
+#EXTINF:-1 group-title="央视频道",中国教育4 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel38/index.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育早教 576
+#EXTINF:-1 group-title="央视频道",中国教育早教 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51017/2300.m3u8
-#EXTINF:-1 group-title="默认分组",中国教育早教 576
+#EXTINF:-1 group-title="央视频道",中国教育早教 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51017/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV电视指南 576
+#EXTINF:-1 group-title="央视频道",CCTV电视指南 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel10003/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV电视指南 576
+#EXTINF:-1 group-title="央视频道",CCTV电视指南 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel10003/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV风云足球 576
+#EXTINF:-1 group-title="央视频道",CCTV风云足球 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel22019/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV风云足球 576
+#EXTINF:-1 group-title="央视频道",CCTV风云足球 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel22019/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV老故事 576
+#EXTINF:-1 group-title="央视频道",CCTV老故事 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel22020/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV老故事 576
+#EXTINF:-1 group-title="央视频道",CCTV老故事 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel22020/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV第一剧场 720
+#EXTINF:-1 group-title="央视频道",CCTV第一剧场 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43056/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV第一剧场 720
+#EXTINF:-1 group-title="央视频道",CCTV第一剧场 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43056/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV世界地理 720
+#EXTINF:-1 group-title="央视频道",CCTV世界地理 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43057/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV世界地理 720
+#EXTINF:-1 group-title="央视频道",CCTV世界地理 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43057/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV兵器科技 720
+#EXTINF:-1 group-title="央视频道",CCTV兵器科技 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43060/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV兵器科技 720
+#EXTINF:-1 group-title="央视频道",CCTV兵器科技 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43060/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV风云音乐 720
+#EXTINF:-1 group-title="央视频道",CCTV风云音乐 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51012/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV风云音乐 720
+#EXTINF:-1 group-title="央视频道",CCTV风云音乐 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51012/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV女性时尚 1080
+#EXTINF:-1 group-title="央视频道",CCTV女性时尚 1080
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51014/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV女性时尚 1080
+#EXTINF:-1 group-title="央视频道",CCTV女性时尚 1080
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51014/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV中学生 576
+#EXTINF:-1 group-title="央视频道",CCTV中学生 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51019/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV中学生 576
+#EXTINF:-1 group-title="央视频道",CCTV中学生 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51019/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV中学生 720
+#EXTINF:-1 group-title="央视频道",CCTV中学生 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51032/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV中学生 720
+#EXTINF:-1 group-title="央视频道",CCTV中学生 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51032/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN 720+576
+#EXTINF:-1 group-title="央视频道",CGTN 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel15/index.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN 720
+#EXTINF:-1 group-title="央视频道",CGTN 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel15/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN 576
+#EXTINF:-1 group-title="央视频道",CGTN 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel15/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN纪录 720+576
+#EXTINF:-1 group-title="央视频道",CGTN纪录 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel14/index.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN纪录 720
+#EXTINF:-1 group-title="央视频道",CGTN纪录 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel14/2300.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN纪录 576
+#EXTINF:-1 group-title="央视频道",CGTN纪录 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel14/1300.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN法语 576
+#EXTINF:-1 group-title="央视频道",CGTN法语 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel68/index.m3u8
-#EXTINF:-1 group-title="默认分组",CGTN法语 576
+#EXTINF:-1 group-title="央视频道",CGTN法语 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel68/1300.m3u8
 #EXTINF:-1 group-title="默认分组",中国交通吉林 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11002/index.m3u8
@@ -795,205 +795,205 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11002/1300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11006/index.m3u8
 #EXTINF:-1 group-title="默认分组",中国天气 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11006/2300.m3u8
-#EXTINF:-1 group-title="默认分组",广东卫视 2R720
+#EXTINF:-1 group-title="卫视频道",广东卫视 2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel16/index.m3u8
-#EXTINF:-1 group-title="默认分组",广东卫视 720
+#EXTINF:-1 group-title="卫视频道",广东卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel16/2300.m3u8
-#EXTINF:-1 group-title="默认分组",广东卫视 720
+#EXTINF:-1 group-title="卫视频道",广东卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel16/1300.m3u8
-#EXTINF:-1 group-title="默认分组",深圳卫视 720+576
+#EXTINF:-1 group-title="卫视频道",深圳卫视 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel17/index.m3u8
-#EXTINF:-1 group-title="默认分组",深圳卫视 720
+#EXTINF:-1 group-title="卫视频道",深圳卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel17/2300.m3u8
-#EXTINF:-1 group-title="默认分组",深圳卫视 576
+#EXTINF:-1 group-title="卫视频道",深圳卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel17/1300.m3u8
-#EXTINF:-1 group-title="默认分组",江苏卫视 720+576
+#EXTINF:-1 group-title="卫视频道",江苏卫视 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel18/index.m3u8
-#EXTINF:-1 group-title="默认分组",江苏卫视 720
+#EXTINF:-1 group-title="卫视频道",江苏卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel18/2300.m3u8
-#EXTINF:-1 group-title="默认分组",江苏卫视 576
+#EXTINF:-1 group-title="卫视频道",江苏卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel18/1300.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 720+576
+#EXTINF:-1 group-title="卫视频道",浙江卫视 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel19/index.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 720
+#EXTINF:-1 group-title="卫视频道",浙江卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel19/2300.m3u8
-#EXTINF:-1 group-title="默认分组",浙江卫视 576
+#EXTINF:-1 group-title="卫视频道",浙江卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel19/1300.m3u8
-#EXTINF:-1 group-title="默认分组",吉林卫视 720+576
+#EXTINF:-1 group-title="卫视频道",吉林卫视 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel20/index.m3u8
-#EXTINF:-1 group-title="默认分组",吉林卫视 720
+#EXTINF:-1 group-title="卫视频道",吉林卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel20/2300.m3u8
-#EXTINF:-1 group-title="默认分组",吉林卫视 576
+#EXTINF:-1 group-title="卫视频道",吉林卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel20/1300.m3u8
-#EXTINF:-1 group-title="默认分组",湖北卫视 2R720
+#EXTINF:-1 group-title="卫视频道",湖北卫视 2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel21/index.m3u8
-#EXTINF:-1 group-title="默认分组",湖北卫视 720
+#EXTINF:-1 group-title="卫视频道",湖北卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel21/2300.m3u8
-#EXTINF:-1 group-title="默认分组",湖北卫视 720
+#EXTINF:-1 group-title="卫视频道",湖北卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel21/1300.m3u8
-#EXTINF:-1 group-title="默认分组",江西卫视 720+576
+#EXTINF:-1 group-title="卫视频道",江西卫视 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel22/index.m3u8
-#EXTINF:-1 group-title="默认分组",江西卫视 720
+#EXTINF:-1 group-title="卫视频道",江西卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel22/2300.m3u8
-#EXTINF:-1 group-title="默认分组",江西卫视 576
+#EXTINF:-1 group-title="卫视频道",江西卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel22/1300.m3u8
-#EXTINF:-1 group-title="默认分组",安徽卫视 2R720
+#EXTINF:-1 group-title="卫视频道",安徽卫视 2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel23/index.m3u8
-#EXTINF:-1 group-title="默认分组",安徽卫视 720
+#EXTINF:-1 group-title="卫视频道",安徽卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel23/2300.m3u8
-#EXTINF:-1 group-title="默认分组",安徽卫视 720
+#EXTINF:-1 group-title="卫视频道",安徽卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel23/1300.m3u8
-#EXTINF:-1 group-title="默认分组",北京卫视 2R720
+#EXTINF:-1 group-title="卫视频道",北京卫视 2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel24/index.m3u8
-#EXTINF:-1 group-title="默认分组",北京卫视 720
+#EXTINF:-1 group-title="卫视频道",北京卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel24/2300.m3u8
-#EXTINF:-1 group-title="默认分组",北京卫视 720
+#EXTINF:-1 group-title="卫视频道",北京卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel24/1300.m3u8
-#EXTINF:-1 group-title="默认分组",湖南卫视 2R720
+#EXTINF:-1 group-title="卫视频道",湖南卫视 2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel25/index.m3u8
-#EXTINF:-1 group-title="默认分组",湖南卫视 720
+#EXTINF:-1 group-title="卫视频道",湖南卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel25/2300.m3u8
-#EXTINF:-1 group-title="默认分组",湖南卫视 720
+#EXTINF:-1 group-title="卫视频道",湖南卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel25/1300.m3u8
-#EXTINF:-1 group-title="默认分组",东方卫视 720+576
+#EXTINF:-1 group-title="卫视频道",东方卫视 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel26/index.m3u8
-#EXTINF:-1 group-title="默认分组",东方卫视 720
+#EXTINF:-1 group-title="卫视频道",东方卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel26/2300.m3u8
-#EXTINF:-1 group-title="默认分组",东方卫视 576
+#EXTINF:-1 group-title="卫视频道",东方卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel26/1300.m3u8
-#EXTINF:-1 group-title="默认分组",黑龙江卫视 720+576
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel27/index.m3u8
-#EXTINF:-1 group-title="默认分组",黑龙江卫视 720
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel27/2300.m3u8
-#EXTINF:-1 group-title="默认分组",黑龙江卫视 576
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel27/1300.m3u8
-#EXTINF:-1 group-title="默认分组",天津卫视 720+576
+#EXTINF:-1 group-title="卫视频道",天津卫视 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel28/index.m3u8
-#EXTINF:-1 group-title="默认分组",天津卫视 720
+#EXTINF:-1 group-title="卫视频道",天津卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel28/2300.m3u8
-#EXTINF:-1 group-title="默认分组",天津卫视 576
+#EXTINF:-1 group-title="卫视频道",天津卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel28/1300.m3u8
-#EXTINF:-1 group-title="默认分组",山东卫视 2R720
+#EXTINF:-1 group-title="卫视频道",山东卫视 2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel29/index.m3u8
-#EXTINF:-1 group-title="默认分组",山东卫视 720
+#EXTINF:-1 group-title="卫视频道",山东卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel29/2300.m3u8
-#EXTINF:-1 group-title="默认分组",山东卫视 720
+#EXTINF:-1 group-title="卫视频道",山东卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel29/1300.m3u8
-#EXTINF:-1 group-title="默认分组",贵州卫视 720+576
+#EXTINF:-1 group-title="卫视频道",贵州卫视 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel30/index.m3u8
-#EXTINF:-1 group-title="默认分组",贵州卫视 720
+#EXTINF:-1 group-title="卫视频道",贵州卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel30/2300.m3u8
-#EXTINF:-1 group-title="默认分组",贵州卫视 576
+#EXTINF:-1 group-title="卫视频道",贵州卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel30/1300.m3u8
-#EXTINF:-1 group-title="默认分组",四川卫视 2R720
+#EXTINF:-1 group-title="卫视频道",四川卫视 2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel31/index.m3u8
-#EXTINF:-1 group-title="默认分组",四川卫视 720
+#EXTINF:-1 group-title="卫视频道",四川卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel31/2300.m3u8
-#EXTINF:-1 group-title="默认分组",四川卫视 720
+#EXTINF:-1 group-title="卫视频道",四川卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel31/1300.m3u8
-#EXTINF:-1 group-title="默认分组",辽宁卫视 720+576
+#EXTINF:-1 group-title="卫视频道",辽宁卫视 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel32/index.m3u8
-#EXTINF:-1 group-title="默认分组",辽宁卫视 720
+#EXTINF:-1 group-title="卫视频道",辽宁卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel32/2300.m3u8
-#EXTINF:-1 group-title="默认分组",辽宁卫视 576
+#EXTINF:-1 group-title="卫视频道",辽宁卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel32/1300.m3u8
-#EXTINF:-1 group-title="默认分组",山西卫视 720+576
+#EXTINF:-1 group-title="卫视频道",山西卫视 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel54/index.m3u8
-#EXTINF:-1 group-title="默认分组",山西卫视 720
+#EXTINF:-1 group-title="卫视频道",山西卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel54/2300.m3u8
-#EXTINF:-1 group-title="默认分组",山西卫视 576
+#EXTINF:-1 group-title="卫视频道",山西卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel54/1300.m3u8
-#EXTINF:-1 group-title="默认分组",陕西卫视 576
+#EXTINF:-1 group-title="卫视频道",陕西卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel55/index.m3u8
-#EXTINF:-1 group-title="默认分组",陕西卫视 576
+#EXTINF:-1 group-title="卫视频道",陕西卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel55/1300.m3u8
-#EXTINF:-1 group-title="默认分组",重庆卫视 720
+#EXTINF:-1 group-title="卫视频道",重庆卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel56/index.m3u8
-#EXTINF:-1 group-title="默认分组",重庆卫视 720
+#EXTINF:-1 group-title="卫视频道",重庆卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel56/2300.m3u8
-#EXTINF:-1 group-title="默认分组",重庆卫视 576
+#EXTINF:-1 group-title="卫视频道",重庆卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel56/1300.m3u8
-#EXTINF:-1 group-title="默认分组",甘肃卫视 576
+#EXTINF:-1 group-title="卫视频道",甘肃卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel57/index.m3u8
-#EXTINF:-1 group-title="默认分组",甘肃卫视 576
+#EXTINF:-1 group-title="卫视频道",甘肃卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel57/1300.m3u8
-#EXTINF:-1 group-title="默认分组",广东南方卫视 576
+#EXTINF:-1 group-title="卫视频道",广东南方卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel58/index.m3u8
-#EXTINF:-1 group-title="默认分组",广东南方卫视 576
+#EXTINF:-1 group-title="卫视频道",广东南方卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel58/1300.m3u8
-#EXTINF:-1 group-title="默认分组",广西卫视 576
+#EXTINF:-1 group-title="卫视频道",广西卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel59/index.m3u8
-#EXTINF:-1 group-title="默认分组",广西卫视 576
+#EXTINF:-1 group-title="卫视频道",广西卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel59/1300.m3u8
-#EXTINF:-1 group-title="默认分组",青海卫视 720+576
+#EXTINF:-1 group-title="卫视频道",青海卫视 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel60/index.m3u8
-#EXTINF:-1 group-title="默认分组",青海卫视 720
+#EXTINF:-1 group-title="卫视频道",青海卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel60/2300.m3u8
-#EXTINF:-1 group-title="默认分组",青海卫视 576
+#EXTINF:-1 group-title="卫视频道",青海卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel60/1300.m3u8
-#EXTINF:-1 group-title="默认分组",云南卫视 576
+#EXTINF:-1 group-title="卫视频道",云南卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel61/index.m3u8
-#EXTINF:-1 group-title="默认分组",云南卫视 576
+#EXTINF:-1 group-title="卫视频道",云南卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel61/1300.m3u8
-#EXTINF:-1 group-title="默认分组",海南卫视 576
+#EXTINF:-1 group-title="卫视频道",海南卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel62/index.m3u8
-#EXTINF:-1 group-title="默认分组",海南卫视 576
+#EXTINF:-1 group-title="卫视频道",海南卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel62/1300.m3u8
-#EXTINF:-1 group-title="默认分组",新疆卫视 576
+#EXTINF:-1 group-title="卫视频道",新疆卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel64/index.m3u8
-#EXTINF:-1 group-title="默认分组",新疆卫视 576
+#EXTINF:-1 group-title="卫视频道",新疆卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel64/1300.m3u8
-#EXTINF:-1 group-title="默认分组",西藏卫视 576
+#EXTINF:-1 group-title="卫视频道",西藏卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel66/index.m3u8
-#EXTINF:-1 group-title="默认分组",西藏卫视 576
+#EXTINF:-1 group-title="卫视频道",西藏卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel66/1300.m3u8
-#EXTINF:-1 group-title="默认分组",兵团卫视 576
+#EXTINF:-1 group-title="卫视频道",兵团卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel67/index.m3u8
-#EXTINF:-1 group-title="默认分组",兵团卫视 576
+#EXTINF:-1 group-title="卫视频道",兵团卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel67/1300.m3u8
-#EXTINF:-1 group-title="默认分组",宁夏卫视 576
+#EXTINF:-1 group-title="卫视频道",宁夏卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel69/index.m3u8
-#EXTINF:-1 group-title="默认分组",宁夏卫视 576
+#EXTINF:-1 group-title="卫视频道",宁夏卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel69/2300.m3u8
-#EXTINF:-1 group-title="默认分组",宁夏卫视 576
+#EXTINF:-1 group-title="卫视频道",宁夏卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel69/1300.m3u8
-#EXTINF:-1 group-title="默认分组",河南卫视 2R720
+#EXTINF:-1 group-title="卫视频道",河南卫视 2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel78/index.m3u8
-#EXTINF:-1 group-title="默认分组",河南卫视 720
+#EXTINF:-1 group-title="卫视频道",河南卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel78/2300.m3u8
-#EXTINF:-1 group-title="默认分组",河南卫视 720
+#EXTINF:-1 group-title="卫视频道",河南卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel78/1300.m3u8
-#EXTINF:-1 group-title="默认分组",河北卫视 720
+#EXTINF:-1 group-title="卫视频道",河北卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel79/index.m3u8
-#EXTINF:-1 group-title="默认分组",河北卫视 720
+#EXTINF:-1 group-title="卫视频道",河北卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel79/2300.m3u8
-#EXTINF:-1 group-title="默认分组",河北卫视 576
+#EXTINF:-1 group-title="卫视频道",河北卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel79/1300.m3u8
-#EXTINF:-1 group-title="默认分组",东南卫视 720+576
+#EXTINF:-1 group-title="卫视频道",东南卫视 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel80/index.m3u8
-#EXTINF:-1 group-title="默认分组",东南卫视 720
+#EXTINF:-1 group-title="卫视频道",东南卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel80/2300.m3u8
-#EXTINF:-1 group-title="默认分组",东南卫视 576
+#EXTINF:-1 group-title="卫视频道",东南卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel80/1300.m3u8
-#EXTINF:-1 group-title="默认分组",内蒙古卫视 720+576
+#EXTINF:-1 group-title="卫视频道",内蒙古卫视 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel93/index.m3u8
-#EXTINF:-1 group-title="默认分组",内蒙古卫视 720
+#EXTINF:-1 group-title="卫视频道",内蒙古卫视 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel93/2300.m3u8
-#EXTINF:-1 group-title="默认分组",内蒙古卫视 576
+#EXTINF:-1 group-title="卫视频道",内蒙古卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel93/1300.m3u8
-#EXTINF:-1 group-title="默认分组",吉林延边卫视 576
+#EXTINF:-1 group-title="卫视频道",吉林延边卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel22001/index.m3u8
-#EXTINF:-1 group-title="默认分组",吉林延边卫视 576
+#EXTINF:-1 group-title="卫视频道",吉林延边卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel22001/1300.m3u8
-#EXTINF:-1 group-title="默认分组",山东教育卫视 576
+#EXTINF:-1 group-title="卫视频道",山东教育卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel37001/index.m3u8
-#EXTINF:-1 group-title="默认分组",陕西农林卫视 576
+#EXTINF:-1 group-title="卫视频道",陕西农林卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel61001/index.m3u8
-#EXTINF:-1 group-title="默认分组",陕西农林卫视 576
+#EXTINF:-1 group-title="卫视频道",陕西农林卫视 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel61001/1300.m3u8
 #EXTINF:-1 group-title="默认分组",求索纪录 4M1080+2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43051/index.m3u8
-#EXTINF:-1 group-title="默认分组",求索纪录 4M1080
+#EXTINF:-1 group-title="默认分组",求索纪录
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43051/4000.m3u8
 #EXTINF:-1 group-title="默认分组",求索纪录 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43051/2300.m3u8
@@ -1001,7 +1001,7 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43051/2300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43051/1300.m3u8
 #EXTINF:-1 group-title="默认分组",求索生活 4M1080+2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43052/index.m3u8
-#EXTINF:-1 group-title="默认分组",求索生活 4M1080
+#EXTINF:-1 group-title="默认分组",求索生活
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43052/4000.m3u8
 #EXTINF:-1 group-title="默认分组",求索生活 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43052/2300.m3u8
@@ -1009,7 +1009,7 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43052/2300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43052/1300.m3u8
 #EXTINF:-1 group-title="默认分组",求索动物 4M1080+2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43053/index.m3u8
-#EXTINF:-1 group-title="默认分组",求索动物 4M1080
+#EXTINF:-1 group-title="默认分组",求索动物
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43053/4000.m3u8
 #EXTINF:-1 group-title="默认分组",求索动物 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43053/2300.m3u8
@@ -1017,7 +1017,7 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43053/2300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43053/1300.m3u8
 #EXTINF:-1 group-title="默认分组",求索科学 4M1080+2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43054/index.m3u8
-#EXTINF:-1 group-title="默认分组",求索科学 4M1080
+#EXTINF:-1 group-title="默认分组",求索科学
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43054/4000.m3u8
 #EXTINF:-1 group-title="默认分组",求索科学 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43054/2300.m3u8
@@ -1033,17 +1033,17 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43050/1300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43050/index.m3u8
 #EXTINF:-1 group-title="默认分组",SiTV全纪实 4M1080+2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43040/index.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV全纪实 4M1080
+#EXTINF:-1 group-title="默认分组",SiTV全纪实
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43040/4000.m3u8
 #EXTINF:-1 group-title="默认分组",SiTV全纪实 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43040/1300.m3u8
 #EXTINF:-1 group-title="默认分组",SiTV全纪实 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43040/2300.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV动漫秀场 720
+#EXTINF:-1 group-title="少儿动画",SiTV动漫秀场 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43045/2300.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV动漫秀场 720
+#EXTINF:-1 group-title="少儿动画",SiTV动漫秀场 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43045/index.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV动漫秀场 576
+#EXTINF:-1 group-title="少儿动画",SiTV动漫秀场 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43045/1300.m3u8
 #EXTINF:-1 group-title="默认分组",SiTV劲爆体育 3R576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43038/index.m3u8
@@ -1063,7 +1063,7 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel50050/index.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43084/index.m3u8
 #EXTINF:-1 group-title="默认分组",SiTV劲爆体育 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43084/2300.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV幸福彩 4M1080
+#EXTINF:-1 group-title="默认分组",SiTV幸福彩
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43044/4000.m3u8
 #EXTINF:-1 group-title="默认分组",SiTV幸福彩 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43044/1300.m3u8
@@ -1087,7 +1087,7 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43082/2300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51009/2300.m3u8
 #EXTINF:-1 group-title="默认分组",SiTV新视觉 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51009/index.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV极速汽车 4M1080
+#EXTINF:-1 group-title="默认分组",SiTV极速汽车
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43042/4000.m3u8
 #EXTINF:-1 group-title="默认分组",SiTV极速汽车 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43042/1300.m3u8
@@ -1107,7 +1107,7 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43046/1300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43046/2300.m3u8
 #EXTINF:-1 group-title="默认分组",SiTV游戏风云 4M1080+2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43041/index.m3u8
-#EXTINF:-1 group-title="默认分组",SiTV游戏风云 4M1080
+#EXTINF:-1 group-title="默认分组",SiTV游戏风云
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43041/4000.m3u8
 #EXTINF:-1 group-title="默认分组",SiTV游戏风云 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43041/1300.m3u8
@@ -1139,9 +1139,9 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel34/1300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel45/index.m3u8
 #EXTINF:-1 group-title="默认分组",广东公共 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel45/1300.m3u8
-#EXTINF:-1 group-title="默认分组",广东少儿 576
+#EXTINF:-1 group-title="少儿动画",广东少儿 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel63/index.m3u8
-#EXTINF:-1 group-title="默认分组",广东少儿 576
+#EXTINF:-1 group-title="少儿动画",广东少儿 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel63/1300.m3u8
 #EXTINF:-1 group-title="默认分组",广东珠江 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel65/index.m3u8
@@ -1175,9 +1175,9 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel49/1300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel50/index.m3u8
 #EXTINF:-1 group-title="默认分组",深圳体育健康 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel50/1300.m3u8
-#EXTINF:-1 group-title="默认分组",深圳少儿 576
+#EXTINF:-1 group-title="少儿动画",深圳少儿 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51/index.m3u8
-#EXTINF:-1 group-title="默认分组",深圳少儿 576
+#EXTINF:-1 group-title="少儿动画",深圳少儿 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51/1300.m3u8
 #EXTINF:-1 group-title="默认分组",深圳公共 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel52/index.m3u8
@@ -1191,9 +1191,9 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51039/1300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51015/index.m3u8
 #EXTINF:-1 group-title="默认分组",江苏靓妆 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51015/2300.m3u8
-#EXTINF:-1 group-title="默认分组",江苏优漫卡通 576
+#EXTINF:-1 group-title="少儿动画",江苏优漫卡通 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel53/index.m3u8
-#EXTINF:-1 group-title="默认分组",江苏优漫卡通 576
+#EXTINF:-1 group-title="少儿动画",江苏优漫卡通 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel53/1300.m3u8
 #EXTINF:-1 group-title="默认分组",江苏财富天下 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43037/index.m3u8
@@ -1235,9 +1235,9 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel87/1300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel88/index.m3u8
 #EXTINF:-1 group-title="默认分组",山西黄河 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel88/1300.m3u8
-#EXTINF:-1 group-title="默认分组",山西少儿 576
+#EXTINF:-1 group-title="少儿动画",山西少儿 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel89/index.m3u8
-#EXTINF:-1 group-title="默认分组",山西少儿 576
+#EXTINF:-1 group-title="少儿动画",山西少儿 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel89/1300.m3u8
 #EXTINF:-1 group-title="默认分组",阳泉新闻综合 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel71/index.m3u8
@@ -1255,11 +1255,11 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel22030/1300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11001/index.m3u8
 #EXTINF:-1 group-title="默认分组",北京冬奥纪实 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11001/2300.m3u8
-#EXTINF:-1 group-title="默认分组",北京卡酷少儿 576
+#EXTINF:-1 group-title="少儿动画",北京卡酷少儿 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11003/index.m3u8
-#EXTINF:-1 group-title="默认分组",北京卡酷少儿 576
+#EXTINF:-1 group-title="少儿动画",北京卡酷少儿 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11003/2300.m3u8
-#EXTINF:-1 group-title="默认分组",北京卡酷少儿 576
+#EXTINF:-1 group-title="少儿动画",北京卡酷少儿 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11003/1300.m3u8
 #EXTINF:-1 group-title="默认分组",中国交通河北 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11002/2300.m3u8
@@ -1283,9 +1283,9 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel13005/2300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel13006/index.m3u8
 #EXTINF:-1 group-title="默认分组",河北影视剧 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel13006/2300.m3u8
-#EXTINF:-1 group-title="默认分组",河北少儿科教 576
+#EXTINF:-1 group-title="少儿动画",河北少儿科教 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel13007/index.m3u8
-#EXTINF:-1 group-title="默认分组",河北少儿科教 576
+#EXTINF:-1 group-title="少儿动画",河北少儿科教 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel13007/2300.m3u8
 #EXTINF:-1 group-title="默认分组",河北公共 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel13008/index.m3u8
@@ -1519,7 +1519,7 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43024/2300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43024/1300.m3u8
 #EXTINF:-1 group-title="默认分组",湖南金鹰纪实 6M1080+2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43025/index.m3u8
-#EXTINF:-1 group-title="默认分组",湖南金鹰纪实 6M1080
+#EXTINF:-1 group-title="默认分组",湖南金鹰纪实
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43025/4000.m3u8
 #EXTINF:-1 group-title="默认分组",湖南金鹰纪实 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43025/2300.m3u8
@@ -1567,17 +1567,17 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43048/index.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43048/2300.m3u8
 #EXTINF:-1 group-title="默认分组",湖南茶频道 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43048/1300.m3u8
-#EXTINF:-1 group-title="默认分组",湖南金鹰卡通 576
+#EXTINF:-1 group-title="少儿动画",湖南金鹰卡通 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel81/index.m3u8
-#EXTINF:-1 group-title="默认分组",湖南金鹰卡通 576
+#EXTINF:-1 group-title="少儿动画",湖南金鹰卡通 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel81/1300.m3u8
 #EXTINF:-1 group-title="默认分组",湖南先锋乒羽 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43062/index.m3u8
 #EXTINF:-1 group-title="默认分组",湖南先锋乒羽 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43062/1300.m3u8
-#EXTINF:-1 group-title="默认分组",长沙电视台 4M1080
+#EXTINF:-1 group-title="默认分组",长沙电视台
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43064/index.m3u8
-#EXTINF:-1 group-title="默认分组",长沙电视台 4M1080
+#EXTINF:-1 group-title="默认分组",长沙电视台
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43064/1300.m3u8
 #EXTINF:-1 group-title="默认分组",株洲新闻综合 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43065/index.m3u8
@@ -1595,9 +1595,9 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43067/1300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43068/index.m3u8
 #EXTINF:-1 group-title="默认分组",永州新闻综合 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43068/1300.m3u8
-#EXTINF:-1 group-title="默认分组",娄底综合 4M1080
+#EXTINF:-1 group-title="默认分组",娄底综合
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43069/index.m3u8
-#EXTINF:-1 group-title="默认分组",娄底综合 4M1080
+#EXTINF:-1 group-title="默认分组",娄底综合
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43069/1300.m3u8
 #EXTINF:-1 group-title="默认分组",邵阳新闻综合 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43070/index.m3u8
@@ -1631,11 +1631,11 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43076/1300.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43077/index.m3u8
 #EXTINF:-1 group-title="默认分组",湘潭新闻综合 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43077/1300.m3u8
-#EXTINF:-1 group-title="默认分组",湖南金鹰卡通 720+576
+#EXTINF:-1 group-title="少儿动画",湖南金鹰卡通 720+576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43087/index.m3u8
-#EXTINF:-1 group-title="默认分组",湖南金鹰卡通 720
+#EXTINF:-1 group-title="少儿动画",湖南金鹰卡通 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43087/2300.m3u8
-#EXTINF:-1 group-title="默认分组",湖南金鹰卡通 576
+#EXTINF:-1 group-title="少儿动画",湖南金鹰卡通 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43087/1300.m3u8
 #EXTINF:-1 group-title="默认分组",益阳新闻综合 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43088/index.m3u8
@@ -1701,9 +1701,9 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43112/4000.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43113/index.m3u8
 #EXTINF:-1 group-title="默认分组",网课初三物理 1080
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43113/4000.m3u8
-#EXTINF:-1 group-title="默认分组",网课中考 5M1080
+#EXTINF:-1 group-title="默认分组",网课中考
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43114/index.m3u8
-#EXTINF:-1 group-title="默认分组",网课中考 5M1080
+#EXTINF:-1 group-title="默认分组",网课中考
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43114/4000.m3u8
 #EXTINF:-1 group-title="默认分组",江西陶瓷 2R720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel43049/index.m3u8
@@ -1831,9 +1831,9 @@ http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel21001/index.m3u8
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51013/2300.m3u8
 #EXTINF:-1 group-title="默认分组",NNM游戏竞技 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel51013/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV中视购物 576
+#EXTINF:-1 group-title="央视频道",CCTV中视购物 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11010/index.m3u8
-#EXTINF:-1 group-title="默认分组",CCTV中视购物 576
+#EXTINF:-1 group-title="央视频道",CCTV中视购物 576
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11010/2300.m3u8
 #EXTINF:-1 group-title="默认分组",巨鲨环球精选 720
 http://180.97.123.180/sk.live.otvcloud.com/otv/skcc/live/channel11008/index.m3u8

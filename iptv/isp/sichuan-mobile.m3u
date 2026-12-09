@@ -61,167 +61,167 @@ https://play.redbull.com/main/v1/rbtv/en_US/cn/personal_computer/http/rrn:conten
 https://play.redbull.com/main/v1/rbtv/en_US/cn/personal_computer/http/rrn:content:video-channels:69a66f02-21fd-42a1-be5b-6965541cfe6a.m3u8?device_group=group_5
 #EXTINF:-1 tvg-id="CloudflareTV" tvg-logo="https://logo.laobaitv.net/CloudflareTV" group-title="老白TV赞助：免费！请勿相信各类广告",Cloudflare TV
 https://cloudflare.tv/hls/live.m3u8
-#EXTINF:-1 group-title="默认分组",四川峨眉电影 8M1080
+#EXTINF:-1 group-title="默认分组",四川峨眉电影
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/scem/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV1 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV1
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-1/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV2 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV2
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-2/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV3 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV3
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-3/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV4 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV4
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-4/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV5 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV5
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-5/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV5+ 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV5+
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/hdcctv05plus/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV6 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV6
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-6/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV7 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV7
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-7/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV8 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV8
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-8/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV9 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV9
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-news/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV10 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV10
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-10/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV11 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV11
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-11/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV12 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV12
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-12/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV13 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV13
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-13/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV14 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV14
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-14/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV15 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV15
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-15/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CCTV17 8M1080
+#EXTINF:-1 group-title="央视频道",CCTV17
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-17/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",中国教育1 8M1080
+#EXTINF:-1 group-title="央视频道",中国教育1
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/jiaoyutv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",东南卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",东南卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/dongnanstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",东方卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",东方卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/dongfangstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",北京卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",北京卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/beijingstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",吉林卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",吉林卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/jilinstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",四川卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",四川卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/sichuanstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",天津卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",天津卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/tianjinstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",安徽卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",安徽卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/anhuistv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",山东卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",山东卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/shandongstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",广东卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",广东卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/guangdongstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",江苏卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",江苏卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/jiangsustv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",河北卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",河北卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/hebeistv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",河南卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",河南卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/henanstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",浙江卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",浙江卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/zhejiangstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",湖北卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",湖北卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/hubeistv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",湖南卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",湖南卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/hunanstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",贵州卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",贵州卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/guizhoustv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",辽宁卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",辽宁卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/liaoningstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",重庆卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",重庆卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/chongqingstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",黑龙江卫视 8M1080
+#EXTINF:-1 group-title="卫视频道",黑龙江卫视
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/hljtv1/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",黑莓动画 4M1080
+#EXTINF:-1 group-title="少儿动画",黑莓动画
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/donghuawg/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",黑莓电影 4M1080
+#EXTINF:-1 group-title="默认分组",黑莓电影
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/jdianying/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",黑莓电竞 4M1080
+#EXTINF:-1 group-title="默认分组",黑莓电竞
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/wmyx/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV中国功夫 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV中国功夫
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/SD-1500k-576P-gzkongfu/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV军事评论 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV军事评论
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/junshipl/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV军旅剧场 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV军旅剧场
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/junlvjc/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV农业致富 4M1080
+#EXTINF:-1 group-title="默认分组",NewTV农业致富
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/nongyezf/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV古装剧场 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV古装剧场
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/guzhuangjc/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV家庭剧场 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV家庭剧场
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/jiatingjc/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV怡伴健康 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV怡伴健康
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/ljiankangyouyue/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV惊悚悬疑 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV惊悚悬疑
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/jingsongxy/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV明星大片 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV明星大片
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/mingxingdp/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV武搏世界 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV武搏世界
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/SD-1500k-576P-bokesen/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV海外剧场 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV海外剧场
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/xiqumd/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV爱情喜剧 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV爱情喜剧
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/aiqingxj/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV精品体育 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV精品体育
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/jtiyu/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV精品大剧 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV精品大剧
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/jdaju/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV精品纪录 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV精品纪录
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/jingpinjl/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",NewTV金牌综艺 2.5M1080
+#EXTINF:-1 group-title="默认分组",NewTV金牌综艺
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/saishijx/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",江西风尚购物 4M1080
+#EXTINF:-1 group-title="默认分组",江西风尚购物
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/fengshanggw/index.m3u8?IAS
 #EXTINF:-1 group-title="默认分组",北京家有购物 720
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/SD-1500k-576P-jiayougw/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",CGTN纪录 576
+#EXTINF:-1 group-title="央视频道",CGTN纪录 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/cctv-9/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",云南卫视 576
+#EXTINF:-1 group-title="卫视频道",云南卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/yunnanstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",宁夏卫视 576
+#EXTINF:-1 group-title="卫视频道",宁夏卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/ningxiastv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",山西卫视 576
+#EXTINF:-1 group-title="卫视频道",山西卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/shanxistv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",广西卫视 576
+#EXTINF:-1 group-title="卫视频道",广西卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/guangxistv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",新疆卫视 576
+#EXTINF:-1 group-title="卫视频道",新疆卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/xinjiangstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",江西卫视 576
+#EXTINF:-1 group-title="卫视频道",江西卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/jiangxistv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",海南卫视 576
+#EXTINF:-1 group-title="卫视频道",海南卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/lvyoustv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",甘肃卫视 576
+#EXTINF:-1 group-title="卫视频道",甘肃卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/gansustv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",西藏卫视 576
+#EXTINF:-1 group-title="卫视频道",西藏卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/xizangstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",陕西卫视 576
+#EXTINF:-1 group-title="卫视频道",陕西卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/shanxi1stv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",青海卫视 576
+#EXTINF:-1 group-title="卫视频道",青海卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/qinghaistv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",内蒙古卫视 576
+#EXTINF:-1 group-title="卫视频道",内蒙古卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/neimenggustv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",吉林延边卫视 576
+#EXTINF:-1 group-title="卫视频道",吉林延边卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/SD-1500k-576P-yanbianstv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",四川康巴卫视 576
+#EXTINF:-1 group-title="卫视频道",四川康巴卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/kamba-tv/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",山东教育卫视 576
+#EXTINF:-1 group-title="卫视频道",山东教育卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/shandongjy/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",新疆兵团卫视 576
+#EXTINF:-1 group-title="卫视频道",新疆兵团卫视 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/bingtuan/index.m3u8?IAS
 #EXTINF:-1 group-title="默认分组",上海哈哈炫动 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/xuandongkaton/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",北京卡酷少儿 576
+#EXTINF:-1 group-title="少儿动画",北京卡酷少儿 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/kakukaton/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",广东嘉佳卡通 576
+#EXTINF:-1 group-title="少儿动画",广东嘉佳卡通 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/SD-1500k-576P-gdjiahekaton/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",江苏优漫卡通 576
+#EXTINF:-1 group-title="少儿动画",江苏优漫卡通 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/youmankaton/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",湖南金鹰卡通 576
+#EXTINF:-1 group-title="少儿动画",湖南金鹰卡通 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/jinyingkaton/index.m3u8?IAS
 #EXTINF:-1 group-title="默认分组",四川公共乡村 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/sctv-9/index.m3u8?IAS
@@ -241,7 +241,7 @@ http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/SD-1500k-576P-youshiyy/index.m3u8?IAS
 #EXTINF:-1 group-title="默认分组",UTV优视教育 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/SD-1500k-576P-youshijy/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",UTV卡通动画 576
+#EXTINF:-1 group-title="少儿动画",UTV卡通动画 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/SD-1500k-576P-katondonghua/index.m3u8?IAS
 #EXTINF:-1 group-title="默认分组",UTV家庭影院 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/SD-1500k-576P-jiatingjc/index.m3u8?IAS
@@ -251,7 +251,7 @@ http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/SD-1500k-576P-meiliqingchun/index.m3u8?IAS
 #EXTINF:-1 group-title="默认分组",UTV时尚音乐 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/SD-1500k-576P-shishangmusic/index.m3u8?IAS
-#EXTINF:-1 group-title="默认分组",UTV炫酷动漫 576
+#EXTINF:-1 group-title="少儿动画",UTV炫酷动漫 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/SD-1500k-576P-xuankudm/index.m3u8?IAS
 #EXTINF:-1 group-title="默认分组",UTV热播剧场 576
 http://39.134.198.38:6610/yst.live.scmobile.com/otvzte.scmcc.com.cNF:8080/ysten-business/live/SD-1500k-576P-rebojuc/index.m3u8?IAS

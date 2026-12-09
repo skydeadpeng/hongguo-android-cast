@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "repo": "skydeadpeng/hongguo-android-cast",
   "branch": "main",
-  "updatedAt": "2026-12-08T06:39:52.964Z",
+  "updatedAt": "2026-12-09T04:34:13.256Z",
   "stats": {
     "provinceCount": 29,
     "playlistCount": 55,
-    "totalStreams": 16600,
-    "ipv4Streams": 14910,
+    "totalStreams": 16598,
+    "ipv4Streams": 14908,
     "ipv6Streams": 1690
   },
   "provinces": [
@@ -57,12 +57,12 @@
             "name": "北京移动单播",
             "file": "iptv/isp/beijing-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/beijing-mobile.m3u",
-            "channelCount": 282,
+            "channelCount": 239,
             "streamCount": 401,
             "ipv4Count": 401,
             "ipv6Count": 0,
-            "sha256": "dbcc601f617fd02d06f4816df009382b3b36a7e9fd61cb7278dafea34301a8ea",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "c711d784c57f17c9b9ec5488a86325d04b5f0b97534bcb33e1413b73d1d46925",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "laobaitv-ott",
               "myiptv-cdn"
@@ -88,8 +88,8 @@
             "streamCount": 81,
             "ipv4Count": 81,
             "ipv6Count": 0,
-            "sha256": "394a9c8e8d905b36ee20aff3c78e1922863fa2dab3a4f8ca2c7f3b4b95eeab63",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "73f94d38efb6891bfb0ac4cd88402b6e27698d89731061cc226a723e719b027e",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-bestv"
             ]
@@ -104,8 +104,8 @@
             "streamCount": 314,
             "ipv4Count": 314,
             "ipv6Count": 0,
-            "sha256": "06e5f876ad1e8cf2986c59c1c639753ecd1ee16d95738ae55d17db3ddd7881b2",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "ca73ad6a3ccdc9dfb36ee6ec3dbc862e501e699ed77bc462dd6ff2121386a979",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "fanjunjia",
               "sumingyd"
@@ -131,8 +131,8 @@
             "streamCount": 55,
             "ipv4Count": 55,
             "ipv6Count": 0,
-            "sha256": "70230be4896eb2c769bebaf6aa5b36d58c15fc6279a7db7ab9d6927146c43727",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "b2d0dc56e729f12750d9c5de5f85c573fba0f7a200ed4aa4d3d9b184eb67c268",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-pltv"
             ]
@@ -147,8 +147,8 @@
             "streamCount": 178,
             "ipv4Count": 178,
             "ipv6Count": 0,
-            "sha256": "e8d0c20307c2cba70c68ff1c7fe396ed4ae8d62aad25c76031da892b6d80c984",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "2a611203791728bedd13e99ef9c75e7d132ccf8b902570154f2de18a4e1fe0b0",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-cable"
             ]
@@ -223,12 +223,12 @@
             "name": "内蒙古移动单播",
             "file": "iptv/isp/neimenggu-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/neimenggu-mobile.m3u",
-            "channelCount": 483,
+            "channelCount": 412,
             "streamCount": 534,
             "ipv4Count": 255,
             "ipv6Count": 279,
-            "sha256": "30cc6dc5dda72af84b39ec918a1a410dd681e36c1d5f490227120da94738573b",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "c2eaef5ef37f80fe4048eed29a7c13eed5919a364d2219f98427161cfa857647",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "sumingyd",
               "myiptv-hhht",
@@ -251,12 +251,12 @@
             "name": "辽宁移动单播",
             "file": "iptv/isp/liaoning-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/liaoning-mobile.m3u",
-            "channelCount": 143,
+            "channelCount": 117,
             "streamCount": 168,
             "ipv4Count": 168,
             "ipv6Count": 0,
-            "sha256": "984bd3fa9f5b19fcacd67c9f13df783063f34935b7884c2061fcbf2931a35356",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "c7d482763b73e8fe7730f3f991737a59671d148dffb76dc365525d8a6519dabf",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-cdn"
             ]
@@ -267,12 +267,12 @@
             "name": "辽宁广电单播",
             "file": "iptv/isp/liaoning-broadcast.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/liaoning-broadcast.m3u",
-            "channelCount": 229,
+            "channelCount": 193,
             "streamCount": 263,
             "ipv4Count": 263,
             "ipv6Count": 0,
-            "sha256": "e40e49733b6fcbdcc9018f0c2488af731e65d9353e26086fe3b3011e529fa0c3",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "af64ec56fdbbf0530ecb4f3e56f6de239c1edce6851596258f01ebc1841bd48c",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-ln",
               "myiptv-dl"
@@ -298,8 +298,8 @@
             "streamCount": 204,
             "ipv4Count": 204,
             "ipv6Count": 0,
-            "sha256": "5ef26d3027a106c84d8a75e5ce57e37b18f4738895943c65affffc82c59a5829",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "34d0adc6c92ef4da9c5323f214403dc11a2728ce268776080bb831b38829e7a0",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-cc"
             ]
@@ -320,12 +320,12 @@
             "name": "黑龙江移动单播",
             "file": "iptv/isp/heilongjiang-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/heilongjiang-mobile.m3u",
-            "channelCount": 323,
+            "channelCount": 243,
             "streamCount": 395,
             "ipv4Count": 395,
             "ipv6Count": 0,
-            "sha256": "fa2fb807c70fde82fc561e807d5ecb65bfc3b17cf49e80951456dfabefb18f88",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "4dcf7c5dfe4503c813e0284e925d8947d737297d1390b0b9953ed8aadf29d31a",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn"
@@ -347,12 +347,12 @@
             "name": "江苏电信单播",
             "file": "iptv/isp/jiangsu-telecom.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/jiangsu-telecom.m3u",
-            "channelCount": 685,
+            "channelCount": 681,
             "streamCount": 937,
             "ipv4Count": 937,
             "ipv6Count": 0,
-            "sha256": "1fca8454dc56650824911c34da1fca183885d66424b3c2159b129ad2efb3861d",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "93a76d114e075de2d2f89a39c24eb8c165abf3b60d3ec374f6d4fc6365cce7f9",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "jsiptv",
               "myiptv-nj"
@@ -364,12 +364,12 @@
             "name": "江苏联通单播",
             "file": "iptv/isp/jiangsu-unicom.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/jiangsu-unicom.m3u",
-            "channelCount": 183,
-            "streamCount": 227,
-            "ipv4Count": 227,
+            "channelCount": 182,
+            "streamCount": 225,
+            "ipv4Count": 225,
             "ipv6Count": 0,
-            "sha256": "df5e9b6e6c9354e31e50d0aa8d6db09db409861a37a13678d30264112abc4fbb",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "2d21edd321a41ae8fd3ed5e52a2c61e5151e30280048edc58344d1f3172cc04b",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "JSLT",
               "lesca",
@@ -382,12 +382,12 @@
             "name": "江苏移动单播",
             "file": "iptv/isp/jiangsu-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/jiangsu-mobile.m3u",
-            "channelCount": 908,
+            "channelCount": 757,
             "streamCount": 1500,
             "ipv4Count": 933,
             "ipv6Count": 567,
-            "sha256": "ee4f8263bc891a79a76aec4aa65c9d7d207b3305bfdf3985524c9c2d92b9e78a",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "a22735cb3ab2c619cb40d8cb0c79d32ee0ec659ff5726dabcf66e893545e4e38",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "cicivi",
               "0x1301FDF",
@@ -413,12 +413,12 @@
             "name": "浙江联通单播",
             "file": "iptv/isp/zhejiang-unicom.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/zhejiang-unicom.m3u",
-            "channelCount": 208,
+            "channelCount": 198,
             "streamCount": 217,
             "ipv4Count": 217,
             "ipv6Count": 0,
-            "sha256": "c2fa75ccfecc23db508c37f2df0a0a01ee9bc5729ad5285783f93be5976751bd",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "4c426a6249a084534ed0d7bf16a1eb958ebb8e37f9ec7049557d567b1faec50b",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "sumingyd",
               "myiptv-hz"
@@ -430,12 +430,12 @@
             "name": "浙江移动单播",
             "file": "iptv/isp/zhejiang-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/zhejiang-mobile.m3u",
-            "channelCount": 384,
+            "channelCount": 313,
             "streamCount": 501,
             "ipv4Count": 501,
             "ipv6Count": 0,
-            "sha256": "c540d47001fb5ebe624ebd5bedd7b8fde2a7780e1cef6100d929c3c3ebbd9e13",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "c6bf2844309b9556cf8a99369740545801b33897c5ca536708186ecea9b750dd",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn"
@@ -451,8 +451,8 @@
             "streamCount": 48,
             "ipv4Count": 48,
             "ipv6Count": 0,
-            "sha256": "d2078aa94797b800e459bfa066799b778848e21e11b5690304fa832c0c8042d2",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "f6644f96ff84bbaeba6b0d48ce5bf9228cdbba91f77d682797574159ab9ab509",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-cztv"
             ]
@@ -473,12 +473,12 @@
             "name": "安徽电信单播",
             "file": "iptv/isp/anhui-telecom.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/anhui-telecom.m3u",
-            "channelCount": 133,
+            "channelCount": 132,
             "streamCount": 133,
             "ipv4Count": 133,
             "ipv6Count": 0,
-            "sha256": "4a0365d5ab385ee035876ca89fc90a204b961473b4cc81935224e8f95e977771",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "7adf41f10785cc1374ed45a382116a47220c302b176d96b184c798f77ba6fa1a",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-hf"
             ]
@@ -509,8 +509,8 @@
             "streamCount": 149,
             "ipv4Count": 149,
             "ipv6Count": 0,
-            "sha256": "1b0d2a6c173f755a6c5b8e943baefd09a9c186fa8f9e4443dff032b98db476db",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "25614c3105f0383b3aee9d44472e925a4f1ee11db9d32be24c228bab7c437adf",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-gd"
             ]
@@ -548,12 +548,12 @@
             "name": "福建移动单播",
             "file": "iptv/isp/fujian-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/fujian-mobile.m3u",
-            "channelCount": 319,
+            "channelCount": 206,
             "streamCount": 394,
             "ipv4Count": 394,
             "ipv6Count": 0,
-            "sha256": "ff53772c2b6c22de74110e031a304af3ee71dffbfc30275db9745dfdf4b957e1",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "359c060efd863ccf2b2f4251570f00fc649d160b8d9180f454fb347426642a5a",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn"
@@ -569,8 +569,8 @@
             "streamCount": 16,
             "ipv4Count": 16,
             "ipv6Count": 0,
-            "sha256": "26faf0339212a7419ce1f564f1b789c7f7c106e3fa1842ec4ed314442b1ecfe0",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "490f6aa7999945a180af4ac352a4cb94405c015777c447bc8525891d02f6532e",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-xm"
             ]
@@ -607,12 +607,12 @@
             "name": "江西移动单播",
             "file": "iptv/isp/jiangxi-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/jiangxi-mobile.m3u",
-            "channelCount": 259,
+            "channelCount": 198,
             "streamCount": 294,
             "ipv4Count": 294,
             "ipv6Count": 0,
-            "sha256": "59d20f0b14bacffac2624107c8a111dfeda3bc35af3ba420faed43d25d88a2dc",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "1cce1a9cdb9fb88ca9b75be5707eb7715316cf99f25b6855c4fb38ba558b587b",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn"
@@ -628,8 +628,8 @@
             "streamCount": 100,
             "ipv4Count": 100,
             "ipv6Count": 0,
-            "sha256": "a5d3b4770884c9fb6ac35479828bb7d761955c7e241a023270444fea43f7b89c",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "5e898466978713a673a3639f4b03fe05799aacf6eddb0786c28dd1d3cca0ec73",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-gd"
             ]
@@ -683,12 +683,12 @@
             "name": "山东移动单播",
             "file": "iptv/isp/shandong-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/shandong-mobile.m3u",
-            "channelCount": 418,
+            "channelCount": 416,
             "streamCount": 435,
             "ipv4Count": 435,
             "ipv6Count": 0,
-            "sha256": "d97bca8dadb39e0a2ee9071af659415aed59f2dbb8c62ae4e4e493bd8ca9161b",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "dd17ffa24cc2590ef6e23f73076322b60efa7cb3bf939e99ccdc223010dfe7fc",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "sumingyd",
               "sumingyd-taian",
@@ -728,12 +728,12 @@
             "name": "河南移动单播",
             "file": "iptv/isp/henan-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/henan-mobile.m3u",
-            "channelCount": 534,
+            "channelCount": 456,
             "streamCount": 1118,
             "ipv4Count": 663,
             "ipv6Count": 455,
-            "sha256": "559383fd1ffdfc9112768d717cf6a1c51e7c71f1933b0cf063fb3648493026ec",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "97f7009cbc65e08592259be17948d78edae32b5ce13b5ff290cc13019753baf6",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "vnsu",
               "elykia",
@@ -757,12 +757,12 @@
             "name": "湖北移动单播",
             "file": "iptv/isp/hubei-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/hubei-mobile.m3u",
-            "channelCount": 309,
+            "channelCount": 253,
             "streamCount": 1500,
             "ipv4Count": 1500,
             "ipv6Count": 0,
-            "sha256": "d540c5dd7f986dd4c440cde7c2857e47db185d96d27205e4cd44bbe9adf2947f",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "7ded78616248b141fcdef643c67961dc59a450deaf0ec04356db4424cae82424",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn2",
@@ -806,8 +806,8 @@
             "streamCount": 85,
             "ipv4Count": 85,
             "ipv6Count": 0,
-            "sha256": "a2d90ff7e302bc8f77396eda7b10d0f59c442e67bd4b6c3d0c2fbe7772a53993",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "82c36d4bcda2a48bff3780cf4380bc54c3b4cc4d88481e4993d43dd775f88b8e",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-cable"
             ]
@@ -828,12 +828,12 @@
             "name": "广东联通单播",
             "file": "iptv/isp/guangdong-unicom.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/guangdong-unicom.m3u",
-            "channelCount": 254,
+            "channelCount": 232,
             "streamCount": 271,
             "ipv4Count": 271,
             "ipv6Count": 0,
-            "sha256": "f5b170d5bd2823c43a74a5b3986c179236149a7616e8c65dd946270afe92be96",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "ad67d690c2b87d744ffcc26eb379051e29b4d8a8ffbe029d9e55e151c0e0617c",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "sumingyd",
               "myiptv-gz"
@@ -865,8 +865,8 @@
             "streamCount": 209,
             "ipv4Count": 209,
             "ipv6Count": 0,
-            "sha256": "df707e67d6357325fb21da32541911dd9c2b483b3e04c77c881bc6b7e613893f",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "7efed31f2109b1f6e12219ebe4592c05f288e39ca1945fafbabdec57e3b7ff77",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-gd"
             ]
@@ -887,12 +887,12 @@
             "name": "广西移动单播",
             "file": "iptv/isp/guangxi-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/guangxi-mobile.m3u",
-            "channelCount": 167,
+            "channelCount": 123,
             "streamCount": 450,
             "ipv4Count": 227,
             "ipv6Count": 223,
-            "sha256": "bd89cefaab21510e6be8c4905533791a0bcd7af730642417d6ba495fd90b0647",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "21bb091adbdb9e5ddc8bb7b1a3378baefe851ce85f35320e2d1236db13dc2404",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-cdn",
               "myiptv-gl"
@@ -914,12 +914,12 @@
             "name": "四川电信单播",
             "file": "iptv/isp/sichuan-telecom.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/sichuan-telecom.m3u",
-            "channelCount": 328,
+            "channelCount": 327,
             "streamCount": 330,
             "ipv4Count": 330,
             "ipv6Count": 0,
-            "sha256": "ecf87abe1a443e32f00bbc75bb28d516a860b7cef1df992862e8d1592c050d44",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "41b70a60e3e421df61205e2e1daa39940dc7cf5cdccb24e8e9dd21b3eac5f7f2",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "sumingyd",
               "laobaitv-cd",
@@ -952,8 +952,8 @@
             "streamCount": 138,
             "ipv4Count": 138,
             "ipv6Count": 0,
-            "sha256": "6ed449605fc74e2f475a86739013a0f41e36d37c20f76ae465b1e570348d89fa",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "33715d8dc72e0d6e79b47c61138197676f7d860e642b1c1c4f74c3742f28f15a",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "laobaitv",
               "myiptv-cd"
@@ -992,12 +992,12 @@
             "name": "贵州移动单播",
             "file": "iptv/isp/guizhou-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/guizhou-mobile.m3u",
-            "channelCount": 277,
+            "channelCount": 222,
             "streamCount": 336,
             "ipv4Count": 336,
             "ipv6Count": 0,
-            "sha256": "084fb4e667bddd5378ccb205de14fdad73aee23546bbea7385d2bc1836cd621e",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "c9da9cf1d97373ed2945f6c3a974670e2301d52c9f79a3538996b9a6e3dae937",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn"
@@ -1019,12 +1019,12 @@
             "name": "云南移动单播",
             "file": "iptv/isp/yunnan-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/yunnan-mobile.m3u",
-            "channelCount": 192,
+            "channelCount": 191,
             "streamCount": 196,
             "ipv4Count": 196,
             "ipv6Count": 0,
-            "sha256": "df505964671b76f3b82c983eee28dbe1cea4505dd6c4991c5b2c4f2cdbb7f25c",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "95068288119270f4c0d63151dad8a2fa0737f59181c806bef80ef9cb659affe2",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-cx"
             ]
@@ -1046,12 +1046,12 @@
             "name": "西藏移动单播",
             "file": "iptv/isp/xizang-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/xizang-mobile.m3u",
-            "channelCount": 198,
+            "channelCount": 183,
             "streamCount": 258,
             "ipv4Count": 258,
             "ipv6Count": 0,
-            "sha256": "0fcbecf912dc7a283fd1e30a8f05b31ae47d4018a989d91faf8d168bf4b13968",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "7b21f5ee31a62453494959b720fdf53ea4652deca395af57b2f14e6068af4765",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-ls"
             ]
@@ -1072,12 +1072,12 @@
             "name": "陕西移动单播",
             "file": "iptv/isp/shaanxi-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/shaanxi-mobile.m3u",
-            "channelCount": 183,
+            "channelCount": 177,
             "streamCount": 333,
             "ipv4Count": 333,
             "ipv6Count": 0,
-            "sha256": "d3ba1065c3d10ae520e140a75ab4598e45f0ed0801e8e4f3830c5949e576733a",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "5c881e105dc125bd09f8df46764e5928cfa4a0d1f9e3074505f98164bc39803b",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn"
@@ -1089,12 +1089,12 @@
             "name": "陕西广电单播",
             "file": "iptv/isp/shaanxi-broadcast.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/shaanxi-broadcast.m3u",
-            "channelCount": 315,
+            "channelCount": 312,
             "streamCount": 385,
             "ipv4Count": 385,
             "ipv6Count": 0,
-            "sha256": "79fee37aa76990e9a8ed298603747cf41e4c2b0f9b06e160ae21d2f0be749d63",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "b7a19cc8a53dd3bfc358b386be61bce31d4e8f4b869f7eea16036787b39fdb61",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-qly"
             ]
@@ -1115,12 +1115,12 @@
             "name": "甘肃移动单播",
             "file": "iptv/isp/gansu-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/gansu-mobile.m3u",
-            "channelCount": 239,
+            "channelCount": 212,
             "streamCount": 308,
             "ipv4Count": 299,
             "ipv6Count": 9,
-            "sha256": "14de38666b0f6daea68be3a550542e6d0ba03b3ae90f640bd58e08bc03dea881",
-            "updatedAt": "2026-12-08T06:39:52.964Z",
+            "sha256": "95019de78f1c22d7b2c938377601a706348b01745b9f3425b38dfb788d593a34",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "sumingyd",
               "myiptv-lz"
@@ -1142,12 +1142,12 @@
             "name": "青海移动单播",
             "file": "iptv/isp/qinghai-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/qinghai-mobile.m3u",
-            "channelCount": 152,
+            "channelCount": 127,
             "streamCount": 161,
             "ipv4Count": 161,
             "ipv6Count": 0,
-            "sha256": "8fca8567137d9bd04615d0abfd42c90d9454582b597e3d34bbfb1916f7577c65",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "850cc17eb0e847f760144d4e6ac33367a9f0e43ba7bbad1d9af70845f30c449b",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-xn"
             ]
@@ -1172,8 +1172,8 @@
             "streamCount": 136,
             "ipv4Count": 136,
             "ipv6Count": 0,
-            "sha256": "cd205a75dd1f666811e48adeee4d2b99f8eab1d31776362492ca6f2ccf3f1d9a",
-            "updatedAt": "2026-12-01T12:21:56.960Z",
+            "sha256": "8f91d533e0fb289088ee36c09d6fe1368fbe0f82be95d262a7f3bb7667ea4ada",
+            "updatedAt": "2026-12-09T04:34:13.256Z",
             "upstreams": [
               "myiptv-gd"
             ]
