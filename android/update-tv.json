@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tv",
   "packageName": "io.github.jackotom.hongguo.android.tv",
-  "versionCode": 151,
-  "versionName": "0.13.28",
+  "versionCode": 152,
+  "versionName": "0.13.29",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.28/Hongguo-0.13.28-tv-release-compatible.apk",
-  "size": 8928651,
-  "sha256": "a021ef128cbef21834c78d42bd5f3df62a97a698617ecf171b2d709a7a9ff767",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.29/Hongguo-0.13.29-tv-release-compatible.apk",
+  "size": 8939611,
+  "sha256": "de78d776fbdc8c2b022eba7964b202128c3d4ae07fcad1c6f5a6dad3da065b10",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.28/Hongguo-0.13.28-tv-release-compatible-arm64-v8a.apk",
-      "size": 7016579,
-      "sha256": "e2f916d40f99e6e6677e79f3a02dfb8eb7cd201956f748402dd99a627776f5a2"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.29/Hongguo-0.13.29-tv-release-compatible-arm64-v8a.apk",
+      "size": 7027543,
+      "sha256": "088c2e524fc41b646069644bf16f132023e393018a0c8c0c159083e5c5ec82ef"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.28/Hongguo-0.13.28-tv-release-compatible-armeabi-v7a.apk",
-      "size": 7155600,
-      "sha256": "68a8bc223bc8d922390bf59feffba2f9916d54c93f92051e57a72e71054ffb30"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.29/Hongguo-0.13.29-tv-release-compatible-armeabi-v7a.apk",
+      "size": 7166560,
+      "sha256": "a0726948a819c31069153c1dc17be875ce4ddaa7aad71acf20365eaf15e52ea2"
     }
   },
-  "notes": "## 红果短剧 Android `0.13.28`（手机 + TV WebView，code 151）\n\n### 热修复与优化（修复 GitHub Issue #19）\n- **修复 TV / 手机 Media3 兼容软解层控制栏与进度条常驻不消失**：\n  - `Media3VodLayer` 正式接入 `PlayerHud` 4 秒空闲自动隐藏状态机；彻底解决首帧缓冲超过 4 秒，或用户暂停后再恢复播放（取消暂停）时进度条与按钮一直停留在屏幕上的问题。\n  - 暂停与缓冲期间自动保持控制栏可见；起播就绪、取消暂停或拖动进度结束后自动重新计时 4 秒隐藏。\n- **TV 遥控器交互闭环与软解态焦点隔离**：\n  - 兼容软解覆盖层新增 `focusSearch` 焦点围栏与 TV 按钮焦点高亮边框，防止遥控器方向键焦点逃逸至底层被遮挡控件；补齐隐藏态左右键 `±10 秒` 快进快退、确认键暂停/继续、上下/菜单键唤出控制栏，以及上一集/下一集、倍速、画面比例（适应/铺满）切换。\n  - `PlayerActivity` 在软解激活期间自动隐藏底层控制栏并透传方向键；播放中控制栏可见时按一次遥控器返回键优先收起进度条，再按一次退出播放器。\n\n### 安装包选择（分架构兼容签名版，Android 8.0+）\n- **手机 / 平板（64 位推荐）**：`Hongguo-0.13.28-phone-release-compatible-arm64-v8a.apk`（32 位老手机选 `-armeabi-v7a.apk`）\n- **Android TV / 盒子 WebView 版（64 位推荐）**：`Hongguo-0.13.28-tv-release-compatible-arm64-v8a.apk`（32 位电视选 `-armeabi-v7a.apk`）\n- **无系统 WebView / Android 5.0–7.1 老电视**：请前往同步发布的 **[原生 TV 版 `tvNative v0.1.51`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.51)**（Android 4.2–4.4 远古盒子请使用 **[`v0.1.48` 专版](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)**）。\n",
-  "publishedAt": "2026-12-09T05:10:51.980Z"
+  "notes": "## 红果短剧 Android `0.13.29`（手机 + TV WebView，code 152）\n\n### 核心修复与体验升级\n- **红果原生直投（⚡ 免手机中转）零冲突发现与弹幕同步**：\n  - **四路并发零冲突发现**：TV 端新增固定 HTTP `49152` 端口与专用 UDP `49151` 发现协议（多播 + 子网广播），手机端同步对已发现 DLNA 设备同 IP 协同探测、记忆上次成功电视 IP 秒连（`< 100ms`），并提供 `/24` 子网单连接兜底扫描（`650ms` 兼容 Wi-Fi DTIM 省电唤醒）；彻底解决小米、TCL、海信、创维、乐播等真机电视系统自带 DLNA 占用 UDP `1900` 端口或路由器隔离多播导致搜不到红果 TV 的问题。\n  - **直投完整同步弹幕与队列**：手机端向红果 TV 发起直投时，除整剧分集队列与毫秒级播放进度外，完整同步当前弹幕开关状态；同时修复 TV WebView 切入全屏播放器时 `onPause` 过早暂停 WebView 偶发触发的 `HardwareRenderer` 阻塞。\n- **局域网扫码伴侣免开 TVBox 直达 & 红果分享短链 / 口令秒开剧集**：\n  - TV 端「关于 → 局域网投屏与红果直投接收」与搜索页顶栏直接提供「手机扫码伴侣」二维码入口（无需先开启 TVBox）。\n  - 全面支持红果免费短剧 App 分享短链（`novelquickapp.com/s/...`、`changdunovel.com/t/...` 等多跳 `302` 重定向追踪、私网 SSRF 拦截与 `dragon1967://...book_id=` 协议解包）以及纯文字《剧名》分享口令（首跳接入官网免注册 JSON 搜索接口 `/api/search/result?aid=8662` 秒级解析 `seriesId` 并在电视端直开剧集详情页）。\n\n### 安装包选择（分架构兼容签名版，Android 8.0+）\n- **手机 / 平板（64 位推荐）**：`Hongguo-0.13.29-phone-release-compatible-arm64-v8a.apk`（32 位老手机选 `-armeabi-v7a.apk`）\n- **Android TV / 盒子 WebView 版（64 位推荐）**：`Hongguo-0.13.29-tv-release-compatible-arm64-v8a.apk`（32 位电视选 `-armeabi-v7a.apk`）\n- **无系统 WebView / Android 5.0–7.1 老电视**：请前往同步发布的 **[原生 TV 版 `tvNative v0.1.52`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.52)**（Android 4.2–4.4 远古盒子请使用 **[`v0.1.48` 专版](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)**）。\n",
+  "publishedAt": "2026-12-09T10:49:47.967Z"
 }

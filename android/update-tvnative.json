@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 52,
-  "versionName": "0.1.51",
+  "versionCode": 53,
+  "versionName": "0.1.52",
   "minSdk": 21,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.51/HongguoNative-0.1.51-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 28472965,
-  "sha256": "2a4ec90b1e792c23f3e43ebac922eb5abbf9289e18c8937afea18601be864155",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.52/HongguoNative-0.1.52-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 28485014,
+  "sha256": "ed5c97cea30cecc03211beed16317d8606984940680d9f1ded35c20bdaefd696",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.51/HongguoNative-0.1.51-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 28472965,
-      "sha256": "2a4ec90b1e792c23f3e43ebac922eb5abbf9289e18c8937afea18601be864155"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.52/HongguoNative-0.1.52-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 28485014,
+      "sha256": "ed5c97cea30cecc03211beed16317d8606984940680d9f1ded35c20bdaefd696"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.51/HongguoNative-0.1.51-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 28265772,
-      "sha256": "a77fa737f388b8c673feb028a2c2b2a7e4cecc775ac3e9aae78048346df55b5f"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.52/HongguoNative-0.1.52-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 28277818,
+      "sha256": "d113dbe3274f710d82a871cfeebe5b6619e8c98fd7d046e12b874fb7d25e59f8"
     }
   },
-  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.51`（code 52，`minSdk 21`）\n\n### 热修复与优化（修复 GitHub Issue #19）\n- **修复内置 libVLC 软解与 Media3 兼容软解控制栏/进度条常驻**：\n  - `VlcSoftLayer`（libVLC 内置软解）与 `Media3VodLayer`（Media3 兼容解码）统一接入 `PlayerHud` 4 秒空闲自动隐藏状态机；彻底解决软解播放时屏幕上方「关闭」、下方「暂停」与「进度条」一直常驻不隐藏，以及缓冲超过 4 秒或取消暂停恢复播放后进度条不消失的问题。\n- **大屏遥控器交互升级与焦点隔离**：\n  - 内置软解层升级完整上下渐变控制栏，新增 `focusSearch` 焦点围栏、TV 焦点高亮边框、隐藏态左右键 `±10 秒` 快进快退、确认键暂停/继续、上下/菜单键唤出控制栏，并补齐倍速（`0.5x–3.0x`）、画面比例（适应/铺满）、上一集/下一集快捷切换。\n  - 软解激活期间自动隐藏底层播放器控制栏防止焦点串扰；播放中控制栏可见时按一次遥控器返回键优先收起进度条，再按一次退出播放器。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子（推荐）**：`HongguoNative-0.1.51-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子（含 Android 5.0–7.1 老电视）**：`HongguoNative-0.1.51-tvNative-release-compatible-armeabi-v7a.apk`\n",
-  "publishedAt": "2026-12-09T05:10:53.091Z"
+  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.52`（code 53，`minSdk 21`）\n\n### 核心修复与体验升级\n- **红果原生直投接收端零冲突发现与弹幕同步**：\n  - 内置直投接收端新增固定 HTTP `49152` 端口与专用 UDP `49151` 发现监听（多播 + 子网广播），彻底绕开小米、TCL、海信、创维、乐播等电视系统自带 DLNA 占用 UDP `1900` 端口导致红果手机搜不到电视的问题；接收手机直投时完整同步整剧队列、毫秒进度与弹幕开关状态，全页面生命周期跟踪确保任意页面均可秒级响应直投。\n- **局域网扫码伴侣支持红果分享短链 / 口令秒开剧集**：\n  - 支持在手机伴侣页直接粘贴红果免费短剧 App 分享短链（`novelquickapp.com/s/...`、`changdunovel.com/t/...` 多跳 `302` 重定向追踪与 `dragon1967://...book_id=` 解包）或纯文字《剧名》口令（首跳接入官网免注册 JSON 搜索接口秒级定位 `seriesId`），自动收起电视扫码弹窗并直开目标短剧详情页。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子（推荐）**：`HongguoNative-0.1.52-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子（含 Android 5.0–7.1 老电视）**：`HongguoNative-0.1.52-tvNative-release-compatible-armeabi-v7a.apk`\n",
+  "publishedAt": "2026-12-09T10:49:49.007Z"
 }
