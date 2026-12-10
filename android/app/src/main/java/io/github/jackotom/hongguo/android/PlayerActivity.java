@@ -866,6 +866,11 @@ public final class PlayerActivity extends Activity {
         }
         controlsHud.playback(canHideControls());
     }
+    private void showLoadingControls() {
+        if (controlsHud == null) return;
+        if (softActive && softLayer != null) { showControls(); return; }
+        controlsHud.progress(); updateControlsState();
+    }
     private void showControls() {
         if (controlsHud == null) return;
         if (softActive && softLayer != null) {
@@ -1131,7 +1136,7 @@ public final class PlayerActivity extends Activity {
                 if (boundedRefetch) main.post(() -> {
                     if (!destroyed && token == generation) {
                         status.setText("片源已取得 · 正在准备本集下载");
-                        showControls();
+                        showLoadingControls();
                     }
                 });
                 // Do not invalidate a cache entry until a bounded fresh lookup has succeeded.
@@ -1165,7 +1170,7 @@ public final class PlayerActivity extends Activity {
             text = "正在下载本集 · 已下 " + String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
                 + (mbps > 0 ? String.format(java.util.Locale.US, " · %.1f MB/s", mbps) : "");
         }
-        main.post(() -> { if (!destroyed && token == generation) { status.setText(text); showControls(); } });
+        main.post(() -> { if (!destroyed && token == generation) { status.setText(text); showLoadingControls(); } });
     }
     private static int stageCeiling(String quality, int maximumEdge) {
         int fixed = AdaptiveQuality.ceiling(quality);
@@ -1202,7 +1207,7 @@ public final class PlayerActivity extends Activity {
         catch (Exception first) {
             if (offline || fresh || !PlaybackSources.canRecoverPlayback(first) || destroyed || token != generation || Thread.currentThread().isInterrupted()
                     || !recoveryBudget.take(token, false, false, false)) throw first;
-            main.post(() -> { if (!destroyed && token == generation) { status.setText("片源暂未取得 · 正在自动重新取源 " + qualityLabel(stageQuality)); showControls(); } });
+            main.post(() -> { if (!destroyed && token == generation) { status.setText("片源暂未取得 · 正在自动重新取源 " + qualityLabel(stageQuality)); showLoadingControls(); } });
             try { return prepareMedia(target, stageQuality, null, true, failedWeb, true, maximumEdge, window, token, true); }
             catch (Exception retry) { if (retry != first) retry.addSuppressed(first); logRefetch(first, retry); throw retry; }
             catch (LinkageError | AssertionError retry) { logRefetch(first, retry); throw retry; }
@@ -1254,12 +1259,13 @@ public final class PlayerActivity extends Activity {
             if (destroyed || token != generation) return;
             String message = stage == 1 ? "正在准备 " : "当前档多次失败 · 自动降低至 ";
             status.setText(message + qualityLabel(stageQuality) + " 视频…" + (switching ? "；当前播放保持" : ""));
-            showControls();
+            showLoadingControls();
         });
     }
     private void loadAt(int position, String initialUrl, int startAt) { loadAt(position, initialUrl, startAt, false); }
     private void loadAt(int position, String initialUrl, int startAt, boolean remainPaused) {
         if (castCommand("select", position)) return;
+        if (controlsHud != null) controlsHud.endQuietTransition();
         loadAtInternal(position, initialUrl, startAt, remainPaused, false, false);
     }
     private void loadAtInternal(int position, String initialUrl, int startAt, boolean remainPaused, boolean recovering, boolean failedWeb) {
@@ -1285,7 +1291,7 @@ public final class PlayerActivity extends Activity {
         resumeAt = Math.max(0, startAt); lastGoodPosition = resumeAt; pendingSeekTarget = -1; lastKnownDuration = 0L; prepared = false; completed = false; userPaused = remainPaused;
         actualSpeed = Float.NaN; videoWidth = videoHeight = sourceShortEdge = 0;
         title.setText(series.optString("title") + " · 第 " + target.optInt("index") + " 集");
-        currentKind = "正在连接片源"; status.setText(currentKind); time.setText("00:00 / --:--"); seek.setProgress(0); showControls(); updateButtons();
+        currentKind = "正在连接片源"; status.setText(currentKind); time.setText("00:00 / --:--"); seek.setProgress(0); showLoadingControls(); updateButtons();
         pruneCache();
         if (resolution != null) resolution.cancel(true);
         resolution = resolver.submit(() -> {
@@ -1412,7 +1418,10 @@ public final class PlayerActivity extends Activity {
                 // Record the next episode immediately so exiting while it resolves/buffers never wipes progress to "Ep N · 0:00".
                 persistProgress(owner(nextEp), nextEp, 0, 0, true);
                 prepared = false;
-                loadAt(current + 1, null, 0);
+                if (BuildConfig.IS_TV && controlsHud != null && !casting()) {
+                    controlsHud.beginQuietTransition();
+                    loadAtInternal(current + 1, null, 0, false, false, false);
+                } else loadAt(current + 1, null, 0);
             } else {
                 boolean seriesEnd = current + 1 == queue.size() && dur > 0;
                 resumeAt = 0;
@@ -1912,7 +1921,10 @@ public final class PlayerActivity extends Activity {
                 resumeAt = 0;
                 persistProgress(owner(nextEp), nextEp, 0, 0, true);
                 prepared = false;
-                loadAt(current + 1, null, 0);
+                if (BuildConfig.IS_TV && controlsHud != null && !casting()) {
+                    controlsHud.beginQuietTransition();
+                    loadAtInternal(current + 1, null, 0, false, false, false);
+                } else loadAt(current + 1, null, 0);
             } else {
                 boolean seriesEnd = current + 1 == queue.size() && dur > 0;
                 resumeAt = 0;
