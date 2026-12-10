@@ -7,7 +7,14 @@ final class PlayerHud {
     interface Surface { void visible(boolean visible); }
     private final Scheduler scheduler;
     private final Surface surface;
-    private boolean eligible, visible = true, destroyed;
+    private boolean eligible, visible = true, destroyed, quietTransition;
+    void beginQuietTransition() {
+        if (destroyed) return;
+        quietTransition = true; eligible = false; scheduler.cancel(hide);
+        visible = false; surface.visible(false);
+    }
+    void endQuietTransition() { quietTransition = false; }
+    void progress() { if (!quietTransition) interact(); }
     private final Runnable hide;
     PlayerHud(Scheduler scheduler, Surface surface) {
         this.scheduler = scheduler; this.surface = surface;
@@ -22,13 +29,18 @@ final class PlayerHud {
         return true;
     }
     void playback(boolean canHide) {
-        if (destroyed || eligible == canHide) return;
+        if (destroyed) return;
+        if (quietTransition) {
+            if (canHide) { quietTransition = false; eligible = true; }
+            return;
+        }
+        if (eligible == canHide) return;
         eligible = canHide;
         if (!canHide) reveal();
         else if (visible) schedule();
     }
-    void interact() { if (!destroyed) { reveal(); if (eligible) schedule(); } }
-    void suspend() { if (!destroyed) { eligible = false; reveal(); } }
+    void interact() { if (!destroyed) { quietTransition = false; reveal(); if (eligible) schedule(); } }
+    void suspend() { if (!destroyed) { quietTransition = false; eligible = false; reveal(); } }
     void destroy() { destroyed = true; eligible = false; scheduler.cancel(hide); }
     private void reveal() { scheduler.cancel(hide); visible = true; surface.visible(true); }
     private void schedule() { scheduler.cancel(hide); scheduler.later(hide, HIDE_DELAY_MS); }

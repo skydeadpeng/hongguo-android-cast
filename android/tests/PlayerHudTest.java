@@ -66,6 +66,17 @@ public final class PlayerHudTest {
         softHud.playback(false); softClock.advance(15000); check(softClock.visible && softHud.isVisible(), "pausing soft decoder reveals and pins HUD");
         softHud.playback(true); softClock.advance(3999); check(softClock.visible, "unpausing soft decoder grants full 4s countdown");
         softClock.advance(1); check(!softClock.visible && !softHud.isVisible(), "unpausing soft decoder hides progress bar cleanly after 4s");
+        Clock quietClock = new Clock(); PlayerHud quiet = quietClock.hud();
+        quiet.playback(true); quietClock.advance(4000);
+        quiet.beginQuietTransition(); quiet.playback(false); quiet.progress(); quietClock.advance(12000);
+        check(!quiet.isVisible() && !quietClock.visible && quietClock.jobs.isEmpty(), "automatic episode loading stays hidden");
+        quiet.playback(true); quietClock.advance(4000);
+        check(!quiet.isVisible(), "automatic next episode starts without controls");
+        quiet.interact(); check(quiet.isVisible(), "remote interaction restores controls");
+        quiet.beginQuietTransition(); quiet.playback(false); quiet.interact();
+        check(quiet.isVisible(), "user or error can reveal during automatic loading");
+        quiet.playback(true); quietClock.advance(4000);
+        check(!quiet.isVisible(), "normal idle policy resumes after interaction");
         System.out.println("PASS PlayerHudTest checks=" + checks + " actualProductionPolicy=true delayMs=4000 noNetwork=true deviceUntouched=true");
     }
 }
