@@ -29,8 +29,10 @@ final class EpisodeResolver {
     static class GuestFailure extends IOException {GuestFailure(String message){super(message);}}
     static final class GuestCodecFailure extends GuestFailure {GuestCodecFailure(String message){super(message);}}
     static final class GuestPublicUnavailable extends GuestFailure {GuestPublicUnavailable(String message){super(message);}}
-    static int calls;static JSONObject info;static Exception failure;
-    static boolean hasKnownNoWebRoute(String sid,String vid){return false;}static void trace(String message){}
+    static int calls;static JSONObject info;static Exception failure;static boolean tokenizedWebPreview;
+    static boolean hasKnownNoWebRoute(String sid,String vid){return false;}
+    static boolean hasTokenizedWebPreview(String sid,String vid){return tokenizedWebPreview;}
+    static void trace(String message){}
     static JSONObject resolveInfo(String sid,String vid)throws Exception {
         calls++;if(failure!=null)throw failure;if(info==null)throw new AssertionError("unconfigured resolver boundary");return new JSONObject(info.toString());
     }
@@ -81,6 +83,8 @@ final class HuangguoApi {
     static int decodeEpisodeIndex(String vid){throw new AssertionError("unexpected Huangguo route");}
     static String episodeUrl(String sid,int index){throw new AssertionError("unexpected Huangguo route");}
 }
+final class SourceService {String openPlaybackSession(String s,String id,String v,int vi)throws Exception{throw new IOException("offline");}}
+final class SourceMediaProxy {static String openBySessionId(String s)throws Exception{throw new IOException("offline");}}
 final class PlaybackPlaylist {static JSONObject owner(JSONObject fallback,JSONObject episode){return fallback;}}
 JAVA
 SRC="$SOURCE_ROOT/android/app/src/main/java/io/github/jackotom/hongguo/android"

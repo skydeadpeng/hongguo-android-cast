@@ -27,6 +27,7 @@ public final class PlayerActivity extends Activity {
     private static final ExecutorService RETRY_LOOKUP = new ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS,
         new SynchronousQueue<>(), task -> { Thread thread = new Thread(task, "hongguo-source-retry"); thread.setDaemon(true); return thread; });
     private static final long RETRY_LOOKUP_TIMEOUT_MS = 30_000L;
+    private static final int MEDIA_INFO_VIDEO_NOT_PLAYING = 805;
     private boolean registeredPlayer;
     static boolean hasLivePlayer() { return LIVE_PLAYERS.get() > 0; }
     static void enterLivePlayer() { LIVE_PLAYERS.incrementAndGet(); }
@@ -42,7 +43,7 @@ public final class PlayerActivity extends Activity {
     private final ExecutorService cacheWorker = Executors.newFixedThreadPool(2);
     private final Set<String> caching = Collections.newSetFromMap(new ConcurrentHashMap<String,Boolean>());
     private VideoView video;
-    private Object softLayer; private boolean softActive; private PreparedMedia adoptedMedia; private int softToken;
+    private Object softLayer; private boolean softActive, sessionSoftFallback; private PreparedMedia adoptedMedia; private int softToken;
     private FrameLayout playerRoot;
     private MediaPlayer mediaPlayer;
     private String quality = "auto", actualQuality = "auto", protectedQuality = "auto";
@@ -73,7 +74,7 @@ public final class PlayerActivity extends Activity {
     private int gestureScrubStartMs, gestureScrubTargetMs;
     private Runnable longPressBoostTask, hideGestureBadgeTask, hideUnlockButtonTask;
     private PlayerHud controlsHud;
-    private boolean buffering, touchingControls, controlsVisibleAtDown, videoTouchActive, videoTapHideRequested;
+    private boolean buffering, touchingControls, controlsVisibleAtDown, videoTouchActive, videoTapHideRequested, quietEpisodeSwitch, silentEpisodeTransition, suppressActivityBarsOnSoftSwitch;
     private int hudDialogs, wakeKey = KeyEvent.KEYCODE_UNKNOWN;
     private SeekBar seek;
     private Button previous, toggle, next, autoplayButton, qualityButton, speedButton, sleepButton, listenButton, commentsButton;
@@ -460,7 +461,7 @@ public final class PlayerActivity extends Activity {
         }, visible -> {
             top.setVisibility(visible ? View.VISIBLE : View.GONE);
             bottom.setVisibility(visible ? View.VISIBLE : View.GONE);
-            if (!visible && video != null) video.requestFocus();
+            if (!visible && video != null && !softActive) video.requestFocus();
         });
         video.requestFocus(); showControls();
     }
@@ -750,6 +751,7 @@ public final class PlayerActivity extends Activity {
                     showGestureBadge("音量 " + Math.round(nextV * 100f) + "%", false, 0L);
                 }
             } else if (mode == PlayerGestures.MODE_EPISODE) {
+                if (prevMode != PlayerGestures.MODE_EPISODE && !controlsVisibleAtDown && controlsHud != null) controlsHud.hideNow();
                 float dy = gestures.deltaY(y);
                 if (Math.abs(dy) >= dp(48)) showGestureBadge(dy < 0 ? "松手切换下一集" : "松手切换上一集", false, 0L);
             }
@@ -788,13 +790,23 @@ public final class PlayerActivity extends Activity {
             }
             hideGestureBadgeNow();
             if (outcome == PlayerGestures.UP_EPISODE_NEXT) {
-                if (current + 1 < queue.size()) move(1);
-                else Toast.makeText(this, "已经是最后一集", Toast.LENGTH_SHORT).show();
+                if (current + 1 < queue.size()) {
+                    if (!controlsVisibleAtDown) quietEpisodeSwitch = true;
+                    move(1);
+                } else {
+                    if (!controlsVisibleAtDown) videoTapHideRequested = true;
+                    Toast.makeText(this, "已经是最后一集", Toast.LENGTH_SHORT).show();
+                }
                 return true;
             }
             if (outcome == PlayerGestures.UP_EPISODE_PREV) {
-                if (current > 0) move(-1);
-                else Toast.makeText(this, "已经是第一集", Toast.LENGTH_SHORT).show();
+                if (current > 0) {
+                    if (!controlsVisibleAtDown) quietEpisodeSwitch = true;
+                    move(-1);
+                } else {
+                    if (!controlsVisibleAtDown) videoTapHideRequested = true;
+                    Toast.makeText(this, "已经是第一集", Toast.LENGTH_SHORT).show();
+                }
                 return true;
             }
             if (outcome == PlayerGestures.UP_DOUBLE_TAP) {
@@ -838,8 +850,8 @@ public final class PlayerActivity extends Activity {
                 videoTouchActive = false;
                 float dx = event.getX() - down[0], dy = event.getY() - down[1];
                 if (Math.abs(dy) >= dp(72) && Math.abs(dy) >= Math.abs(dx) * 2) {
-                    if (dy < 0 && current + 1 < queue.size()) { move(1); return true; }
-                    if (dy > 0 && current > 0) { move(-1); return true; }
+                    if (dy < 0 && current + 1 < queue.size()) { if (!controlsVisibleAtDown) quietEpisodeSwitch = true; move(1); return true; }
+                    if (dy > 0 && current > 0) { if (!controlsVisibleAtDown) quietEpisodeSwitch = true; move(-1); return true; }
                     Toast.makeText(this, dy < 0 ? "已经是最后一集" : "已经是第一集", Toast.LENGTH_SHORT).show();
                     return true;
                 }
@@ -856,6 +868,33 @@ public final class PlayerActivity extends Activity {
         if (!active || destroyed || isFinishing() || !prepared || completed || userPaused || buffering || dragging || touchingControls || hudDialogs > 0 || qualitySwitch != null || video == null) return false;
         try { return video.isPlaying(); } catch (RuntimeException ignored) { return false; }
     }
+    private boolean isQuietHudActive() {
+        return (silentEpisodeTransition || suppressActivityBarsOnSoftSwitch)
+            && !casting()
+            && !userPaused
+            && !completed
+            && !dragging
+            && !touchingControls
+            && hudDialogs == 0
+            && qualitySwitch == null;
+    }
+    private void hideControlsQuietly() {
+        if (controlsHud == null) return;
+        if (softActive && softLayer != null) {
+            controlsHud.suspend();
+            top.setVisibility(View.GONE);
+            bottom.setVisibility(View.GONE);
+            return;
+        }
+        controlsHud.quiet();
+    }
+    private void showControlsUnlessQuiet() {
+        if (silentEpisodeTransition || suppressActivityBarsOnSoftSwitch) {
+            updateControlsState();
+            return;
+        }
+        showControls();
+    }
     private void updateControlsState() {
         if (controlsHud == null) return;
         if (softActive && softLayer != null) {
@@ -864,7 +903,24 @@ public final class PlayerActivity extends Activity {
             bottom.setVisibility(View.GONE);
             return;
         }
-        controlsHud.playback(canHideControls());
+        if (screenLocked || isInPipMode()) {
+            controlsHud.quiet();
+            return;
+        }
+        boolean canHide = canHideControls();
+        if (isQuietHudActive()) {
+            if (canHide) {
+                if (lastGoodPosition > 500) {
+                    silentEpisodeTransition = false;
+                    suppressActivityBarsOnSoftSwitch = false;
+                }
+                controlsHud.playback(true);
+            } else {
+                controlsHud.quiet();
+            }
+            return;
+        }
+        controlsHud.playback(canHide);
     }
     private void showControls() {
         if (controlsHud == null) return;
@@ -874,6 +930,12 @@ public final class PlayerActivity extends Activity {
             bottom.setVisibility(View.GONE);
             return;
         }
+        if (screenLocked || isInPipMode()) {
+            controlsHud.quiet();
+            return;
+        }
+        silentEpisodeTransition = false;
+        suppressActivityBarsOnSoftSwitch = false;
         controlsHud.interact(); updateControlsState();
     }
     private void showPlayerDialog(AlertDialog dialog) {
@@ -898,6 +960,7 @@ public final class PlayerActivity extends Activity {
             boolean hide = videoTapHideRequested;
             videoTapHideRequested = false;
             controlsVisibleAtDown = false;
+            if (silentEpisodeTransition) return handled;
             if (hide) {
                 updateControlsState();
                 if (controlsHud != null && controlsHud.hideNow()) return handled;
@@ -1131,7 +1194,7 @@ public final class PlayerActivity extends Activity {
                 if (boundedRefetch) main.post(() -> {
                     if (!destroyed && token == generation) {
                         status.setText("片源已取得 · 正在准备本集下载");
-                        showControls();
+                        showControlsUnlessQuiet();
                     }
                 });
                 // Do not invalidate a cache entry until a bounded fresh lookup has succeeded.
@@ -1165,7 +1228,7 @@ public final class PlayerActivity extends Activity {
             text = "正在下载本集 · 已下 " + String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
                 + (mbps > 0 ? String.format(java.util.Locale.US, " · %.1f MB/s", mbps) : "");
         }
-        main.post(() -> { if (!destroyed && token == generation) { status.setText(text); showControls(); } });
+        main.post(() -> { if (!destroyed && token == generation) { status.setText(text); showControlsUnlessQuiet(); } });
     }
     private static int stageCeiling(String quality, int maximumEdge) {
         int fixed = AdaptiveQuality.ceiling(quality);
@@ -1202,7 +1265,7 @@ public final class PlayerActivity extends Activity {
         catch (Exception first) {
             if (offline || fresh || !PlaybackSources.canRecoverPlayback(first) || destroyed || token != generation || Thread.currentThread().isInterrupted()
                     || !recoveryBudget.take(token, false, false, false)) throw first;
-            main.post(() -> { if (!destroyed && token == generation) { status.setText("片源暂未取得 · 正在自动重新取源 " + qualityLabel(stageQuality)); showControls(); } });
+            main.post(() -> { if (!destroyed && token == generation) { status.setText("片源暂未取得 · 正在自动重新取源 " + qualityLabel(stageQuality)); showControlsUnlessQuiet(); } });
             try { return prepareMedia(target, stageQuality, null, true, failedWeb, true, maximumEdge, window, token, true); }
             catch (Exception retry) { if (retry != first) retry.addSuppressed(first); logRefetch(first, retry); throw retry; }
             catch (LinkageError | AssertionError retry) { logRefetch(first, retry); throw retry; }
@@ -1254,17 +1317,20 @@ public final class PlayerActivity extends Activity {
             if (destroyed || token != generation) return;
             String message = stage == 1 ? "正在准备 " : "当前档多次失败 · 自动降低至 ";
             status.setText(message + qualityLabel(stageQuality) + " 视频…" + (switching ? "；当前播放保持" : ""));
-            showControls();
+            showControlsUnlessQuiet();
         });
     }
     private void loadAt(int position, String initialUrl, int startAt) { loadAt(position, initialUrl, startAt, false); }
     private void loadAt(int position, String initialUrl, int startAt, boolean remainPaused) {
-        if (castCommand("select", position)) return;
+        if (castCommand("select", position)) { quietEpisodeSwitch = false; return; }
         loadAtInternal(position, initialUrl, startAt, remainPaused, false, false);
     }
     private void loadAtInternal(int position, String initialUrl, int startAt, boolean remainPaused, boolean recovering, boolean failedWeb) {
+        boolean requestQuiet = quietEpisodeSwitch;
+        quietEpisodeSwitch = false;
         if (destroyed || position < 0 || position >= queue.size()) return;
         stopAudioOnlyPlayer();
+        boolean wasSoft = softActive;
         SoftDecoder.stop(softLayer); softLayer = null; softActive = false; adoptedMedia = null;
         activeExternalSession = null; externalHlsVariant = -1;
         cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false; JSONObject previousEpisode = episode; if (!recovering) saveProgress(); video.stopPlayback(); releaseCurrent(); mediaPlayer = null;
@@ -1283,9 +1349,17 @@ public final class PlayerActivity extends Activity {
         discardPendingMedia();
         if (recovering) recoveryBudget.carry(previousToken, token); else { recoveryBudget.reset(token); lastMediaError = null; currentManual = false; currentCache = false; currentWeb = false; }
         resumeAt = Math.max(0, startAt); lastGoodPosition = resumeAt; pendingSeekTarget = -1; lastKnownDuration = 0L; prepared = false; completed = false; userPaused = remainPaused;
+        if (!recovering) {
+            boolean allowQuiet = !casting() && !remainPaused && hudDialogs == 0 && !dragging && !touchingControls;
+            silentEpisodeTransition = requestQuiet && allowQuiet;
+            suppressActivityBarsOnSoftSwitch = !silentEpisodeTransition && wasSoft && allowQuiet;
+        }
         actualSpeed = Float.NaN; videoWidth = videoHeight = sourceShortEdge = 0;
         title.setText(series.optString("title") + " · 第 " + target.optInt("index") + " 集");
-        currentKind = "正在连接片源"; status.setText(currentKind); time.setText("00:00 / --:--"); seek.setProgress(0); showControls(); updateButtons();
+        currentKind = "正在连接片源"; status.setText(currentKind); time.setText("00:00 / --:--"); seek.setProgress(0);
+        if (silentEpisodeTransition || suppressActivityBarsOnSoftSwitch || screenLocked || isInPipMode()) hideControlsQuietly();
+        else showControls();
+        updateButtons();
         pruneCache();
         if (resolution != null) resolution.cancel(true);
         resolution = resolver.submit(() -> {
@@ -1323,7 +1397,11 @@ public final class PlayerActivity extends Activity {
                     // Decoder preference: "media3" (phone/tv) or "sw" (tvNative) launches the
                     // compatibility/software layer directly; "auto" falls back only on decode errors.
                     String decMode = decoderMode();
-                    if (("sw".equals(decMode) || "media3".equals(decMode)) && launchSoftDecoder(token, media)) return;
+                    if (("sw".equals(decMode) || "media3".equals(decMode) || (sessionSoftFallback && !"hw".equals(decMode))) && launchSoftDecoder(token, media)) return;
+                    if (suppressActivityBarsOnSoftSwitch) {
+                        suppressActivityBarsOnSoftSwitch = false;
+                        if (!silentEpisodeTransition) showControls();
+                    }
                     if (launchBackgroundAudioIfNeeded(token, targetSeries, target, media, playedQuality)) return;
                     bindPlayback(targetView, token, target);
                     attachPreparedListener(targetView, token, targetSeries, target, media, playedQuality);
@@ -1390,7 +1468,12 @@ public final class PlayerActivity extends Activity {
         buffering = false;
         view.setOnInfoListener((player, what, extra) -> {
             if (destroyed || token != generation || video != view) return false;
-            if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START || what == MediaPlayer.MEDIA_INFO_BUFFERING_END) {
+            if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                silentEpisodeTransition = false; suppressActivityBarsOnSoftSwitch = false; updateControlsState();
+            } else if (what == MEDIA_INFO_VIDEO_NOT_PLAYING) {
+                handleVideoNotPlaying(token, view, player, extra);
+                return true;
+            } else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START || what == MediaPlayer.MEDIA_INFO_BUFFERING_END) {
                 buffering = what == MediaPlayer.MEDIA_INFO_BUFFERING_START; updateBufferingWatchdog(token, view); updateControlsState();
             }
             return false;
@@ -1412,6 +1495,7 @@ public final class PlayerActivity extends Activity {
                 // Record the next episode immediately so exiting while it resolves/buffers never wipes progress to "Ep N · 0:00".
                 persistProgress(owner(nextEp), nextEp, 0, 0, true);
                 prepared = false;
+                quietEpisodeSwitch = true;
                 loadAt(current + 1, null, 0);
             } else {
                 boolean seriesEnd = current + 1 == queue.size() && dur > 0;
@@ -1429,12 +1513,29 @@ public final class PlayerActivity extends Activity {
                     || extra == MediaPlayer.MEDIA_ERROR_MALFORMED;
                 if (decoderError) {
                     SoftDecoder.detachBrokenNuPlayer(view, player);
-                    if (!"hw".equals(decoderMode()) && launchSoftDecoder(token, adoptedMedia)) return true;
+                    if (!"hw".equals(decoderMode()) && launchSoftDecoder(token, adoptedMedia)) {
+                        sessionSoftFallback = true;
+                        return true;
+                    }
                 }
                 failCurrentMedia(token, reason, what == MediaPlayer.MEDIA_ERROR_UNSUPPORTED || extra == MediaPlayer.MEDIA_ERROR_UNSUPPORTED);
             }
             return true;
         });
+    }
+    /** Android NuPlayer emits MEDIA_INFO_VIDEO_NOT_PLAYING (805) instead of onError when hardware
+     *  video decoding fails while audio continues playing (black screen with sound). Automatically
+     *  hand off to Media3/soft decode in auto mode, or lower/surface an actionable error in hw mode. */
+    private void handleVideoNotPlaying(int token, VideoView view, MediaPlayer player, int extra) {
+        if (!validPlaybackCallback(token, view) || !active || listenMode || softActive || audioOnlyActive) return;
+        try { int pos = view.getCurrentPosition(); if (pos > 0) lastGoodPosition = pos; } catch (RuntimeException ignored) { }
+        view.setOnInfoListener(null);
+        SoftDecoder.detachBrokenNuPlayer(view, player);
+        if (!"hw".equals(decoderMode()) && launchSoftDecoder(token, adoptedMedia)) {
+            sessionSoftFallback = true;
+            return;
+        }
+        failCurrentMedia(token, "系统硬解无法渲染当前视频画面（805/" + extra + "），建议在播放设置切换为「自动」或「优先 Media3 播放」", true);
     }
     private boolean recoverMedia(int token, int what, int extra, String reason) {
         if (!validPlaybackCallback(token, video)) return false;
@@ -1759,6 +1860,15 @@ public final class PlayerActivity extends Activity {
         playerRoot.addView(candidate, 0, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
         job.timeout = () -> { if (!validCandidate(job, candidate, stageMedia)) return; if (!lowerQualitySwitch(job, "设备准备或定位超时")) failQualitySwitch(job, "设备准备或定位超时"); }; main.postDelayed(job.timeout, 20000);
         candidate.setOnErrorListener((mp, what, extra) -> { if (!validCandidate(job, candidate, stageMedia)) return true; String reason = "设备解码暂不可用（" + what + "/" + extra + "）"; if (!lowerQualitySwitch(job, reason)) failQualitySwitch(job, reason); return true; });
+        candidate.setOnInfoListener((mp, what, extra) -> {
+            if (what == MEDIA_INFO_VIDEO_NOT_PLAYING && validCandidate(job, candidate, stageMedia)) {
+                candidate.setOnInfoListener(null);
+                String reason = "系统硬解无法渲染当前清晰度画面（805/" + extra + "）";
+                if (!lowerQualitySwitch(job, reason)) failQualitySwitch(job, reason);
+                return true;
+            }
+            return false;
+        });
         candidate.setOnPreparedListener(mp -> {
             if (!validCandidate(job, candidate, stageMedia)) return;
             try {
@@ -1877,14 +1987,16 @@ public final class PlayerActivity extends Activity {
         PlaybackSources.Plan plan = media.plan;
         String userAgent = plan == null ? NetworkGuard.UA : plan.userAgent, referer = plan == null ? NetworkGuard.REFERER : plan.referer;
         String caption = series.optString("title", "红果短剧") + " · 第 " + episode.optInt("index") + " 集";
-        Object layer = SoftDecoder.start(softHost, this, media.uri, userAgent, referer, Math.max(0, lastGoodPosition), caption, mode);
+        boolean startHidden = silentEpisodeTransition || screenLocked || isInPipMode();
+        Object layer = SoftDecoder.start(softHost, this, media.uri, userAgent, referer, Math.max(0, lastGoodPosition), caption, mode, startHidden);
         if (layer == null) return false;
         softLayer = layer; softActive = true; softToken = token; adoptedMedia = media;
+        silentEpisodeTransition = false; suppressActivityBarsOnSoftSwitch = false;
         if (!active && listenMode && !BuildConfig.IS_TV) SoftDecoder.setVideoDisabled(layer, true);
         if (audioDuckScale != BackgroundAudioPolicy.VOLUME_FULL) SoftDecoder.setVolume(layer, audioDuckScale);
         try { video.stopPlayback(); } catch (RuntimeException ignored) { }
         releaseCurrent(); mediaPlayer = null; decoderPreparing = false; cancelPlaybackWatchdogs();
-        currentKind = SoftDecoder.labelForLayer(layer) + "播放中"; renderStatus(); showControls(); updateButtons();
+        currentKind = SoftDecoder.labelForLayer(layer) + "播放中"; renderStatus(); updateControlsState(); updateButtons();
         return true;
     }
     private String decoderMode() {
@@ -1912,6 +2024,7 @@ public final class PlayerActivity extends Activity {
                 resumeAt = 0;
                 persistProgress(owner(nextEp), nextEp, 0, 0, true);
                 prepared = false;
+                quietEpisodeSwitch = true;
                 loadAt(current + 1, null, 0);
             } else {
                 boolean seriesEnd = current + 1 == queue.size() && dur > 0;
@@ -2931,6 +3044,7 @@ public final class PlayerActivity extends Activity {
                     JSONObject nextEp = queue.get(current + 1);
                     resumeAt = 0;
                     persistProgress(owner(nextEp), nextEp, 0, 0, true);
+                    quietEpisodeSwitch = true;
                     loadAt(current + 1, null, 0);
                 } else {
                     boolean seriesEnd = current + 1 == queue.size() && dur > 0;
@@ -3204,11 +3318,7 @@ public final class PlayerActivity extends Activity {
         if (BuildConfig.IS_TV) return;
         screenLocked = locked;
         if (locked) {
-            if (controlsHud != null) controlsHud.suspend();
-        if (softActive && softLayer != null) {
-            top.setVisibility(View.GONE);
-            bottom.setVisibility(View.GONE);
-        }
+            if (controlsHud != null) controlsHud.quiet();
             top.setVisibility(View.GONE); bottom.setVisibility(View.GONE);
             showUnlockButtonBriefly();
             showGestureBadge("已锁屏，点击解锁按钮恢复操控", false, 1500L);
@@ -3235,11 +3345,7 @@ public final class PlayerActivity extends Activity {
         if (casting()) { Toast.makeText(this, "投屏中无需小窗播放", Toast.LENGTH_SHORT).show(); return; }
         if (!PlayerPipHelper.isSupported(this)) { Toast.makeText(this, "当前设备不支持画中画", Toast.LENGTH_SHORT).show(); return; }
         hideUnlockButton();
-        if (controlsHud != null) controlsHud.suspend();
-        if (softActive && softLayer != null) {
-            top.setVisibility(View.GONE);
-            bottom.setVisibility(View.GONE);
-        }
+        if (controlsHud != null) controlsHud.quiet();
         top.setVisibility(View.GONE); bottom.setVisibility(View.GONE);
         if (danmakuOverlay != null) danmakuOverlay.setVisibility(View.GONE);
         enteringPip = true;
@@ -3255,11 +3361,7 @@ public final class PlayerActivity extends Activity {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         if (isInPictureInPictureMode) {
             hideUnlockButton();
-            if (controlsHud != null) controlsHud.suspend();
-        if (softActive && softLayer != null) {
-            top.setVisibility(View.GONE);
-            bottom.setVisibility(View.GONE);
-        }
+            if (controlsHud != null) controlsHud.quiet();
             top.setVisibility(View.GONE); bottom.setVisibility(View.GONE);
             if (danmakuOverlay != null) danmakuOverlay.setVisibility(View.GONE);
         } else {
@@ -3324,6 +3426,8 @@ public final class PlayerActivity extends Activity {
         videoTouchActive = false;
         videoTapHideRequested = false;
         wakeKey = KeyEvent.KEYCODE_UNKNOWN;
+        silentEpisodeTransition = false;
+        suppressActivityBarsOnSoftSwitch = false;
         if (controlsHud != null) controlsHud.suspend();
         if (softActive && softLayer != null) {
             top.setVisibility(View.GONE);

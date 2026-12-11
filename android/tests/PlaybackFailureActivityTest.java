@@ -106,6 +106,31 @@ public final class PlaybackFailureActivityTest {
 
   AdaptiveActivityHarness choosing=fresh();choosing.loadAt(0,null,0);ready(choosing,1080);choosing.video.info.info(choosing.mediaPlayer,MediaPlayer.MEDIA_INFO_BUFFERING_START,0);Runnable priorBuffer=choosing.bufferingTimeout;int choiceReads=PlaybackSources.calls.size();choosing.switchQuality("720p");check(choosing.bufferingTimeout==null&&!choosing.main.delayed.contains(priorBuffer),"explicit quality candidate cancels old playback-buffer timer");priorBuffer.run();choosing.pump();check(PlaybackSources.calls.size()==choiceReads+1&&choosing.qualitySwitch!=null,"canceled old timer cannot append a main-player recovery during candidate work");choosing.qualitySwitch.view.complete(1080,1920);check(choosing.qualitySwitch==null&&choosing.playbackPrepareTimeout==null&&choosing.bufferingTimeout==null,"successful candidate leaves no main watchdog behind");group("quality candidate hand-off cancels unrelated main playback watchdogs");
   AdaptiveActivityHarness intent=fresh();intent.quality="auto";intent.actualQuality="480p";intent.automaticCeiling=539;intent.loadAt(1,"https://fixture.invalid/legacy-1080.mp4",0);intent.pump();check(PlaybackSources.playbackRequests.equals(Collections.singletonList("480p:539:false:false"))&&intent.cache.fetchedPlans.get(0).playbackCeiling==539&&intent.protectedCeiling==539,"restored bounded playback never adopts unbounded legacy Intent URL/Plan into mismatched cache namespace");group("bounded restored Intent resolves a matching immutable plan instead of reusing legacy URL");
+  // Issue #22 regression: MEDIA_INFO_VIDEO_NOT_PLAYING (805) triggers auto soft/Media3 fallback + session stickiness, lowers/surfaces error in hw mode, ignores background/listen, and rejects broken quality candidates.
+  AdaptiveActivityHarness blackAuto=fresh();blackAuto.mockDecoderMode="auto";blackAuto.allowSoftLaunch=true;blackAuto.loadAt(0,null,0);ready(blackAuto,1080);blackAuto.video.position=1200;
+  VideoView.Info blackInfo=blackAuto.video.info;
+  blackInfo.info(blackAuto.mediaPlayer,805,Integer.MIN_VALUE);
+  check(blackAuto.softLaunchCalls==1&&blackAuto.softActive&&blackAuto.sessionSoftFallback&&blackAuto.lastGoodPosition==1200&&blackAuto.video.info==null&&blackAuto.errors==0,"805 in auto mode hands off immediately to soft/Media3 decode and marks session fallback");
+  blackInfo.info(blackAuto.mediaPlayer,805,Integer.MIN_VALUE);
+  check(blackAuto.softLaunchCalls==1,"duplicate 805 cannot re-trigger soft fallback");
+  Uri ep1Uri=blackAuto.video.uri;
+  blackAuto.loadAt(1,null,0);blackAuto.pump();
+  check(blackAuto.softLaunchCalls==2&&blackAuto.softActive&&blackAuto.video.uri==ep1Uri,"subsequent episode in same auto session goes directly to soft/Media3 without VideoView black screen");
+  AdaptiveActivityHarness blackBg=fresh();blackBg.mockDecoderMode="auto";blackBg.allowSoftLaunch=true;blackBg.loadAt(0,null,0);ready(blackBg,1080);
+  blackBg.active=false;blackBg.video.info.info(blackBg.mediaPlayer,805,Integer.MIN_VALUE);
+  check(blackBg.softLaunchCalls==0&&blackBg.errors==0,"805 while inactive/background never triggers fallback");
+  blackBg.active=true;blackBg.listenMode=true;blackBg.video.info.info(blackBg.mediaPlayer,805,Integer.MIN_VALUE);
+  check(blackBg.softLaunchCalls==0&&blackBg.errors==0,"805 during audio listen mode never triggers fallback");
+  AdaptiveActivityHarness blackHw=fresh();blackHw.mockDecoderMode="hw";blackHw.allowSoftLaunch=true;blackHw.loadAt(0,null,0);ready(blackHw,1080);
+  blackHw.video.info.info(blackHw.mediaPlayer,805,Integer.MIN_VALUE);blackHw.pump();
+  check(blackHw.softLaunchCalls==0&&blackHw.actualQuality.equals("720p")&&!blackHw.sessionSoftFallback,"805 in explicit hw mode respects hw preference and lowers quality instead of silent black screen");
+  AdaptiveActivityHarness blackSwitch=fresh();blackSwitch.quality="720p";blackSwitch.actualQuality="720p";blackSwitch.loadAt(0,null,0);ready(blackSwitch,720);
+  blackSwitch.switchQuality("1080p");blackSwitch.pump();
+  VideoView cand=blackSwitch.qualitySwitch.view;
+  check(cand!=null&&cand.info!=null,"quality switch candidate attaches info listener");
+  cand.info.info(new MediaPlayer(),805,Integer.MIN_VALUE);blackSwitch.pump();
+  check(blackSwitch.qualitySwitch==null||blackSwitch.qualitySwitch.view!=cand,"805 on quality switch candidate rejects broken candidate instead of promoting black screen");
+  group("MEDIA_INFO_VIDEO_NOT_PLAYING (805) recovers black-screen audio-only playback across auto, hw, background and quality switch");
   System.out.println("PLAYBACK_FAILURE_ACTIVITY_OK groups="+groups+" checks="+checks+" actualMethods=true boundedFreshAndGrades=true watchdog20s30s=true statePreserved=true manualUntouched=true networkRequests=0");
  }
 }

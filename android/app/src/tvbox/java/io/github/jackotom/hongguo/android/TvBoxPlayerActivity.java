@@ -1218,6 +1218,7 @@ public final class TvBoxPlayerActivity extends Activity {
             this.currentLineIdx = 0;
             this.currentEpIdx = 0;
             this.pendingSeekMs = 0L;
+            setHudVisible(false);
             startCurrentEpisode(0L);
         } catch (Exception ignored) {}
     }

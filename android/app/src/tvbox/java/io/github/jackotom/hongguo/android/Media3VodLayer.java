@@ -74,6 +74,8 @@ public final class Media3VodLayer {
     private boolean seeking;
     private boolean ended;
     private boolean started;
+    private boolean silentStart;
+    private boolean firstFrameRendered;
     private boolean fillScreen;
     private int speedIndex = 2;
     private int swallowUpKeyCode = KeyEvent.KEYCODE_UNKNOWN;
@@ -87,9 +89,16 @@ public final class Media3VodLayer {
     /** Builds the fullscreen overlay and starts Media3 playback. Returns false on init failure. */
     public boolean start(SoftDecoder.Host host, Activity activity, Uri uri,
                          String userAgent, String referer, long startAtMs, String title) {
+        return start(host, activity, uri, userAgent, referer, startAtMs, title, false);
+    }
+
+    public boolean start(SoftDecoder.Host host, Activity activity, Uri uri,
+                         String userAgent, String referer, long startAtMs, String title, boolean startHidden) {
         if (host == null || activity == null || uri == null) return false;
         this.host = host;
         this.activity = activity;
+        this.silentStart = startHidden;
+        this.firstFrameRendered = false;
         this.pendingSeekMs = Math.max(0L, startAtMs);
         this.lastKnownTimeMs = this.pendingSeekMs;
         try {
@@ -108,6 +117,7 @@ public final class Media3VodLayer {
         watchdog = () -> {
             if (!started && !ended) {
                 ended = true;
+                silentStart = false;
                 syncHudEligibility();
                 host.onSoftFailed("Media3 兼容解码起播等待超时，请重试");
             }
@@ -149,7 +159,7 @@ public final class Media3VodLayer {
             return false;
         }
 
-        buildOverlay(title);
+        buildOverlay(title, startHidden);
 
         try {
             player.setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT);
@@ -179,11 +189,17 @@ public final class Media3VodLayer {
                     } else if (state == Player.STATE_ENDED) {
                         ended = true;
                         cancelWatchdog();
-                        if (hud != null) hud.suspend();
+                        if (hud != null) hud.destroy();
                         long finalPos = length > 0 ? length : Math.max(lastKnownTimeMs, Math.max(0L, player.getCurrentPosition()));
                         host.onSoftProgress(finalPos, Math.max(0L, length));
                         host.onSoftEnded();
                     }
+                }
+
+                @Override public void onRenderedFirstFrame() {
+                    if (ended) return;
+                    firstFrameRendered = true;
+                    syncHudEligibility();
                 }
 
                 @Override public void onIsPlayingChanged(boolean isPlaying) {
@@ -207,6 +223,7 @@ public final class Media3VodLayer {
                 @Override public void onPlayerError(PlaybackException error) {
                     if (ended) return;
                     ended = true;
+                    silentStart = false;
                     cancelWatchdog();
                     if (hud != null) hud.suspend();
                     String detail = error == null ? "" : error.getErrorCodeName();
@@ -261,7 +278,7 @@ public final class Media3VodLayer {
         host = null;
     }
 
-    private void buildOverlay(String title) {
+    private void buildOverlay(String title, boolean startHidden) {
         hud = new PlayerHud(new PlayerHud.Scheduler() {
             @Override public void cancel(Runnable action) { main.removeCallbacks(action); }
             @Override public void later(Runnable action, long delay) { main.postDelayed(action, delay); }
@@ -291,6 +308,7 @@ public final class Media3VodLayer {
         });
         root.setOnClickListener(v -> {
             if (hud == null) return;
+            silentStart = false;
             syncHudEligibility();
             if (hud.isVisible() && hud.hideNow()) return;
             hud.interact();
@@ -438,10 +456,12 @@ public final class Media3VodLayer {
         ViewGroup parent = activity.findViewById(android.R.id.content);
         if (parent != null) {
             parent.addView(overlay, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            if (toggle != null) toggle.requestFocus();
+            if (startHidden) overlay.requestFocus();
+            else if (toggle != null) toggle.requestFocus();
             else overlay.requestFocus();
         }
-        hud.interact();
+        if (startHidden) hud.quiet();
+        else hud.interact();
         syncHudEligibility();
     }
 
@@ -532,6 +552,7 @@ public final class Media3VodLayer {
 
     private void touchHud() {
         if (hud == null || ended) return;
+        silentStart = false;
         hud.interact();
         syncHudEligibility();
     }
@@ -542,6 +563,20 @@ public final class Media3VodLayer {
             && player.getPlayWhenReady()
             && player.getPlaybackState() == Player.STATE_READY
             && player.isPlaying();
+        if (silentStart) {
+            if (canHide) {
+                if (firstFrameRendered || player.getCurrentPosition() > 500L) {
+                    silentStart = false;
+                }
+                hud.playback(true);
+            } else if (seeking || (player != null && !player.getPlayWhenReady())) {
+                silentStart = false;
+                hud.playback(false);
+            } else {
+                hud.quiet();
+            }
+            return;
+        }
         hud.playback(canHide);
     }
 

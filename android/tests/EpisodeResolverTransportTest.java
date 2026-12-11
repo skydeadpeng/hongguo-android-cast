@@ -107,18 +107,21 @@ public final class EpisodeResolverTransportTest {
         String fourth = "7706910130863868990";
         EpisodeResolver.rememberWebIds(sid, java.util.Arrays.asList(first, second, third, fourth), tokens);
         check(!EpisodeResolver.hasKnownNoWebRoute(sid, first) && !EpisodeResolver.hasKnownNoWebRoute(sid, third), "leading tokenized episodes still have web routes");
+        check(EpisodeResolver.hasTokenizedWebPreview(sid, first) && EpisodeResolver.hasTokenizedWebPreview(sid, second) && EpisodeResolver.hasTokenizedWebPreview(sid, third),
+            "leading tokenized episodes are flagged as low-res v1_ web previews");
         check(EpisodeResolver.hasKnownNoWebRoute(sid, fourth), "known episode beyond v1_ tokens is flagged as having no web route");
-        check(!EpisodeResolver.hasKnownNoWebRoute(sid, "999999999"), "unknown vid not in list stays false");
-        check(!EpisodeResolver.hasKnownNoWebRoute("999999999", fourth), "unknown series stays false");
+        check(!EpisodeResolver.hasTokenizedWebPreview(sid, fourth), "episode beyond v1_ tokens is not a leading tokenized preview");
+        check(!EpisodeResolver.hasKnownNoWebRoute(sid, "999999999") && !EpisodeResolver.hasTokenizedWebPreview(sid, "999999999"), "unknown vid not in list stays false");
+        check(!EpisodeResolver.hasKnownNoWebRoute("999999999", fourth) && !EpisodeResolver.hasTokenizedWebPreview("999999999", first), "unknown series stays false");
         // Episode 4 has no token: the web route is simply unknown for it.
         EpisodeResolver.rememberWebIds("7001", java.util.Arrays.asList("4", "5"), java.util.Collections.<String>emptyList());
-        check(!EpisodeResolver.hasKnownNoWebRoute("7001", "4"), "empty webIds list does not suppress web route");
+        check(!EpisodeResolver.hasKnownNoWebRoute("7001", "4") && !EpisodeResolver.hasTokenizedWebPreview("7001", "4"), "empty webIds list does not suppress web route");
         NetworkGuard.reset(reply(404, ""), reply(404, ""));
         try { EpisodeResolver.resolve("7001", "4"); throw new AssertionError("accepted"); }
         catch (EpisodeResolver.ResolverException expected) { check(NetworkGuard.requests() == 2, "an episode beyond the page's tokens only tries the numeric routes"); }
         // A numeric web id is the vid itself: no extra route.
         EpisodeResolver.rememberWebIds("7002", java.util.Arrays.asList("2", "3"), java.util.Arrays.asList("2"));
-        check(!EpisodeResolver.hasKnownNoWebRoute("7002", "3"), "numeric webIds series does not trigger token-only skip");
+        check(!EpisodeResolver.hasKnownNoWebRoute("7002", "3") && !EpisodeResolver.hasTokenizedWebPreview("7002", "2"), "numeric webIds series does not trigger token-only skip");
         NetworkGuard.reset(reply(200, page("7002", "2")));
         check("https://cdn.example.net/video.mp4?token=a%20b".equals(EpisodeResolver.resolve("7002", "2")), "a numeric web id keeps the ordinary route");
         check(NetworkGuard.requests() == 1, "a numeric web id adds no GET");

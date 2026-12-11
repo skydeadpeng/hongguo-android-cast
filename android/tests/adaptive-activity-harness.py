@@ -32,7 +32,7 @@ playlist='PlaybackPlaylist.' in source
 names=['selectEpisode']
 if modern:
     names+=['releaseCurrent','reserveMedia','releasePrepared','discardPendingMedia','adoptMedia','prepareMedia','stageProgress','loadAt','loadAtInternal','attachPreparedListener','bindPlayback','recoverMedia','lowerCurrentMedia','validSwitch','releaseSwitch','cancelQualitySwitch','failQualitySwitch','selectQuality','switchQuality','resolveQualitySwitch','prepareQualitySwitch','validCandidate','lowerQualitySwitch','finishQualitySwitch','schedulePrefetch','renderStatus','qualityLabel']
-for extra in ['resetDownloadMarks','reportDownloadProgress','stageCeiling','prepareStage','resolveRetry','logRefetch','cancelPlaybackWatchdogs','validPlaybackCallback','armPreparationTimeout','updateBufferingWatchdog','observedShortEdge','failCurrentMedia','restoreAutomaticCeiling','cacheEpisode']:
+for extra in ['resetDownloadMarks','reportDownloadProgress','stageCeiling','prepareStage','resolveRetry','logRefetch','cancelPlaybackWatchdogs','validPlaybackCallback','armPreparationTimeout','updateBufferingWatchdog','observedShortEdge','failCurrentMedia','handleVideoNotPlaying','restoreAutomaticCeiling','cacheEpisode']:
     if re.search(r'\b'+extra+r'\(',source): names.append(extra)
 if playlist: names+=['owner','mediaKey','closeLocalWindow','pruneReleasedWindow','saveProgress','restoreSelection','savePlaybackState']
 if 'void recordProgress(' in source: names+=['recordProgress','watchProgressSeeks']
@@ -57,9 +57,12 @@ final class AdaptiveActivityHarness {
  final Label title=new Label(),status=new Label(),time=new Label();final SeekBar seek=new SeekBar();
  JSONObject series,episode,queueSeries,protectedEpisode;String protectedSeriesId="",queueIdentity="";PlaybackCache.QueueWindow localWindow,protectedWindow;boolean cleanup=true;final List<JSONObject>queue=new ArrayList<>();int current,generation=7,resumeAt,lastGoodPosition,qualitySerial,videoWidth,videoHeight,sourceShortEdge,automaticCeiling,protectedCeiling;Runnable playbackPrepareTimeout,bufferingTimeout;boolean decoderPreparing;
  boolean destroyed,offline,autoplay,prepared,completed,userPaused,active=true,protectedCurrent,currentManual,currentCache,currentWeb,buffering,castWasActive;
+ boolean quietEpisodeSwitch,silentEpisodeTransition,suppressActivityBarsOnSoftSwitch,screenLocked,dragging,touchingControls;int hudDialogs,showControlsCalls,quietHudCalls;
  long lastProgressSavedAt,downloadMarkNano,downloadMarkBytes,lastKnownDuration;
  int pendingSeekTarget=-1,externalModuleVariant=-1,externalHlsVariant=-1,externalPreferredHlsHeight;
- boolean externalSource,softActive,audioOnlyActive;Object softLayer;PreparedMedia adoptedMedia;SourcePlaybackSessions.Session activeExternalSession;
+ boolean externalSource,softActive,sessionSoftFallback,listenMode,audioOnlyActive;Object softLayer;PreparedMedia adoptedMedia;SourcePlaybackSessions.Session activeExternalSession;
+ static final int MEDIA_INFO_VIDEO_NOT_PLAYING=805;
+ String mockDecoderMode="hw";boolean allowSoftLaunch;int softLaunchCalls;
  float audioDuckScale=1.0f;
  static final class BackgroundAudioPolicy{static final float VOLUME_FULL=1.0f;}
  void stopAudioOnlyPlayer(){}
@@ -68,7 +71,7 @@ final class AdaptiveActivityHarness {
  long audioOnlyDuration(){return lastKnownDuration;}
  final SleepTimerStub sleepTimer=new SleepTimerStub();
  static final class SleepTimerStub{boolean consumeEndOfEpisode(){return false;}}
- String decoderMode(){return "hw";}boolean launchSoftDecoder(int token,PreparedMedia media){return false;}
+ String decoderMode(){return mockDecoderMode;}boolean launchSoftDecoder(int token,PreparedMedia media){if(!allowSoftLaunch)return false;softLaunchCalls++;softActive=true;return true;}
  void applyAspectRatio(){}void updateSleepButton(){}void selectExternalQuality(){}String externalQualitySummary(){return "";}
  long safeDuration(){int d=video==null?0:video.getDuration();return d>0?d:lastKnownDuration;}
  int safeCurrentPosition(){int p=video==null?0:video.getCurrentPosition();return p>=0?p:lastGoodPosition;}
@@ -86,7 +89,8 @@ final class AdaptiveActivityHarness {
  boolean renderCastControls(){return false;}void detachCast(){}
  boolean singleDecoderMode;boolean singleDecoderSwitch(){return singleDecoderMode;}
  void setVideoUri(VideoView v,Uri u,Map<String,String> h){v.setVideoURI(u,h);}
- void showPlayerDialog(AlertDialog d){dialog=d;}void showControls(){}void updateControlsState(){}void installVideoTouch(VideoView v){}
+ boolean isInPipMode(){return false;}
+ void showPlayerDialog(AlertDialog d){dialog=d;}void showControls(){silentEpisodeTransition=false;suppressActivityBarsOnSoftSwitch=false;showControlsCalls++;}void hideControlsQuietly(){quietHudCalls++;}void showControlsUnlessQuiet(){if(!silentEpisodeTransition&&!suppressActivityBarsOnSoftSwitch)showControls();}void updateControlsState(){}void installVideoTouch(VideoView v){}
  void updateButtons(){updates++;}void pruneCache(){prunes++;}void saveProgress(){saves++;}
  Uri downloaded(JSONObject e){return manualFile;}void playbackError(int token,String message){if(token==generation&&!destroyed){errors++;status.setText(message);}}
  Intent getIntent(){return new Intent();}static class Intent{String getStringExtra(String name){return null;}}

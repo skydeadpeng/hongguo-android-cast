@@ -229,12 +229,13 @@ final class PlaybackSources {
         if (requestedQuality.equals("480p")||requestedQuality.equals("360p"))return resolvePlayback(sid,vid,requestedQuality,defaultPlaybackCeiling(requestedQuality),false,false,lookup);
         if (!requestedQuality.equals("auto")) return register(bindSeries(resolveApp(sid,vid,requestedQuality,true,0,lookup),sid),vid,true);
         boolean noWebRoute = EpisodeResolver.hasKnownNoWebRoute(sid, vid);
-        if (noWebRoute || webFailureActive(sid,vid)) {
-            EpisodeResolver.trace("DIAG "+(noWebRoute?"webSkippedNoToken":"webPenaltyActive")+" sid="+sid+" vid="+vid+" quality="+requestedQuality);
+        boolean tokenizedWebPreview = EpisodeResolver.hasTokenizedWebPreview(sid, vid);
+        if (noWebRoute || tokenizedWebPreview || webFailureActive(sid,vid)) {
+            EpisodeResolver.trace("DIAG "+(noWebRoute?"webSkippedNoToken":tokenizedWebPreview?"webSkippedTokenPreview":"webPenaltyActive")+" sid="+sid+" vid="+vid+" quality="+requestedQuality);
             try { return register(bindSeries(resolveApp(sid,vid,requestedQuality,true,0,lookup),sid),vid,true); }
             catch (Exception appError) {
                 if (cancelled(appError)) throw appError;
-                // Like the desktop, priority skips dead web probes first without permanently disabling fallback.
+                // Like the desktop, priority skips dead or 360p-preview web probes first without permanently disabling fallback.
                 try { return resolveWeb(sid,vid); }
                 catch (Exception webError) {
                     EpisodeResolver.trace("DIAG webAfterAppFailed sid="+sid+" vid="+vid+" "+webError.getClass().getName()+": "+webError.getMessage());
@@ -245,7 +246,19 @@ final class PlaybackSources {
         }
         try {
             long diagStarted=System.nanoTime();Plan diagPlan=resolveWeb(sid,vid);
-            EpisodeResolver.trace("DIAG webOk sid="+sid+" vid="+vid+" ms="+(System.nanoTime()-diagStarted)/1000000+" source="+diagPlan.source+" guest="+diagPlan.guestPlayback);
+            EpisodeResolver.trace("DIAG webOk sid="+sid+" vid="+vid+" ms="+(System.nanoTime()-diagStarted)/1000000+" source="+diagPlan.source+" guest="+diagPlan.guestPlayback+" size="+diagPlan.width+"x"+diagPlan.height);
+            if (isLowResGuestWeb(diagPlan)) {
+                try {
+                    Plan appPlan=register(bindSeries(resolveApp(sid,vid,requestedQuality,true,0,lookup),sid),vid,true);
+                    if (isHigherResolution(appPlan, diagPlan)) {
+                        EpisodeResolver.trace("DIAG webUpgradedToApp sid="+sid+" vid="+vid+" web="+diagPlan.width+"x"+diagPlan.height+" app="+appPlan.width+"x"+appPlan.height);
+                        return appPlan;
+                    }
+                } catch (Exception appError) {
+                    if (cancelled(appError)) throw appError;
+                    EpisodeResolver.trace("DIAG webUpgradeAppFailed sid="+sid+" vid="+vid+" "+appError.getClass().getName()+": "+appError.getMessage());
+                }
+            }
             return diagPlan;
         }
         catch (Exception webError) {
@@ -260,6 +273,15 @@ final class PlaybackSources {
                 throw appError;
             }
         }
+    }
+    private static boolean isLowResGuestWeb(Plan plan) {
+        return plan!=null && plan.guestPlayback && plan.width>0 && plan.height>0 && Math.min(plan.width, plan.height)<720;
+    }
+    private static boolean isHigherResolution(Plan appPlan, Plan webPlan) {
+        if (appPlan==null || webPlan==null) return false;
+        int webShort=Math.min(webPlan.width, webPlan.height);
+        int appShort=(appPlan.width>0 && appPlan.height>0) ? Math.min(appPlan.width, appPlan.height) : 0;
+        return appShort>webShort;
     }
     private static boolean terminalGuestFailure(Exception error,boolean allowUnavailablePublicFallback) {
         return error instanceof EpisodeResolver.GuestFailure

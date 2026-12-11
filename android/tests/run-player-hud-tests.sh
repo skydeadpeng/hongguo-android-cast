@@ -46,7 +46,7 @@ def method(name,optional=False):
     raise SystemExit('Unclosed real Activity method: '+name)
 modern='controlsHud = new PlayerHud(' in source
 methods='\n'.join(method(name) for name in ['installVideoTouch','showControls','exitPlayer','dispatchKeyEvent','onKeyDown','onPause','onResume','onDestroy'])
-methods+='\n'+ '\n'.join(method(name,True) for name in ['canHideControls','updateControlsState','showPlayerDialog','dispatchTouchEvent','cancelPlaybackWatchdogs','validPlaybackCallback','armPreparationTimeout','updateBufferingWatchdog'])
+methods+='\n'+ '\n'.join(method(name,True) for name in ['canHideControls','isQuietHudActive','hideControlsQuietly','showControlsUnlessQuiet','updateControlsState','showPlayerDialog','dispatchTouchEvent','cancelPlaybackWatchdogs','validPlaybackCallback','armPreparationTimeout','updateBufferingWatchdog'])
 setup=''
 if modern:
     start=source.index('controlsHud = new PlayerHud(')
@@ -82,7 +82,7 @@ final class VideoView extends View {
  void setOnTouchListener(Touch listener){touch=listener;}void setOnInfoListener(Info listener){info=listener;}void info(int code){if(info!=null)info.info(new MediaPlayer(),code,0);}
  boolean isPlaying(){return playing;}void start(){playing=true;}void pause(){playing=false;}void stopPlayback(){playing=false;stops++;}void seekTo(int value){}int getDuration(){return 100000;}int getCurrentPosition(){return 50000;}
 }
-final class MediaPlayer {static final int MEDIA_INFO_BUFFERING_START=701,MEDIA_INFO_BUFFERING_END=702;}
+final class MediaPlayer {static final int MEDIA_INFO_VIDEO_RENDERING_START=3,MEDIA_INFO_BUFFERING_START=701,MEDIA_INFO_BUFFERING_END=702;}
 final class AlertDialog {interface Dismiss {void dismiss(AlertDialog dialog);}boolean shown;Dismiss listener;void setOnDismissListener(Dismiss value){listener=value;}void show(){shown=true;}void dismiss(){shown=false;if(listener!=null){Dismiss old=listener;listener=null;old.dismiss(this);}}}
 final class MainLoop {
  long now;final Map<Runnable,Long> jobs=new HashMap<>();
@@ -106,7 +106,7 @@ final class SourceMediaProxy { static void shutdownIfIdle() {} }
 final class PlayerHudHarness extends HudActivityBase {
  final MainLoop main=new MainLoop();final Worker resolver=new Worker(),cacheWorker=new Worker();
  final View top=new View(),bottom=new View(),toggle=new View(),back=new View();VideoView video=new VideoView();
- boolean active,prepared,completed,userPaused,buffering,dragging,touchingControls,controlsVisibleAtDown,videoTouchActive,videoTapHideRequested,destroyed,decoderPreparing,castWasActive,softActive,externalSource,listenMode,enteringPip,softPausedByLifecycle,audioOnlyActive,autoBackgroundAudioEnabled,autoListenActivated;Object softLayer;Runnable playbackPrepareTimeout,bufferingTimeout;int generation,hudDialogs,wakeKey=KeyEvent.KEYCODE_UNKNOWN,toggleCalls,seekCalls;Object qualitySwitch;
+ boolean active,prepared,completed,userPaused,buffering,dragging,touchingControls,controlsVisibleAtDown,videoTouchActive,videoTapHideRequested,quietEpisodeSwitch,silentEpisodeTransition,suppressActivityBarsOnSoftSwitch,destroyed,decoderPreparing,castWasActive,softActive,externalSource,listenMode,enteringPip,softPausedByLifecycle,audioOnlyActive,autoBackgroundAudioEnabled,autoListenActivated;Object softLayer;Runnable playbackPrepareTimeout,bufferingTimeout;int generation,hudDialogs,lastGoodPosition,wakeKey=KeyEvent.KEYCODE_UNKNOWN,toggleCalls,seekCalls;Object qualitySwitch;
  boolean syncListenNotification(boolean startIfNeeded){return true;}void stopListenMode(boolean updateUi){listenMode=false;autoListenActivated=false;}
  boolean isDeviceInteractive(){return true;}void onSystemBackgroundTrigger(BackgroundAudioPolicy.Trigger t){}void restoreVideoFromAudioOnly(){}void unregisterScreenOffReceiver(){}void stopAudioOnlyPlayer(){}
  // Independent danmaku and install-lock lifecycle boundaries.
@@ -122,14 +122,16 @@ final class PlayerHudHarness extends HudActivityBase {
  boolean renderCastControls(){return false;}void detachCast(){}
  final JSONObject target=new JSONObject();JSONObject owner(JSONObject value){return value;}void closeLocalWindow(){}
  // Source recovery is outside the HUD boundary, separately exercised by PlaybackFailureActivityTest.
+ static final int MEDIA_INFO_VIDEO_NOT_PLAYING=805;
  void failCurrentMedia(int token,String reason,boolean unsupported){}
+ void handleVideoNotPlaying(int token,VideoView view,MediaPlayer player,int extra){}
  boolean handleRichTouch(View target,MotionEvent event){return false;}
  void cancelRichGestures(){}
  void saveProgress(){saves++;}void flushProgress(){saveProgress();}void releaseCurrent(){}void cancelQualitySwitch(){}void discardPendingMedia(){}
- boolean screenLocked;boolean isInPipMode(){return false;}void unlockScreen(){screenLocked=false;}
+ boolean screenLocked,pipMode;boolean isInPipMode(){return pipMode;}void unlockScreen(){screenLocked=false;}
  void togglePlayback(){toggleCalls++;video.playing=!video.playing;userPaused=!video.playing;sync();}
  int current;final List<JSONObject> queue=new ArrayList<>();int moveCalls,lastMove;
- void move(int delta){moveCalls++;lastMove=delta;current+=delta;}
+ void move(int delta){moveCalls++;lastMove=delta;current+=delta;if(quietEpisodeSwitch){quietEpisodeSwitch=false;silentEpisodeTransition=true;hideControlsQuietly();}}
  void updateButtons(){sync();}void seekBy(int delta){seekCalls++;}
  int dp(int n){return n;}
  ACTIVITY_METHODS

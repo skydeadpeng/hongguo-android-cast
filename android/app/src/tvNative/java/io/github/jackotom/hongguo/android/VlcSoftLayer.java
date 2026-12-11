@@ -52,6 +52,7 @@ public final class VlcSoftLayer {
     private boolean seeking;
     private boolean ended;
     private boolean started;
+    private boolean silentStart;
     private boolean vlcPlaying;
     private boolean userPaused;
     private boolean fillScreen;
@@ -63,9 +64,14 @@ public final class VlcSoftLayer {
 
     /** Builds the overlay and starts playback. Returns false (and cleans up) when libVLC cannot start. */
     public boolean start(SoftDecoder.Host host, Activity activity, Uri uri, String userAgent, String referer, long startAtMs, String title) {
+        return start(host, activity, uri, userAgent, referer, startAtMs, title, false);
+    }
+
+    public boolean start(SoftDecoder.Host host, Activity activity, Uri uri, String userAgent, String referer, long startAtMs, String title, boolean startHidden) {
         if (host == null || activity == null || uri == null) return false;
         this.host = host;
         this.activity = activity;
+        this.silentStart = startHidden;
         this.pendingSeekMs = Math.max(0L, startAtMs);
         this.lastKnownTimeMs = this.pendingSeekMs;
         try {
@@ -86,6 +92,7 @@ public final class VlcSoftLayer {
         watchdog = () -> {
             if (!started && !ended) {
                 ended = true;
+                silentStart = false;
                 syncHudEligibility();
                 host.onSoftFailed("内置软解起播等待超时，请稍后重试");
             }
@@ -104,7 +111,7 @@ public final class VlcSoftLayer {
             return false;
         }
 
-        buildOverlay(title);
+        buildOverlay(title, startHidden);
 
         try {
             Media media = new Media(engine, uri);
@@ -119,7 +126,7 @@ public final class VlcSoftLayer {
                         ended = true;
                         vlcPlaying = false;
                         cancelWatchdog();
-                        if (hud != null) hud.suspend();
+                        if (hud != null) hud.destroy();
                         long finalPos = length > 0 ? length : Math.max(lastKnownTimeMs, Math.max(0L, player.getTime()));
                         host.onSoftProgress(finalPos, Math.max(0L, length));
                         host.onSoftEnded();
@@ -127,6 +134,7 @@ public final class VlcSoftLayer {
                     }
                     case MediaPlayer.Event.EncounteredError:
                         ended = true;
+                        silentStart = false;
                         vlcPlaying = false;
                         cancelWatchdog();
                         if (hud != null) hud.suspend();
@@ -179,6 +187,7 @@ public final class VlcSoftLayer {
                         syncHudEligibility();
                         break;
                     case MediaPlayer.Event.Paused:
+                        silentStart = false;
                         vlcPlaying = false;
                         flushProgress();
                         refreshToggle();
@@ -287,7 +296,7 @@ public final class VlcSoftLayer {
         }
     }
 
-    private void buildOverlay(String title) {
+    private void buildOverlay(String title, boolean startHidden) {
         hud = new PlayerHud(new PlayerHud.Scheduler() {
             @Override public void cancel(Runnable action) { main.removeCallbacks(action); }
             @Override public void later(Runnable action, long delay) { main.postDelayed(action, delay); }
@@ -314,6 +323,7 @@ public final class VlcSoftLayer {
         root.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         root.setOnClickListener(v -> {
             if (hud == null) return;
+            silentStart = false;
             syncHudEligibility();
             if (hud.isVisible() && hud.hideNow()) return;
             hud.interact();
@@ -467,11 +477,13 @@ public final class VlcSoftLayer {
         ViewGroup parent = (ViewGroup) activity.findViewById(android.R.id.content);
         if (parent != null) {
             parent.addView(overlay, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            if (toggle != null) toggle.requestFocus();
+            if (startHidden) overlay.requestFocus();
+            else if (toggle != null) toggle.requestFocus();
             else overlay.requestFocus();
         }
         refreshTime();
-        hud.interact();
+        if (startHidden) hud.quiet();
+        else hud.interact();
         syncHudEligibility();
     }
 
@@ -562,6 +574,7 @@ public final class VlcSoftLayer {
 
     private void touchHud() {
         if (hud == null || ended) return;
+        silentStart = false;
         hud.interact();
         syncHudEligibility();
     }
@@ -569,6 +582,20 @@ public final class VlcSoftLayer {
     private void syncHudEligibility() {
         if (hud == null) return;
         boolean canHide = started && !ended && !seeking && !userPaused && vlcPlaying;
+        if (silentStart) {
+            if (canHide) {
+                if (lastKnownTimeMs > 500L) {
+                    silentStart = false;
+                }
+                hud.playback(true);
+            } else if (userPaused || seeking) {
+                silentStart = false;
+                hud.playback(false);
+            } else {
+                hud.quiet();
+            }
+            return;
+        }
         hud.playback(canHide);
     }
 

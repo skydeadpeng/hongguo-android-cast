@@ -21,6 +21,16 @@ final class PlayerHud {
         surface.visible(false);
         return true;
     }
+    /** Hides the HUD during non-interactive transitions (e.g. automatic episode switch) and
+     *  leaves eligibility false so loading/buffering stays hidden until playback starts or
+     *  explicit user interaction / error reveals it. */
+    void quiet() {
+        if (destroyed) return;
+        scheduler.cancel(hide);
+        eligible = false;
+        visible = false;
+        surface.visible(false);
+    }
     void playback(boolean canHide) {
         if (destroyed || eligible == canHide) return;
         eligible = canHide;

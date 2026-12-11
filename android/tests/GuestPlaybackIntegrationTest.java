@@ -73,7 +73,7 @@ public final class GuestPlaybackIntegrationTest {
         PlaybackSources.attachNative((sid,vid,quality,ceiling,timeout)->{
             Fixture.appCalls++;throw new IOException("fixture: unexpected App lookup");
         });
-        Fixture.appCalls=0;EpisodeResolver.calls=0;EpisodeResolver.info=null;EpisodeResolver.failure=null;
+        Fixture.appCalls=0;EpisodeResolver.calls=0;EpisodeResolver.info=null;EpisodeResolver.failure=null;EpisodeResolver.tokenizedWebPreview=false;
         NetworkGuard.heads=0;NetworkGuard.outcome="success";NetworkGuard.transfers.clear();
         PublicPlaybackVerifier.calls=0;PublicPlaybackVerifier.failure=null;PublicPlaybackVerifier.interrupt=false;
         PublicPlaybackVerifier.inspection=null;PublicPlaybackVerifier.file=null;PublicPlaybackVerifier.duration=0;
@@ -333,6 +333,57 @@ public final class GuestPlaybackIntegrationTest {
                     "denial invokes neither lookup nor transfer");
         } finally { PlaybackSources.detach(activity); }
     }
+    private static void lowResGuestAndTokenPreviewUpgrade() throws Exception {
+        long expires=System.currentTimeMillis()/1000L+3600;
+        // 1. Tokenized v1_ preview episode prioritizes App HD without touching slow 360p web first.
+        EpisodeResolver.tokenizedWebPreview=true;
+        EpisodeResolver.info=guest(expires).put("width",640).put("height",360);
+        PlaybackSources.attachNative((sid,vid,quality,ceiling,timeout)->{
+            Fixture.appCalls++;
+            return basic("app").put("width",1920).put("height",1080);
+        });
+        PlaybackSources.Plan tokenUpgraded=PlaybackSources.resolvePlayback(SID,VID,"auto",0,false,false);
+        check("app".equals(tokenUpgraded.source)&&!tokenUpgraded.guestPlayback&&tokenUpgraded.width==1920&&tokenUpgraded.height==1080,
+            "tokenized v1_ preview prioritizes App 1080p directly");
+        check(Fixture.appCalls==1&&EpisodeResolver.calls==0,"tokenized preview skips slow web GET/POST when App succeeds");
+
+        // 2. If App fails for a tokenized v1_ preview episode, web guest fallback still rescues playback.
+        PlaybackSources.attachNative((sid,vid,quality,ceiling,timeout)->{
+            Fixture.appCalls++;
+            throw new IOException("fixture: App temporarily unavailable");
+        });
+        PlaybackSources.Plan rescued=PlaybackSources.resolvePlayback(SID,VID,"auto",0,false,false);
+        check("web".equals(rescued.source)&&rescued.guestPlayback&&rescued.width==640&&rescued.height==360,
+            "tokenized preview falls back to working web guest stream when App fails");
+        check(Fixture.appCalls==2&&EpisodeResolver.calls==1,"web fallback runs exactly once after App failure");
+
+        // 3. Even without remembered v1_ tokens, a 640x360 guest web stream auto-upgrades to App 720p/1080p.
+        EpisodeResolver.tokenizedWebPreview=false;
+        PlaybackSources.attachNative((sid,vid,quality,ceiling,timeout)->{
+            Fixture.appCalls++;
+            return basic("app").put("width",1280).put("height",720);
+        });
+        PlaybackSources.Plan upgraded=PlaybackSources.resolvePlayback(SID,VID,"auto",0,false,false);
+        check("app".equals(upgraded.source)&&!upgraded.guestPlayback&&upgraded.width==1280&&upgraded.height==720,
+            "360p guest web stream upgrades to higher-resolution App stream");
+        check(Fixture.appCalls==3&&EpisodeResolver.calls==2,"low-res guest upgrade queries App once");
+
+        // 4. If App returns equal/lower resolution or fails, the working 360p guest web plan is preserved.
+        PlaybackSources.attachNative((sid,vid,quality,ceiling,timeout)->{
+            Fixture.appCalls++;
+            return basic("app").put("width",640).put("height",360);
+        });
+        PlaybackSources.Plan keptEqual=PlaybackSources.resolvePlayback(SID,VID,"auto",0,false,false);
+        check("web".equals(keptEqual.source)&&keptEqual.guestPlayback&&keptEqual.width==640&&keptEqual.height==360,
+            "equal-resolution App result keeps verified web guest plan");
+        PlaybackSources.attachNative((sid,vid,quality,ceiling,timeout)->{
+            Fixture.appCalls++;
+            throw new IOException("fixture: App upgrade failure");
+        });
+        PlaybackSources.Plan keptOnError=PlaybackSources.resolvePlayback(SID,VID,"auto",0,false,false);
+        check("web".equals(keptOnError.source)&&keptOnError.guestPlayback&&keptOnError.width==640&&keptOnError.height==360,
+            "App upgrade failure safely keeps working 360p guest web plan");
+    }
     private static void fixedQuality() throws Exception {
         EpisodeResolver.info=guest(System.currentTimeMillis()/1000L+3600);
         List<String> requested=new ArrayList<>();
@@ -454,6 +505,7 @@ public final class GuestPlaybackIntegrationTest {
             run("resolver-denial-no-fallback",GuestPlaybackIntegrationTest::resolverRefusal,failures);
             run("missing-public-playback-only",GuestPlaybackIntegrationTest::missingPublicPlaybackOnly,failures);
             run("explicit-native-playback-lookup",GuestPlaybackIntegrationTest::explicitPlaybackLookup,failures);
+            run("low-res-guest-and-token-preview-upgrade",GuestPlaybackIntegrationTest::lowResGuestAndTokenPreviewUpgrade,failures);
             run("fixed-quality-no-guest",GuestPlaybackIntegrationTest::fixedQuality,failures);
             run("complete2-cache-isolation",GuestPlaybackIntegrationTest::cacheRevision,failures);
             run("activity-foreground-source-invariant",()->activityInvariant(Paths.get(args[0])),failures);

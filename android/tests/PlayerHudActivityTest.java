@@ -144,6 +144,45 @@ public final class PlayerHudActivityTest {
         key(soft, KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN);
         key(soft, KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_UP);
         check(soft.finishes == 1 && soft.saves == savesBeforeBack + 1, "second Back after soft HUD hidden exits player and flushes progress");
-        System.out.println("PASS PlayerHudActivityTest checks=" + checks + " actualActivityMethods=true topAndBottomTogether=true phoneTouch=true swipeEpisode=true tvWake=true softOverlayIsolation=true lifecycle=true mediaInfo=true noNetwork=true deviceUntouched=true");
+        // Issue #21 regression: automatic episode transition keeps HUD hidden through loading/buffering/start, while user input, pause, and mid-playback buffering after first frame still reveal HUD.
+        PlayerHudHarness autoNext = ready(); autoNext.generation = 21; autoNext.attachInfo(autoNext.video, 21); autoNext.main.advance(4000);
+        check(!visible(autoNext), "auto-next baseline starts with hidden controls");
+        autoNext.prepared = false; autoNext.video.playing = false; autoNext.lastGoodPosition = 0; autoNext.silentEpisodeTransition = true;
+        autoNext.hideControlsQuietly(); autoNext.sync();
+        check(!visible(autoNext) && autoNext.main.jobs.isEmpty(), "quiet episode transition keeps top and bottom hidden while loading");
+        autoNext.showControlsUnlessQuiet();
+        check(!visible(autoNext), "download/stage status updates during quiet transition never pop up controls");
+        autoNext.video.info(MediaPlayer.MEDIA_INFO_BUFFERING_START);
+        check(!visible(autoNext), "initial preparation buffering during quiet transition stays hidden");
+        autoNext.buffering = false; autoNext.prepared = true; autoNext.video.playing = true; autoNext.sync();
+        check(!visible(autoNext) && autoNext.main.jobs.isEmpty(), "episode start after quiet transition remains cleanly hidden");
+        autoNext.video.info(MediaPlayer.MEDIA_INFO_BUFFERING_START);
+        check(!visible(autoNext), "pre-first-frame rebuffer right after prepared stays hidden during quiet transition");
+        autoNext.video.info(MediaPlayer.MEDIA_INFO_BUFFERING_END);
+        autoNext.video.info(MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START);
+        check(!autoNext.silentEpisodeTransition && !visible(autoNext), "first rendered frame ends quiet transition without flashing controls");
+        autoNext.video.info(MediaPlayer.MEDIA_INFO_BUFFERING_START);
+        check(autoNext.buffering && visible(autoNext), "mid-playback buffering after first frame still reveals controls");
+        autoNext.video.info(MediaPlayer.MEDIA_INFO_BUFFERING_END); autoNext.main.advance(4000);
+        check(!visible(autoNext), "mid-playback buffering hides again after recovery");
+        // User tap or TV D-pad during quiet transition wakes HUD immediately and clears quiet mode.
+        PlayerHudHarness wakeQuiet = ready(); wakeQuiet.main.advance(4000);
+        wakeQuiet.prepared = false; wakeQuiet.toggle.enabled = false; wakeQuiet.video.playing = false; wakeQuiet.silentEpisodeTransition = true;
+        wakeQuiet.hideControlsQuietly(); wakeQuiet.sync();
+        key(wakeQuiet, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.ACTION_DOWN);
+        check(visible(wakeQuiet) && !wakeQuiet.silentEpisodeTransition && wakeQuiet.back.hasFocus(), "TV D-pad during quiet loading immediately reveals HUD and focuses back");
+        // Fullscreen vertical swipe (HUD hidden at touch down) switches episode quietly without popping up controls.
+        PlayerHudHarness quietSwipe = ready(); quietSwipe.current = 1;
+        for (int i = 0; i < 3; i++) quietSwipe.queue.add(new JSONObject());
+        quietSwipe.main.advance(4000); check(!visible(quietSwipe), "fullscreen swipe starts hidden");
+        quietSwipe.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN, 180, 420));
+        quietSwipe.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_UP, 180, 220));
+        check(quietSwipe.moveCalls == 1 && quietSwipe.current == 2 && !visible(quietSwipe) && quietSwipe.silentEpisodeTransition, "fullscreen vertical episode swipe stays quiet on release");
+        // Screen lock and PiP never allow showControls()/updateControlsState() to pop up controls.
+        PlayerHudHarness locked = ready(); locked.screenLocked = true; locked.showControls();
+        check(!visible(locked), "screenLocked keeps HUD hidden across showControls");
+        locked.screenLocked = false; locked.pipMode = true; locked.showControls();
+        check(!visible(locked), "PiP keeps HUD hidden across showControls");
+        System.out.println("PASS PlayerHudActivityTest checks=" + checks + " actualActivityMethods=true topAndBottomTogether=true phoneTouch=true swipeEpisode=true tvWake=true softOverlayIsolation=true silentAutoNext=true lifecycle=true mediaInfo=true noNetwork=true deviceUntouched=true");
     }
 }

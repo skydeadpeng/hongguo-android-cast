@@ -1,6 +1,6 @@
 # 红果 Android Cast（红果短剧 Hongguo Drama）
 
-> **红果短剧多端第三方客户端** —— 已发布：📱 Android 手机（0.13.29）· 📺 Android TV（WebView 0.13.29 / 无 WebView 全功能原生 `tvNative` 0.1.52）；实验冻结：🔵 webOS（LG 电视）· 规划中：🍎tv Apple TV（tvOS）。
+> **红果短剧多端第三方客户端** —— 已发布：📱 Android 手机（0.13.30）· 📺 Android TV（WebView 0.13.30 / 无 WebView 全功能原生 `tvNative` 0.1.53）；实验冻结：🔵 webOS（LG 电视）· 规划中：🍎tv Apple TV（tvOS）。
 > 桌面版（Windows / macOS / Linux）由上游项目发布，本仓库专注手机与电视客户端。全部客户端见 [客户端总览](docs/CLIENTS.md) 或 [Releases](https://github.com/skydeadpeng/hongguo-android-cast/releases)。
 
 **红果短剧的 Android 客户端：手机选剧、电视接着看，一站整合短剧、29 省每日自动更新 IPTV 电视直播、TVBox 订阅与 25 个影视来源。** 面向 Android 手机与 Android TV（含 Android 5.0+ 老电视及 Android 4.2–4.4 远古盒子专属版），支持 **红果手机 ↔ 红果 TV 局域网免中转原生一碰直投（整剧队列+毫秒进度+弹幕直接交由电视独立连播，手机可息屏）**、**TV 端内置标准 UPnP/DLNA DMR 投屏接收端（可接收哔哩哔哩/夸克等任意第三方 App 投屏）**、局域网 DLNA 电视投屏与苹果/浏览器接收：手机选电视、选集控播、锁屏与通知栏后台切集、切其他 App 持续自动下一集、无 Surface 息屏听剧、断线后台自动重连、提前缓存后 5 集；支持 **全端搜索热播热搜推荐与输入实时联想**、短剧趋势雷达、官网热门短评、后台批量下载（多集入队）、观看历史多选批量删除、整部无损合并导出、扫码/手机号登录后云同步，以及 **HTTPS WebDAV 后台自动双向增量同步**（启动与退播自动按时间戳合并回传）。
@@ -16,9 +16,14 @@
   <a href="LICENSE"><img alt="GPL-3.0 许可证" src="https://img.shields.io/badge/license-GPL--3.0-555555?style=flat-square"></a>
 </p>
 
-[下载安装](#下载与安装) · [IPTV 电视直播](#iptv-电视直播手机--tv-webview--原生-tv) · [内置影视来源（25 源）](#内置影视来源25-源) · [近期更新](#近期更新0138--01329--tvnative-0152) · [Android 详细说明](ANDROID.md) · [应用内更新](docs/ANDROID-UPDATES.md) · [客户端总览](docs/CLIENTS.md) · [上游项目](https://github.com/jackotom/hongguo-drama)
+[下载安装](#下载与安装) · [IPTV 电视直播](#iptv-电视直播手机--tv-webview--原生-tv) · [内置影视来源（25 源）](#内置影视来源25-源) · [近期更新](#近期更新0138--01330--tvnative-0153) · [Android 详细说明](ANDROID.md) · [应用内更新](docs/ANDROID-UPDATES.md) · [客户端总览](docs/CLIENTS.md) · [上游项目](https://github.com/jackotom/hongguo-drama)
 
-## 近期更新（0.13.8 ～ 0.13.29 / tvNative 0.1.52）
+## 近期更新（0.13.8 ～ 0.13.30 / tvNative 0.1.53）
+
+- **0.13.30 / tvNative 0.1.53（2026-12-11，手机 + TV WebView + 原生 `tvNative` 播放体验三项核心修复）**（[发行记录](docs/android-release-2026-12-11-0.13.30.md)）
+  - **自动连播静默切集不弹控制栏（Issue #21）**：硬解、Media3 兼容解码、libVLC 软解及纯音频后台连播自动下一集，以及手机隐藏态上下滑切集与 TV DMR 连续接流时，均保持沉浸全屏不弹出顶/底控制栏与设置菜单，也不在切集收尾瞬间闪烁软解条；轻点屏幕、按遥控器或发生错误时照常唤出。
+  - **热播剧前几集高清直出不再锁死 360P（Issue #20）**：识别官网 `v1_` 试看令牌前导分集，在「自动」画质下优先通过签名 App 接口取 720p/1080p 原画（失败自动回落网页流），同时对 `<720p` 游客网页流自动高清提档，彻底解决热播剧前 3–8 集默认模糊为 `640×360` 的问题。
+  - **手机/TV 硬解「有声黑屏（Info 805）」自动切换 Media3 恢复画面（Issue #22）**：拦截系统 `NuPlayer` 的 `MEDIA_INFO_VIDEO_NOT_PLAYING (805)` 异常；「自动/兼容」模式下自动无缝切至内置 Media3/软解并在当前会话保持，避免从第 2 集起每集反复黑屏；锁定「硬解」模式时走清晰度降档与一键切换兼容播放。
 
 - **0.13.29 / tvNative 0.1.52（2026-12-09，手机 + TV WebView + 原生 `tvNative` 红果原生直投与分享短链/口令直开修复）**（[发行记录](docs/android-release-2026-12-09-0.13.29.md)）
   - **红果原生直投零冲突发现与弹幕同步**：新增固定 HTTP `49152` + 专用 UDP `49151` 多播/子网广播 + 已发现 DLNA 同 IP 协同探测 + 历史电视 IP 秒连 + `/24` 单连接兜底扫描，彻底绕开国产电视系统 DLNA 占用 UDP `1900` 导致的直投不可见问题；直投完整同步手机弹幕开关，并修复 TV WebView 切入播放器偶发 `HardwareRenderer` 阻塞。
@@ -164,13 +169,13 @@
 
 ## 下载与安装
 
-当前正式发行（2026-12-09）：手机 **0.13.29**，TV WebView **0.13.29**，无 WebView 全功能原生 TV **0.1.52**（另为 Android 4.2–4.4 远古电视盒子长期保留 **0.1.48** 专版）。按下方设备系统版本对应下载一个 APK 安装即可：
+当前正式发行（2026-12-11）：手机 **0.13.30**，TV WebView **0.13.30**，无 WebView 全功能原生 TV **0.1.53**（另为 Android 4.2–4.4 远古电视盒子长期保留 **0.1.48** 专版）。按下方设备系统版本对应下载一个 APK 安装即可：
 
 | 客户端 / 适用设备 | 最新版本 | 系统要求 | 下载直链 | 说明 |
 |---|---|---|---|---|
-| **Android 手机 / 平板** | `0.13.29` | Android 8.0+ | [64 位 arm64（推荐）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.29/Hongguo-0.13.29-phone-release-compatible-arm64-v8a.apk) · [32 位 armv7](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.29/Hongguo-0.13.29-phone-release-compatible-armeabi-v7a.apk) | 红果短剧（红果原生直投/热搜实时联想/趋势雷达/批量下载/无 Surface 息屏听剧）、29 省纯单播 IPTV 直播（EPG/回看/DRM/原画投屏）、TVBox（WebDAV/Alist 云盘 4K 直连/五大网盘扫码/弹幕/双模式投屏）、25 源热更新与 WebDAV 自动双向同步 |
-| **Android TV / 现代盒子（WebView 版）** | `0.13.29` | Android 8.0+ | [64 位 arm64（推荐）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.29/Hongguo-0.13.29-tv-release-compatible-arm64-v8a.apk) · [32 位电视](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.29/Hongguo-0.13.29-tv-release-compatible-armeabi-v7a.apk) | 内置 DLNA DMR 与红果原生直投接收端、大屏热搜实时联想、开机直进直播（长辈模式）、IPTV EPG/回看/DRM/台标兜底、TVBox（含 WebDAV/Alist 云盘直连）、25 源热更新与 WebDAV 自动双向同步 |
-| **Android 原生 TV（无 WebView 全功能版）** | `0.1.52` | **Android 5.0+**（兼容 5.0–7.1 老电视） | [64 位 arm64](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.52/HongguoNative-0.1.52-tvNative-release-compatible-arm64-v8a.apk) · [32 位老电视 armv7](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.52/HongguoNative-0.1.52-tvNative-release-compatible-armeabi-v7a.apk) | **不依赖系统 WebView**，完整同步内置 DLNA DMR / 红果直投接收端、IPTV（开机直进/DRM/台标兜底）、25 源热更新、TVBox（WebDAV/Alist 云盘直连+五大网盘扫码）与 WebDAV 自动双向同步，内置 Conscrypt 根证书与 libVLC 软解 |
+| **Android 手机 / 平板** | `0.13.30` | Android 8.0+ | [64 位 arm64（推荐）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.30/Hongguo-0.13.30-phone-release-compatible-arm64-v8a.apk) · [32 位 armv7](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.30/Hongguo-0.13.30-phone-release-compatible-armeabi-v7a.apk) | 红果短剧（红果原生直投/热搜实时联想/趋势雷达/批量下载/无 Surface 息屏听剧）、29 省纯单播 IPTV 直播（EPG/回看/DRM/原画投屏）、TVBox（WebDAV/Alist 云盘 4K 直连/五大网盘扫码/弹幕/双模式投屏）、25 源热更新与 WebDAV 自动双向同步 |
+| **Android TV / 现代盒子（WebView 版）** | `0.13.30` | Android 8.0+ | [64 位 arm64（推荐）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.30/Hongguo-0.13.30-tv-release-compatible-arm64-v8a.apk) · [32 位电视](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.30/Hongguo-0.13.30-tv-release-compatible-armeabi-v7a.apk) | 内置 DLNA DMR 与红果原生直投接收端、大屏热搜实时联想、开机直进直播（长辈模式）、IPTV EPG/回看/DRM/台标兜底、TVBox（含 WebDAV/Alist 云盘直连）、25 源热更新与 WebDAV 自动双向同步 |
+| **Android 原生 TV（无 WebView 全功能版）** | `0.1.53` | **Android 5.0+**（兼容 5.0–7.1 老电视） | [64 位 arm64](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.53/HongguoNative-0.1.53-tvNative-release-compatible-arm64-v8a.apk) · [32 位老电视 armv7](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.53/HongguoNative-0.1.53-tvNative-release-compatible-armeabi-v7a.apk) | **不依赖系统 WebView**，完整同步内置 DLNA DMR / 红果直投接收端、IPTV（开机直进/DRM/台标兜底）、25 源热更新、TVBox（WebDAV/Alist 云盘直连+五大网盘扫码）与 WebDAV 自动双向同步，内置 Conscrypt 根证书与 libVLC 软解 |
 | **远古盒子专版（Android 4.2–4.4 / 老天猫魔盒等）** | `0.1.48` | **Android 4.2–4.4**（`minSdk 17`） | [32 位 armv7（老盒子选此包）](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.48/HongguoNative-0.1.48-tvNative-release-compatible-armeabi-v7a.apk) · [64 位](https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.48/HongguoNative-0.1.48-tvNative-release-compatible-arm64-v8a.apk) | 专为 Android 4.2–4.4 / 早期天猫魔盒 M19 等低版本 32 位盒子打造，专注红果短剧播放与远端热切换线路配置，内置 TLS 1.3 根证书与 libVLC 软解 |
 
 [查看全部版本](https://github.com/skydeadpeng/hongguo-android-cast/releases) · [版本记录与验证情况](ANDROID.md)

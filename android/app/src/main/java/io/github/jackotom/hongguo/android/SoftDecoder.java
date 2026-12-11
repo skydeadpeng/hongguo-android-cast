@@ -87,12 +87,22 @@ final class SoftDecoder {
     }
 
     static Object start(Host host, Activity activity, Uri uri, String userAgent, String referer, long startAtMs, String title, String mode) {
+        return start(host, activity, uri, userAgent, referer, startAtMs, title, mode, false);
+    }
+
+    static Object start(Host host, Activity activity, Uri uri, String userAgent, String referer, long startAtMs, String title, String mode, boolean startHidden) {
         try {
             Class<?> type = resolveLayerClass(mode);
             if (type == null) return null;
             Object layer = type.getDeclaredConstructor().newInstance();
-            boolean shown = (Boolean) type.getMethod("start", SoftDecoder.Host.class, Activity.class, Uri.class, String.class, String.class, long.class, String.class)
-                .invoke(layer, host, activity, uri, userAgent, referer, startAtMs, title);
+            boolean shown;
+            try {
+                shown = (Boolean) type.getMethod("start", SoftDecoder.Host.class, Activity.class, Uri.class, String.class, String.class, long.class, String.class, boolean.class)
+                    .invoke(layer, host, activity, uri, userAgent, referer, startAtMs, title, startHidden);
+            } catch (NoSuchMethodException fallback) {
+                shown = (Boolean) type.getMethod("start", SoftDecoder.Host.class, Activity.class, Uri.class, String.class, String.class, long.class, String.class)
+                    .invoke(layer, host, activity, uri, userAgent, referer, startAtMs, title);
+            }
             return shown ? layer : null;
         } catch (Throwable error) { return null; }
     }

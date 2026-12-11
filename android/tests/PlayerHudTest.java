@@ -66,6 +66,29 @@ public final class PlayerHudTest {
         softHud.playback(false); softClock.advance(15000); check(softClock.visible && softHud.isVisible(), "pausing soft decoder reveals and pins HUD");
         softHud.playback(true); softClock.advance(3999); check(softClock.visible, "unpausing soft decoder grants full 4s countdown");
         softClock.advance(1); check(!softClock.visible && !softHud.isVisible(), "unpausing soft decoder hides progress bar cleanly after 4s");
+        // Issue #21 regression: quiet() keeps HUD hidden across automatic episode switch loading -> playing without flashing controls.
+        Clock autoClock = new Clock(); PlayerHud autoHud = autoClock.hud();
+        autoHud.playback(true); autoClock.advance(PlayerHud.HIDE_DELAY_MS);
+        check(!autoClock.visible && !autoHud.isVisible(), "steady playback hides before auto-next");
+        int shownBeforeAuto = autoClock.shown;
+        autoHud.quiet();
+        check(!autoClock.visible && !autoHud.isVisible() && autoClock.jobs.isEmpty() && autoClock.shown == shownBeforeAuto, "quiet() keeps HUD hidden and clears eligibility");
+        autoHud.playback(false);
+        check(!autoClock.visible && !autoHud.isVisible() && autoClock.shown == shownBeforeAuto, "loading/buffering during quiet transition never reveals HUD");
+        autoHud.playback(true);
+        autoClock.advance(10000);
+        check(!autoClock.visible && !autoHud.isVisible() && autoClock.jobs.isEmpty() && autoClock.shown == shownBeforeAuto, "resuming playback after quiet transition stays hidden with no flash or timer");
+        autoHud.playback(false);
+        check(autoClock.visible && autoHud.isVisible() && autoClock.shown == shownBeforeAuto + 1, "subsequent pause or buffering after quiet transition still reveals HUD");
+        autoHud.quiet();
+        autoHud.interact();
+        check(autoClock.visible && autoHud.isVisible() && autoClock.jobs.isEmpty(), "explicit user tap during quiet loading reveals HUD immediately");
+        autoHud.playback(true); autoClock.advance(PlayerHud.HIDE_DELAY_MS);
+        check(!autoClock.visible && !autoHud.isVisible(), "user-revealed HUD during loading still auto-hides 4s after playback begins");
+        autoHud.destroy();
+        int hiddenAfterDestroy = autoClock.hidden;
+        autoHud.quiet();
+        check(autoClock.hidden == hiddenAfterDestroy, "destroyed HUD ignores quiet()");
         System.out.println("PASS PlayerHudTest checks=" + checks + " actualProductionPolicy=true delayMs=4000 noNetwork=true deviceUntouched=true");
     }
 }
