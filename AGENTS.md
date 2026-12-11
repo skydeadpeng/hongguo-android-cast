@@ -272,6 +272,13 @@
 - **扫码伴侣红果真实分享短链与纯《剧名》口令直开**（`TvSyncHelper`、`TvBoxLanPushServer`）：新增红果 App 真实分享短链（`novelquickapp`/`changdunovel`/`snssdk` 等）最多 4 跳防 SSRF 手动 `302` 追踪，提取 URL、`dragon1967://...book_id=` 或落地页 `series_id`/`book_id`/`group_id`/`album_id`；针对官网停用旧 `/search/<keyword>` HTML 页，纯《剧名》口令优先走官网 `https://hongguoduanju.com/api/search/result?aid=8662&query=...` JSON 接口并回退原生签名搜索，放宽伴侣页输入校验并回显剧名/ID。
 - 手机 / TV WebView **0.13.29 / code 152**（标签 `v0.13.29`）与原生 TV **0.1.52 / code 53**（标签 `v0.1.52`，`minSdk = 21`）已于 2026-12-09 正式发布（冻结提交 `96f56aa`，全部 8 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 8/8 一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 均已更新并带 `abis` 字段，`P2FeaturesTest` 38/38、三端 `lintVital*`、`ANDROID_RELEASE_OK (11/11)` 与静音 `tv34_dpad` + `phone36` 双模拟器真剧直投/口令直开实测全部通过）；发行记录见 `docs/android-release-2026-12-09-0.13.29.md`。
 
+## 连播静默切集、热播前几集高清直出、硬解 805 黑屏自动软解（Issue #20/#21/#22）与 0.13.30 / `tvNative` 0.1.53 联合发行（2026-12-11）
+
+- **自动连播静默切集不弹控制栏（Issue #21）**：`PlayerHud` 新增 `quiet()` 静默隐藏态，`SoftDecoder` 新增 9 参 `start(..., startHidden)` 重载，`PlayerActivity`、`Media3VodLayer`、`VlcSoftLayer` 与 `TvBoxPlayerActivity` 接入静默切集链路：硬解/Media3/libVLC/纯音频后台自动下一集、手机隐藏态上下滑切集与 DLNA DMR 接流不再自动弹出顶/底栏或闪烁软解控制栏（播完改用 `hud.destroy()`），轻点屏幕/按键/报错立即正常唤出。
+- **热播剧前几集默认高清直出（Issue #20）**：`EpisodeResolver` 新增 `hasTokenizedWebPreview(seriesId, vid)` 识别官网 `v1_` 试看令牌前导分集；`PlaybackSources` 在 `"auto"` 画质下对此类分集优先走签名 App 接口取 720p/1080p 原画（失败自动回落网页流），并增加 `<720p` 游客网页流自动高清提档兜底（`isLowResGuestWeb` + `isHigherResolution`），解决官网游客流被上游限死 `360p` 问题。
+- **硬解 `MEDIA_INFO_VIDEO_NOT_PLAYING (805)` 有声黑屏自动切换 Media3/软解（Issue #22）**：`PlayerActivity` 在播放与无缝切清晰度 `OnInfoListener` 中拦截系统 `NuPlayer` 回调的 `805` 异常；非锁定 `"hw"` 模式下立即卸载硬解并无感切至内置 `SoftDecoder`（Media3/libVLC）且置 `sessionSoftFallback = true`，使当前会话后续分集在 `"auto"` 模式下直接走 Media3/软解避免每集重复黑屏；锁定 `"hw"` 模式时走降档与一键切换兼容播放提示。
+- 手机 / TV WebView **0.13.30 / code 153**（标签 `v0.13.30`）与原生 TV **0.1.53 / code 54**（标签 `v0.1.53`，`minSdk = 21`）已于 2026-12-11 正式发布（冻结提交 `662bae6`，全部 8 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 8/8 一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 均已更新并带 `abis` 字段，`PlayerHudTest` 79/79、`PlayerHudActivityTest` 104/104、`PlaybackAutoplayActivityTest` 9/26、`PlaybackFailureActivityTest` 24/84、`EpisodeResolver*` 355/355、`GuestPlayback*` 全通、三端 `lintVital*` 与 `ANDROID_RELEASE_OK` 全部通过）；发行记录见 `docs/android-release-2026-12-11-0.13.30.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

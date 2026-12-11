@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 53,
-  "versionName": "0.1.52",
+  "versionCode": 54,
+  "versionName": "0.1.53",
   "minSdk": 21,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.52/HongguoNative-0.1.52-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 28485014,
-  "sha256": "ed5c97cea30cecc03211beed16317d8606984940680d9f1ded35c20bdaefd696",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.53/HongguoNative-0.1.53-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 28487060,
+  "sha256": "ef598b2f46dd2af3b6b2e37f1d8f59bce39f2e0685c9bdc6666c78b8418a6aa1",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.52/HongguoNative-0.1.52-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 28485014,
-      "sha256": "ed5c97cea30cecc03211beed16317d8606984940680d9f1ded35c20bdaefd696"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.53/HongguoNative-0.1.53-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 28487060,
+      "sha256": "ef598b2f46dd2af3b6b2e37f1d8f59bce39f2e0685c9bdc6666c78b8418a6aa1"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.52/HongguoNative-0.1.52-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 28277818,
-      "sha256": "d113dbe3274f710d82a871cfeebe5b6619e8c98fd7d046e12b874fb7d25e59f8"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.53/HongguoNative-0.1.53-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 28279869,
+      "sha256": "85010faeeb967658ffbba054aae8c65d772cbb5953a63c3eaae87dff16c8275d"
     }
   },
-  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.52`（code 53，`minSdk 21`）\n\n### 核心修复与体验升级\n- **红果原生直投接收端零冲突发现与弹幕同步**：\n  - 内置直投接收端新增固定 HTTP `49152` 端口与专用 UDP `49151` 发现监听（多播 + 子网广播），彻底绕开小米、TCL、海信、创维、乐播等电视系统自带 DLNA 占用 UDP `1900` 端口导致红果手机搜不到电视的问题；接收手机直投时完整同步整剧队列、毫秒进度与弹幕开关状态，全页面生命周期跟踪确保任意页面均可秒级响应直投。\n- **局域网扫码伴侣支持红果分享短链 / 口令秒开剧集**：\n  - 支持在手机伴侣页直接粘贴红果免费短剧 App 分享短链（`novelquickapp.com/s/...`、`changdunovel.com/t/...` 多跳 `302` 重定向追踪与 `dragon1967://...book_id=` 解包）或纯文字《剧名》口令（首跳接入官网免注册 JSON 搜索接口秒级定位 `seriesId`），自动收起电视扫码弹窗并直开目标短剧详情页。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子（推荐）**：`HongguoNative-0.1.52-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子（含 Android 5.0–7.1 老电视）**：`HongguoNative-0.1.52-tvNative-release-compatible-armeabi-v7a.apk`\n",
-  "publishedAt": "2026-12-09T10:49:49.007Z"
+  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.53`（code 54，`minSdk 21`）\n\n### 核心修复与体验升级\n- **自动连播静默切集不弹控制栏（Issue #21）**：\n  - 系统硬解、Media3 兼容解码与 libVLC 内置软解三套播放链路统一接入 `PlayerHud.quiet()` 静默切集状态：自动进入下一集与 DLNA DMR 连续接流时不再自动弹出顶部/底部控制栏与设置条，也不在切集收尾瞬间闪烁软解进度条；按遥控器方向/确认/菜单键或出错时立即恢复正常唤出。\n- **热播剧前几集默认高清直出（Issue #20）**：\n  - 针对官网 `v1_` 试看令牌前导分集网页游客流被上游限死 `360p`（`640×360`）的问题，「自动」画质下优先通过签名 App 接口取 720p / 1080p 原画（失败自动回落网页流），并补齐 `<720p` 游客网页流自动高清提档兜底。\n- **硬解「有声黑屏（Info 805）」自动切换软解恢复画面（Issue #22）**：\n  - 拦截系统 `NuPlayer` 上报的 `MEDIA_INFO_VIDEO_NOT_PLAYING (805)` 异常；「自动 / 兼容」解码模式下立即自动切换内置 Media3 / libVLC 软解恢复画面并在本次观看会话内保持，避免后续分集每集重复有声黑屏；显式锁定「硬解」模式时走清晰度降档并提示一键切换软解。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子（推荐）**：`HongguoNative-0.1.53-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子（含 Android 5.0–7.1 老电视）**：`HongguoNative-0.1.53-tvNative-release-compatible-armeabi-v7a.apk`\n",
+  "publishedAt": "2026-12-11T02:27:46.188Z"
 }
