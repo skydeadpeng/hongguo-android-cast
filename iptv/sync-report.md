@@ -1,8 +1,8 @@
 # 全国省运营商 IPTV 直播源自动同步报告
 
 - 仓库：`skydeadpeng/hongguo-android-cast@main`
-- 最近内容变更时间：2026-12-09T04:34:13.256Z
-- 覆盖省份：**29** 省 · **55** 份省运营商播放列表 · **16598** 条直连 HTTP/HLS 线路（IPv4: 14908 / IPv6: 1690）
+- 最近内容变更时间：2026-12-13T08:23:11.054Z
+- 覆盖省份：**29** 省 · **55** 份省运营商播放列表 · **16524** 条直连 HTTP/HLS 线路（IPv4: 14834 / IPv6: 1690）
 - 说明：仅收录公开 GitHub 仓库中手机/电视可直接播放的 `http://` / `https://` 纯单播/OTT 源，已无条件剔除所有组播协议（`rtp://` / `udp://` / `igmp://`）、`rtsp://`、公网/局域网 `udpxy` 组播转发（`/rtp/` / `/udp/` / `224-239.x.x.x`）及失效占位地址；具体能否在当前宽带下秒开由手机/电视端「智能测速精选」实时判定。
 
 | 省份 | 运营商 | 频道数 | 线路数 (IPv4 / IPv6) | 上游来源 | 文件 |
@@ -55,7 +55,7 @@
 | 贵州 | 移动 | 222 | 336 (336 / 0) | sumingyd, myiptv-cdn | [iptv/isp/guizhou-mobile.m3u](isp/guizhou-mobile.m3u) |
 | 云南 | 移动 | 191 | 196 (196 / 0) | myiptv-cx | [iptv/isp/yunnan-mobile.m3u](isp/yunnan-mobile.m3u) |
 | 西藏 | 移动 | 183 | 258 (258 / 0) | myiptv-ls | [iptv/isp/xizang-mobile.m3u](isp/xizang-mobile.m3u) |
-| 陕西 | 移动 | 177 | 333 (333 / 0) | sumingyd, myiptv-cdn | [iptv/isp/shaanxi-mobile.m3u](isp/shaanxi-mobile.m3u) |
+| 陕西 | 移动 | 204 | 259 (259 / 0) | sumingyd, myiptv-cdn | [iptv/isp/shaanxi-mobile.m3u](isp/shaanxi-mobile.m3u) |
 | 陕西 | 广电 | 312 | 385 (385 / 0) | myiptv-qly | [iptv/isp/shaanxi-broadcast.m3u](isp/shaanxi-broadcast.m3u) |
 | 甘肃 | 移动 | 212 | 308 (299 / 9) | sumingyd, myiptv-lz | [iptv/isp/gansu-mobile.m3u](isp/gansu-mobile.m3u) |
 | 青海 | 移动 | 127 | 161 (161 / 0) | myiptv-xn | [iptv/isp/qinghai-mobile.m3u](isp/qinghai-mobile.m3u) |

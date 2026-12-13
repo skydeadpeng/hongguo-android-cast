@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "repo": "skydeadpeng/hongguo-android-cast",
   "branch": "main",
-  "updatedAt": "2026-12-09T04:34:13.256Z",
+  "updatedAt": "2026-12-13T08:23:11.054Z",
   "stats": {
     "provinceCount": 29,
     "playlistCount": 55,
-    "totalStreams": 16598,
-    "ipv4Streams": 14908,
+    "totalStreams": 16524,
+    "ipv4Streams": 14834,
     "ipv6Streams": 1690
   },
   "provinces": [
@@ -1072,12 +1072,12 @@
             "name": "陕西移动单播",
             "file": "iptv/isp/shaanxi-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/shaanxi-mobile.m3u",
-            "channelCount": 177,
-            "streamCount": 333,
-            "ipv4Count": 333,
+            "channelCount": 204,
+            "streamCount": 259,
+            "ipv4Count": 259,
             "ipv6Count": 0,
-            "sha256": "5c881e105dc125bd09f8df46764e5928cfa4a0d1f9e3074505f98164bc39803b",
-            "updatedAt": "2026-12-09T04:34:13.256Z",
+            "sha256": "4449f3d17c50c64f6e4f0cdae1e52103f697a8d6336b7b624073bb7ce16922c5",
+            "updatedAt": "2026-12-13T08:23:11.054Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn"
