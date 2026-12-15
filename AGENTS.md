@@ -279,6 +279,13 @@
 - **硬解 `MEDIA_INFO_VIDEO_NOT_PLAYING (805)` 有声黑屏自动切换 Media3/软解（Issue #22）**：`PlayerActivity` 在播放与无缝切清晰度 `OnInfoListener` 中拦截系统 `NuPlayer` 回调的 `805` 异常；非锁定 `"hw"` 模式下立即卸载硬解并无感切至内置 `SoftDecoder`（Media3/libVLC）且置 `sessionSoftFallback = true`，使当前会话后续分集在 `"auto"` 模式下直接走 Media3/软解避免每集重复黑屏；锁定 `"hw"` 模式时走降档与一键切换兼容播放提示。
 - 手机 / TV WebView **0.13.30 / code 153**（标签 `v0.13.30`）与原生 TV **0.1.53 / code 54**（标签 `v0.1.53`，`minSdk = 21`）已于 2026-12-11 正式发布（冻结提交 `662bae6`，全部 8 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 8/8 一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 均已更新并带 `abis` 字段，`PlayerHudTest` 79/79、`PlayerHudActivityTest` 104/104、`PlaybackAutoplayActivityTest` 9/26、`PlaybackFailureActivityTest` 24/84、`EpisodeResolver*` 355/355、`GuestPlayback*` 全通、三端 `lintVital*` 与 `ANDROID_RELEASE_OK` 全部通过）；发行记录见 `docs/android-release-2026-12-11-0.13.30.md`。
 
+## 无 1080p 回落修复、IPv4/bytevc2 线路加固、TV 详情播放区上移与 0.13.31 / `tvNative` 0.1.54 联合发行（2026-12-15）
+
+- **无真 1080p 回落修复**：`AppMediaSource.rank()` 在有边界降档模式（`720p/1079`、`480p/719`、`360p/479`）下补齐 `!MediaQuality.meets(...)` 下限过滤，避免低档片源混入 `variants` 被 `PlaybackSources.preparePlan()` 整档拒收而跌至 `360p` 或报错；`PlaybackSources.isQualityUnavailable()` 配合 `PlayerActivity.prepareStage()` 在无该档片源时跳过冗余同档重取源并直切下一档。
+- **纯 IPv4 电视节点轮询与 `bytevc2`-only 防护**：`RegisteredPlaybackModel.ModelHttpTransport` 新增 `selectNode()`（双栈 DNS 优先轮询 IPv4，纯 IPv6 回退 IPv6）与 `orderPinnedAddresses()`（选中节点置首并保留同组故障转移），防止纯 IPv4 电视连续打挂 POST 线路；`resolve()` / `fetch()` 新增 `hasCompatibleCodec()` 跳过仅含 `bytevc2`（VVC）的 `video_tab` 响应继续尝试可播路线或 SDK 兜底。
+- **TV WebView 详情页主操作区上移与自动聚焦**：移除 TV 端底部粘性 `.play-actions` 固定栏，将「播放 / 继续播放」「缓存」「追剧」并排移至封面右侧标题与标签下方，简介收紧至 3 行、加载完成自动聚焦播放按钮（按 1 次确认键起播）并把 `.tv-detail-actions` 加入 `TV_GRID_SELECTORS`；手机端底部操作栏保持不变。
+- 手机 / TV WebView **0.13.31 / code 154**（标签 `v0.13.31`）与原生 TV **0.1.54 / code 55**（标签 `v0.1.54`，`minSdk = 21`）已于 2026-12-15 正式发布（冻结提交 `d3487bd`，全部 8 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 8/8 一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 均已更新并带 `abis` 字段，`AppMediaSourceTest` 39/39、`RegisteredPlaybackModelTest` 33/372、`run-native-media-contract-tests.sh`、`run-playback-failure-activity-tests.sh` 24/84、`npm run check:android` 67/67、三端 `lintVital*`、`ANDROID_RELEASE_OK` 与静音 `tv34_dpad` 模拟器实测全通）；发行记录见 `docs/android-release-2026-12-15-0.13.31.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。

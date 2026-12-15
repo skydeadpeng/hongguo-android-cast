@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 54,
-  "versionName": "0.1.53",
+  "versionCode": 55,
+  "versionName": "0.1.54",
   "minSdk": 21,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.53/HongguoNative-0.1.53-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 28487060,
-  "sha256": "ef598b2f46dd2af3b6b2e37f1d8f59bce39f2e0685c9bdc6666c78b8418a6aa1",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.54/HongguoNative-0.1.54-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 28487955,
+  "sha256": "aed4370967ab28e5d49e875367e31e73287a85fb3007d63282c2eb1cd8b1cf9b",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.53/HongguoNative-0.1.53-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 28487060,
-      "sha256": "ef598b2f46dd2af3b6b2e37f1d8f59bce39f2e0685c9bdc6666c78b8418a6aa1"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.54/HongguoNative-0.1.54-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 28487955,
+      "sha256": "aed4370967ab28e5d49e875367e31e73287a85fb3007d63282c2eb1cd8b1cf9b"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.53/HongguoNative-0.1.53-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 28279869,
-      "sha256": "85010faeeb967658ffbba054aae8c65d772cbb5953a63c3eaae87dff16c8275d"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.54/HongguoNative-0.1.54-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 28280757,
+      "sha256": "4f36d815be43ba7b4e860b1f86543b41f2a3923d588b72c33b84f39627eb9682"
     }
   },
-  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.53`（code 54，`minSdk 21`）\n\n### 核心修复与体验升级\n- **自动连播静默切集不弹控制栏（Issue #21）**：\n  - 系统硬解、Media3 兼容解码与 libVLC 内置软解三套播放链路统一接入 `PlayerHud.quiet()` 静默切集状态：自动进入下一集与 DLNA DMR 连续接流时不再自动弹出顶部/底部控制栏与设置条，也不在切集收尾瞬间闪烁软解进度条；按遥控器方向/确认/菜单键或出错时立即恢复正常唤出。\n- **热播剧前几集默认高清直出（Issue #20）**：\n  - 针对官网 `v1_` 试看令牌前导分集网页游客流被上游限死 `360p`（`640×360`）的问题，「自动」画质下优先通过签名 App 接口取 720p / 1080p 原画（失败自动回落网页流），并补齐 `<720p` 游客网页流自动高清提档兜底。\n- **硬解「有声黑屏（Info 805）」自动切换软解恢复画面（Issue #22）**：\n  - 拦截系统 `NuPlayer` 上报的 `MEDIA_INFO_VIDEO_NOT_PLAYING (805)` 异常；「自动 / 兼容」解码模式下立即自动切换内置 Media3 / libVLC 软解恢复画面并在本次观看会话内保持，避免后续分集每集重复有声黑屏；显式锁定「硬解」模式时走清晰度降档并提示一键切换软解。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子（推荐）**：`HongguoNative-0.1.53-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子（含 Android 5.0–7.1 老电视）**：`HongguoNative-0.1.53-tvNative-release-compatible-armeabi-v7a.apk`\n",
-  "publishedAt": "2026-12-11T02:27:46.188Z"
+  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.54`（code 55，`minSdk 21`）\n\n### 核心修复与体验升级\n- **修复剧集无真 1080p 时回落报错 / 跌到 360p**：\n  - 补齐 `AppMediaSource` 有边界自动降档模式（`720p/1079`、`480p/719`、`360p/479`）的清晰度下限过滤，确保最高 `1280×720` 的短剧在首选 `1080p` 下直接回落至 `720p（1280×720）` 播放；明确无该档片源时跳过冗余同档重取源并直切下一档。\n- **修复纯 IPv4 电视轮询 IPv6 节点跌落纯 `bytevc2` 报错**：\n  - `RegisteredPlaybackModel` 双栈 DNS 节点轮询改为优先 IPv4 并保留同组故障转移（纯 IPv6 网络仍保持 IPv6 轮询），避免无 IPv6 电视将三条 POST 线路连续打到不可达 IPv6 节点。\n  - 新增兼容编码检查（`hasCompatibleCodec`），遇到仅返回 Android 不可解码 `bytevc2`（VVC）的 `video_tab` 响应时不再提前短路，继续尝试可播路线或 SDK 兜底。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子（推荐）**：`HongguoNative-0.1.54-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子（含 Android 5.0–7.1 老电视）**：`HongguoNative-0.1.54-tvNative-release-compatible-armeabi-v7a.apk`\n",
+  "publishedAt": "2026-12-15T02:19:10.617Z"
 }
