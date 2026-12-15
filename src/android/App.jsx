@@ -1622,6 +1622,8 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
   };
   const mounted = useRef(true);
   const syncReturnedEpisode = useRef(false);
+  const playButtonRef = useRef(null);
+  const tvInitialFocused = useRef('');
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; activeOperation.current = null; mediaVersion.current++; }; }, []);
   useEffect(() => { const resume = () => { syncReturnedEpisode.current = true; }; window.addEventListener('androidresume', resume); return () => window.removeEventListener('androidresume', resume); }, []);
   useEffect(() => {
@@ -1791,6 +1793,22 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
     if (!target) { setSelectedVid(null); setResumeError('上次观看的分集已不在当前目录，请手动选择；未自动播放其他集。'); return; }
     setSelectedVid(target.vid); run('play', target);
   }, [state.item, resumeIntent?.token]);
+  // On TV, move initial focus from the top Back button straight onto the hero Play button
+  // once the drama finishes loading so one OK press starts playback immediately.
+  useEffect(() => {
+    if (!isTv || state.busy || state.error || !state.item || !episode) return;
+    const sid = String(state.item.seriesId || '');
+    if (!sid || tvInitialFocused.current === sid) return;
+    tvInitialFocused.current = sid;
+    const active = document.activeElement;
+    const canMove = !active || active === document.body || active.classList?.contains('back-button');
+    if (canMove) {
+      requestAnimationFrame(() => {
+        const button = playButtonRef.current;
+        if (button && button.isConnected && !button.disabled) button.focus({ preventScroll: true });
+      });
+    }
+  }, [isTv, state.busy, state.error, state.item, episode]);
   const synopsis = !isTv && synopsisLong ? (
     <div className="desc-row">
       <p ref={description} id="detail-description" className={`detail-description${!descriptionExpanded ? ' description-collapsed' : ''}`}>{item.description || '暂无剧情简介。'}</p>
@@ -1798,6 +1816,10 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
     </div>
   ) : <p ref={description} id="detail-description" className="detail-description">{item.description || '暂无剧情简介。'}</p>;
   const separateSynopsis = polishUi && !isTv;
+  const favoriteButton = <button type="button" className={`favorite-chip chip-fav${isFavorite ? ' on' : ''}`} onClick={favorite} disabled={favoriteBusy || pointError || pointBusy} aria-pressed={isFavorite}>
+    <Heart size={isTv ? 18 : 16} />{favoriteBusy ? '保存中…' : isFavorite ? '已追' : '追剧'}
+  </button>;
+  const playActions = !state.busy && !state.error && state.item ? <div className="play-actions">{!episode && <p role="status">选择要播放的集数</p>}<div><button ref={playButtonRef} className="button primary dock-play" disabled={!episode || !!operation || mediaBusy} onClick={() => run('play')}><Play />{operation === 'play' ? '正在打开…' : episode ? `${String(episode.vid) === String(lastWatchedVid) ? '继续播放' : '播放'} · 第 ${episode.index} 集` : '播放'}</button><button className="button dock-download" disabled={!episode || !!operation || mediaBusy} onClick={() => run('download')} aria-label="下载本集"><Download />{operation === 'download' ? '准备中…' : '缓存'}</button></div></div> : null;
   return <div className="detail-page">
     <div className="detail-scroll">
     <button className="back-button" onClick={onBack}><ChevronRight size={20} />返回</button>
@@ -1811,10 +1833,9 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
           <div className="detail-chips">
             <span className="chip chip-strong">{item.episodeLabel || (item.episodeCount ? `全 ${item.episodeCount} 集` : '剧集详情')}</span>
             {(item.tags || []).slice(0, 3).map(tag => <span key={tag} className="chip">{tag}</span>)}
-            <button type="button" className={`favorite-chip chip-fav${isFavorite ? ' on' : ''}`} onClick={favorite} disabled={favoriteBusy || pointError || pointBusy} aria-pressed={isFavorite}>
-              <Heart size={16} />{favoriteBusy ? '保存中…' : isFavorite ? '已追' : '追剧'}
-            </button>
+            {!isTv && favoriteButton}
           </div>
+          {isTv && <div className="tv-detail-actions">{playActions}{favoriteButton}</div>}
           {!separateSynopsis && synopsis}
           {favoriteError && <p className="text-error" role="alert">{favoriteError} {pointError ? <button type="button" className="button" onClick={() => setReload(n => n + 1)}>重试剧集状态</button> : "点击追剧按钮重试。"}</p>}
         </div>
@@ -1908,7 +1929,7 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
     </>}
     </div>
     </div>
-    {!state.busy && !state.error && state.item && <div className="play-actions">{!episode && <p role="status">选择要播放的集数</p>}<div><button className="button primary dock-play" disabled={!episode || !!operation || mediaBusy} onClick={() => run('play')}><Play />{operation === 'play' ? '正在打开…' : episode ? `${String(episode.vid) === String(lastWatchedVid) ? '继续播放' : '播放'} · 第 ${episode.index} 集` : '播放'}</button><button className="button dock-download" disabled={!episode || !!operation || mediaBusy} onClick={() => run('download')} aria-label="下载本集"><Download />{operation === 'download' ? '准备中…' : '缓存'}</button></div></div>}
+    {!isTv && playActions}
   </div>;
 }
 

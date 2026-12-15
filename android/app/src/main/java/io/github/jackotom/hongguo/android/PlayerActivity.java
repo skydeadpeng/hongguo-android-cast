@@ -1263,7 +1263,8 @@ public final class PlayerActivity extends Activity {
     private PreparedMedia prepareStage(JSONObject target, String stageQuality, String initialUrl, boolean fresh, boolean failedWeb, int token, int maximumEdge, PlaybackCache.QueueWindow window) throws Exception {
         try { return prepareMedia(target, stageQuality, initialUrl, fresh, failedWeb, true, maximumEdge, window, token, false); }
         catch (Exception first) {
-            if (offline || fresh || !PlaybackSources.canRecoverPlayback(first) || destroyed || token != generation || Thread.currentThread().isInterrupted()
+            if (offline || fresh || PlaybackSources.isQualityUnavailable(first) || !PlaybackSources.canRecoverPlayback(first)
+                    || destroyed || token != generation || Thread.currentThread().isInterrupted()
                     || !recoveryBudget.take(token, false, false, false)) throw first;
             main.post(() -> { if (!destroyed && token == generation) { status.setText("片源暂未取得 · 正在自动重新取源 " + qualityLabel(stageQuality)); showControlsUnlessQuiet(); } });
             try { return prepareMedia(target, stageQuality, null, true, failedWeb, true, maximumEdge, window, token, true); }
@@ -1312,10 +1313,12 @@ public final class PlayerActivity extends Activity {
         if (!recoverMedia(token, unsupported ? MediaPlayer.MEDIA_ERROR_UNSUPPORTED : 1, 0, reason) && !lowerCurrentMedia(token, reason))
             playbackError(token, reason + (lastMediaError == null || lastMediaError.equals(reason) ? "" : "；原错误：" + lastMediaError) + "，可重试或选择其他分集");
     }
-    private void stageProgress(int token, String stageQuality, int stage, boolean switching) {
+    private void stageProgress(int token, String stageQuality, int stage, Exception previous, boolean switching) {
         main.post(() -> {
             if (destroyed || token != generation) return;
-            String message = stage == 1 ? "正在准备 " : "当前档多次失败 · 自动降低至 ";
+            String message = stage == 1 ? "正在准备 "
+                : PlaybackSources.isQualityUnavailable(previous) ? "当前清晰度无片源 · 自动切换至 "
+                : "当前档多次失败 · 自动降低至 ";
             status.setText(message + qualityLabel(stageQuality) + " 视频…" + (switching ? "；当前播放保持" : ""));
             showControlsUnlessQuiet();
         });
@@ -1368,7 +1371,7 @@ public final class PlayerActivity extends Activity {
                     stageQuality -> prepareStage(target, stageQuality, stageQuality.equals(targetQuality) ? initialUrl : null, recovering || !stageQuality.equals(targetQuality), failedWeb, token, stageQuality.equals(targetQuality) ? maximumEdge : stageCeiling(stageQuality, maximumEdge > 0 ? maximumEdge : AdaptiveQuality.ceiling(stageQuality)), targetWindow),
                     error -> !offline && !(error instanceof RetryLookupFailure) && PlaybackSources.canRecoverPlayback(error),
                     () -> !destroyed && token == generation,
-                    (stageQuality, stage, error) -> stageProgress(token, stageQuality, stage, false), this::releasePrepared);
+                    (stageQuality, stage, error) -> stageProgress(token, stageQuality, stage, error, false), this::releasePrepared);
                 final PreparedMedia media = result.value; final String playedQuality = result.quality;
                 main.post(() -> {
                     if (destroyed || token != generation) { releasePrepared(media); return; }
@@ -1842,7 +1845,7 @@ public final class PlayerActivity extends Activity {
                 AdaptiveQuality.Result<PreparedMedia> result = AdaptiveQuality.prepare(startQuality,
                     stageQuality -> prepareMedia(job.episode, stageQuality, null, !stageQuality.equals(job.quality) || job.ceiling > 0, false, false, stageQuality.equals(job.quality) ? job.ceiling : stageCeiling(stageQuality, job.ceiling > 0 ? job.ceiling : AdaptiveQuality.ceiling(stageQuality)), job.window, job.generation, false),
                     PlaybackSources::canRecoverPlayback, () -> validSwitch(job),
-                    (stageQuality, stage, error) -> main.post(() -> { if (validSwitch(job)) { status.setText((stage == 1 && startQuality.equals(job.quality) ? "后台准备 " : "当前档多次失败 · 自动降低至 ") + qualityLabel(stageQuality) + " 视频…；当前播放保持"); showControls(); } }), this::releasePrepared);
+                    (stageQuality, stage, error) -> main.post(() -> { if (validSwitch(job)) { status.setText((stage == 1 && startQuality.equals(job.quality) ? "后台准备 " : PlaybackSources.isQualityUnavailable(error) ? "当前清晰度无片源 · 自动切换至 " : "当前档多次失败 · 自动降低至 ") + qualityLabel(stageQuality) + " 视频…；当前播放保持"); showControls(); } }), this::releasePrepared);
                 PreparedMedia media = result.value;
                 main.post(() -> {
                     if (!validSwitch(job)) { releasePrepared(media); return; }

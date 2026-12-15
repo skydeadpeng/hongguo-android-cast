@@ -431,6 +431,36 @@ group("only media projection reaches RPC and source objects are deeply isolated"
     PlaybackRuntimeConfig.resetForTest();
    }
   });
+  group("dual-stack node pinning prefers IPv4 and keeps failover addresses",()->{
+   InetAddress v4a=InetAddress.getByAddress(new byte[]{49,67,72,(byte)149});
+   InetAddress v4b=InetAddress.getByAddress(new byte[]{(byte)180,105,58,104});
+   InetAddress v6a=InetAddress.getByAddress(new byte[]{0x24,0x0e,0x09,0x79,0,0,0,0,0,0,0,0,0,0,0,1});
+   InetAddress v6b=InetAddress.getByAddress(new byte[]{0x24,0x0e,0x09,0x79,0,0,0,0,0,0,0,0,0,0,0,2});
+   InetAddress[] dual={v4a,v4b,v6a,v6b};
+   for(int c=0;c<8;c++){
+    InetAddress picked=RegisteredPlaybackModel.ModelHttpTransport.selectNode(dual,c);
+    check(picked instanceof Inet4Address,"dual-stack node rotation stays on IPv4 at cursor="+c);
+    check(picked.equals(c%2==0?v4a:v4b),"dual-stack node rotation alternates across IPv4 nodes at cursor="+c);
+   }
+   InetAddress[] v6Only={v6a,v6b};
+   check(RegisteredPlaybackModel.ModelHttpTransport.selectNode(v6Only,0).equals(v6a)&&RegisteredPlaybackModel.ModelHttpTransport.selectNode(v6Only,1).equals(v6b),"IPv6-only networks still rotate across IPv6 nodes");
+   List<InetAddress> ordered=RegisteredPlaybackModel.ModelHttpTransport.orderPinnedAddresses(v4b,dual);
+   check(ordered.equals(Arrays.asList(v4b,v4a,v6a,v6b)),"pinned node leads with remaining IPv4 then IPv6 failover addresses");
+  });
+  group("bytevc2-only fallback route yields to playable bytevc1 sibling and degrades cleanly when all incompatible",()->{
+   JSONObject vvcOnly=new JSONObject().put("video_duration",120).put("video_list",new JSONArray().put(
+    new JSONObject().put("main_url","https://cdn.qznovelvod.com/vvc.mp4").put("video_meta",new JSONObject().put("codec_type","bytevc2").put("vwidth",1280).put("vheight",720)).put("encrypt_info",new JSONObject().put("spade_a","fixture-media-metadata"))));
+   check(!RegisteredPlaybackModel.hasCompatibleCodec(vvcOnly)&&RegisteredPlaybackModel.hasCompatibleCodec(model()),"hasCompatibleCodec distinguishes bytevc2-only from bytevc1");
+   AtomicInteger calls=new AtomicInteger();
+   JSONObject recovered=operation(r->registration(),r->{
+    int n=calls.incrementAndGet();
+    return response(200,n==1?envelope(vvcOnly):envelope(model()));
+   }).fetch(VID);
+   check(calls.get()==2&&RegisteredPlaybackModel.hasCompatibleCodec(recovered.getJSONObject("video_model")),"bytevc2-only leading reply continues ladder and adopts playable sibling");
+   AtomicInteger allVvcCalls=new AtomicInteger();
+   JSONObject allVvc=operation(r->registration(),r->{allVvcCalls.incrementAndGet();return response(200,envelope(vvcOnly));}).fetch(VID,true);
+   check(allVvcCalls.get()==5&&!RegisteredPlaybackModel.hasCompatibleCodec(allVvc.getJSONObject("video_model")),"when every route is bytevc2-only, projected model is still returned for honest QUALITY_UNAVAILABLE classification");
+  });
   if(args.length==1)java.nio.file.Files.write(java.nio.file.Paths.get(args[0]),projectedFlags.toString().getBytes(StandardCharsets.UTF_8));
   System.out.println("REGISTERED_PLAYBACK_MODEL_OK groups="+groups+" checks="+checks+" actualRegistrationAndSigner=true oneSharedDeadline=true projectedModelOnly=true networkRequests=0");
  }

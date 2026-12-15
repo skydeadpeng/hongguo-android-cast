@@ -57,7 +57,38 @@ public final class PlaybackSourcesNativeLookupTest {
                 nativeAttach((sid, vid, quality, ceiling, timeoutMs) -> { throw new AppMediaSource.AppSourceException("本集暂无尺寸可确认且满足 720p 的片源", "QUALITY_UNAVAILABLE"); });
                 Exception failure = null;
                 try { PlaybackSources.resolve(SID, VID, "720p"); } catch (Exception error) { failure = error; }
-                check(failure != null && PlaybackSources.canLowerQuality(failure), "QUALITY_UNAVAILABLE can lower");
+                check(failure != null && PlaybackSources.canLowerQuality(failure) && PlaybackSources.isQualityUnavailable(failure), "QUALITY_UNAVAILABLE can lower without same-stage refetch");
+            });
+            group("bounded 720p/480p/360p descent via AppMediaSource passes PlaybackSources.register when 1080p is absent", () -> {
+                String enc720 = java.util.Base64.getEncoder().encodeToString("https://v.douyinvod.com/r720.mp4?sig=1".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                String enc540 = java.util.Base64.getEncoder().encodeToString("https://v.douyinvod.com/r540.mp4?sig=1".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                String enc480 = java.util.Base64.getEncoder().encodeToString("https://v.douyinvod.com/r480.mp4?sig=1".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                String enc360 = java.util.Base64.getEncoder().encodeToString("https://v.douyinvod.com/r360.mp4?sig=1".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                String enc270 = java.util.Base64.getEncoder().encodeToString("https://v.douyinvod.com/r270.mp4?sig=1".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                JSONObject clear = new JSONObject().put("encrypt", false);
+                JSONArray list = new JSONArray()
+                    .put(new JSONObject().put("main_url", enc270).put("codec_type", "bytevc1").put("quality_desc", "270p").put("vwidth", 480).put("vheight", 270).put("encrypt_info", clear))
+                    .put(new JSONObject().put("main_url", enc360).put("codec_type", "bytevc1").put("quality_desc", "360p").put("vwidth", 640).put("vheight", 360).put("encrypt_info", clear))
+                    .put(new JSONObject().put("main_url", enc480).put("codec_type", "bytevc1").put("quality_desc", "480p").put("vwidth", 854).put("vheight", 480).put("encrypt_info", clear))
+                    .put(new JSONObject().put("main_url", enc540).put("codec_type", "bytevc1").put("quality_desc", "540p").put("vwidth", 960).put("vheight", 540).put("encrypt_info", clear))
+                    .put(new JSONObject().put("main_url", enc720).put("codec_type", "bytevc1").put("quality_desc", "1080p").put("vwidth", 1280).put("vheight", 720).put("encrypt_info", clear));
+                JSONObject reply = new JSONObject().put("vid", VID).put("video_model", new JSONObject().put("video_list", list));
+                PlaybackSources.NativeLookup realAms = (sid, vid, quality, ceiling, timeoutMs) ->
+                    new AppMediaSource(v -> reply).resolve(vid, quality, ceiling == 0 ? null : Integer.valueOf(ceiling));
+                Exception missing1080 = null;
+                try { PlaybackSources.resolvePlayback(SID, VID, "1080p", 0, false, false, realAms); }
+                catch (Exception error) { missing1080 = error; }
+                check(missing1080 != null && PlaybackSources.isQualityUnavailable(missing1080) && PlaybackSources.canRecoverPlayback(missing1080),
+                    "missing 1080p reports typed QUALITY_UNAVAILABLE");
+                PlaybackSources.Plan plan720 = PlaybackSources.resolvePlayback(SID, VID, "720p", 1079, true, false, realAms);
+                check(plan720.width == 1280 && plan720.height == 720 && plan720.playbackCeiling == 1079 && plan720.variants.isEmpty(),
+                    "720p fallback registers cleanly at 1280x720 without leaking 540p/480p/360p variants");
+                PlaybackSources.Plan plan480 = PlaybackSources.resolvePlayback(SID, VID, "480p", 719, true, false, realAms);
+                check(plan480.width == 960 && plan480.height == 540 && plan480.playbackCeiling == 719 && plan480.variants.size() == 1 && plan480.variants.get(0).height == 480,
+                    "480p fallback registers cleanly at 960x540 with only 480p variant");
+                PlaybackSources.Plan plan360 = PlaybackSources.resolvePlayback(SID, VID, "360p", 479, true, false, realAms);
+                check(plan360.width == 640 && plan360.height == 360 && plan360.playbackCeiling == 479 && plan360.variants.isEmpty(),
+                    "360p fallback registers cleanly at 640x360 without leaking 270p");
             });
             group("invalid response is terminal for quality lowering", () -> {
                 nativeAttach((sid, vid, quality, ceiling, timeoutMs) -> { throw new AppMediaSource.AppSourceException("App片源模型响应格式无效", "APP_INVALID_RESPONSE"); });

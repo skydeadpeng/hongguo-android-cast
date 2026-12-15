@@ -31,6 +31,7 @@ final class RegisteredPlaybackModel implements Closeable {
     private volatile boolean closed;
     private volatile OfficialApiClient registering;
     private volatile Thread owner;
+    private JSONObject incompatibleModel;
 
     /** Anonymous identity source: returns {device_id, install_id, cdid}. */
     interface DeviceBootstrap { String[] register() throws Exception; }
@@ -163,8 +164,11 @@ final class RegisteredPlaybackModel implements Closeable {
                 JSONObject sdkFirstModel = sdkModel(vid, speculative);
                 check();
                 if (sdkFirstModel != null) {
-                    HOLLOW_STREAK.set(0); DENIAL_ROTATIONS.set(0);
-                    return new JSONObject().put("vid", vid).put("video_model", sdkFirstModel);
+                    if (hasCompatibleCodec(sdkFirstModel)) {
+                        HOLLOW_STREAK.set(0); DENIAL_ROTATIONS.set(0);
+                        return new JSONObject().put("vid", vid).put("video_model", sdkFirstModel);
+                    }
+                    if (incompatibleModel == null) incompatibleModel = sdkFirstModel;
                 }
             }
             String[] used = identity;
@@ -239,9 +243,17 @@ final class RegisteredPlaybackModel implements Closeable {
                         JSONObject sdkModel = sdkModel(vid, speculative);
                         check();
                         if (sdkModel != null) {
-                            HOLLOW_STREAK.set(0); DENIAL_ROTATIONS.set(0);
-                            return new JSONObject().put("vid", vid).put("video_model", sdkModel);
+                            if (hasCompatibleCodec(sdkModel)) {
+                                HOLLOW_STREAK.set(0); DENIAL_ROTATIONS.set(0);
+                                return new JSONObject().put("vid", vid).put("video_model", sdkModel);
+                            }
+                            if (incompatibleModel == null) incompatibleModel = sdkModel;
                         }
+                    }
+                    if (incompatibleModel != null) {
+                        HOLLOW_STREAK.set(0); DENIAL_ROTATIONS.set(0);
+                        persistIdentity(used);
+                        return new JSONObject().put("vid", vid).put("video_model", incompatibleModel);
                     }
                     PlaybackRuntimeConfig.refreshOnHollowAsync();
                     throw new ModelError("App接口未返回有效数据", "APP_EMPTY_RESPONSE");
@@ -355,16 +367,43 @@ final class RegisteredPlaybackModel implements Closeable {
      * empty 200s and per-host transient failures fall through to alternate hosts/endpoints, rethrowing
      * the first non-empty typed/transport failure if every shape fails without a hollow-only outcome.
      */
+    /** True when the projected model contains at least one Android-playable H.264/HEVC row.
+     *  Fallback routes (e.g. video_tab on some dramas) can return bytevc2-only (VVC) lists while
+     *  sibling routes or SDK fallback still serve bytevc1/h264. */
+    static boolean hasCompatibleCodec(JSONObject model) {
+        if (model == null) return false;
+        JSONArray list = model.optJSONArray("video_list");
+        if (list == null) return false;
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject row = list.optJSONObject(i);
+            if (row == null) continue;
+            JSONObject meta = row.optJSONObject("video_meta");
+            String codec = row.optString("codec_type", "");
+            if (codec.isEmpty() && meta != null) codec = meta.optString("codec_type", "");
+            codec = codec.trim().toLowerCase(Locale.ROOT);
+            if (codec.equals("h264") || codec.equals("avc") || codec.equals("avc1")
+                    || codec.equals("hevc") || codec.equals("h265") || codec.equals("hvc1")
+                    || codec.equals("hev1") || codec.equals("bytevc1")) {
+                return true;
+            }
+        }
+        return false;
+    }
     private JSONObject resolve(String did, String iid, String cdid, String vid, String cookies,
                                PlaybackRuntimeConfig.Policy policy) throws Exception {
         List<String> routes = policy.effectiveOrder();
         Exception nonEmptyFailure = null;
+        boolean sawIncompatible = false;
         for (String route : routes) {
             check();
             RouteAttempt attempt = routeAttempt(route, did, iid, cdid, vid, policy);
             if (attempt == null) continue;
             try {
-                return attempt.run();
+                JSONObject candidate = attempt.run();
+                if (hasCompatibleCodec(candidate)) return candidate;
+                sawIncompatible = true;
+                if (incompatibleModel == null) incompatibleModel = candidate;
+                traceV5(route + " returned incompatible codecs only; trying next route");
             } catch (ModelError failure) {
                 check();
                 if ("APP_SERVICE_BACKOFF".equals(failure.code)
@@ -380,7 +419,7 @@ final class RegisteredPlaybackModel implements Closeable {
                 if (nonEmptyFailure == null) nonEmptyFailure = failure;
             }
         }
-        if (nonEmptyFailure != null) throw nonEmptyFailure;
+        if (nonEmptyFailure != null && !sawIncompatible) throw nonEmptyFailure;
         return null;
     }
     private RouteAttempt routeAttempt(String route, String did, String iid, String cdid, String vid,
@@ -735,8 +774,9 @@ final class RegisteredPlaybackModel implements Closeable {
                 .callTimeout(timeoutMs, TimeUnit.MILLISECONDS);
             if (pin != null) {
                 client.dns(hostname -> {
-                    if (hostname.equals(uri.getHost())) return java.util.Collections.singletonList(pin);
-                    return java.util.Arrays.asList(java.net.InetAddress.getAllByName(hostname));
+                    java.net.InetAddress[] resolved = java.net.InetAddress.getAllByName(hostname);
+                    if (hostname.equals(uri.getHost())) return orderPinnedAddresses(pin, resolved);
+                    return java.util.Arrays.asList(resolved);
                 });
             }
             okhttp3.Request.Builder builder = new okhttp3.Request.Builder().url(uri.toURL());
@@ -805,13 +845,36 @@ final class RegisteredPlaybackModel implements Closeable {
                 return response;
             } catch (Exception failure) { check(request.deadlineNanos); throw failure; }
         }
-        /** One CDN node per attempt, rotating over the current DNS answer; null = system resolution. */
+        /** Prefer IPv4 addresses when DNS returns dual-stack results so IPv4-only TVs
+         *  and emulators do not rotate onto unreachable IPv6 CDN nodes. */
+        static java.net.InetAddress selectNode(java.net.InetAddress[] nodes, int cursor) {
+            if (nodes == null || nodes.length == 0) return null;
+            List<java.net.InetAddress> ipv4 = new ArrayList<>();
+            for (java.net.InetAddress addr : nodes) {
+                if (addr instanceof java.net.Inet4Address) ipv4.add(addr);
+            }
+            List<java.net.InetAddress> pool = ipv4.isEmpty() ? java.util.Arrays.asList(nodes) : ipv4;
+            return pool.get((cursor & 0x7fffffff) % pool.size());
+        }
+        /** Put the rotated node first while preserving remaining IPv4 then IPv6 addresses
+         *  so OkHttp can recover if a single edge IP refuses TCP or is unreachable. */
+        static List<java.net.InetAddress> orderPinnedAddresses(java.net.InetAddress pin, java.net.InetAddress[] resolved) {
+            List<java.net.InetAddress> ordered = new ArrayList<>();
+            ordered.add(pin);
+            if (resolved != null) {
+                for (java.net.InetAddress addr : resolved) {
+                    if (addr instanceof java.net.Inet4Address && !pin.equals(addr) && !ordered.contains(addr)) ordered.add(addr);
+                }
+                for (java.net.InetAddress addr : resolved) {
+                    if (!(addr instanceof java.net.Inet4Address) && !pin.equals(addr) && !ordered.contains(addr)) ordered.add(addr);
+                }
+            }
+            return ordered;
+        }
+        /** One CDN node per attempt, rotating over IPv4 entries when present; null = system resolution. */
         private java.net.InetAddress nextNode(String host) {
             try {
-                java.net.InetAddress[] nodes = java.net.InetAddress.getAllByName(host);
-                if (nodes == null || nodes.length == 0) return null;
-                int index = (nodeCursor.getAndIncrement() & 0x7fffffff) % nodes.length;
-                return nodes[index];
+                return selectNode(java.net.InetAddress.getAllByName(host), nodeCursor.getAndIncrement());
             } catch (Exception broken) { return null; }
         }
         private static final java.util.concurrent.atomic.AtomicInteger nodeCursor = new java.util.concurrent.atomic.AtomicInteger();

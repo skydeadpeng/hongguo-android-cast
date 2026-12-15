@@ -685,6 +685,21 @@ final class PlaybackSources {
         }
         return recoverable;
     }
+    /** True when the model responded cleanly but no stream satisfies the requested quality/bounds. */
+    static boolean isQualityUnavailable(Exception error) {
+        if (error == null || cancelled(error)) return false;
+        boolean unavailable = false;
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
+        for (Throwable cause = error; cause != null && seen.add(cause); cause = cause.getCause()) {
+            if (cause instanceof EpisodeResolver.GuestFailure || cause instanceof javax.net.ssl.SSLException || cause instanceof java.security.cert.CertificateException
+                    || cause instanceof JSONException || cause instanceof IllegalArgumentException || cause instanceof java.net.URISyntaxException
+                    || cause instanceof SecurityException || cause instanceof CancellationException) return false;
+            if (cause instanceof QualityUnavailableException) unavailable = true;
+            else if (cause instanceof AppLookupException && "QUALITY_UNAVAILABLE".equals(((AppLookupException) cause).code)) unavailable = true;
+            else if (cause instanceof AppMediaSource.AppSourceException && "QUALITY_UNAVAILABLE".equals(((AppMediaSource.AppSourceException) cause).code)) unavailable = true;
+        }
+        return unavailable;
+    }
     /** Only the playback coordinator may choose a lower quality; downloads remain strict. */
     static boolean canLowerQuality(Exception error) {
         if (error==null || cancelled(error)) return false;

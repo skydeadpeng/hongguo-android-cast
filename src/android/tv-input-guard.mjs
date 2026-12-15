@@ -41,6 +41,7 @@ export const TV_GRID_SELECTORS = [
   '.batch-range',
   '.tv-select-grid',
   '.iptv-line-actions',
+  '.tv-detail-actions',
 ].join(',');
 
 export function isTextInputControl(element) {

@@ -104,7 +104,7 @@ function installMock() {
     await evaluate(`document.querySelector('[role="switch"]').focus();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`); await wait(`document.querySelector('[role="switch"]').getAttribute('aria-checked')==='true'`);
     assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth`), true);
     await evaluate(`document.querySelector('[role="switch"]').scrollIntoView({block:'nearest'});`);
-    assert.equal(await evaluate(`document.querySelector('[role="switch"]').getBoundingClientRect().bottom<=document.querySelector('.play-actions').getBoundingClientRect().top`), true);
+    assert.equal(await evaluate(`(()=>{const s=document.querySelector('[role="switch"]').getBoundingClientRect(),p=document.querySelector('.play-actions').getBoundingClientRect();return p.bottom<=s.top+1||s.bottom<=p.top+1;})()`), true);
     await evaluate(`document.querySelectorAll('[role="switch"]')[1].scrollIntoView({block:'nearest'});`);
     await screenshot(resolve(output, 'ui-mock-detail-tv.png')); console.log('TV_UI_OK persisted controls focusable/Enter toggles, no horizontal overflow, offline play respects preferences');
     console.log('MODIFIED_UI all playback options and cache controls passed');

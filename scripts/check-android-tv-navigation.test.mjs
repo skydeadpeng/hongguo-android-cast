@@ -348,3 +348,29 @@ test('IPTV province TvSelect modal grid traps D-pad focus and moves cleanly betw
   assert.equal(pickSpatialCandidate(modal, at('北京'), 'ArrowDown')?.element, '辽宁');
   assert.equal(pickSpatialCandidate(modal, at('江苏'), 'ArrowUp')?.element, '内蒙古');
 });
+
+test('TV detail hero action row keeps play/cache/favorite side-by-side above episodes with clean D-pad edges', () => {
+  assert.match(TV_GRID_SELECTORS, /\.tv-detail-actions/);
+  const ACTIONS = {}, EPISODES = {};
+  const detail = [
+    nav('发现', 40), nav('直播', 116), nav('搜索', 192), nav('追剧', 268),
+    { element: 'back', boundary: null, nav: false, rect: rect(240, 24, 92, 48) },
+    { element: 'play', boundary: ACTIONS, nav: false, rect: rect(444, 174, 224, 52) },
+    { element: 'cache', boundary: ACTIONS, nav: false, rect: rect(680, 174, 108, 52) },
+    { element: 'fav', boundary: ACTIONS, nav: false, rect: rect(800, 174, 114, 52) },
+    { element: 'ep1', boundary: EPISODES, nav: false, rect: rect(240, 356, 72, 58) },
+    { element: 'ep2', boundary: EPISODES, nav: false, rect: rect(324, 356, 72, 58) },
+    { element: 'ep3', boundary: EPISODES, nav: false, rect: rect(408, 356, 72, 58) },
+    { element: 'ep4', boundary: EPISODES, nav: false, rect: rect(492, 356, 72, 58) },
+  ];
+  const at = name => detail.find(c => c.element === name);
+  assert.equal(pickSpatialCandidate(detail, at('play'), 'ArrowRight')?.element, 'cache');
+  assert.equal(pickSpatialCandidate(detail, at('cache'), 'ArrowRight')?.element, 'fav');
+  assert.equal(pickSpatialCandidate(detail, at('fav'), 'ArrowRight'), null);
+  assert.equal(pickSpatialCandidate(detail, at('fav'), 'ArrowLeft')?.element, 'cache');
+  assert.equal(pickSpatialCandidate(detail, at('play'), 'ArrowLeft')?.element, '搜索');
+  assert.equal(pickSpatialCandidate(detail, at('play'), 'ArrowUp')?.element, 'back');
+  assert.equal(pickSpatialCandidate(detail, at('back'), 'ArrowDown')?.element, 'play');
+  assert.equal(pickSpatialCandidate(detail, at('play'), 'ArrowDown')?.element, 'ep4');
+  assert.equal(pickSpatialCandidate(detail, at('ep4'), 'ArrowUp')?.element, 'play');
+});

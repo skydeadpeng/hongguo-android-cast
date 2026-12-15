@@ -64,6 +64,32 @@ public final class AppMediaSourceTest {
             row(encoded("h264-480"), "h264", "480p", 854, 480, null),
             row(encoded("hevc-720"), "hevc", "720p", 1280, 720, KEY_B)), "auto", 1080);
         check(inCeiling.getString("url").equals(url("hevc-720")), "bounded prefers the largest rung within a wide ceiling");
+        // bounded explicit stage (1080p -> 720p/1079 -> 480p/719 -> 360p/479): must enforce BOTH floor and ceiling
+        // so lower rungs never leak into variants and fail PlaybackSources.preparePlan().
+        JSONObject max720Model = model(
+            row(encoded("hevc-270"), "bytevc1", "270p", 480, 270, KEY_B),
+            row(encoded("hevc-360"), "bytevc1", "360p", 640, 360, KEY_B),
+            row(encoded("hevc-480"), "bytevc1", "480p", 854, 480, KEY_B),
+            row(encoded("hevc-540"), "bytevc1", "540p", 960, 540, KEY_B),
+            row(encoded("hevc-720"), "bytevc1", "720p", 1280, 720, KEY_B),
+            row(encoded("hevc-fake1080"), "bytevc1", "1080p", 1280, 720, KEY_A));
+        rejected(max720Model, "1080p", null, "QUALITY_UNAVAILABLE");
+        JSONObject bounded720 = resolve(max720Model, "720p", 1079);
+        check(bounded720.getInt("width") == 1280 && bounded720.getInt("height") == 720 && bounded720.getInt("playbackCeiling") == 1079,
+            "bounded 720p selects 1280x720");
+        JSONArray b720Vars = bounded720.optJSONArray("variants");
+        check(b720Vars != null && b720Vars.length() == 1 && b720Vars.getJSONObject(0).getInt("height") == 720,
+            "bounded 720p excludes <720p rungs from variants");
+        JSONObject bounded480 = resolve(max720Model, "480p", 719);
+        check(bounded480.getInt("width") == 960 && bounded480.getInt("height") == 540 && bounded480.getInt("playbackCeiling") == 719,
+            "bounded 480p prefers 540p within 480..719");
+        JSONArray b480Vars = bounded480.optJSONArray("variants");
+        check(b480Vars != null && b480Vars.length() == 1 && b480Vars.getJSONObject(0).getInt("height") == 480,
+            "bounded 480p excludes 360p and 270p from variants");
+        JSONObject bounded360 = resolve(max720Model, "360p", 479);
+        check(bounded360.getInt("width") == 640 && bounded360.getInt("height") == 360 && !bounded360.has("variants"),
+            "bounded 360p keeps only 360p and excludes 270p");
+        rejected(model(row(encoded("hevc-540"), "bytevc1", "540p", 960, 540, KEY_B)), "720p", 1079, "QUALITY_UNAVAILABLE");
         // fixed 720p: only confirmed ≥720 rows, min size ascending
         JSONObject fixed = resolve(model(
             row(encoded("h264-1080"), "h264", "1080p", 1920, 1080, KEY_A),

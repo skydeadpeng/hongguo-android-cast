@@ -87,6 +87,7 @@ class PlaybackSources {
  static Plan resolvePlayback(String sid,String vid,String q,int ceiling,boolean fresh,boolean failedWeb,NativeLookup lookup)throws Exception{if(lookup==null)throw new AssertionError("explicit registered playback strategy is required");return resolvePlayback(sid,vid,q,ceiling,fresh,failedWeb);}
  static Plan resolvePlayback(String sid,String vid,String q,int ceiling,boolean fresh,boolean failedWeb,NativeLookup lookup,int extVar)throws Exception{return resolvePlayback(sid,vid,q,ceiling,fresh,failedWeb,lookup);}
  static boolean canRecoverPlayback(Exception e){return !(e instanceof java.io.InterruptedIOException)&&!(e instanceof javax.net.ssl.SSLException)&&canLowerQuality(e)||e instanceof java.net.SocketTimeoutException;}
+ static boolean isQualityUnavailable(Exception e){return e instanceof QualityUnavailableException;}
  static Plan find(String u,String q){return null;}static Plan register(JSONObject info,String vid,boolean checked){return new Plan();}
  static boolean canLowerQuality(Exception e){return e instanceof QualityUnavailableException||e instanceof UnknownHostException||e instanceof SocketTimeoutException||e instanceof IOException&&"片源响应 HTTP 403".equals(e.getMessage());}
 }
