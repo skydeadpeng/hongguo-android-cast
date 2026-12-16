@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 56,
-  "versionName": "0.1.55",
+  "versionCode": 57,
+  "versionName": "0.1.56",
   "minSdk": 21,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.55/HongguoNative-0.1.55-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 28504016,
-  "sha256": "de68c6c185cad9d4bc8d6d52b665783a11a86821c55f6d5d4ba99bdc459e69cb",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.56/HongguoNative-0.1.56-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 28505846,
+  "sha256": "f812a060b1d2d3b17078c938079c8c5cabffee67dd9f795e587d3b03c8aaa44c",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.55/HongguoNative-0.1.55-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 28504016,
-      "sha256": "de68c6c185cad9d4bc8d6d52b665783a11a86821c55f6d5d4ba99bdc459e69cb"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.56/HongguoNative-0.1.56-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 28505846,
+      "sha256": "f812a060b1d2d3b17078c938079c8c5cabffee67dd9f795e587d3b03c8aaa44c"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.55/HongguoNative-0.1.55-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 28296827,
-      "sha256": "203186b1d5e3d075f62143891133354eabb559101ca769cb82d2d356566481da"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.56/HongguoNative-0.1.56-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 28298652,
+      "sha256": "450e43ee1a1884fa91d07cf182cda10857a88473b7ee2800815c7ee0ea5f469e"
     }
   },
-  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.55`（code 56，`minSdk 21`）\n\n### 核心修复与体验升级\n- **修复 Android 5.0–6.0 打开 TVBox 闪退 & 支持在「设置」页直接自定义接口（Issue #26）**：\n  - 移除 `TvBoxStandardSite.home()` 中未脱糖的 API 24 `CompletableFuture`（改用兼容 Android 5.0 API 21 的守护线程池并发补全详情），彻底解决低版本安卓导入内置直连仓或苹果CMS JSON 源后点击 TVBox 即刻 `NoClassDefFoundError` 闪退的问题。\n  - 新增 `API < 26` 第三方多 DEX `.jar` 爬虫 `classes2.dex` 自动拆包兼容加载、全链路 `LinkageError` / `Throwable` 异常隔离以及启动异常安全恢复模式（上次异常中断自动暂停加载，防止死循环闪退）。\n  - 在主页 **「设置 → 扩展功能 → TVBox 接口配置（自定义 URL / 切换 / 重置）」** 常驻提供直接输入自定义单仓/多仓 URL、粘贴 JSON、导入免 Jar 预设、切换/删除已存接口及一键清空全部接口与缓存，无需先进入 TVBox 即可配置。\n- **新增旋转画面功能（竖屏 / 横屏切换，适配低版本手机竖看短剧，Issue #25）**：\n  - 在系统硬解、libVLC 内置软解、Media3 兼容解码、TVBox 与 IPTV 直播五大播放界面顶栏均新增「竖屏 / 横屏」一键切换按钮，并在「设置 → 播放 → 播放画面方向」支持保存默认竖屏偏好；窄竖屏下自动将控制栏折为上下两排并启用触屏手势。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视与低版本安卓手机；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子 / 低版本手机（推荐）**：`HongguoNative-0.1.55-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子 / 低版本手机（含 Android 5.0–7.1）**：`HongguoNative-0.1.55-tvNative-release-compatible-armeabi-v7a.apk`\n",
-  "publishedAt": "2026-12-16T05:42:00.285Z"
+  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.56`（code 57，`minSdk 21`）\n\n### 核心修复与体验升级\n- **官网反爬挑战快速熔断直连签名 App 详情与题材标签补齐**：\n  - 针对 2026-12-16 红果官网开启脚本挑战页（无 `_ROUTER_DATA`）的变更，`SiteCatalog.loadDetail` 检测到无目录数据后立即开启 5 分钟快速熔断直走签名 App 详情（`video_detail/v1/`），跳过冗余的二次网页探测，大幅缩短点开短剧等待时间，并从 `category_schema` 完整提取题材标签与多季元数据。\n- **首集 1080P 原画直连 + Android 5.0–8.1 签名 HEIC 海报兜底**：\n  - 纯 App 详情加载的剧集自动通过 `EpisodeResolver.rememberAppOnlySeries` 标记全集无网页路由，点播第 1 集与自动连播直走 `RegisteredPlaybackModel` 1080P 高清线路。\n  - `CoverVariants.publicWebp` 与 `TvPosterLoader` 为 `video_detail/v1/` 带签名的 `.heic` 封面补齐 `p3-novel.byteimg.com` 公开 `.webp` 兜底，确保 Android 5.0–8.1 老电视与盒子详情页正常显示高清海报；扫码伴侣纯《剧名》口令优先走签名 App 搜索。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视与低版本安卓手机；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子 / 低版本手机（推荐）**：`HongguoNative-0.1.56-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子 / 低版本手机（含 Android 5.0–7.1）**：`HongguoNative-0.1.56-tvNative-release-compatible-armeabi-v7a.apk`\n",
+  "publishedAt": "2026-12-16T09:33:50.781Z"
 }

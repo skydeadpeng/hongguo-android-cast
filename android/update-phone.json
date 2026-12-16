@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 155,
-  "versionName": "0.13.32",
+  "versionCode": 156,
+  "versionName": "0.13.33",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.32/Hongguo-0.13.32-phone-release-compatible.apk",
-  "size": 8971451,
-  "sha256": "d48b4f37a559650b8f01114c23839b21ad55065d1770efe009d5e001d99b3ca7",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.33/Hongguo-0.13.33-phone-release-compatible.apk",
+  "size": 8973043,
+  "sha256": "1384ff3e36f034038c837e16e2660327283a33b4983aea44be1b520348d2f979",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.32/Hongguo-0.13.32-phone-release-compatible-arm64-v8a.apk",
-      "size": 7059379,
-      "sha256": "1a2f4949e55bb8576ca0e817aca642bd9023d2a4640e4d1ec02a04239fc47b07"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.33/Hongguo-0.13.33-phone-release-compatible-arm64-v8a.apk",
+      "size": 7060975,
+      "sha256": "cdff331735b1727bfb6cfc67870d24048c8c24ce79e1776f55e7099ff51161d8"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.32/Hongguo-0.13.32-phone-release-compatible-armeabi-v7a.apk",
-      "size": 7198400,
-      "sha256": "fde51f60e0846c39bf9dd1fc50fe1f60f8611710eac632d52feb187ac20a10f7"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.33/Hongguo-0.13.33-phone-release-compatible-armeabi-v7a.apk",
+      "size": 7199992,
+      "sha256": "c1fe23872f2e3450e3fe3c216b92d7fe5999bce6b8ce50e938cbc8e3cabfc07b"
     }
   },
-  "notes": "## 红果短剧 Android `0.13.32`（手机 + TV WebView，code 155）\n\n### 核心修复与体验升级\n- **手机端小窗（画中画 PiP）自动播放下一集停止修复（Issue #27）**：\n  - `PlayerPipHelper` 新增 `isVideoPlaybackForeground()`，准确区分画中画悬浮可见态（`PAUSED + STARTED`）与退后台停止态（`STOPPED`），修复小窗播完本集自动切入下一集 `onPrepared` 时因 `active == false` 跳过 `video.start()` 导致停在首帧、需展开全屏才继续播放的问题。\n  - 同步补齐小窗播放期间每 15 秒自动持久化观看进度、锁屏熄屏静音与解锁 `onStart()` 自动恢复播放、下一集分辨率变化动态更新小窗宽高比，以及 Media3 兼容解码层「小窗」按钮与 TVBox / 直播播放器小窗生命周期加固。\n- **TV 版旋转画面功能（竖屏 / 横屏切换，Issue #25）**：\n  - 在 `PlayerActivity`、`Media3VodLayer`、`TvBoxPlayerActivity` 与 `IptvPlayerActivity` 顶栏新增「竖屏 / 横屏」一键切换按钮，并在 TV 端「关于 → 播放画面方向」提供「默认竖屏播放」全局开关，方便低版本安卓手机安装 TV 版竖屏全屏看短剧（窄竖屏下自动将控制栏折为两排并支持触屏操作）。\n- **TVBox 设置页直接自定义 / 切换 / 一键重置接口（Issue #26）**：\n  - 在「关于 → TVBox 订阅与自定义接口」直接新增自定义单仓 / 多仓接口地址（URL）输入、免 Jar 直连仓一键导入、已保存接口启用/删除及「清空重置接口」按钮，无需先进入 TVBox 即可修改或重置源接口；全链路加固第三方爬虫 `LinkageError` / `Throwable` 异常隔离。\n\n### 安装包选择（分架构兼容签名版，Android 8.0+）\n- **手机 / 平板（64 位推荐）**：`Hongguo-0.13.32-phone-release-compatible-arm64-v8a.apk`（32 位老手机选 `-armeabi-v7a.apk`）\n- **Android TV / 盒子 WebView 版（64 位推荐）**：`Hongguo-0.13.32-tv-release-compatible-arm64-v8a.apk`（32 位电视选 `-armeabi-v7a.apk`）\n- **无系统 WebView / Android 5.0–7.1 老电视或低版本手机**：请前往同步发布的 **[原生 TV 版 `tvNative v0.1.55`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.55)**（Android 4.2–4.4 远古盒子请使用 **[`v0.1.48` 专版](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)**）。\n",
-  "publishedAt": "2026-12-16T05:41:58.386Z"
+  "notes": "## 红果短剧 Android `0.13.33`（手机 + TV WebView，code 156）\n\n### 核心修复与体验升级\n- **修复点开短剧提示「加载未成功：分集加载未成功，请重试」**：\n  - 针对 2026-12-16 红果官网 HTML 页面上线反爬挑战壳（不再直接返回 `window._ROUTER_DATA`）导致详情页加载失败的问题，WebView 端 `source.detail` 在官网页缺失目录数据或不可达时自动无缝回落原生签名 App 详情接口（`novel/player/video_detail/v1/`），并开启 5 分钟快速熔断直连窗口，后续点开短剧与 `auto` 清晰度缓存免等待直达 App 接口。\n  - 补齐纯 App 详情模式下简介、集数角标、`category_schema` 题材标签与多季元数据的完整投影。\n- **首集与连播 1080P 原画秒播 + 签名 HEIC 封面兼容兜底**：\n  - `EpisodeResolver.rememberAppOnlySeries` 将纯 App 详情加载的剧集全集标记为无网页路由，点播第 1 集与自动连播在 `auto` 模式下直接跳过无效网页探测、优先走 `RegisteredPlaybackModel` 取 1080P 原画。\n  - 为 `video_detail/v1/` 返回的带签名 `.heic` 封面新增 `p3-novel.byteimg.com` 公开 `.webp` 双重兜底，兼容 Android 8.0/8.1 等无原生 HEIC 解码的设备；扫码伴侣纯《剧名》口令改为优先走签名 App 搜索。\n\n### 安装包选择（分架构兼容签名版，Android 8.0+）\n- **手机 / 平板（64 位推荐）**：`Hongguo-0.13.33-phone-release-compatible-arm64-v8a.apk`（32 位老手机选 `-armeabi-v7a.apk`）\n- **Android TV / 盒子 WebView 版（64 位推荐）**：`Hongguo-0.13.33-tv-release-compatible-arm64-v8a.apk`（32 位电视选 `-armeabi-v7a.apk`）\n- **无系统 WebView / Android 5.0–7.1 老电视或低版本手机**：请前往同步发布的 **[原生 TV 版 `tvNative v0.1.56`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.56)**（Android 4.2–4.4 远古盒子请使用 **[`v0.1.48` 专版](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)**）。\n",
+  "publishedAt": "2026-12-16T09:33:49.030Z"
 }
