@@ -176,9 +176,10 @@ function pageDetail(detail) {
 }
 /** The native App list supplies the numeric episodes; the page's web ids bind to the leading ones. */
 export function completeDetail(web, app, seriesId) {
+  const page = web && typeof web === 'object' ? web : {};
   const invalid = () => error('完整分集与请求剧集不一致', 'DETAIL_UNAVAILABLE');
   if (!app || app.seriesId !== seriesId || !Array.isArray(app.episodes) || !app.episodes.length || app.episodes.length > MAX_EPISODES) throw invalid();
-  const webIds = Array.isArray(web.webIds) ? web.webIds : [];
+  const webIds = Array.isArray(page.webIds) ? page.webIds : [];
   const seen = new Set();
   const episodes = app.episodes.map((row, i) => {
     if (!isId(row?.vid) || seen.has(row.vid)) throw invalid();
@@ -186,9 +187,20 @@ export function completeDetail(web, app, seriesId) {
     const webAvailable = i < webIds.length;
     return { vid: row.vid, index: i + 1, webAvailable, availability: webAvailable ? 'available' : 'unknown' };
   });
-  return { seriesId, title: web.title || app.title || '未命名短剧', coverUrl: web.coverUrl || publicHttpsUrl(app.coverUrl) || '',
-    description: web.description || '', episodeLabel: web.episodeLabel || '', tags: web.tags, episodeCount: episodes.length, episodes,
-    accessibleEpisodeCount: Math.min(episodes.length, webIds.length) };
+  const appTags = Array.isArray(app.tags) ? [...new Set(app.tags.map(tag => text(tag)).filter(Boolean))].slice(0, 8) : [];
+  return {
+    seriesId,
+    title: text(page.title) || text(app.title) || '未命名短剧',
+    coverUrl: page.coverUrl || publicHttpsUrl(app.coverUrl) || '',
+    description: page.description || text(app.description) || '',
+    episodeLabel: page.episodeLabel || text(app.episodeLabel).slice(0, 80) || '',
+    tags: Array.isArray(page.tags) ? page.tags : appTags,
+    episodeCount: episodes.length,
+    episodes,
+    accessibleEpisodeCount: Math.min(episodes.length, webIds.length),
+    ...(typeof app.multiSeason === 'boolean' ? { multiSeason: app.multiSeason } : {}),
+    ...(Number.isSafeInteger(app.seasonIndex) && app.seasonIndex >= 0 && app.seasonIndex <= 10000 ? { seasonIndex: app.seasonIndex } : {}),
+  };
 }
 function matchesPlayer(value, seriesId, vid, allowCanonical = false) {
   try {
@@ -249,6 +261,9 @@ export function createSource(request, { fallback, webFallback = !!fallback, sear
   if (appDetail !== undefined && typeof appDetail !== 'function') throw error('完整分集来源必须是请求函数', 'INVALID_INPUT');
   const pagedSearch = searchPage === undefined ? null : createFallbackSearch(searchPage, request, { newReleases });
   const cache = new Map(), pending = new Map();
+  const WEB_PENALTY_MS = 5 * 60_000;
+  const isCanceled = cause => ['ERR_CANCELED', 'ABORT_ERR'].includes(cause?.code) || cause?.name === 'AbortError';
+  let webBlockedUntil = 0;
   const cachedLoad = (key, execute, { refresh = false } = {}) => {
     if (refresh) cache.delete(key);
     const cached = cache.get(key);
@@ -287,7 +302,34 @@ export function createSource(request, { fallback, webFallback = !!fallback, sear
     detail(seriesId) {
       requireId(seriesId, '剧集编号');
       return cachedLoad(`${SITE_ORIGIN}/detail:${seriesId}`, async () => {
-        const web = await loadDetail(request, seriesId, html => parseDetail(html, seriesId));
+        const loadAppOnly = async () => {
+          const app = await appDetail({ seriesId, webIds: [] });
+          return completeDetail({}, app, seriesId);
+        };
+        if (typeof appDetail === 'function' && webBlockedUntil > Date.now()) {
+          try { return await loadAppOnly(); }
+          catch (appCause) {
+            if (isCanceled(appCause)) throw appCause;
+            webBlockedUntil = 0;
+            try {
+              const web = await loadDetail(request, seriesId, html => parseDetail(html, seriesId));
+              return web.complete !== false ? web : completeDetail(web, await appDetail({ seriesId, webIds: web.webIds }), seriesId);
+            } catch { throw appCause; }
+          }
+        }
+        let web;
+        try {
+          web = await loadDetail(request, seriesId, html => parseDetail(html, seriesId));
+          webBlockedUntil = 0;
+        } catch (webCause) {
+          if (typeof appDetail !== 'function' || isCanceled(webCause)) throw webCause;
+          webBlockedUntil = Date.now() + WEB_PENALTY_MS;
+          try { return await loadAppOnly(); }
+          catch (appCause) {
+            webBlockedUntil = 0;
+            throw appCause;
+          }
+        }
         // A full page stands on its own; a preview needs the App list for the numeric episodes.
         if (web.complete !== false) return web;
         const incomplete = () => pageDetail(web);
@@ -321,6 +363,22 @@ export function createSource(request, { fallback, webFallback = !!fallback, sear
         return { ...appQuality(info, quality), seriesId, vid };
       };
       if (quality !== 'auto') return cachedLoad(`${SITE_ORIGIN}/player/${seriesId}/${vid}#quality=${quality}`, app);
+      if (fallback && webBlockedUntil > Date.now()) {
+        return cachedLoad(`${SITE_ORIGIN}/player/${seriesId}/${vid}#quality=${quality}`, async () => {
+          try { return await app(); }
+          catch (appCause) {
+            if (isCanceled(appCause) || appCause?.code === 'QUALITY_UNAVAILABLE') throw appCause;
+            try { return parsePlayback(await request(`${SITE_ORIGIN}/player/${seriesId}/${vid}`), seriesId, vid); }
+            catch {
+              if (webFallback) {
+                try { return parsePlayback(await request(`${SITE_ORIGIN}/player/_/${vid}`), seriesId, vid); }
+                catch { /* keep appCause */ }
+              }
+              throw appCause;
+            }
+          }
+        });
+      }
       return load(`/player/${seriesId}/${vid}`, html => parsePlayback(html, seriesId, vid), (webFallback || fallback) && (async cause => {
         // Mac's second web route can serve a valid, exactly-bound episode even
         // when the canonical series route returns 404. '_' is never its identity.

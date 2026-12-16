@@ -6,16 +6,22 @@
 
 | 版本 | 当前发行 | 应用 ID | 界面 |
 | --- | --- | --- | --- |
-| 手机 | 0.13.32 / code155 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含红果原生直投、IPTV 直播、TVBox（含 WebDAV/Alist 直连）、25 源热更新与手机投屏控制 |
-| TV WebView | 0.13.32 / code155 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 内置 DLNA DMR / 红果直投接收端 + 原生/Media3 播放器，含 IPTV、TVBox 与 25 源 |
-| 原生 TV 独立版 | 0.1.55 / code56 | `io.github.jackotom.hongguo.android.tvnative` | 零 WebView 原生 Java 横屏界面（Android 5.0+），完整同步内置 DLNA DMR / 红果直投、IPTV、TVBox、25 源与 libVLC 软解 |
+| 手机 | 0.13.33 / code156 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含红果原生直投、IPTV 直播、TVBox（含 WebDAV/Alist 直连）、25 源热更新与手机投屏控制 |
+| TV WebView | 0.13.33 / code156 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 内置 DLNA DMR / 红果直投接收端 + 原生/Media3 播放器，含 IPTV、TVBox 与 25 源 |
+| 原生 TV 独立版 | 0.1.56 / code57 | `io.github.jackotom.hongguo.android.tvnative` | 零 WebView 原生 Java 横屏界面（Android 5.0+），完整同步内置 DLNA DMR / 红果直投、IPTV、TVBox、25 源与 libVLC 软解 |
 | 远古盒子专版 | 0.1.48 / code49 | `io.github.jackotom.hongguo.android.tvnative` | 面向 Android 4.2–4.4（`minSdk 17`）远古盒子长期保留，专注红果短剧播放与远端线路热切换 |
 
 手机 / TV WebView 版支持 Android 8.0（API26）及以上；原生 TV `0.1.49+` 支持 Android 5.0（API21）及以上（Android 4.2–4.4 老设备自动停留在 `0.1.48`）。三包可以共存；原生 TV 不依赖系统 WebView。各包私有记录与下载独立，不进行跨包自动迁移。`release-compatible` 是非 debuggable 的 release 构建，沿用既有安装证书，在同包内覆盖更新保留本机记录。原生 TV 0.1.22 起内置软解（libVLC，仅 tvNative flavor），手机 / TV WebView 自 0.12.98 起同样按设备架构分发 `arm64-v8a` / `armeabi-v7a` 安装包，应用内更新按设备支持的 ABI 自动选择对应包。
 
 原生 TV 提供海报分类、搜索、收藏、观看历史与续播、分季选集、官方账号入口、下载 / 离线播放 / 删除、遥控焦点及完整滚动设置。自动检查默认开启：成功检查间隔24小时，失败15分钟后重试；下载与系统安装分别确认，播放期间不弹窗。原生版本使用自己的 `update-tvnative.json`，不混用手机 / TV WebView 渠道。
 
-下载：[手机 / TV WebView 0.13.32](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.32) · [原生 TV 0.1.55](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.55) · [Android 4.2–4.4 老盒子专版 0.1.48](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+下载：[手机 / TV WebView 0.13.33](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.33) · [原生 TV 0.1.56](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.56) · [Android 4.2–4.4 老盒子专版 0.1.48](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+
+## 0.13.33 / tvNative 0.1.56 红果剧集「加载未成功」修复、签名 App 详情回退与首集 1080P 秒播（2026-12-16）
+
+- **官网反爬挑战自动回落签名 App 详情**：针对 2026-12-16 红果官网 HTML 页切换为无 `_ROUTER_DATA` 脚本挑战壳导致 WebView 端点击短剧报「加载未成功：分集加载未成功，请重试」的问题，`src/android/source.mjs` 与 `SiteCatalog` 全面支持官网页失败自动回落签名 App 详情（`video_detail/v1/`）与 5 分钟快速熔断直连，并补齐 `category_schema` 题材标签与多季元数据投影。
+- **首集原画秒播、低版本 HEIC 封面兜底与口令直开优化**：`EpisodeResolver.rememberAppOnlySeries` 将纯 App 详情加载的剧集标记为无网页路由，`PlaybackSources` 在 `auto` 模式下首集与连播直接优先走 `RegisteredPlaybackModel` 取 1080P 原画；`CoverVariants.publicWebp` 为签名 `.heic` 封面提供 `p3-novel.byteimg.com` 公开 `.webp` 兜底（兼容 Android 5.0–8.1）；`TvSyncHelper` 扫码伴侣纯《剧名》口令优先走签名 App 搜索。
+- 详情见 [0.13.33 / tvNative 0.1.56 发行记录](docs/android-release-2026-12-16-0.13.33.md) 及近期各版本记录（[README 近期更新](README.md#近期更新0138--01333--tvnative-0156)）。
 
 ## 0.13.32 / tvNative 0.1.55 TV 旋转画面、安卓 5.0 TVBox 闪退修复与设置页自定义接口、手机小窗连播修复（2026-12-16）
 

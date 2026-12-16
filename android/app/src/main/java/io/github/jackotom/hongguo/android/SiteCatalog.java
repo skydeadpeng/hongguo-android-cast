@@ -17,6 +17,9 @@ final class SiteCatalog {
     private static final int MAX_EPISODES = 2000;
     /** Whole detail budget: up to two page routes, then the App list inside its own 9s. */
     private static final long DETAIL_NANOS = TimeUnit.SECONDS.toNanos(16), APP_DETAIL_NANOS = TimeUnit.SECONDS.toNanos(9);
+    private static final long WEB_HOP_NANOS = TimeUnit.SECONDS.toNanos(4), WEB_PENALTY_NANOS = TimeUnit.MINUTES.toNanos(5);
+    private static volatile long webDetailBlockedUntilNanos;
+    static void resetWebPenaltyForTest() { webDetailBlockedUntilNanos = 0L; }
     private SiteCatalog() { }
     static String categoryLabel(String id) {
         return id.equals("real-drama") ? "真人剧" : id.equals("comic-drama") ? "漫剧" : id.equals("ai-drama") ? "AI剧" : "分类";
@@ -165,20 +168,39 @@ final class SiteCatalog {
     static JSONObject loadDetail(String seriesId) throws Exception {
         if (seriesId == null || !seriesId.matches("[0-9]{1,30}")) throw new IOException("剧集编号必须是 1 至 30 位数字字符串");
         long deadline = System.nanoTime() + DETAIL_NANOS;
+        if (completer != null && System.nanoTime() < webDetailBlockedUntilNanos) {
+            try { return complete(seriesId, null, deadline); }
+            catch (Exception appError) {
+                if (cancelled(appError)) throw appError;
+                webDetailBlockedUntilNanos = 0L;
+            }
+        }
         Exception failure = null;
         for (String path : new String[]{ "/player/" + seriesId, "/detail?series_id=" + seriesId }) {
             if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("分集加载已取消");
             try {
-                NetworkGuard.Reply reply = NetworkGuard.get(ORIGIN + path);
+                long hopDeadline = Math.min(deadline, System.nanoTime() + WEB_HOP_NANOS);
+                NetworkGuard.Reply reply = NetworkGuard.get(ORIGIN + path, hopDeadline);
                 requireOk(reply);
+                if (reply.body == null || !reply.body.contains("_ROUTER_DATA")) {
+                    webDetailBlockedUntilNanos = System.nanoTime() + WEB_PENALTY_NANOS;
+                    failure = new IOException("来源页面未返回目录数据");
+                    break;
+                }
                 WebPage page = parseDetailPage(reply.body, seriesId);
+                webDetailBlockedUntilNanos = 0L;
                 // Both routes serve the same series data: a full page is final, a preview needs the App list.
                 return page.complete ? detail(page) : complete(seriesId, page, deadline);
             } catch (Exception error) { if (cancelled(error)) throw error; failure = error; }
         }
         // No page route answered; the App list alone still yields a usable detail.
+        if (failure != null && completer != null) webDetailBlockedUntilNanos = System.nanoTime() + WEB_PENALTY_NANOS;
         try { return complete(seriesId, null, deadline); }
-        catch (Exception appError) { if (failure != null && failure != appError) appError.addSuppressed(failure); throw appError; }
+        catch (Exception appError) {
+            webDetailBlockedUntilNanos = 0L;
+            if (failure != null && failure != appError) appError.addSuppressed(failure);
+            throw appError;
+        }
     }
     /** Completes a preview page with the App list; without a page the App reply stands alone. */
     static JSONObject complete(String seriesId, WebPage page, long deadlineNanos) throws Exception {
@@ -229,11 +251,29 @@ final class SiteCatalog {
             vids.add(vid);
         }
         String title = app.optString("title", "").trim();
-        JSONObject item = page != null && page.item != null ? page.item
-            : new JSONObject().put("seriesId", seriesId).put("title", title.isEmpty() ? "未命名短剧" : title)
+        JSONObject item;
+        if (page != null && page.item != null) {
+            item = page.item;
+        } else {
+            JSONArray tags = new JSONArray();
+            JSONArray appTags = app.optJSONArray("tags");
+            if (appTags != null) {
+                LinkedHashSet<String> cleanTags = new LinkedHashSet<>();
+                for (int i = 0; i < appTags.length() && cleanTags.size() < 8; i++) {
+                    String tag = text(appTags.opt(i), 80);
+                    if (!tag.isEmpty()) cleanTags.add(tag);
+                }
+                for (String tag : cleanTags) tags.put(tag);
+            }
+            item = new JSONObject().put("seriesId", seriesId).put("title", title.isEmpty() ? "未命名短剧" : title)
                 .put("coverUrl", app.optString("coverUrl", "")).put("description", app.optString("description", ""))
-                .put("episodeLabel", app.optString("episodeLabel", "")).put("tags", new JSONArray());
-        EpisodeResolver.rememberWebIds(seriesId, vids, webIds);
+                .put("episodeLabel", app.optString("episodeLabel", "")).put("tags", tags);
+            if (app.opt("multiSeason") instanceof Boolean) item.put("multiSeason", app.optBoolean("multiSeason"));
+            int seasonIndex = app.optInt("seasonIndex", -1);
+            if (seasonIndex >= 0 && seasonIndex <= 10000) item.put("seasonIndex", seasonIndex);
+        }
+        if (webIds.isEmpty()) EpisodeResolver.rememberAppOnlySeries(seriesId, vids);
+        else EpisodeResolver.rememberWebIds(seriesId, vids, webIds);
         return item.put("episodeCount", episodes.length()).put("episodes", episodes).put("accessibleEpisodeCount", Math.min(webIds.size(), episodes.length()));
     }
     private static JSONObject first(Object... values) { for (Object value : values) if (value instanceof JSONObject) return (JSONObject) value; return null; }

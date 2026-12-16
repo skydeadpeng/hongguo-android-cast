@@ -61,15 +61,15 @@ public final class TvSyncHelper {
         String query = rawTitle.trim();
         if (query.isEmpty() || query.length() > 80) return null;
         JSONObject page = null;
-        // 1. Fast zero-registration official JSON search API (<500ms)
+        // 1. Signed App search (primary; official web /api/search/result is gated)
         try {
-            page = loadOfficialWebSearchApi(query);
+            JSONObject params = new JSONObject().put("keyword", query).put("offset", 0).put("timeoutMs", 10000);
+            page = AppSearchPage.parse(SearchClient.search(context.getApplicationContext(), params), 0, java.util.Collections.emptySet());
         } catch (Exception ignored) {}
-        // 2. Signed App search fallback
+        // 2. Official JSON search API fallback
         if (page == null || page.optJSONArray("items") == null || page.optJSONArray("items").length() == 0) {
             try {
-                JSONObject params = new JSONObject().put("keyword", query).put("offset", 0).put("timeoutMs", 10000);
-                page = AppSearchPage.parse(SearchClient.search(context.getApplicationContext(), params), 0, java.util.Collections.emptySet());
+                page = loadOfficialWebSearchApi(query);
             } catch (Exception ignored) {}
         }
         // 3. Legacy HTML web search fallback
@@ -93,10 +93,12 @@ public final class TvSyncHelper {
     static JSONObject loadOfficialWebSearchApi(String query) throws Exception {
         String encoded = java.net.URLEncoder.encode(query, java.nio.charset.StandardCharsets.UTF_8.name()).replace("+", "%20");
         NetworkGuard.Reply reply = NetworkGuard.get("https://hongguoduanju.com/api/search/result?aid=8662&query=" + encoded + "&page=1");
-        if (reply.status < 200 || reply.status >= 300 || reply.body == null || reply.body.trim().isEmpty()) {
+        if (reply.status < 200 || reply.status >= 300 || reply.body == null) {
             return null;
         }
-        JSONObject raw = new JSONObject(reply.body);
+        String trimmed = reply.body.trim();
+        if (trimmed.isEmpty() || !trimmed.startsWith("{")) return null;
+        JSONObject raw = new JSONObject(trimmed);
         if (raw.has("code") && raw.optInt("code", -1) != 0) return null;
         JSONArray searchList = raw.optJSONArray("searchList");
         if (searchList == null || searchList.length() == 0) return null;

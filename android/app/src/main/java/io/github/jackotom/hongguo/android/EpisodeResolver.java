@@ -53,6 +53,17 @@ final class EpisodeResolver {
             while (WEB_IDS.size() > MAX_WEB_ID_SERIES) WEB_IDS.remove(WEB_IDS.keySet().iterator().next());
         }
     }
+    /** Records an App-only detail load whose official web detail page was unreachable or lacked
+     *  _ROUTER_DATA (e.g. anti-bot challenge shell), so PlaybackSources prioritizes App resolution
+     *  immediately without wasting dead web probes while keeping web fallback if App fails. */
+    static void rememberAppOnlySeries(String seriesId, List<String> vids) {
+        if (seriesId == null || vids == null || vids.isEmpty() || vids.size() > 2000) return;
+        for (String v : vids) if (v == null || !v.matches("[0-9]{1,30}")) return;
+        synchronized (WEB_IDS) {
+            WEB_IDS.put(seriesId, new Object[]{ System.nanoTime() + WEB_ID_TTL_NANOS, vids.toArray(new String[0]), null });
+            while (WEB_IDS.size() > MAX_WEB_ID_SERIES) WEB_IDS.remove(WEB_IDS.keySet().iterator().next());
+        }
+    }
     /** The official page id of this episode when its series list was loaded, else null. */
     private static String webId(String seriesId, String vid) {
         synchronized (WEB_IDS) {
@@ -60,13 +71,16 @@ final class EpisodeResolver {
             if (entry == null) return null;
             if (System.nanoTime() >= (Long) entry[0]) { WEB_IDS.remove(seriesId); return null; }
             String[] vids = (String[]) entry[1], ids = (String[]) entry[2];
+            if (ids == null) return null;
             for (int i = 0; i < vids.length; i++) if (vids[i].equals(vid)) return i < ids.length ? ids[i] : null;
             return null;
         }
     }
     /** True when this series' loaded official page used obfuscated v1_ tokens for its accessible
      *  leading episodes and the requested vid is a known episode beyond those tokens (no numeric
-     *  official page exists since 2026-11-27). Used to prioritize App lookup without disabling fallback. */
+     *  official page exists since 2026-11-27), or when the series detail had to be loaded App-only
+     *  because the official web detail page served no _ROUTER_DATA. Used to prioritize App lookup
+     *  without disabling fallback. */
     static boolean hasKnownNoWebRoute(String seriesId, String vid) {
         if (seriesId == null || vid == null) return false;
         synchronized (WEB_IDS) {
@@ -74,6 +88,10 @@ final class EpisodeResolver {
             if (entry == null) return false;
             if (System.nanoTime() >= (Long) entry[0]) { WEB_IDS.remove(seriesId); return false; }
             String[] vids = (String[]) entry[1], ids = (String[]) entry[2];
+            if (ids == null) {
+                for (String v : vids) if (v.equals(vid)) return true;
+                return false;
+            }
             if (ids.length == 0 || !WEB_TOKEN.matcher(ids[0]).matches()) return false;
             for (int i = 0; i < vids.length; i++) {
                 if (vids[i].equals(vid)) return i >= ids.length;
@@ -92,7 +110,7 @@ final class EpisodeResolver {
             if (entry == null) return false;
             if (System.nanoTime() >= (Long) entry[0]) { WEB_IDS.remove(seriesId); return false; }
             String[] vids = (String[]) entry[1], ids = (String[]) entry[2];
-            if (ids.length == 0 || !WEB_TOKEN.matcher(ids[0]).matches()) return false;
+            if (ids == null || ids.length == 0 || !WEB_TOKEN.matcher(ids[0]).matches()) return false;
             for (int i = 0; i < vids.length && i < ids.length; i++) {
                 if (vids[i].equals(vid)) return true;
             }

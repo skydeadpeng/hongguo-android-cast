@@ -323,3 +323,55 @@ test('App list must match the series and hold unique numeric episodes', async ()
   assert.equal(merged.title, '测试短剧'); assert.equal(merged.coverUrl, 'https://cdn.example.net/cover.jpg'); assert.equal(merged.episodes.length, 2);
   assert.equal(completeDetail({ ...page, title: '', coverUrl: '' }, { seriesId: sid, title: 'App 标题', coverUrl: 'http://127.0.0.1/x', episodes: appRows(1).episodes }, sid).title, 'App 标题');
 });
+test('when official web detail lacks _ROUTER_DATA, detail and auto playback fall back to App cleanly', async () => {
+  const challengeHtml = '<html><head><meta charset="UTF-8"/></head><body></body><script>window._$jsvmprt=1;</script></html>';
+  const bare = createSource(async () => challengeHtml);
+  await assert.rejects(bare.detail(sid), error => error.code === 'DETAIL_UNAVAILABLE');
+
+  const webCalls = [];
+  const appCalls = [];
+  let playFallbackCalls = 0;
+  const otherSid = '7717682679008742424';
+  const source = createSource(
+    async url => { webCalls.push(url); return challengeHtml; },
+    {
+      appDetail: async params => {
+        appCalls.push(params);
+        return {
+          ...appRows(12),
+          seriesId: params.seriesId,
+          tags: ['奇幻', '冒险', '奇幻'],
+          multiSeason: true,
+          seasonIndex: 4,
+        };
+      },
+      fallback: async (requestedVid, opts) => {
+        playFallbackCalls++;
+        return { url: 'https://cdn.example.net/app-1080p.mp4', vid: requestedVid, seriesId: opts.seriesId, source: 'app', quality: '1080p', width: 1080, height: 1920 };
+      },
+    }
+  );
+  const first = await source.detail(sid);
+  assert.equal(first.seriesId, sid);
+  assert.equal(first.title, 'App 标题');
+  assert.equal(first.coverUrl, 'https://cdn.example.net/app.jpg');
+  assert.equal(first.description, 'App 简介');
+  assert.equal(first.episodeLabel, '全71集');
+  assert.deepEqual(first.tags, ['奇幻', '冒险']);
+  assert.equal(first.multiSeason, true);
+  assert.equal(first.seasonIndex, 4);
+  assert.equal(first.episodes.length, 12);
+  assert.equal(first.accessibleEpisodeCount, 0);
+  assert.equal(first.episodes[0].webAvailable, false);
+  assert.deepEqual(appCalls, [{ seriesId: sid, webIds: [] }]);
+  assert.equal(webCalls.length, 2, 'initial detail probed both web routes once');
+
+  // Subsequent series detail & auto playback skip dead web routes during the penalty window.
+  const second = await source.detail(otherSid);
+  assert.equal(second.seriesId, otherSid);
+  assert.equal(webCalls.length, 2, 'second series detail went straight to App without dead web probes');
+  const played = await source.playback(sid, first.episodes[0].vid, { quality: 'auto' });
+  assert.equal(played.source, 'app');
+  assert.equal(playFallbackCalls, 1);
+  assert.equal(webCalls.length, 2, 'auto playback skipped dead web routes during penalty window');
+});

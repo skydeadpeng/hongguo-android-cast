@@ -109,6 +109,29 @@ function Status({ busy, error, onRetry, empty, children, preserve = false, error
 // resort when the native inline transcode left the raw URL in place (old TVs).
 const webpCover = url => typeof url === 'string' && url.length > 6 && url.slice(-5).toLowerCase() === '.heic' ? url.slice(0, -5) + '.webp'
   : typeof url === 'string' && url.length > 7 && url.slice(-6).toLowerCase() === '.image' ? url.slice(0, -6) + '.webp' : null;
+const publicWebpCover = url => {
+  if (typeof url !== 'string' || url.length > 4096) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' || !/(?:^|\.)(?:fqnovelpic\.com|byteimg\.com)$/i.test(parsed.hostname)) return null;
+    const match = /^(\/novel-pic\/[A-Za-z0-9_-]{8,128})~.+\.(?:heic|image)$/i.exec(parsed.pathname);
+    if (!match) return null;
+    const candidate = `https://p3-novel.byteimg.com${match[1]}~tplv-shrink:640:0.webp`;
+    return candidate === url ? null : candidate;
+  } catch { return null; }
+};
+const fallbackCover = url => webpCover(url) || publicWebpCover(url);
+
+function DetailCover({ url }) {
+  const [src, setSrc] = useState(url || '');
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setSrc(url || ''); setFailed(false); }, [url]);
+  if (!src || failed) return <Film size={48} />;
+  return <img src={src} alt="" onError={() => {
+    const twin = fallbackCover(src);
+    if (twin && twin !== src) setSrc(twin); else setFailed(true);
+  }} />;
+}
 
 function Poster({ item, onOpen, history, onDelete, selectable = false, selected = false, onToggleSelect }) {
   const [failed, setFailed] = useState(false);
@@ -125,7 +148,7 @@ function Poster({ item, onOpen, history, onDelete, selectable = false, selected 
     }, 8000);
     return () => clearTimeout(timer);
   }, [src, failed]);
-  const coverError = () => { const twin = webpCover(src); if (twin) setSrc(twin); else setFailed(true); };
+  const coverError = () => { const twin = fallbackCover(src); if (twin && twin !== src) setSrc(twin); else setFailed(true); };
   const open = () => onOpen(item, history?.vid);
   const rank = !history && Number.isSafeInteger(item.rank) && item.rank > 0 ? item.rank : 0;
   const trendPill = !history && typeof item.trendPill === 'string' ? item.trendPill : '';
@@ -1974,7 +1997,7 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
     {resumeError && <p className="resume-error" role="alert">{resumeError}</p>}
     <Status busy={state.busy} error={state.error} onRetry={() => setReload((n) => n + 1)}>
       <section className="detail-summary">
-        <div className="detail-cover">{item.coverUrl ? <img src={item.coverUrl} alt="" /> : <Film size={48} />}</div>
+        <div className="detail-cover"><DetailCover url={item.coverUrl} /></div>
         <div className="detail-copy">
           <h1 className="title-clamp">{item.title}</h1>
           <div className="detail-chips">

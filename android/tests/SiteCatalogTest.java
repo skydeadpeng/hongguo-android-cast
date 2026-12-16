@@ -87,6 +87,11 @@ public final class SiteCatalogTest {
         check(one.getString("title").equals("得了一种只能说真话的病") && one.getString("coverUrl").startsWith("https://p3-reading-sign.fqnovelpic.com/"), "without a page the App reply describes the series");
         JSONObject none = SiteCatalog.complete(SID, null, before + java.util.concurrent.TimeUnit.MINUTES.toNanos(5));
         check(none.getInt("accessibleEpisodeCount") == 0 && none.getJSONArray("episodes").length() == 71 && none.getJSONArray("tags").length() == 0, "no web ids means no web episodes");
+        check(EpisodeResolver.hasKnownNoWebRoute(SID, "7706910000000000001"), "App-only completion marks known episodes as having no web route");
+        JSONObject taggedApp = appList(SID, 3).put("tags", new JSONArray().put("奇幻").put("逆袭").put("奇幻")).put("multiSeason", true).put("seasonIndex", 4);
+        JSONObject mergedTagged = SiteCatalog.merge(SID, null, taggedApp);
+        check(mergedTagged.getJSONArray("tags").length() == 2 && "奇幻".equals(mergedTagged.getJSONArray("tags").getString(0))
+            && mergedTagged.getBoolean("multiSeason") && mergedTagged.getInt("seasonIndex") == 4, "App-only merge preserves tags and season metadata");
         // Failures stay typed; a page that still lists numeric episodes remains usable on its own.
         final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
         SiteCatalog.completer((series, deadline) -> { asked.incrementAndGet(); throw new java.io.IOException("分集接口未返回数据，请稍后重试"); });

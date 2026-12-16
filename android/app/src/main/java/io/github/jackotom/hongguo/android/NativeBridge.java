@@ -335,6 +335,13 @@ final class NativeBridge {
                     bitmap = retry == null ? null : decodeCover(retry);
                 }
             }
+            if (bitmap == null) {
+                String publicTwin = CoverVariants.publicWebp(url);
+                if (publicTwin != null) {
+                    byte[] retry = downloadCover(publicTwin);
+                    bitmap = retry == null ? null : decodeCover(retry);
+                }
+            }
             if (bitmap == null) return null;
             ByteArrayOutputStream out = new ByteArrayOutputStream(24576);
             bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 78, out);

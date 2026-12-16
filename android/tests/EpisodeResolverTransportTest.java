@@ -149,5 +149,11 @@ public final class EpisodeResolverTransportTest {
         NetworkGuard.reset(reply(404, ""), reply(404, ""));
         try { EpisodeResolver.resolve("7005", "2"); throw new AssertionError("accepted"); }
         catch (EpisodeResolver.ResolverException expected) { check(NetworkGuard.requests() == 2, "a malformed web id is ignored"); }
+        // App-only detail load (official web detail lacked _ROUTER_DATA) flags all known episodes as having no web route.
+        EpisodeResolver.rememberAppOnlySeries("7006", java.util.Arrays.asList("101", "102"));
+        check(EpisodeResolver.hasKnownNoWebRoute("7006", "101") && EpisodeResolver.hasKnownNoWebRoute("7006", "102"),
+            "App-only series marks every known episode as having no web route");
+        check(!EpisodeResolver.hasKnownNoWebRoute("7006", "999") && !EpisodeResolver.hasTokenizedWebPreview("7006", "101"),
+            "App-only series keeps unknown vids false and is not a tokenized preview");
     }
 }

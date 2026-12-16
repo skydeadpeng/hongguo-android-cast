@@ -116,19 +116,25 @@ final class TvPosterLoader {
             } else {
                 String safeHttps = EpisodeResolver.publicHttpsUrl(url);
                 if (!safeHttps.isEmpty()) {
-                    try {
-                        temporary = File.createTempFile("tv-poster-", ".image", context.getCacheDir());
-                        String fetch = CoverVariants.webp(safeHttps);
-                        NetworkGuard.download(fetch == null ? safeHttps : fetch, temporary, 3 * 1024 * 1024);
-                        BitmapFactory.Options options = new BitmapFactory.Options(); options.inJustDecodeBounds = true;
-                        BitmapFactory.decodeFile(temporary.getPath(), options);
-                        if (options.outWidth >= 1 && options.outHeight >= 1 && (long) options.outWidth * options.outHeight <= 40_000_000L) {
-                            options.inSampleSize = 1;
-                            while (options.outWidth / options.inSampleSize > 480 || options.outHeight / options.inSampleSize > 640) options.inSampleSize *= 2;
-                            options.inJustDecodeBounds = false;
-                            result = BitmapFactory.decodeFile(temporary.getPath(), options);
-                        }
-                    } catch (Exception ignored) { }
+                    String primaryFetch = CoverVariants.webp(safeHttps);
+                    String[] candidates = { primaryFetch == null ? safeHttps : primaryFetch, CoverVariants.publicWebp(safeHttps) };
+                    for (String candidate : candidates) {
+                        if (candidate == null || candidate.isEmpty()) continue;
+                        try {
+                            if (temporary != null) { temporary.delete(); temporary = null; }
+                            temporary = File.createTempFile("tv-poster-", ".image", context.getCacheDir());
+                            NetworkGuard.download(candidate, temporary, 3 * 1024 * 1024);
+                            BitmapFactory.Options options = new BitmapFactory.Options(); options.inJustDecodeBounds = true;
+                            BitmapFactory.decodeFile(temporary.getPath(), options);
+                            if (options.outWidth >= 1 && options.outHeight >= 1 && (long) options.outWidth * options.outHeight <= 40_000_000L) {
+                                options.inSampleSize = 1;
+                                while (options.outWidth / options.inSampleSize > 480 || options.outHeight / options.inSampleSize > 640) options.inSampleSize *= 2;
+                                options.inJustDecodeBounds = false;
+                                result = BitmapFactory.decodeFile(temporary.getPath(), options);
+                            }
+                            if (result != null) break;
+                        } catch (Exception ignored) { }
+                    }
                 }
                 if (result == null) {
                     // Fallback through TvBoxHttp (handles custom ports, Referer, Fake-IP DoH)

@@ -22,6 +22,19 @@ public final class CoverVariantTest {
         check(CoverVariants.webp("https://p3.byteimg.com/a.image?sign=1") == null, "query URLs are not rewritten");
         check(CoverVariants.webp(null) == null, "null stays null");
         check(CoverVariants.webp("") == null, "empty stays null");
+        // signed video_detail/v1 HEIC cover -> unsigned public WebP twin on p3-novel.byteimg.com
+        check("https://p3-novel.byteimg.com/novel-pic/0104dcebb96f21b4ad5ab3596d70c9c1~tplv-shrink:640:0.webp"
+                .equals(CoverVariants.publicWebp("https://p3-reading-sign.fqnovelpic.com/novel-pic/0104dcebb96f21b4ad5ab3596d70c9c1~tplv-81nmtwyey9-superreso-aifit:400:0.heic?lk3s=253f70db&x-expires=1")),
+            "signed fqnovelpic .heic maps to public WebP twin");
+        check("https://p3-novel.byteimg.com/novel-pic/abc_123-XYZ~tplv-shrink:640:0.webp"
+                .equals(CoverVariants.publicWebp("https://p6-novel.byteimg.com/novel-pic/abc_123-XYZ~tplv-noop.IMAGE?sign=1")),
+            "signed byteimg .IMAGE maps to public WebP twin");
+        check(CoverVariants.publicWebp("https://p3-novel.byteimg.com/novel-pic/abc_123-XYZ~tplv-shrink:640:0.webp") == null,
+            "already-webp public twin returns null");
+        check(CoverVariants.publicWebp("http://p3-reading-sign.fqnovelpic.com/novel-pic/0104dcebb96f21b4ad5ab3596d70c9c1~tplv.heic") == null,
+            "non-https rejected");
+        check(CoverVariants.publicWebp("https://evil.example.com/novel-pic/0104dcebb96f21b4ad5ab3596d70c9c1~tplv.heic") == null,
+            "foreign host rejected");
         check(checks >= 10, "expected at least ten checks, ran " + checks);
         System.out.println("CoverVariantTest ok: " + checks + " checks");
     }

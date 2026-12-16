@@ -27,8 +27,8 @@ android {
         // for the desugaring check, so it must stay a plain number here.
         minSdk 21
         targetSdk 35
-        versionCode 155
-        versionName '0.13.32'
+        versionCode 156
+        versionName '0.13.33'
         testInstrumentationRunner 'io.github.jackotom.hongguo.android.ProductionPlaybackInstrumentation'
     }
     flavorDimensions 'device'
@@ -41,8 +41,8 @@ android {
         tvNative {
             dimension 'device'
             applicationIdSuffix '.tvnative'
-            versionCode 56
-            versionName '0.1.55'
+            versionCode 57
+            versionName '0.1.56'
             buildConfigField 'boolean', 'IS_TV', 'true'
             buildConfigField 'boolean', 'NATIVE_UI', 'true'
         }

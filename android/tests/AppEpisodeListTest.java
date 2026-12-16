@@ -137,6 +137,14 @@ public final class AppEpisodeListTest {
         check(SID.equals(list.getString("seriesId")) && "得了一种只能说真话的病".equals(list.getString("title")) && "简介".equals(list.getString("description"))
             && "全4集".equals(list.getString("episodeLabel")) && "app".equals(list.getString("source"))
             && "https://p3-reading-sign.fqnovelpic.com/novel-pic/x~tplv-noop.image".equals(list.getString("coverUrl")), "series projection");
+        JSONObject withTagsAndSeason = OfficialApiClient.parse(utf8(reply(row(1), row(2))));
+        withTagsAndSeason.getJSONObject("data").getJSONObject("video_data")
+            .put("category_schema", new JSONArray().put(new JSONObject().put("name", "奇幻")).put(new JSONObject().put("name", "奇幻")).put(new JSONObject().put("name", "系统")).toString())
+            .put("is_multi_season", true).put("season_index", 4);
+        JSONObject projectedMeta = AppEpisodeList.project(withTagsAndSeason, SID);
+        check(projectedMeta.getJSONArray("tags").length() == 2 && "奇幻".equals(projectedMeta.getJSONArray("tags").getString(0))
+            && projectedMeta.getBoolean("multiSeason") && projectedMeta.getInt("seasonIndex") == 4,
+            "category_schema tags and multi-season metadata projected");
         // Rows without a usable index keep their reply position; the declared count may not exceed the list.
         JSONObject unordered = OfficialApiClient.parse(utf8(reply("{\"vid\":" + VIDS[1] + "}", "{\"vid\":" + VIDS[0] + ",\"vid_index\":0}")));
         JSONArray kept = AppEpisodeList.project(unordered, SID).getJSONArray("episodes");

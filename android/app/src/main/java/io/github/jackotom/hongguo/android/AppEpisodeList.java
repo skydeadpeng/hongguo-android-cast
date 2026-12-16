@@ -189,10 +189,31 @@ final class AppEpisodeList {
         JSONArray list = new JSONArray();
         for (JSONObject episode : episodes) list.put(episode);
         String title = text(video.opt("series_title"), 200);
-        return new JSONObject().put("seriesId", seriesId).put("title", title.isEmpty() ? "未命名短剧" : title)
+        JSONObject projected = new JSONObject().put("seriesId", seriesId).put("title", title.isEmpty() ? "未命名短剧" : title)
             .put("coverUrl", EpisodeResolver.publicHttpsUrl(text(video.opt("series_cover"), 4096)))
             .put("description", text(video.opt("series_intro"), 8000)).put("episodeCount", episodes.size())
             .put("episodeLabel", text(video.opt("episode_right_text"), 80)).put("episodes", list).put("source", "app");
+        Object rawCategorySchema = video.opt("category_schema");
+        JSONArray categorySchema = rawCategorySchema instanceof JSONArray ? (JSONArray) rawCategorySchema : null;
+        if (categorySchema == null && rawCategorySchema instanceof String) {
+            String rawSchemaText = ((String) rawCategorySchema).trim();
+            if (rawSchemaText.startsWith("[") && rawSchemaText.length() <= 65536) {
+                try { categorySchema = new JSONArray(rawSchemaText); } catch (JSONException ignored) { }
+            }
+        }
+        if (categorySchema != null && categorySchema.length() > 0) {
+            LinkedHashSet<String> tags = new LinkedHashSet<>();
+            for (int i = 0; i < categorySchema.length() && tags.size() < 8; i++) {
+                JSONObject cat = categorySchema.optJSONObject(i);
+                String tag = cat == null ? "" : text(cat.opt("name"), 80);
+                if (!tag.isEmpty()) tags.add(tag);
+            }
+            if (!tags.isEmpty()) projected.put("tags", new JSONArray(new ArrayList<>(tags)));
+        }
+        if (video.opt("is_multi_season") instanceof Boolean) projected.put("multiSeason", video.optBoolean("is_multi_season"));
+        long seasonIndex = integer(video.opt("season_index"));
+        if (seasonIndex > 0 && seasonIndex <= 10000) projected.put("seasonIndex", (int) seasonIndex);
+        return projected;
     }
 
     private static boolean zero(Object value) {

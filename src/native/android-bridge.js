@@ -8,6 +8,8 @@ const path = require('path');
 const axios = require('axios');
 // 安卓线的登记身份签名/取流链独立于桌面 app-source（签名头集与 branch 策略有协议差异），勿混用。
 const { fetchAppPlayUrl, signedAppRequest, signedModelRequest, signedPlayerV1Request, signedVideoTabV5Request, setDeviceIdentity } = require('./app-source-registered');
+const { fetchAppEpisodeList, signedSearchRequest, requestJson, parseSearchInteger } = require('./app-source');
+const { getPlaybackDevice } = require('./playback-device');
 const passport = require('./passport-register.cjs');
 const hongguo = require('./hongguo');
 
@@ -358,8 +360,51 @@ function createAndroidBridge({ userDataDir, onPlay, onResolveResult, openExterna
         case 'httpGet': return httpGet(params);
         case 'cancelHttp': return cancelHttp(params);
         case 'homeFeed': return homeFeed(params);
-        // 搜索：桥接侧拒绝，UI 的兜底链自动改用官网 JSON 搜索（经 httpGet）。
-        case 'searchQuery': throw new Error('App 搜索通道未接入，已使用官网搜索');
+        case 'appEpisodeList': {
+          const seriesId = String(params && params.seriesId || '');
+          if (!/^\d{1,30}$/.test(seriesId)) throw new Error('剧集请求信息无效');
+          const rawWebIds = params && params.webIds !== undefined ? params.webIds : [];
+          if (!Array.isArray(rawWebIds) || rawWebIds.length > 2000) throw new Error('分集请求信息无效');
+          const webIds = [];
+          for (const raw of rawWebIds) {
+            if (typeof raw !== 'string' || !/^(?:\d{1,30}|v\d+_[A-Za-z0-9_-]{8,128})$/.test(raw)) throw new Error('分集请求信息无效');
+            if (!webIds.includes(raw)) webIds.push(raw);
+          }
+          const app = await fetchAppEpisodeList(seriesId, { deadline: Date.now() + 18000 });
+          const episodes = (app.episodes || []).map((row, index) => {
+            const webAvailable = index < webIds.length;
+            return { vid: String(row.vid), index: index + 1, webAvailable, availability: webAvailable ? 'available' : 'unknown' };
+          });
+          return {
+            seriesId,
+            title: app.series_title || '未命名短剧',
+            coverUrl: app.cover || '',
+            description: app.description || '',
+            episodeLabel: `全${episodes.length}集`,
+            tags: [],
+            episodeCount: episodes.length,
+            episodes,
+            accessibleEpisodeCount: Math.min(episodes.length, webIds.length),
+          };
+        }
+        case 'searchQuery': {
+          const keyword = String(params && params.keyword || '').trim();
+          const offset = Number.isSafeInteger(params && params.offset) ? params.offset : 0;
+          if (!keyword || keyword.length > 100 || offset < 0 || offset > 10000) throw new Error('搜索参数无效');
+          const timeoutMs = Math.max(1000, Math.min(20000, Number(params && params.timeoutMs) || 12000));
+          const deadline = Date.now() + timeoutMs;
+          const identity = await getPlaybackDevice(requestJson);
+          const page = Math.floor(offset / 20) + 1;
+          const cursor = offset > 0 ? {
+            search_id: String(params && params.searchId || ''),
+            passback: String(params && params.passback || ''),
+            next_offset: offset,
+          } : null;
+          const signed = signedSearchRequest({ keyword, page, cursor, identity });
+          const envelope = await requestJson(signed.url, { method: 'GET', headers: signed.headers }, deadline, AbortSignal.timeout(Math.max(1, deadline - Date.now())));
+          if (!envelope || Number(envelope.code ?? -1) !== 0) throw new Error('搜索服务未返回有效结果，请重试');
+          return envelope;
+        }
         case 'searchNewReleases': throw new Error('App 上新通道未接入');
         case 'getLibrary': return library.view();
         case 'getSeriesHistory': return { owner: library.owner(), history: library.history(params && params.seriesId) };
