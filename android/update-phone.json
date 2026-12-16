@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 154,
-  "versionName": "0.13.31",
+  "versionCode": 155,
+  "versionName": "0.13.32",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.31/Hongguo-0.13.31-phone-release-compatible.apk",
-  "size": 8952279,
-  "sha256": "b40cf2466bcd42123968bfc871966c1b785595c146b65d58f04fa42cbce1ebaf",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.32/Hongguo-0.13.32-phone-release-compatible.apk",
+  "size": 8971451,
+  "sha256": "d48b4f37a559650b8f01114c23839b21ad55065d1770efe009d5e001d99b3ca7",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.31/Hongguo-0.13.31-phone-release-compatible-arm64-v8a.apk",
-      "size": 7040207,
-      "sha256": "351f373ada9911fc7b67d94ed97936d9511346cd6d0045f396e354d84ad53c63"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.32/Hongguo-0.13.32-phone-release-compatible-arm64-v8a.apk",
+      "size": 7059379,
+      "sha256": "1a2f4949e55bb8576ca0e817aca642bd9023d2a4640e4d1ec02a04239fc47b07"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.31/Hongguo-0.13.31-phone-release-compatible-armeabi-v7a.apk",
-      "size": 7179228,
-      "sha256": "7596fc54e0351cb4dd664bb98a965be8c825d23312c1b0ac8b0c78139f635d83"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.32/Hongguo-0.13.32-phone-release-compatible-armeabi-v7a.apk",
+      "size": 7198400,
+      "sha256": "fde51f60e0846c39bf9dd1fc50fe1f60f8611710eac632d52feb187ac20a10f7"
     }
   },
-  "notes": "## 红果短剧 Android `0.13.31`（手机 + TV WebView，code 154）\n\n### 核心修复与体验升级\n- **修复剧集无真 1080p 时回落报错 / 跌到 360p**：\n  - 补齐 `AppMediaSource` 有边界自动降档模式（`720p/1079`、`480p/719`、`360p/479`）的清晰度下限过滤，防止低档片源混入候选列表引发严格校验整档拒收，确保《异域新序第二季》《鬼域新序》等最高 `1280×720` 的短剧在首选 `1080p` 下直接回落至 `720p（1280×720）` 播放。\n  - `PlayerActivity` 在明确无该档片源（`QUALITY_UNAVAILABLE`）时跳过冗余的同档重新取源并直切下一档，避免浪费请求与恢复配额。\n- **修复纯 IPv4 电视轮询 IPv6 节点跌落纯 `bytevc2` 报错**：\n  - `RegisteredPlaybackModel` 双栈 DNS 节点轮询改为优先 IPv4 并保留同组故障转移（纯 IPv6 网络仍保持 IPv6 轮询），避免无 IPv6 电视将三条 POST 线路连续打到不可达 IPv6 节点。\n  - 新增兼容编码检查（`hasCompatibleCodec`），遇到仅返回 Android 不可解码 `bytevc2`（VVC）的 `video_tab` 响应时不再提前短路，继续尝试可播路线或 SDK 兜底。\n- **TV WebView 详情页播放按钮上移并自动聚焦**：\n  - 移除 TV 端底部的粘性固定操作栏，将「播放 / 继续播放」「缓存」「追剧」并排置于封面右侧标题与标签下方，简介收紧至 3 行，一屏即可看到主操作按钮与分季/选集标题。\n  - 进入详情页加载完成后自动聚焦播放按钮，遥控器按 1 次确认键即可起播；手机端底部操作栏保持不变。\n\n### 安装包选择（分架构兼容签名版，Android 8.0+）\n- **手机 / 平板（64 位推荐）**：`Hongguo-0.13.31-phone-release-compatible-arm64-v8a.apk`（32 位老手机选 `-armeabi-v7a.apk`）\n- **Android TV / 盒子 WebView 版（64 位推荐）**：`Hongguo-0.13.31-tv-release-compatible-arm64-v8a.apk`（32 位电视选 `-armeabi-v7a.apk`）\n- **无系统 WebView / Android 5.0–7.1 老电视**：请前往同步发布的 **[原生 TV 版 `tvNative v0.1.54`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.54)**（Android 4.2–4.4 远古盒子请使用 **[`v0.1.48` 专版](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)**）。\n",
-  "publishedAt": "2026-12-15T02:19:08.574Z"
+  "notes": "## 红果短剧 Android `0.13.32`（手机 + TV WebView，code 155）\n\n### 核心修复与体验升级\n- **手机端小窗（画中画 PiP）自动播放下一集停止修复（Issue #27）**：\n  - `PlayerPipHelper` 新增 `isVideoPlaybackForeground()`，准确区分画中画悬浮可见态（`PAUSED + STARTED`）与退后台停止态（`STOPPED`），修复小窗播完本集自动切入下一集 `onPrepared` 时因 `active == false` 跳过 `video.start()` 导致停在首帧、需展开全屏才继续播放的问题。\n  - 同步补齐小窗播放期间每 15 秒自动持久化观看进度、锁屏熄屏静音与解锁 `onStart()` 自动恢复播放、下一集分辨率变化动态更新小窗宽高比，以及 Media3 兼容解码层「小窗」按钮与 TVBox / 直播播放器小窗生命周期加固。\n- **TV 版旋转画面功能（竖屏 / 横屏切换，Issue #25）**：\n  - 在 `PlayerActivity`、`Media3VodLayer`、`TvBoxPlayerActivity` 与 `IptvPlayerActivity` 顶栏新增「竖屏 / 横屏」一键切换按钮，并在 TV 端「关于 → 播放画面方向」提供「默认竖屏播放」全局开关，方便低版本安卓手机安装 TV 版竖屏全屏看短剧（窄竖屏下自动将控制栏折为两排并支持触屏操作）。\n- **TVBox 设置页直接自定义 / 切换 / 一键重置接口（Issue #26）**：\n  - 在「关于 → TVBox 订阅与自定义接口」直接新增自定义单仓 / 多仓接口地址（URL）输入、免 Jar 直连仓一键导入、已保存接口启用/删除及「清空重置接口」按钮，无需先进入 TVBox 即可修改或重置源接口；全链路加固第三方爬虫 `LinkageError` / `Throwable` 异常隔离。\n\n### 安装包选择（分架构兼容签名版，Android 8.0+）\n- **手机 / 平板（64 位推荐）**：`Hongguo-0.13.32-phone-release-compatible-arm64-v8a.apk`（32 位老手机选 `-armeabi-v7a.apk`）\n- **Android TV / 盒子 WebView 版（64 位推荐）**：`Hongguo-0.13.32-tv-release-compatible-arm64-v8a.apk`（32 位电视选 `-armeabi-v7a.apk`）\n- **无系统 WebView / Android 5.0–7.1 老电视或低版本手机**：请前往同步发布的 **[原生 TV 版 `tvNative v0.1.55`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.55)**（Android 4.2–4.4 远古盒子请使用 **[`v0.1.48` 专版](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)**）。\n",
+  "publishedAt": "2026-12-16T05:41:58.386Z"
 }

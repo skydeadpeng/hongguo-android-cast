@@ -286,6 +286,13 @@
 - **TV WebView 详情页主操作区上移与自动聚焦**：移除 TV 端底部粘性 `.play-actions` 固定栏，将「播放 / 继续播放」「缓存」「追剧」并排移至封面右侧标题与标签下方，简介收紧至 3 行、加载完成自动聚焦播放按钮（按 1 次确认键起播）并把 `.tv-detail-actions` 加入 `TV_GRID_SELECTORS`；手机端底部操作栏保持不变。
 - 手机 / TV WebView **0.13.31 / code 154**（标签 `v0.13.31`）与原生 TV **0.1.54 / code 55**（标签 `v0.1.54`，`minSdk = 21`）已于 2026-12-15 正式发布（冻结提交 `d3487bd`，全部 8 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 8/8 一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 均已更新并带 `abis` 字段，`AppMediaSourceTest` 39/39、`RegisteredPlaybackModelTest` 33/372、`run-native-media-contract-tests.sh`、`run-playback-failure-activity-tests.sh` 24/84、`npm run check:android` 67/67、三端 `lintVital*`、`ANDROID_RELEASE_OK` 与静音 `tv34_dpad` 模拟器实测全通）；发行记录见 `docs/android-release-2026-12-15-0.13.31.md`。
 
+## TV 旋转画面、Android 5.0 TVBox 闪退修复与设置页自定义接口、手机小窗连播修复（Issue #25/#26/#27）与 0.13.32 / `tvNative` 0.1.55 联合发行（2026-12-16）
+
+- **TV 版旋转画面与窄竖屏自适应（Issue #25）**：`PlayerOptions` 新增 `tvPortrait` 偏好，`TvPlayerOrientation` 统一接入 `PlayerActivity`、`VlcSoftLayer`、`Media3VodLayer`、`TvBoxPlayerActivity` 与 `IptvPlayerActivity` 顶栏「竖屏 / 横屏」按钮以及原生 TV「设置」与 TV WebView「关于」默认方向开关；窄竖屏（`< 560dp`）自动将 TV 底栏折为上下两排并启用触屏手势。
+- **Android 5.0 TVBox 闪退修复与设置页直接自定义接口（Issue #26）**：`TvBoxStandardSite.home()` 移除未脱糖的 API 24 `CompletableFuture` 改用 API 21 守护线程池，`TvBoxJarLoader.buildCompatDexPath()` 为 `API < 26` 自动拆包多 DEX `.jar` 爬虫 `classes2.dex`，全链路捕获 `Throwable`/`LinkageError` 并新增 `TvNativePrefs.beginTvBoxSiteLoad` / `finishTvBoxSiteLoad` 启动闪退自愈守卫；在原生 TV「设置 → TVBox 接口配置」（`TvSyncHelper`）与 WebView「关于 → TVBox 订阅与自定义接口」直接支持输入自定义单仓/多仓 URL、切换及 `TvBoxStore.resetConfigs()` 一键清空接口与缓存（保留收藏/历史），无需先进入 TVBox。
+- **手机端小窗（画中画 PiP）自动连播下一集修复（Issue #27）**：`PlayerPipHelper.isVideoPlaybackForeground()` 区分画中画可见态（`PAUSED + STARTED`）与退后台停止态（`STOPPED`），修复 `PlayerActivity` 小窗播完自动切下一集 `onPrepared` 时因 `active == false` 跳过 `video.start()` 导致停在首帧需展开全屏才复播的问题；同步补齐小窗 15 秒进度落盘、锁屏静音与亮屏解锁 `onStart()` 自动恢复、Media3 兼容层小窗按钮及 TVBox/直播播放器小窗生命周期加固。
+- 手机 / TV WebView **0.13.32 / code 155**（标签 `v0.13.32`）与原生 TV **0.1.55 / code 56**（标签 `v0.1.55`，`minSdk = 21`）已于 2026-12-16 正式发布（冻结提交 `2e8550a`，全部 8 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 8/8 一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 均已更新并带 `abis` 字段，`PlaybackAutoplayActivityTest` 11/30、`PlaybackProgressHarness` 10/25、`PlaybackFailureActivityTest` 24/84、`TvBoxCoreTest`、`TvPlayerOrientationTest`、`PlayerOptionsTest` 165/165、`npm run check:android` 67/67、`tvNativeRelease` DEX API 21 零 `CompletableFuture` 字节码审计、三端 `lintVital*` 与 `ANDROID_RELEASE_OK` 全部通过）；发行记录见 `docs/android-release-2026-12-16-0.13.32.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。
