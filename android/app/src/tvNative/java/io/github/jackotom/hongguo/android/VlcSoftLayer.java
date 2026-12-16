@@ -13,6 +13,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -44,6 +45,7 @@ public final class VlcSoftLayer {
     private Button toggle;
     private Button speedBtn;
     private Button ratioBtn;
+    private Button rotateBtn;
     private PlayerHud hud;
     private final Handler main = new Handler(Looper.getMainLooper());
     private long length = -1L;
@@ -210,7 +212,10 @@ public final class VlcSoftLayer {
             syncWindowSize(initW, initH);
             surfaceLayoutListener = (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
                 int w = right - left, h = bottom - top;
-                if (w > 0 && h > 0 && (w != oldRight - oldLeft || h != oldBottom - oldTop)) syncWindowSize(w, h);
+                if (w > 0 && h > 0 && (w != oldRight - oldLeft || h != oldBottom - oldTop)) {
+                    syncWindowSize(w, h);
+                    refreshRotateLabel();
+                }
             };
             surface.addOnLayoutChangeListener(surfaceLayoutListener);
             player.setVideoScale(MediaPlayer.ScaleType.SURFACE_BEST_FIT);
@@ -255,7 +260,17 @@ public final class VlcSoftLayer {
 
     private void syncWindowSize(int width, int height) {
         if (ended || player == null || width <= 0 || height <= 0) return;
-        try { player.getVLCVout().setWindowSize(width, height); } catch (Throwable ignored) { }
+        try {
+            player.getVLCVout().setWindowSize(width, height);
+            player.setVideoScale(fillScreen ? MediaPlayer.ScaleType.SURFACE_FIT_SCREEN : MediaPlayer.ScaleType.SURFACE_BEST_FIT);
+        } catch (Throwable ignored) { }
+    }
+
+    private void refreshRotateLabel() {
+        if (rotateBtn == null || activity == null) return;
+        boolean land = TvPlayerOrientation.isActivityLandscape(activity, overlay);
+        rotateBtn.setText(TvPlayerOrientation.buttonLabel(land));
+        rotateBtn.setContentDescription(TvPlayerOrientation.buttonDescription(land));
     }
 
     /** Removes the overlay and frees the decoder. Safe to call twice. */
@@ -351,6 +366,7 @@ public final class VlcSoftLayer {
         caption.setTextColor(0xFFF5F5F5);
         caption.setTextSize(15);
         caption.setSingleLine(true);
+        caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
         titleCol.addView(caption);
 
         metaView = new TextView(activity);
@@ -383,6 +399,15 @@ public final class VlcSoftLayer {
             touchHud();
         });
         topBar.addView(ratioBtn, chipMargin());
+
+        rotateBtn = chipButton(TvPlayerOrientation.buttonLabel(TvPlayerOrientation.isActivityLandscape(activity, root)), false);
+        rotateBtn.setOnClickListener(v -> {
+            boolean toPortrait = TvPlayerOrientation.toggle(activity, overlay, true);
+            rotateBtn.setText(TvPlayerOrientation.buttonLabel(!toPortrait));
+            rotateBtn.setContentDescription(TvPlayerOrientation.buttonDescription(!toPortrait));
+            touchHud();
+        });
+        topBar.addView(rotateBtn, chipMargin());
 
         Button closeBtn = chipButton("关闭", false);
         closeBtn.setOnClickListener(v -> close());
@@ -470,7 +495,13 @@ public final class VlcSoftLayer {
             });
             actionRow.addView(nextBtn, chipMargin());
         }
-        bottomBar.addView(actionRow, arLp);
+        HorizontalScrollView actionScroll = new HorizontalScrollView(activity);
+        actionScroll.setHorizontalScrollBarEnabled(false);
+        actionScroll.setFillViewport(true);
+        actionScroll.setFocusable(false);
+        actionScroll.setFocusableInTouchMode(false);
+        actionScroll.addView(actionRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        bottomBar.addView(actionScroll, arLp);
         root.addView(bottomBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
         overlay = root;

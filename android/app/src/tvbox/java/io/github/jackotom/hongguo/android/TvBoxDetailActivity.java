@@ -201,7 +201,8 @@ public class TvBoxDetailActivity extends Activity {
                     isFavorite = fav;
                     applyDetail(loaded);
                 });
-            } catch (Exception err) {
+            } catch (Throwable err) {
+                if (err instanceof OutOfMemoryError) throw (OutOfMemoryError) err;
                 runOnUiThread(() -> {
                     if (!alive(ticket)) return;
                     String msg = TvUi.message(err);
@@ -401,7 +402,8 @@ public class TvBoxDetailActivity extends Activity {
                     favBtn.setSelected(isFavorite);
                     Toast.makeText(this, isFavorite ? "已加入 TVBox 收藏" : "已取消收藏", Toast.LENGTH_SHORT).show();
                 });
-            } catch (Exception err) {
+            } catch (Throwable err) {
+                if (err instanceof OutOfMemoryError) throw (OutOfMemoryError) err;
                 runOnUiThread(() -> TvUi.error(this, TvUi.message(err), null));
             }
         });

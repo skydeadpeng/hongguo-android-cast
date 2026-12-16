@@ -15,6 +15,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -26,6 +31,13 @@ import org.xmlpull.v1.XmlPullParser;
  *  - type 4: Remote HTTP spider service (CatVod/TVBox remote server protocol) */
 final class TvBoxStandardSite {
     private static final int TIMEOUT_MS = 18_000;
+    private static final ExecutorService HOME_DETAIL_POOL = new ThreadPoolExecutor(
+        0, 6, 30L, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> {
+            Thread t = new Thread(r, "tvbox-maccms-home");
+            t.setDaemon(true);
+            return t;
+        }
+    );
 
     private TvBoxStandardSite() {}
 
@@ -54,21 +66,27 @@ final class TvBoxStandardSite {
             String xml = TvBoxHttp.fetchText(api, headers, TIMEOUT_MS);
             return filterCategories(parseMacCmsXml(xml, false), site);
         }
-        // type 1: MacCMS JSON — fetch ac=list (categories) and ac=detail&pg=1 (first page covers) in parallel
+        // type 1: MacCMS JSON — fetch ac=list (categories) and ac=detail&pg=1 (first page covers) in parallel.
+        // Avoid CompletableFuture (added in API 24) so Android 5.0–6.0 (API 21–23) tvNative runs natively.
         String listUrl = appendParams(api, mapOf("ac", "list"));
         String detailUrl = appendParams(api, mapOf("ac", "detail", "pg", "1"));
-        java.util.concurrent.CompletableFuture<JSONObject> detailFuture = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
-            try {
-                return parseJsonObject(TvBoxHttp.fetchText(detailUrl, headers, TIMEOUT_MS));
-            } catch (Exception ignored) {
+        Future<JSONObject> detailFuture = null;
+        try {
+            detailFuture = HOME_DETAIL_POOL.submit(() -> {
                 try {
-                    String videoUrl = appendParams(api, mapOf("ac", "videolist", "pg", "1"));
-                    return parseJsonObject(TvBoxHttp.fetchText(videoUrl, headers, TIMEOUT_MS));
-                } catch (Exception ignored2) {
-                    return null;
+                    return parseJsonObject(TvBoxHttp.fetchText(detailUrl, headers, TIMEOUT_MS));
+                } catch (Exception ignored) {
+                    try {
+                        String videoUrl = appendParams(api, mapOf("ac", "videolist", "pg", "1"));
+                        return parseJsonObject(TvBoxHttp.fetchText(videoUrl, headers, TIMEOUT_MS));
+                    } catch (Exception ignored2) {
+                        return null;
+                    }
                 }
-            }
-        });
+            });
+        } catch (RuntimeException ignored) {
+            detailFuture = null;
+        }
         JSONObject listResp = null;
         IOException listErr = null;
         try {
@@ -77,9 +95,17 @@ final class TvBoxStandardSite {
             listErr = e;
         }
         JSONObject detailResp = null;
-        try {
-            detailResp = detailFuture.get(TIMEOUT_MS + 2000L, java.util.concurrent.TimeUnit.MILLISECONDS);
-        } catch (Exception ignored) {}
+        if (detailFuture != null) {
+            try {
+                detailResp = detailFuture.get(TIMEOUT_MS + 2000L, TimeUnit.MILLISECONDS);
+            } catch (Exception ignored) {
+                detailFuture.cancel(true);
+            }
+        } else {
+            try {
+                detailResp = parseJsonObject(TvBoxHttp.fetchText(detailUrl, headers, TIMEOUT_MS));
+            } catch (Exception ignored) {}
+        }
         if (listResp == null && detailResp == null) {
             throw listErr != null ? listErr : new IOException("采集站首页加载失败");
         }

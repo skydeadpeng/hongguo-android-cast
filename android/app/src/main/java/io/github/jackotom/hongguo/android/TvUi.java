@@ -263,8 +263,14 @@ final class TvUi {
         if (retry != null) builder.setPositiveButton("重试", (dialog, which) -> retry.run());
         builder.show();
     }
-    static String message(Exception error) {
-        String text = error == null ? null : error.getMessage();
-        return text == null || text.trim().isEmpty() ? "操作未成功，请重试" : text;
+    static String message(Throwable error) {
+        if (error == null) return "操作未成功，请重试";
+        String text = error.getMessage();
+        if (error instanceof LinkageError) {
+            String detail = (text == null || text.trim().isEmpty()) ? "" : (": " + (text.trim().length() > 96 ? text.trim().substring(0, 96) + "…" : text.trim()));
+            return "当前站源或插件使用了高版本系统接口，与当前 Android 版本不兼容（" + error.getClass().getSimpleName() + detail + "），请切换免 Jar 直连站或在设置中自定义接口";
+        }
+        if (text != null && !text.trim().isEmpty()) return text.trim();
+        return "操作未成功（" + error.getClass().getSimpleName() + "），请重试";
     }
 }

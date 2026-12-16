@@ -1272,6 +1272,43 @@ final class TvBoxStore {
         }
     }
 
+    /** Removes all imported TVBox source configs, resets active config/site/parse and disables remote Jar,
+     *  and clears Jar/JS/health caches while keeping isolated TVBox favorites, watch history, and pan tokens. */
+    JSONObject resetConfigs() throws JSONException {
+        synchronized (lock) {
+            JSONObject idx = readIndexLocked();
+            JSONArray configs = idx.optJSONArray("configs");
+            if (configs != null) {
+                for (int i = 0; i < configs.length(); i++) {
+                    JSONObject c = configs.optJSONObject(i);
+                    if (c == null) continue;
+                    File f = configPayloadFile(c.optString("id", ""));
+                    if (f.exists()) f.delete();
+                }
+            }
+            if (rootDir != null && rootDir.isDirectory()) {
+                File[] files = rootDir.listFiles();
+                if (files != null) {
+                    for (File f : files) {
+                        String n = f.getName();
+                        if (f.isFile() && n.startsWith("config_") && n.endsWith(".json")) {
+                            f.delete();
+                        }
+                    }
+                }
+            }
+            if (healthFile.exists()) healthFile.delete();
+            idx.put("configs", new JSONArray());
+            idx.put("activeConfigId", "");
+            idx.put("activeSiteKey", "");
+            idx.put("activeParseName", "");
+            idx.put("allowJar", false);
+            writeIndexLocked(idx);
+        }
+        clearCaches();
+        return getState();
+    }
+
     private static long deleteDirContents(File dir) {
         if (dir == null || !dir.isDirectory()) return 0L;
         long total = 0L;

@@ -32,7 +32,7 @@ playlist='PlaybackPlaylist.' in source
 names=['selectEpisode']
 if modern:
     names+=['releaseCurrent','reserveMedia','releasePrepared','discardPendingMedia','adoptMedia','prepareMedia','stageProgress','loadAt','loadAtInternal','attachPreparedListener','bindPlayback','recoverMedia','lowerCurrentMedia','validSwitch','releaseSwitch','cancelQualitySwitch','failQualitySwitch','selectQuality','switchQuality','resolveQualitySwitch','prepareQualitySwitch','validCandidate','lowerQualitySwitch','finishQualitySwitch','schedulePrefetch','renderStatus','qualityLabel']
-for extra in ['resetDownloadMarks','reportDownloadProgress','stageCeiling','prepareStage','resolveRetry','logRefetch','cancelPlaybackWatchdogs','validPlaybackCallback','armPreparationTimeout','updateBufferingWatchdog','observedShortEdge','failCurrentMedia','handleVideoNotPlaying','restoreAutomaticCeiling','cacheEpisode']:
+for extra in ['resetDownloadMarks','reportDownloadProgress','stageCeiling','prepareStage','resolveRetry','logRefetch','cancelPlaybackWatchdogs','validPlaybackCallback','armPreparationTimeout','updateBufferingWatchdog','observedShortEdge','failCurrentMedia','handleVideoNotPlaying','restoreAutomaticCeiling','cacheEpisode','isVideoForeground']:
     if re.search(r'\b'+extra+r'\(',source): names.append(extra)
 if playlist: names+=['owner','mediaKey','closeLocalWindow','pruneReleasedWindow','saveProgress','restoreSelection','savePlaybackState']
 if 'void recordProgress(' in source: names+=['recordProgress','watchProgressSeeks']
@@ -56,7 +56,8 @@ final class AdaptiveActivityHarness {
  String quality="1080p",actualQuality="1080p",protectedQuality="auto",currentKind="fixture",lastMediaError;float requestedSpeed=1,actualSpeed=1;
  final Label title=new Label(),status=new Label(),time=new Label();final SeekBar seek=new SeekBar();
  JSONObject series,episode,queueSeries,protectedEpisode;String protectedSeriesId="",queueIdentity="";PlaybackCache.QueueWindow localWindow,protectedWindow;boolean cleanup=true;final List<JSONObject>queue=new ArrayList<>();int current,generation=7,resumeAt,lastGoodPosition,qualitySerial,videoWidth,videoHeight,sourceShortEdge,automaticCeiling,protectedCeiling;Runnable playbackPrepareTimeout,bufferingTimeout;boolean decoderPreparing;
- boolean destroyed,offline,autoplay,prepared,completed,userPaused,active=true,protectedCurrent,currentManual,currentCache,currentWeb,buffering,castWasActive;
+ boolean destroyed,offline,autoplay,prepared,completed,userPaused,active=true,started=true,inPipMode,enteringPip,protectedCurrent,currentManual,currentCache,currentWeb,buffering,castWasActive;
+ String pendingPipErrorMessage;
  boolean quietEpisodeSwitch,silentEpisodeTransition,suppressActivityBarsOnSoftSwitch,screenLocked,dragging,touchingControls;int hudDialogs,showControlsCalls,quietHudCalls;
  long lastProgressSavedAt,downloadMarkNano,downloadMarkBytes,lastKnownDuration;
  int pendingSeekTarget=-1,externalModuleVariant=-1,externalHlsVariant=-1,externalPreferredHlsHeight;
@@ -65,6 +66,7 @@ final class AdaptiveActivityHarness {
  String mockDecoderMode="hw";boolean allowSoftLaunch;int softLaunchCalls;
  float audioDuckScale=1.0f;
  static final class BackgroundAudioPolicy{static final float VOLUME_FULL=1.0f;}
+ static final class PlayerPipHelper{static boolean isVideoPlaybackForeground(boolean r,boolean s,boolean p,boolean e){return r||(s&&(p||e));}static void updateAspectRatio(Object a,int w,int h){}}
  void stopAudioOnlyPlayer(){}
  boolean launchBackgroundAudioIfNeeded(int token,JSONObject targetSeries,JSONObject target,PreparedMedia media,String playedQuality){return false;}
  int audioOnlyPosition(){return lastGoodPosition;}
@@ -89,7 +91,7 @@ final class AdaptiveActivityHarness {
  boolean renderCastControls(){return false;}void detachCast(){}
  boolean singleDecoderMode;boolean singleDecoderSwitch(){return singleDecoderMode;}
  void setVideoUri(VideoView v,Uri u,Map<String,String> h){v.setVideoURI(u,h);}
- boolean isInPipMode(){return false;}
+ boolean isInPipMode(){return inPipMode;}
  void showPlayerDialog(AlertDialog d){dialog=d;}void showControls(){silentEpisodeTransition=false;suppressActivityBarsOnSoftSwitch=false;showControlsCalls++;}void hideControlsQuietly(){quietHudCalls++;}void showControlsUnlessQuiet(){if(!silentEpisodeTransition&&!suppressActivityBarsOnSoftSwitch)showControls();}void updateControlsState(){}void installVideoTouch(VideoView v){}
  void updateButtons(){updates++;}void pruneCache(){prunes++;}void saveProgress(){saves++;}
  Uri downloaded(JSONObject e){return manualFile;}void playbackError(int token,String message){if(token==generation&&!destroyed){errors++;status.setText(message);}}

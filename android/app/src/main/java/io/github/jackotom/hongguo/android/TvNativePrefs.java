@@ -86,4 +86,23 @@ final class TvNativePrefs {
     static void clearTvBoxSearchHistory(Context context) {
         prefs(context).edit().remove("tvBoxSearchHistory").apply();
     }
+
+    /** Records an in-progress TVBox site auto-load on startup; returns false if the same site crashed
+     *  on the previous launch so TvBoxNativeActivity enters safe recovery mode instead of crash-looping. */
+    static boolean beginTvBoxSiteLoad(Context context, String configId, String siteKey) {
+        String stamp = (configId == null ? "" : configId) + "::" + (siteKey == null ? "" : siteKey);
+        if ("::".equals(stamp)) return true;
+        SharedPreferences sp = prefs(context);
+        String prev = sp.getString("tvBoxInFlightSite", "");
+        if (stamp.equals(prev)) {
+            sp.edit().remove("tvBoxInFlightSite").commit();
+            return false;
+        }
+        sp.edit().putString("tvBoxInFlightSite", stamp).commit();
+        return true;
+    }
+
+    static void finishTvBoxSiteLoad(Context context) {
+        prefs(context).edit().remove("tvBoxInFlightSite").commit();
+    }
 }

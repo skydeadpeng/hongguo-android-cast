@@ -281,6 +281,9 @@ public final class TvBoxPlayerActivity extends Activity {
     private Future<?> pendingDanmaku;
     private final PlayerSleepTimer sleepTimer = new PlayerSleepTimer();
     private boolean screenLocked = false;
+    private boolean started = false;
+    private boolean resumedActive = false;
+    private boolean enteringPip = false;
     private Runnable hideUnlockTask;
     private LinearLayout castStatusBar;
     private TextView castStatusText;
@@ -727,11 +730,9 @@ public final class TvBoxPlayerActivity extends Activity {
         timeView.setTextSize(12f);
         timeView.setPadding(dp(8), 0, 0, 0);
         seekRow.addView(timeView);
-        if (!BuildConfig.IS_TV) {
-            orientBtn = chipButton("全屏", false);
-            orientBtn.setOnClickListener(v -> toggleOrientation());
-            seekRow.addView(orientBtn, marginStart(dp(8)));
-        }
+        orientBtn = chipButton(BuildConfig.IS_TV ? "竖屏" : "全屏", false);
+        orientBtn.setOnClickListener(v -> toggleOrientation());
+        seekRow.addView(orientBtn, marginStart(dp(8)));
         bottomBar.addView(seekRow);
 
         // Primary controls row
@@ -938,13 +939,16 @@ public final class TvBoxPlayerActivity extends Activity {
                 videoHeight = videoSize.height;
                 videoPixelRatio = (videoSize.pixelWidthHeightRatio > 0f && Float.isFinite(videoSize.pixelWidthHeightRatio))
                     ? videoSize.pixelWidthHeightRatio : 1f;
-                if (!BuildConfig.IS_TV && !userForcedOrientation && videoWidth > 0 && videoHeight > 0) {
+                if (!BuildConfig.IS_TV && !userForcedOrientation
+                        && !PlayerPipHelper.isInPip(TvBoxPlayerActivity.this) && !enteringPip
+                        && videoWidth > 0 && videoHeight > 0) {
                     float effW = videoWidth * videoPixelRatio;
                     if (effW > videoHeight * 1.12f && !isLandscape()) {
                         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                     }
                 }
                 applyAspectRatio();
+                PlayerPipHelper.updateAspectRatio(TvBoxPlayerActivity.this, videoWidth, videoHeight);
                 refreshHeaderLabels();
             }
 
@@ -1058,13 +1062,15 @@ public final class TvBoxPlayerActivity extends Activity {
                     startExoMedia(resolved, seekMs);
                     loadDanmakuForCurrent(gen, resolved);
                 });
-            } catch (Exception err) {
+            } catch (Throwable err) {
+                if (err instanceof OutOfMemoryError) throw (OutOfMemoryError) err;
+                final String reason = TvUi.message(err);
                 main.post(() -> {
                     if (destroyed || gen != openGeneration) return;
                     hideLoading();
                     if (tryAutoFailoverLine("解析失败", seekMs)) return;
                     setHudVisible(true);
-                    statusHintView.setText("解析失败：" + (err.getMessage() == null ? "无法获取流地址" : err.getMessage())
+                    statusHintView.setText("解析失败：" + (reason.isEmpty() ? "无法获取流地址" : reason)
                         + "\n可点击底栏「线路」「解析」或「外播」切换重试");
                     statusHintView.setVisibility(View.VISIBLE);
                 });
@@ -1112,7 +1118,10 @@ public final class TvBoxPlayerActivity extends Activity {
         player.setPlaybackParameters(new PlaybackParameters(SPEEDS[speedIndex]));
         player.prepare();
         if (seekMs > 0L) player.seekTo(seekMs);
-        player.setPlayWhenReady(true);
+        boolean shouldPlay = PlayerPipHelper.isVideoPlaybackForeground(
+            resumedActive, started, PlayerPipHelper.isInPip(this), enteringPip);
+        if (!shouldPlay) wasPlayingBeforePause = true;
+        player.setPlayWhenReady(shouldPlay);
     }
 
     private static String guessSubtitleMime(String url, String fmt) {
@@ -2056,13 +2065,16 @@ public final class TvBoxPlayerActivity extends Activity {
         toggleDrawer(false);
         hideUnlockButton();
         setHudVisible(false);
+        enteringPip = true;
         if (!PlayerPipHelper.enter(this, videoWidth, videoHeight)) {
+            enteringPip = false;
             setHudVisible(true);
             Toast.makeText(this, "无法进入画中画模式", Toast.LENGTH_SHORT).show();
         }
     }
 
     @Override public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        enteringPip = false;
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         if (isInPictureInPictureMode) {
             toggleDrawer(false);
@@ -2102,20 +2114,21 @@ public final class TvBoxPlayerActivity extends Activity {
 
     private void toggleOrientation() {
         userForcedOrientation = true;
-        boolean goPortrait = isLandscape();
-        setRequestedOrientation(goPortrait
-            ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        boolean goPortrait = TvPlayerOrientation.toggle(this, rootLayout, false);
         showOsd(goPortrait ? "已切换竖屏" : "已切换横屏全屏");
-        updateOrientButtonLabel();
+        if (orientBtn != null) {
+            boolean previewLandscape = !goPortrait;
+            orientBtn.setText(previewLandscape ? "竖屏" : (BuildConfig.IS_TV ? "横屏" : "全屏"));
+            orientBtn.setContentDescription(previewLandscape ? "切换竖屏播放" : "切换横屏全屏播放");
+        }
         scheduleHudHide();
     }
 
     private void updateOrientButtonLabel() {
         if (orientBtn == null) return;
         boolean land = isLandscape();
-        orientBtn.setText(land ? "竖屏" : "全屏");
-        orientBtn.setContentDescription(land ? "退出横屏全屏" : "横屏全屏播放");
+        orientBtn.setText(land ? "竖屏" : (BuildConfig.IS_TV ? "横屏" : "全屏"));
+        orientBtn.setContentDescription(land ? "切换竖屏播放" : "切换横屏全屏播放");
     }
 
     private void applySafeInsets() {
@@ -2773,6 +2786,7 @@ public final class TvBoxPlayerActivity extends Activity {
     }
 
     private void setHudVisible(boolean visible) {
+        if (visible && PlayerPipHelper.isInPip(this)) visible = false;
         hudVisible = visible;
         int vis = visible ? View.VISIBLE : View.GONE;
         topBar.setVisibility(vis);
@@ -2846,6 +2860,7 @@ public final class TvBoxPlayerActivity extends Activity {
     }
 
     private void showOsd(String text) {
+        if (PlayerPipHelper.isInPip(this)) return;
         osdToastView.setText(text);
         osdToastView.setVisibility(View.VISIBLE);
         main.removeCallbacks(osdHideRunnable);
@@ -2977,8 +2992,21 @@ public final class TvBoxPlayerActivity extends Activity {
         outState.putLong("resumeMs", pos > 0L ? pos : pendingSeekMs);
     }
 
+    @Override protected void onStart() {
+        super.onStart();
+        started = true;
+        if (PlayerPipHelper.isInPip(this) && wasPlayingBeforePause && !isCastingActive() && player != null) {
+            wasPlayingBeforePause = false;
+            player.play();
+            updatePlayPauseLabel();
+        }
+    }
+
     @Override protected void onResume() {
         super.onResume();
+        started = true;
+        resumedActive = true;
+        enteringPip = false;
         TvBoxHook.onActivityResumed(this);
         enterFullscreen();
         if (wasPlayingBeforePause && !isCastingActive() && player != null) {
@@ -2989,8 +3017,9 @@ public final class TvBoxPlayerActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        resumedActive = false;
         saveCurrentProgress(false);
-        if (!PlayerPipHelper.isInPip(this)) {
+        if (!PlayerPipHelper.isInPip(this) && !enteringPip) {
             wasPlayingBeforePause = !isCastingActive() && player != null && player.isPlaying();
             if (player != null) player.pause();
         }
@@ -2999,6 +3028,7 @@ public final class TvBoxPlayerActivity extends Activity {
     }
 
     @Override protected void onStop() {
+        started = false;
         saveCurrentProgress(false);
         WebDavAutoSync.triggerAfterPlayback(this);
         if (!isCastingActive() && player != null && player.isPlaying()) {

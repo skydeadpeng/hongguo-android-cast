@@ -49,6 +49,7 @@ public final class TvBoxCoreTest {
         testStage3VaultSubtitleAndWebDav();
         testLegacyApi21VaultAndTvPosterNormalization();
         testWebDavLwwHistoryMergeAndSpeedMeter();
+        testApi21MultiDexSpiderErrorGuardAndResetConfigs();
         System.out.println("TVBOX_CORE_TESTS_OK passed=" + passed);
     }
 
@@ -770,6 +771,23 @@ public final class TvBoxCoreTest {
                     && pipWide[0] == 235 && pipWide[1] == 100
                     && pipTall[0] == 100 && pipTall[1] == 235
                     && pipShortDrama[0] == 563 && pipShortDrama[1] == 1000);
+            check("PlayerPipHelper.isVideoPlaybackForeground keeps PiP (PAUSED + STARTED) foreground for next-episode start",
+                PlayerPipHelper.isVideoPlaybackForeground(true, true, false, false)
+                    && PlayerPipHelper.isVideoPlaybackForeground(false, true, true, false)
+                    && PlayerPipHelper.isVideoPlaybackForeground(false, true, false, true)
+                    && !PlayerPipHelper.isVideoPlaybackForeground(false, false, true, false)
+                    && !PlayerPipHelper.isVideoPlaybackForeground(false, false, false, false));
+            check("PlayerPipHelper.shouldPauseOnActivityPause skips pause during PiP / enteringPip / casting / listenMode",
+                PlayerPipHelper.shouldPauseOnActivityPause(false, false, false, false)
+                    && !PlayerPipHelper.shouldPauseOnActivityPause(false, true, false, false)
+                    && !PlayerPipHelper.shouldPauseOnActivityPause(false, false, true, false)
+                    && !PlayerPipHelper.shouldPauseOnActivityPause(true, false, false, false)
+                    && !PlayerPipHelper.shouldPauseOnActivityPause(false, false, false, true));
+            check("PlayerPipHelper.shouldResumeOnActivityStartInPip resumes unlocked PiP window unless userPaused/completed",
+                PlayerPipHelper.shouldResumeOnActivityStartInPip(true, false, false, false, false)
+                    && !PlayerPipHelper.shouldResumeOnActivityStartInPip(false, false, false, false, false)
+                    && !PlayerPipHelper.shouldResumeOnActivityStartInPip(true, false, false, false, true)
+                    && !PlayerPipHelper.shouldResumeOnActivityStartInPip(true, false, false, true, false));
 
             hStore.savePanCredentials(new JSONObject().put("quark", "SUPER_SECRET_COOKIE=xyz").put("ali", "SECRET_REFRESH_TOKEN"));
             hStore.toggleFavorite(new JSONObject().put("siteKey", "s_fast").put("siteName", "Fast").put("vodId", "v1").put("vodName", "测试电影"));
@@ -1154,6 +1172,112 @@ public final class TvBoxCoreTest {
             "512 KB/s".equals(NetworkSpeedMeter.formatBytesPerSec(512L * 1024L))
                 && "2.50 MB/s".equals(NetworkSpeedMeter.formatBytesPerSec((long) (2.5 * 1024 * 1024)))
                 && "0 KB/s".equals(NetworkSpeedMeter.formatBytesPerSec(0L)));
+    }
+
+    private static void testApi21MultiDexSpiderErrorGuardAndResetConfigs() throws Exception {
+        // 1. Regression guard: TvBoxStandardSite must NEVER reference API 24 CompletableFuture in its bytecode
+        try (InputStream clsIn = TvBoxStandardSite.class.getResourceAsStream("TvBoxStandardSite.class")) {
+            check("TvBoxStandardSite.class resource readable", clsIn != null);
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = clsIn.read(buf)) != -1) bos.write(buf, 0, n);
+            String latin1 = new String(bos.toByteArray(), StandardCharsets.ISO_8859_1);
+            check("TvBoxStandardSite bytecode is 100% free of API 24 CompletableFuture",
+                !latin1.contains("CompletableFuture"));
+        }
+
+        // 2. Multi-dex spider .jar unpacker for Android 5.0-7.1 (API < 26)
+        File jarWork = Files.createTempDirectory("tvbox-api21-multidex-").toFile();
+        try {
+            File multiDexJar = new File(jarWork, "spider_multi.jar");
+            try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(multiDexJar))) {
+                for (String[] pair : new String[][]{
+                    {"classes.dex", "DEX_PRIMARY_V1"},
+                    {"classes2.dex", "DEX_SECONDARY_V2"},
+                    {"classes3.dex", "DEX_TERTIARY_V3"},
+                    {"META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n"}
+                }) {
+                    zos.putNextEntry(new java.util.zip.ZipEntry(pair[0]));
+                    zos.write(pair[1].getBytes(StandardCharsets.UTF_8));
+                    zos.closeEntry();
+                }
+            }
+            multiDexJar.setReadOnly();
+
+            String pathApi26 = TvBoxJarLoader.buildCompatDexPath(multiDexJar, jarWork, "abc123", 26);
+            check("API 26+ keeps multi-dex jar as single DexClassLoader path",
+                multiDexJar.getAbsolutePath().equals(pathApi26));
+
+            String pathApi21 = TvBoxJarLoader.buildCompatDexPath(multiDexJar, jarWork, "abc123", 21);
+            String[] parts = pathApi21.split(Pattern.quote(File.pathSeparator));
+            check("API 21 unpacks classes2.dex and classes3.dex into 3-entry DexClassLoader path",
+                parts.length == 3 && multiDexJar.getAbsolutePath().equals(parts[0]));
+            File dex2Zip = new File(parts[1]);
+            File dex3Zip = new File(parts[2]);
+            check("API 21 unpacked dex2/dex3 archives exist and are marked read-only",
+                dex2Zip.isFile() && !dex2Zip.canWrite() && dex3Zip.isFile() && !dex3Zip.canWrite());
+            try (java.util.zip.ZipFile zf2 = new java.util.zip.ZipFile(dex2Zip);
+                 java.util.zip.ZipFile zf3 = new java.util.zip.ZipFile(dex3Zip)) {
+                java.util.zip.ZipEntry e2 = zf2.getEntry("classes.dex");
+                java.util.zip.ZipEntry e3 = zf3.getEntry("classes.dex");
+                check("API 21 unpacked archives expose single-dex classes.dex entry", e2 != null && e3 != null);
+                byte[] b2 = new byte[16];
+                int len2 = zf2.getInputStream(e2).read(b2);
+                check("API 21 dex2 classes.dex payload matches original classes2.dex",
+                    "DEX_SECONDARY_V2".equals(new String(b2, 0, len2, StandardCharsets.UTF_8)));
+            }
+        } finally {
+            deleteRec(jarWork);
+        }
+
+        // 3. LinkageError / NoClassDefFoundError / VerifyError isolation (never crashes process)
+        Exception wrappedNcdf = TvBoxEngine.wrapSpiderError("测试Jar站",
+            new NoClassDefFoundError("Failed resolution of: Ljava/util/concurrent/CompletableFuture;"));
+        check("TvBoxEngine.wrapSpiderError converts NoClassDefFoundError to IOException with compat message",
+            wrappedNcdf instanceof java.io.IOException
+                && wrappedNcdf.getMessage().contains("不兼容")
+                && wrappedNcdf.getMessage().contains("测试Jar站"));
+        String uiLinkageMsg = TvUi.message(new VerifyError("Rejecting class com.github.catvod.spider.Demo"));
+        check("TvUi.message formats raw LinkageError/VerifyError cleanly",
+            uiLinkageMsg.contains("与当前 Android 版本不兼容") && uiLinkageMsg.contains("VerifyError"));
+        boolean oomRethrown = false;
+        try {
+            TvBoxEngine.wrapSpiderError("OOM站", new OutOfMemoryError("sim"));
+        } catch (OutOfMemoryError expected) {
+            oomRethrown = true;
+        }
+        check("TvBoxEngine.wrapSpiderError still rethrows fatal OutOfMemoryError", oomRethrown);
+
+        // 4. TvBoxStore.resetConfigs clears all source interfaces & Jar/JS caches while preserving isolated favorites/history
+        File resetDir = Files.createTempDirectory("tvbox-reset-configs-").toFile();
+        try {
+            TvBoxStore store = new TvBoxStore(resetDir);
+            store.addPreset("builtin_maccms");
+            store.setAllowJar(true);
+            store.toggleFavorite(new JSONObject().put("siteKey", "hnzy").put("siteName", "红牛").put("vodId", "88").put("vodName", "保留收藏"));
+            store.recordHistory(new JSONObject().put("siteKey", "hnzy").put("siteName", "红牛").put("vodId", "88").put("vodName", "保留历史").put("epName", "第1集").put("epIndex", 0).put("positionMs", 5000L));
+            Files.write(new File(store.jarDir(), "dummy.jar").toPath(), "jar".getBytes(StandardCharsets.UTF_8));
+            Files.write(new File(store.jsCacheDir(), "dummy.js").toPath(), "js".getBytes(StandardCharsets.UTF_8));
+            check("pre-reset has 1 config and allowJar=true",
+                store.getState().getJSONArray("configs").length() == 1 && store.isAllowJar());
+
+            JSONObject afterReset = store.resetConfigs();
+            check("resetConfigs clears configs, activeConfigId, activeSiteKey, and resets allowJar=false",
+                afterReset.getJSONArray("configs").length() == 0
+                    && afterReset.getString("activeConfigId").isEmpty()
+                    && afterReset.getString("activeSiteKey").isEmpty()
+                    && !afterReset.getBoolean("allowJar"));
+            File[] leftJars = store.jarDir().listFiles();
+            File[] leftJs = store.jsCacheDir().listFiles();
+            check("resetConfigs purges jar and js cache directories",
+                (leftJars == null || leftJars.length == 0) && (leftJs == null || leftJs.length == 0));
+            check("resetConfigs preserves user TVBox favorites and watch history",
+                afterReset.getJSONArray("favorites").length() == 1
+                    && afterReset.getJSONArray("history").length() == 1);
+        } finally {
+            deleteRec(resetDir);
+        }
     }
 
     private static byte[] pad16(byte[] src) {

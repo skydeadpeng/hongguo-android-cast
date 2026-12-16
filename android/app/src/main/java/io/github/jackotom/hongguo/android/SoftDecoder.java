@@ -18,6 +18,7 @@ final class SoftDecoder {
         void onSoftFailed(String message);                   // fallback decode could not play either
         default boolean hasAdjacentEpisode(int delta) { return false; }
         default void onSoftMoveEpisode(int delta) {}
+        default void onSoftEnterPip() {}
     }
     private SoftDecoder() {}
 
@@ -167,6 +168,12 @@ final class SoftDecoder {
         } catch (Throwable ignored) {
             return false;
         }
+    }
+    static void onPipModeChanged(Object layer, boolean inPip) {
+        if (layer == null) return;
+        try {
+            layer.getClass().getMethod("onPipModeChanged", boolean.class).invoke(layer, inPip);
+        } catch (Throwable ignored) { }
     }
     /** Android 5.0–5.1 AOSP NuPlayer can deadlock inside mediaserver's NuPlayerDriver::reset()
      *  after an OMX decoder flush error (1/-38). Detaching VideoView's mMediaPlayer and releasing

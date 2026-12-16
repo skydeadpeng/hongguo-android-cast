@@ -1105,8 +1105,89 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
   const [refreshingConfig, setRefreshingConfig] = useState(false);
   const [autoAudio, setAutoAudio] = useState(false);
   const [autoAudioBusy, setAutoAudioBusy] = useState(false);
+  const [tvPortrait, setTvPortrait] = useState(false);
+  const [tvPortraitBusy, setTvPortraitBusy] = useState(false);
   const [tvReceiver, setTvReceiver] = useState({ enabled: true, running: false, deviceName: '红果 TV', ip: '', port: 0, busy: false });
   const [lanCompanion, setLanCompanion] = useState({ running: false, url: '', qrDataUrl: '', busy: false });
+  const [aboutTvbox, setAboutTvbox] = useState({ configs: [], activeConfigId: '', allowJar: false, sitesCount: 0, busy: false });
+  const [aboutTvboxUrl, setAboutTvboxUrl] = useState('');
+  const applyAboutTvboxState = useCallback((st) => {
+    if (!mounted.current || !st) return;
+    setAboutTvbox({
+      configs: Array.isArray(st.configs) ? st.configs : [],
+      activeConfigId: st.activeConfigId || '',
+      allowJar: !!st.allowJar,
+      sitesCount: Array.isArray(st.sites) ? st.sites.length : 0,
+      busy: false,
+    });
+  }, []);
+  const loadAboutTvbox = useCallback(async () => {
+    if (!hasAndroidTvBox()) return;
+    try {
+      const st = await tvboxCall('getState');
+      applyAboutTvboxState(st);
+    } catch (_) { }
+  }, [applyAboutTvboxState]);
+  const submitAboutTvboxUrl = async (event) => {
+    event?.preventDefault?.();
+    const clean = aboutTvboxUrl.trim();
+    if (!hasAndroidTvBox() || !clean || aboutTvbox.busy) return;
+    setAboutTvbox(prev => ({ ...prev, busy: true }));
+    try {
+      const st = await tvboxCall('addConfigUrl', { name: '', url: clean }, 45000);
+      applyAboutTvboxState(st);
+      setAboutTvboxUrl('');
+      if (tvboxSettings && !tvboxSettings.enabled) tvboxSettings.onToggle(true);
+      notify(`已导入并启用自定义 TVBox 接口（共 ${Array.isArray(st?.sites) ? st.sites.length : 0} 站）`);
+    } catch (err) {
+      if (mounted.current) { setAboutTvbox(prev => ({ ...prev, busy: false })); notify(errorText(err)); }
+    }
+  };
+  const importAboutCompatTvboxPreset = async () => {
+    if (!hasAndroidTvBox() || aboutTvbox.busy) return;
+    setAboutTvbox(prev => ({ ...prev, busy: true }));
+    try {
+      const st = await tvboxCall('addPreset', { presetId: 'builtin_maccms' });
+      applyAboutTvboxState(st);
+      if (tvboxSettings && !tvboxSettings.enabled) tvboxSettings.onToggle(true);
+      notify('已导入免 Jar「精选直连仓」（兼容低版本安卓）');
+    } catch (err) {
+      if (mounted.current) { setAboutTvbox(prev => ({ ...prev, busy: false })); notify(errorText(err)); }
+    }
+  };
+  const selectAboutTvboxConfig = async (configId) => {
+    if (!hasAndroidTvBox() || aboutTvbox.busy) return;
+    setAboutTvbox(prev => ({ ...prev, busy: true }));
+    try {
+      const st = await tvboxCall('selectConfig', { configId });
+      applyAboutTvboxState(st);
+      notify('已切换 TVBox 当前接口');
+    } catch (err) {
+      if (mounted.current) { setAboutTvbox(prev => ({ ...prev, busy: false })); notify(errorText(err)); }
+    }
+  };
+  const removeAboutTvboxConfig = async (configId) => {
+    if (!hasAndroidTvBox() || aboutTvbox.busy) return;
+    setAboutTvbox(prev => ({ ...prev, busy: true }));
+    try {
+      const st = await tvboxCall('removeConfig', { configId });
+      applyAboutTvboxState(st);
+      notify('已删除该 TVBox 接口');
+    } catch (err) {
+      if (mounted.current) { setAboutTvbox(prev => ({ ...prev, busy: false })); notify(errorText(err)); }
+    }
+  };
+  const resetAboutTvboxConfigs = async () => {
+    if (!hasAndroidTvBox() || aboutTvbox.busy) return;
+    setAboutTvbox(prev => ({ ...prev, busy: true }));
+    try {
+      const st = await tvboxCall('resetConfigs');
+      applyAboutTvboxState(st);
+      notify('已清空全部 TVBox 接口与爬虫缓存，可重新输入自定义接口');
+    } catch (err) {
+      if (mounted.current) { setAboutTvbox(prev => ({ ...prev, busy: false })); notify(errorText(err)); }
+    }
+  };
   const startAboutLanCompanion = async () => {
     if (!hasAndroidTvBox() || lanCompanion.busy) return;
     setLanCompanion(prev => ({ ...prev, busy: true }));
@@ -1145,14 +1226,16 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
   }, [info.isTv]);
   useEffect(() => {
     loadTvReceiver();
+    loadAboutTvbox();
     if (hasAndroidTvBox()) {
       tvboxCall('getLanPushStatus').then(st => {
         if (mounted.current && st) setLanCompanion({ running: !!st.running, url: st.url || '', qrDataUrl: st.qrDataUrl || '', busy: false });
       }).catch(() => {});
     }
-    window.addEventListener('androidresume', loadTvReceiver);
-    return () => window.removeEventListener('androidresume', loadTvReceiver);
-  }, [loadTvReceiver]);
+    const onResume = () => { loadTvReceiver(); loadAboutTvbox(); };
+    window.addEventListener('androidresume', onResume);
+    return () => window.removeEventListener('androidresume', onResume);
+  }, [loadTvReceiver, loadAboutTvbox]);
   const toggleTvReceiver = async () => {
     if (!info.isTv || tvReceiver.busy) return;
     setTvReceiver(prev => ({ ...prev, busy: true }));
@@ -1177,10 +1260,12 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
     }
   };
   const loadAutoAudio = useCallback(async () => {
-    if (info.isTv) return;
     try {
       const options = await nativeCall('getPlaybackOptions');
-      if (mounted.current && options) setAutoAudio(!!options.autoBackgroundAudio);
+      if (mounted.current && options) {
+        if (!info.isTv) setAutoAudio(!!options.autoBackgroundAudio);
+        else setTvPortrait(!!options.tvPortrait);
+      }
     } catch (_) { }
   }, [info.isTv]);
   useEffect(() => {
@@ -1188,6 +1273,18 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
     window.addEventListener('androidresume', loadAutoAudio);
     return () => window.removeEventListener('androidresume', loadAutoAudio);
   }, [loadAutoAudio]);
+  const toggleTvPortrait = async () => {
+    if (!info.isTv || tvPortraitBusy) return;
+    setTvPortraitBusy(true);
+    try {
+      const options = await nativeCall('setPlaybackOptions', { tvPortrait: !tvPortrait });
+      if (mounted.current && options) setTvPortrait(!!options.tvPortrait);
+    } catch (error) {
+      if (mounted.current) notify(errorText(error));
+    } finally {
+      if (mounted.current) setTvPortraitBusy(false);
+    }
+  };
   const toggleAutoAudio = async () => {
     if (info.isTv || autoAudioBusy) return;
     setAutoAudioBusy(true);
@@ -1276,6 +1373,13 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
         </div>}
       </div>}
     </section>}
+    {info.isTv && <section className="about-section" aria-label="播放画面方向设置">
+      <h2>播放画面方向</h2>
+      <div className="playback-setting">
+        <div><strong>默认竖屏播放（手机装 TV 版竖看短剧）</strong><p id="tv-portrait-description">电视默认关闭（横屏）；低版本安卓手机安装 TV 版时开启即可竖屏全屏观看竖版短剧，也可在播放器右上角随时切换。</p></div>
+        <button className="setting-switch" type="button" role="switch" aria-label="默认竖屏播放" aria-describedby="tv-portrait-description" aria-checked={tvPortrait} disabled={tvPortraitBusy} onClick={toggleTvPortrait}>{tvPortrait ? '竖屏' : '默认横屏'}</button>
+      </div>
+    </section>}
     {!info.isTv && <section className="about-section" aria-label="后台与息屏听剧设置">
       <h2>息屏听剧</h2>
       <div className="playback-setting">
@@ -1292,12 +1396,55 @@ function About({ info, notify, accountFocus, announcementsRef, juguoSettings, so
       {sourcesSettings.enabled && <div className="about-links"><button type="button" className="button" onClick={sourcesSettings.onOpen}><Film size={16} />打开影视来源</button></div>}
     </section>}
     {tvboxSettings && <section className="about-section" aria-label="TVBox 订阅设置">
-      <h2>TVBox 订阅</h2>
+      <h2>TVBox 订阅与自定义接口</h2>
       <div className="playback-setting">
-        <div><strong>显示 TVBox 订阅</strong><p id="tvbox-entry-description">独立订阅源与 Media3 播放，数据隔离。</p></div>
+        <div><strong>显示 TVBox 订阅</strong><p id="tvbox-entry-description">独立订阅源与 Media3 播放，数据隔离；无需先进入 TVBox，可直接在下方自定义或重置源接口。</p></div>
         <button className="setting-switch" type="button" role="switch" aria-label="显示 TVBox 订阅" aria-describedby="tvbox-entry-description" aria-checked={tvboxSettings.enabled} onClick={() => tvboxSettings.onToggle(!tvboxSettings.enabled)}>{tvboxSettings.enabled ? '开启' : '关闭'}</button>
       </div>
-      {tvboxSettings.enabled && <div className="about-links"><button type="button" className="button" onClick={tvboxSettings.onOpen}><Radio size={16} />打开 TVBox</button></div>}
+      {hasAndroidTvBox() && <div style={{ marginTop: 12 }}>
+        <p className="cache-status" role="status">
+          {(() => {
+            const activeCfg = aboutTvbox.configs.find(c => c.id === aboutTvbox.activeConfigId) || aboutTvbox.configs[0];
+            return activeCfg
+              ? `当前接口：${activeCfg.name || '已配置'}（${aboutTvbox.sitesCount || activeCfg.siteCount || 0} 站${aboutTvbox.allowJar ? ' · 已开 Jar' : ' · 免 Jar 安全模式'}）`
+              : '当前接口：未配置（可在下方直接输入自定义 TVBox 单仓 / 多仓地址，或导入免 Jar 直连仓）';
+          })()}
+        </p>
+        <form className="tvbox-form" style={{ marginTop: 8 }} onSubmit={submitAboutTvboxUrl}>
+          <input
+            type="url"
+            value={aboutTvboxUrl}
+            onChange={e => setAboutTvboxUrl(e.target.value)}
+            aria-label="自定义 TVBox 接口地址"
+            placeholder={info.isTv ? '按确认键输入自定义 TVBox 接口 https://...' : '输入自定义 TVBox 单仓 / 多仓接口地址 https://...'}
+            disabled={aboutTvbox.busy}
+          />
+          <div className="about-links" style={{ marginTop: 8 }}>
+            <button type="submit" className="button primary" disabled={aboutTvbox.busy || !aboutTvboxUrl.trim()}>{aboutTvbox.busy ? '处理中…' : '导入自定义接口'}</button>
+            <button type="button" className="button" disabled={aboutTvbox.busy} onClick={importAboutCompatTvboxPreset}>导入免Jar直连仓（兼容低版本）</button>
+            {aboutTvbox.configs.length > 0 && <button type="button" className="button" disabled={aboutTvbox.busy} onClick={resetAboutTvboxConfigs}>清空重置接口</button>}
+            {tvboxSettings.enabled && <button type="button" className="button" onClick={tvboxSettings.onOpen}><Radio size={16} />打开 TVBox</button>}
+          </div>
+        </form>
+        {aboutTvbox.configs.length > 0 && <div className="tvbox-list-stack" style={{ marginTop: 10 }}>
+          {aboutTvbox.configs.map(cfg => {
+            const isCurrent = cfg.id === aboutTvbox.activeConfigId;
+            return (
+              <div key={cfg.id} className={`tvbox-config-row${isCurrent ? ' active' : ''}`}>
+                <div className="tvbox-config-info">
+                  <strong>{isCurrent ? '✓ ' : ''}{cfg.name}{cfg.isMulti ? ' · 多仓' : ''}</strong>
+                  <span>{cfg.siteCount || 0} 站{cfg.url ? ` · ${cfg.url}` : ''}</span>
+                </div>
+                <div className="tvbox-header-actions">
+                  {!isCurrent && <button type="button" className="button" disabled={aboutTvbox.busy} onClick={() => selectAboutTvboxConfig(cfg.id)}>启用</button>}
+                  <button type="button" className="button" disabled={aboutTvbox.busy} onClick={() => removeAboutTvboxConfig(cfg.id)}>删除</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>}
+      </div>}
+      {!hasAndroidTvBox() && tvboxSettings.enabled && <div className="about-links"><button type="button" className="button" onClick={tvboxSettings.onOpen}><Radio size={16} />打开 TVBox</button></div>}
     </section>}
     <AnnouncementSettings announcementsRef={announcementsRef} notify={notify} />
     {juguoSettings && <JuguoSettings config={juguoSettings} />}
@@ -1542,7 +1689,7 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
   const [pointError, setPointError] = useState(false), [pointBusy, setPointBusy] = useState(false);
   const favoritePending = useRef(false);
   const [preferences, setPreferences] = useState(getPlaybackPreferences);
-  const [mediaOptions, setMediaOptions] = useState({ quality: 'auto', speed: 1, decoder: 'auto', autoBackgroundAudio: false });
+  const [mediaOptions, setMediaOptions] = useState({ quality: 'auto', speed: 1, decoder: 'auto', autoBackgroundAudio: false, tvPortrait: false });
   const [reviewsOpen, setReviewsOpen] = useState(false);
   const [reviewsState, setReviewsState] = useState({ loading: false, data: null, error: '' });
   // Batch download: driven by process-scoped native BatchDownloadQueue so leaving the
@@ -1595,7 +1742,7 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
   }, [selectionGuard]);
   useEffect(() => {
     let current = true;
-    const refresh = () => { const version = mediaVersion.current; return nativeCall('getPlaybackOptions').then(value => { if (current && version === mediaVersion.current && value?.quality && Number.isFinite(Number(value.speed))) setMediaOptions({ quality: value.quality, speed: Number(value.speed), decoder: value.decoder || 'auto', autoBackgroundAudio: !!value.autoBackgroundAudio }); }).catch(error => { if (current && version === mediaVersion.current) setMediaError(errorText(error)); }); };
+    const refresh = () => { const version = mediaVersion.current; return nativeCall('getPlaybackOptions').then(value => { if (current && version === mediaVersion.current && value?.quality && Number.isFinite(Number(value.speed))) setMediaOptions({ quality: value.quality, speed: Number(value.speed), decoder: value.decoder || 'auto', autoBackgroundAudio: !!value.autoBackgroundAudio, tvPortrait: !!value.tvPortrait }); }).catch(error => { if (current && version === mediaVersion.current) setMediaError(errorText(error)); }); };
     refresh(); window.addEventListener('androidresume', refresh);
     return () => { current = false; window.removeEventListener('androidresume', refresh); };
   }, []);
@@ -1605,7 +1752,7 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
     // an episode after a new quality/speed choice (or overwrite that choice).
     if (!dispatchedPlay.current && activeOperation.current?.action === 'play') { activeOperation.current = null; setOperation(null); }
     setMediaBusy(true); setMediaError('');
-    try { const options = await nativeCall('setPlaybackOptions', { [key]: value }); if (mounted.current && version === mediaVersion.current && options?.quality && Number.isFinite(Number(options.speed))) setMediaOptions({ quality: options.quality, speed: Number(options.speed), decoder: options.decoder || 'auto', autoBackgroundAudio: !!options.autoBackgroundAudio }); }
+    try { const options = await nativeCall('setPlaybackOptions', { [key]: value }); if (mounted.current && version === mediaVersion.current && options?.quality && Number.isFinite(Number(options.speed))) setMediaOptions({ quality: options.quality, speed: Number(options.speed), decoder: options.decoder || 'auto', autoBackgroundAudio: !!options.autoBackgroundAudio, tvPortrait: !!options.tvPortrait }); }
     catch (error) { if (mounted.current && version === mediaVersion.current) setMediaError(errorText(error)); }
     finally { if (mounted.current && version === mediaVersion.current) setMediaBusy(false); }
   };
@@ -1864,6 +2011,7 @@ function Detail({ seed, initialVid, resumeIntent, library, onBack, onLibrary, no
         <div className="playback-setting"><div><h2>清晰度</h2><p>播放失败时自动尝试较低清晰度，缓存仍按所选清晰度。</p></div><TvSelect isTv={isTv} ariaLabel="清晰度" title="选择清晰度" value={mediaOptions.quality} disabled={!!operation || mediaBusy} onChange={val => changeMediaOption('quality', val)} options={[{ value: 'auto', label: '自动' }, { value: '720p', label: '720p 及以上' }, { value: '1080p', label: '1080p 及以上' }]} /></div>
         <div className="playback-setting"><div><h2>播放倍速</h2><p>仅影响播放，不改变缓存文件。</p></div><TvSelect isTv={isTv} ariaLabel="播放倍速" title="选择播放倍速" value={mediaOptions.speed} disabled={!!operation || mediaBusy} onChange={val => changeMediaOption('speed', Number(val))} options={[0.75, 1, 1.25, 1.5, 2].map(speed => ({ value: speed, label: `${speed}×` }))} /></div>
         <div className="playback-setting"><div><h2>播放解码引擎</h2><p>默认优先系统播放、异常切 Media3；可选直接优先 Media3（支持 0.5×–3.0× 与强兼容解码）。</p></div><TvSelect isTv={isTv} ariaLabel="播放解码引擎" title="选择播放解码引擎" value={mediaOptions.decoder || 'auto'} disabled={!!operation || mediaBusy} onChange={val => changeMediaOption('decoder', val)} options={[{ value: 'auto', label: '自动（系统优先）' }, { value: 'media3', label: '优先 Media3 播放' }, { value: 'hw', label: '仅系统硬解' }]} /></div>
+        {isTv && <div className="playback-setting"><div><h2>播放画面方向</h2><p>电视默认横屏；低版本安卓手机安装 TV 版时可设为竖屏全屏看短剧，也可在播放器右上角随时切换。</p></div><TvSelect isTv={isTv} ariaLabel="播放画面方向" title="选择播放画面方向" value={mediaOptions.tvPortrait ? 'portrait' : 'landscape'} disabled={!!operation || mediaBusy} onChange={val => changeMediaOption('tvPortrait', val === 'portrait')} options={[{ value: 'landscape', label: '横屏（电视默认）' }, { value: 'portrait', label: '竖屏（手机竖看）' }]} /></div>}
         {!isTv && <div className="playback-setting"><div><h2>切后台 / 熄屏自动听剧</h2><p>切其他应用或锁屏时自动切纯音频继续播放，回前台无缝恢复画面；主动暂停、小窗与投屏时不触发。</p></div><button className="setting-switch" type="button" role="switch" aria-checked={!!mediaOptions.autoBackgroundAudio} aria-label="切后台或熄屏自动听剧" disabled={!!operation || mediaBusy} onClick={() => changeMediaOption('autoBackgroundAudio', !mediaOptions.autoBackgroundAudio)}>{mediaOptions.autoBackgroundAudio ? '开启' : '关闭'}</button></div>}
         {mediaError && <p className="text-error" role="alert">{mediaError}</p>}
       </section>

@@ -96,18 +96,20 @@ final class PlayerOptions {
     }
     static synchronized JSONObject read(Context context) throws JSONException {
         SharedPreferences prefs = preferences(context);
-        String selected = "auto"; float rate = 1f; boolean danmaku = false; String decoder = "auto"; boolean autoBackgroundAudio = false;
+        String selected = "auto"; float rate = 1f; boolean danmaku = false; String decoder = "auto"; boolean autoBackgroundAudio = false; boolean tvPortrait = false;
         try { selected = quality(prefs.getString("quality", "auto")); } catch (RuntimeException ignored) { }
         try { rate = speed(Double.parseDouble(prefs.getString("speed", "1.0"))); } catch (RuntimeException ignored) { }
         try { danmaku = "true".equals(prefs.getString("danmaku", "false")); } catch (RuntimeException ignored) { }
         try { decoder = decoder(prefs.getString("decoder", "auto")); } catch (RuntimeException ignored) { }
         try { autoBackgroundAudio = "true".equals(prefs.getString("autoBackgroundAudio", "false")); } catch (RuntimeException ignored) { }
+        try { tvPortrait = "true".equals(prefs.getString("tvPortrait", "false")); } catch (RuntimeException ignored) { }
         return new JSONObject()
             .put("quality", selected)
             .put("speed", (double) rate)
             .put("danmaku", danmaku)
             .put("decoder", decoder)
-            .put("autoBackgroundAudio", autoBackgroundAudio);
+            .put("autoBackgroundAudio", autoBackgroundAudio)
+            .put("tvPortrait", tvPortrait);
     }
     /** Validate the whole update before committing either field. A failed commit is not success. */
     static synchronized JSONObject update(Context context, JSONObject changes) throws Exception {
@@ -118,6 +120,7 @@ final class PlayerOptions {
         boolean danmaku = prior.getBoolean("danmaku");
         String decoder = prior.getString("decoder");
         boolean autoBackgroundAudio = prior.optBoolean("autoBackgroundAudio", false);
+        boolean tvPortrait = prior.optBoolean("tvPortrait", false);
         if (changes.has("quality")) {
             Object value = changes.get("quality");
             if (!(value instanceof String)) throw new IllegalArgumentException("清晰度设置无效");
@@ -141,6 +144,10 @@ final class PlayerOptions {
             if (!(changes.opt("autoBackgroundAudio") instanceof Boolean)) throw new IllegalArgumentException("后台自动听剧开关无效");
             autoBackgroundAudio = changes.getBoolean("autoBackgroundAudio");
         }
+        if (changes.has("tvPortrait")) {
+            if (!(changes.opt("tvPortrait") instanceof Boolean)) throw new IllegalArgumentException("画面方向开关无效");
+            tvPortrait = changes.getBoolean("tvPortrait");
+        }
         SharedPreferences prefs = preferences(context);
         boolean committed = false;
         try {
@@ -150,6 +157,7 @@ final class PlayerOptions {
                 .putString("danmaku", Boolean.toString(danmaku))
                 .putString("decoder", decoder)
                 .putString("autoBackgroundAudio", Boolean.toString(autoBackgroundAudio))
+                .putString("tvPortrait", Boolean.toString(tvPortrait))
                 .commit();
         } finally {
             // Android updates memory before reporting a disk-write failure. Restore that memory
@@ -161,6 +169,7 @@ final class PlayerOptions {
                     .putString("danmaku", prior.getBoolean("danmaku") ? "true" : "false")
                     .putString("decoder", prior.getString("decoder"))
                     .putString("autoBackgroundAudio", prior.optBoolean("autoBackgroundAudio", false) ? "true" : "false")
+                    .putString("tvPortrait", prior.optBoolean("tvPortrait", false) ? "true" : "false")
                     .commit();
             } catch (RuntimeException ignored) { }
         }
@@ -170,6 +179,7 @@ final class PlayerOptions {
             .put("speed", (double) rate)
             .put("danmaku", danmaku)
             .put("decoder", decoder)
-            .put("autoBackgroundAudio", autoBackgroundAudio);
+            .put("autoBackgroundAudio", autoBackgroundAudio)
+            .put("tvPortrait", tvPortrait);
     }
 }

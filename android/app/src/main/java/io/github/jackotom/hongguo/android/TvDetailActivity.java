@@ -476,15 +476,17 @@ public class TvDetailActivity extends Activity {
     }
     private void showMore() {
         if (detail == null || downloadBusy) return;
-        new AlertDialog.Builder(this).setTitle("剧集操作").setItems(new String[]{ "完整简介", "热门短评", "播放解码引擎", "从第 1 集播放", "定位续看集", "外部播放器打开本集", "刷新剧集与记录" }, (dialog, which) -> {
+        String orientSummary = "播放画面方向（" + (TvPlayerOrientation.isPortraitPreference(this) ? "竖屏" : "默认横屏") + "）";
+        new AlertDialog.Builder(this).setTitle("剧集操作").setItems(new String[]{ "完整简介", "热门短评", "播放解码引擎", orientSummary, "从第 1 集播放", "定位续看集", "外部播放器打开本集", "刷新剧集与记录" }, (dialog, which) -> {
             if (which == 0) {
                 ScrollView scroll = new ScrollView(this); TextView text = TvUi.text(this, detail.optString("description", "暂无剧情简介"), 16, TvUi.TEXT);
                 text.setPadding(TvUi.dp(this, 24), TvUi.dp(this, 12), TvUi.dp(this, 24), TvUi.dp(this, 12)); scroll.addView(text);
                 new AlertDialog.Builder(this).setTitle("剧情简介").setView(scroll).setPositiveButton("关闭", null).show();
             } else if (which == 1) showReviews();
             else if (which == 2) chooseDecoderEngine();
-            else if (which == 3) play(0);
-            else if (which == 4) {
+            else if (which == 3) choosePlayerOrientation();
+            else if (which == 4) play(0);
+            else if (which == 5) {
                 selectedPosition = resolveResume();
                 if (episodes != null && episodes.length() > EPISODE_GROUP_SIZE) {
                     episodeGroupIndex = selectedPosition / EPISODE_GROUP_SIZE;
@@ -495,9 +497,23 @@ public class TvDetailActivity extends Activity {
                 updateDownloadLabel();
                 grid.requestFocus();
             }
-            else if (which == 5) externalOpen();
+            else if (which == 6) externalOpen();
             else load(seriesId);
         }).show();
+    }
+    private void choosePlayerOrientation() {
+        boolean current = TvPlayerOrientation.isPortraitPreference(this);
+        String[] labels = { "横屏（电视默认）", "竖屏（低版本手机竖看短剧）" };
+        new AlertDialog.Builder(this)
+            .setTitle("播放画面方向")
+            .setSingleChoiceItems(labels, current ? 1 : 0, (d, which) -> {
+                d.dismiss();
+                boolean portrait = which == 1;
+                TvPlayerOrientation.savePortraitPreference(this, portrait);
+                Toast.makeText(this, portrait ? "已设为竖屏播放（播放器右上角也可随时切换）" : "已恢复默认横屏播放", Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("取消", null)
+            .show();
     }
     private void showReviews() {
         if (detail == null || seriesId == null) return;

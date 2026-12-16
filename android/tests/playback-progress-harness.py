@@ -27,7 +27,7 @@ def block(pattern):
   i+=1
  raise AssertionError('Unclosed production method')
 def method(name):return block(r'^    (?:private|public|protected) [^\n{]*\b'+name+r'\([^;\n]*\)\s*\{')
-methods='\n'.join(filter(None,(method(x) for x in ['persistProgress','safeCurrentPosition','safeDuration','saveProgress','flushProgress','recordProgress','periodicProgress','watchProgressSeeks','togglePlayback','format'])))
+methods='\n'.join(filter(None,(method(x) for x in ['persistProgress','safeCurrentPosition','safeDuration','saveProgress','flushProgress','recordProgress','periodicProgress','watchProgressSeeks','togglePlayback','format','isVideoForeground'])))
 tick=block(r'^    private final Runnable tick\s*=')+';'
 assert 'Runnable tick' in tick and 'void saveProgress' in methods and 'void flushProgress' in methods
 watch=method('watchProgressSeeks')
@@ -37,6 +37,7 @@ final class SystemClock{static long now;static long elapsedRealtime(){return now
 final class VideoView{int position,duration=180000;boolean playing=true;int getCurrentPosition(){return position;}int getDuration(){return duration;}boolean isPlaying(){return playing;}void start(){playing=true;}void pause(){playing=false;}void seekTo(int value){position=value;}}
 final class MediaPlayer{interface Seek{void complete(MediaPlayer p);}Seek seek;void setOnSeekCompleteListener(Seek value){seek=value;}int getVideoWidth(){return 720;}int getVideoHeight(){return 1280;}}
 final class PlayerOptions{static float observedSpeed(MediaPlayer p){return 1;}}
+final class PlayerPipHelper{static boolean isVideoPlaybackForeground(boolean r,boolean s,boolean p,boolean e){return r||(s&&(p||e));}}
 final class SourceHistoryStore{static void record(Object ctx,JSONObject s,JSONObject e,long p,long d,boolean flush){}}
 final class SoftDecoder{static int flushCalls;static void flushProgress(Object layer){flushCalls++;}}
 final class LibraryStore{final List<JSONObject>writes=new ArrayList<>();void history(JSONObject s,JSONObject e,long p){history(s,e,p,0,false);}void history(JSONObject s,JSONObject e,long p,long d){history(s,e,p,d,false);}void history(JSONObject s,JSONObject e,long p,long d,boolean flush){try{writes.add(new JSONObject().put("seriesId",s.getString("seriesId")).put("vid",e.getString("vid")).put("positionMs",p).put("durationMs",d).put("flush",flush));}catch(JSONException ex){throw new RuntimeException(ex);}}}
@@ -45,13 +46,13 @@ final class Label{void setText(String x){}}
 final class Main{void postDelayed(Runnable x,long ms){}}
 public final class PlaybackProgressHarness{
  static int checks,groups;static void check(boolean ok,String msg){checks++;if(!ok)throw new AssertionError(msg);}
- boolean active=true,destroyed,prepared=true,completed,dragging,buffering,userPaused,cast,decoderPreparing,externalSource,softActive,listenMode,audioOnlyActive;
+ boolean active=true,started=true,inPipMode,enteringPip,destroyed,prepared=true,completed,dragging,buffering,userPaused,cast,decoderPreparing,externalSource,softActive,listenMode,audioOnlyActive;
  Object qualitySwitch,softLayer;int generation=3,resumeAt,lastGoodPosition,pendingSeekTarget=-1,videoWidth,videoHeight,current;float actualSpeed;long lastProgressSavedAt,lastKnownDuration;
  final List<JSONObject>queue=new ArrayList<>();
  final VideoView video=new VideoView();MediaPlayer mediaPlayer=new MediaPlayer();final LibraryStore store=new LibraryStore();
  final JSONObject series,episode;final SeekBar seek=new SeekBar();final Label time=new Label();final Main main=new Main();
  PlaybackProgressHarness()throws Exception{series=new JSONObject().put("seriesId","123456789");episode=new JSONObject().put("vid","987654321");}
- boolean casting(){return cast;}JSONObject owner(JSONObject e){return series;}boolean castCommand(String c,long v){return cast;}void cancelPlaybackWatchdogs(){}void updateBufferingWatchdog(int token,VideoView view){}void updateDanmaku(){}void renderCastControls(){}void renderStatus(){}void updateButtons(){}
+ boolean casting(){return cast;}boolean isInPipMode(){return inPipMode;}JSONObject owner(JSONObject e){return series;}boolean castCommand(String c,long v){return cast;}void cancelPlaybackWatchdogs(){}void updateBufferingWatchdog(int token,VideoView view){}void updateDanmaku(){}void renderCastControls(){}void renderStatus(){}void updateButtons(){}
  void checkSleepTimerTick(){}void stopListenMode(boolean updateUi){listenMode=false;}void tickAudioOnlyProgress(){}boolean syncListenNotification(boolean startIfNeeded){return true;}int audioOnlyPosition(){return lastGoodPosition;}long audioOnlyDuration(){return lastKnownDuration;}
  METHODS
  TICK
@@ -65,6 +66,7 @@ public final class PlaybackProgressHarness{
   PlaybackProgressHarness td=new PlaybackProgressHarness();td.video.position=48000;td.video.duration=90000;td.tick.run();td.active=false;td.video.position=0;td.video.duration=-1;td.flushProgress();check(td.store.writes.size()==1&&td.store.writes.get(0).getLong("positionMs")==48000&&td.store.writes.get(0).getLong("durationMs")==90000&&td.store.writes.get(0).getBoolean("flush"),"VideoView surface teardown zeroing must preserve lastGoodPosition and lastKnownDuration");groups++;
   PlaybackProgressHarness sk=new PlaybackProgressHarness();sk.pendingSeekTarget=52000;sk.lastGoodPosition=52000;sk.video.position=0;sk.flushProgress();check(sk.store.writes.size()==1&&sk.store.writes.get(0).getLong("positionMs")==52000&&sk.store.writes.get(0).getBoolean("flush"),"in-flight initial resume seek must not overwrite saved position with 0");groups++;
   PlaybackProgressHarness r=new PlaybackProgressHarness();r.lastProgressSavedAt=999999;SystemClock.now=15;r.video.position=99;r.tick.run();check(r.store.writes.size()==1,"monotonic reset does not defer persistence indefinitely");groups++;
+  PlaybackProgressHarness pipProg=new PlaybackProgressHarness();pipProg.active=false;pipProg.started=true;pipProg.inPipMode=true;SystemClock.now=15000;pipProg.video.position=15000;pipProg.tick.run();check(pipProg.store.writes.size()==1&&pipProg.store.writes.get(0).getLong("positionMs")==15000,"PiP playback persists 15s progress checkpoints even while Activity is PAUSED");groups++;
   System.out.println("PLAYBACK_PROGRESS_OK groups="+groups+" checks="+checks+" actualTick=true actualSave=true intervalMs=15000 pauseAndSeek=checkpointed duration=preserved networkRequests=0");
  }
 }

@@ -13,6 +13,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -66,6 +67,7 @@ public final class Media3VodLayer {
     private Button toggle;
     private Button speedBtn;
     private Button ratioBtn;
+    private Button rotateBtn;
     private PlayerHud hud;
     private final Handler main = new Handler(Looper.getMainLooper());
     private long length = -1L;
@@ -215,6 +217,7 @@ public final class Media3VodLayer {
                     videoH = videoSize.height;
                     videoSar = videoSize.pixelWidthHeightRatio > 0f ? videoSize.pixelWidthHeightRatio : 1f;
                     applySurfaceSize();
+                    PlayerPipHelper.updateAspectRatio(activity, videoW, videoH);
                     if (metaView != null) {
                         metaView.setText(videoW + "×" + videoH + " · Media3");
                     }
@@ -304,10 +307,13 @@ public final class Media3VodLayer {
         root.setFocusable(true);
         root.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or2, ob) -> {
-            if ((r - l) != (or2 - ol) || (b - t) != (ob - ot)) applySurfaceSize();
+            if ((r - l) != (or2 - ol) || (b - t) != (ob - ot)) {
+                applySurfaceSize();
+                refreshRotateLabel();
+            }
         });
         root.setOnClickListener(v -> {
-            if (hud == null) return;
+            if (hud == null || PlayerPipHelper.isInPip(activity)) return;
             silentStart = false;
             syncHudEligibility();
             if (hud.isVisible() && hud.hideNow()) return;
@@ -336,6 +342,7 @@ public final class Media3VodLayer {
         caption.setTextColor(0xFFF5F5F5);
         caption.setTextSize(15);
         caption.setSingleLine(true);
+        caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
         titleCol.addView(caption);
 
         metaView = new TextView(activity);
@@ -362,6 +369,23 @@ public final class Media3VodLayer {
             touchHud();
         });
         topBar.addView(ratioBtn, chipMargin());
+
+        rotateBtn = chipButton(TvPlayerOrientation.buttonLabel(TvPlayerOrientation.isActivityLandscape(activity, root)), false);
+        rotateBtn.setOnClickListener(v -> {
+            boolean toPortrait = TvPlayerOrientation.toggle(activity, overlay, true);
+            rotateBtn.setText(TvPlayerOrientation.buttonLabel(!toPortrait));
+            rotateBtn.setContentDescription(TvPlayerOrientation.buttonDescription(!toPortrait));
+            touchHud();
+        });
+        topBar.addView(rotateBtn, chipMargin());
+
+        if (PlayerPipHelper.isSupported(activity)) {
+            Button pipBtn = chipButton("小窗", false);
+            pipBtn.setOnClickListener(v -> {
+                if (host != null) host.onSoftEnterPip();
+            });
+            topBar.addView(pipBtn, chipMargin());
+        }
 
         Button closeBtn = chipButton("返回", false);
         closeBtn.setOnClickListener(v -> close());
@@ -448,7 +472,13 @@ public final class Media3VodLayer {
             });
             actionRow.addView(nextBtn, chipMargin());
         }
-        bottomBar.addView(actionRow, arLp);
+        HorizontalScrollView actionScroll = new HorizontalScrollView(activity);
+        actionScroll.setHorizontalScrollBarEnabled(false);
+        actionScroll.setFillViewport(true);
+        actionScroll.setFocusable(false);
+        actionScroll.setFocusableInTouchMode(false);
+        actionScroll.addView(actionRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        bottomBar.addView(actionScroll, arLp);
 
         root.addView(bottomBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
@@ -551,7 +581,7 @@ public final class Media3VodLayer {
     }
 
     private void touchHud() {
-        if (hud == null || ended) return;
+        if (hud == null || ended || PlayerPipHelper.isInPip(activity)) return;
         silentStart = false;
         hud.interact();
         syncHudEligibility();
@@ -559,6 +589,10 @@ public final class Media3VodLayer {
 
     private void syncHudEligibility() {
         if (hud == null) return;
+        if (PlayerPipHelper.isInPip(activity)) {
+            hud.quiet();
+            return;
+        }
         boolean canHide = started && !ended && !seeking && player != null
             && player.getPlayWhenReady()
             && player.getPlaybackState() == Player.STATE_READY
@@ -586,6 +620,18 @@ public final class Media3VodLayer {
         return hud.hideNow();
     }
 
+    public void onPipModeChanged(boolean inPip) {
+        if (hud == null || ended) return;
+        if (inPip) {
+            hud.quiet();
+        } else {
+            silentStart = false;
+            hud.interact();
+            syncHudEligibility();
+        }
+        applySurfaceSize();
+    }
+
     private void updateDuration(long dur) {
         length = dur;
         if (seek != null) {
@@ -600,6 +646,13 @@ public final class Media3VodLayer {
         if (player != null) player.seekTo(target);
         flushProgress();
         syncHudEligibility();
+    }
+
+    private void refreshRotateLabel() {
+        if (rotateBtn == null || activity == null) return;
+        boolean land = TvPlayerOrientation.isActivityLandscape(activity, overlay);
+        rotateBtn.setText(TvPlayerOrientation.buttonLabel(land));
+        rotateBtn.setContentDescription(TvPlayerOrientation.buttonDescription(land));
     }
 
     private void applySurfaceSize() {

@@ -48,6 +48,7 @@ public class TvBoxNativeActivity extends Activity {
     private int pageCount = 1;
     private boolean loading;
     private boolean destroyed;
+    private boolean initialBootCheckPending = true;
     private int generation;
     private final AtomicInteger searchSeq = new AtomicInteger(0);
 
@@ -136,7 +137,7 @@ public class TvBoxNativeActivity extends Activity {
         favHistBtn.setOnClickListener(v -> showFavHistMenu());
         header.addView(favHistBtn, lpWrap(6));
 
-        configBtn = smallBtn("配置/预设");
+        configBtn = smallBtn("自定义/配置");
         configBtn.setOnClickListener(v -> showConfigMenu());
         header.addView(configBtn, lpWrap(6));
 
@@ -254,7 +255,17 @@ public class TvBoxNativeActivity extends Activity {
             || stopSearchBtn.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
     }
 
+    private static void rethrowFatal(Throwable err) {
+        if (err instanceof OutOfMemoryError) throw (OutOfMemoryError) err;
+    }
+
     private void showEmpty(String title, String note, String btnText, Runnable action) {
+        showEmptyActions(title, note,
+            action == null ? null : new String[]{ btnText },
+            action == null ? null : new Runnable[]{ action });
+    }
+
+    private void showEmptyActions(String title, String note, String[] btnTexts, Runnable[] actions) {
         emptyPanel.removeAllViews();
         TextView h = TvUi.heading(this, title, 22);
         h.setGravity(Gravity.CENTER);
@@ -264,12 +275,28 @@ public class TvBoxNativeActivity extends Activity {
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
         nlp.topMargin = dp(8);
         emptyPanel.addView(n, nlp);
-        if (action != null) {
-            Button b = TvUi.button(this, btnText);
-            b.setOnClickListener(v -> action.run());
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, dp(42));
-            blp.topMargin = dp(14);
-            emptyPanel.addView(b, blp);
+        if (btnTexts != null && actions != null && btnTexts.length > 0) {
+            HorizontalScrollView actionScroll = new HorizontalScrollView(this);
+            actionScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout row = TvUi.row(this);
+            row.setGravity(Gravity.CENTER);
+            Button firstBtn = null;
+            int count = Math.min(btnTexts.length, actions.length);
+            for (int i = 0; i < count; i++) {
+                final Runnable act = actions[i];
+                if (act == null) continue;
+                Button b = TvUi.button(this, btnTexts[i]);
+                if (i == 0) b.setSelected(true);
+                b.setOnClickListener(v -> act.run());
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, dp(42));
+                if (firstBtn != null) blp.leftMargin = dp(10);
+                row.addView(b, blp);
+                if (firstBtn == null) firstBtn = b;
+            }
+            actionScroll.addView(row, new HorizontalScrollView.LayoutParams(-2, -2));
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
+            slp.topMargin = dp(14);
+            emptyPanel.addView(actionScroll, slp);
         }
         emptyPanel.setVisibility(View.VISIBLE);
         grid.setVisibility(View.GONE);
@@ -288,7 +315,8 @@ public class TvBoxNativeActivity extends Activity {
                         startStreamingSearch(pushedKeyword.trim());
                     }
                 });
-            } catch (Exception err) {
+            } catch (Throwable err) {
+                rethrowFatal(err);
                 runOnUiThread(() -> {
                     if (!alive(ticket)) return;
                     setBusy(TvUi.message(err), false, () -> loadState(true, null));
@@ -317,16 +345,19 @@ public class TvBoxNativeActivity extends Activity {
 
         JSONArray configs = next.optJSONArray("configs");
         if (configs == null || configs.length() == 0) {
+            initialBootCheckPending = false;
+            TvNativePrefs.finishTvBoxSiteLoad(this);
             classes.clear();
             items.clear();
             adapter.notifyDataSetChanged();
             chipScroll.setVisibility(View.GONE);
             moreBtn.setVisibility(View.GONE);
             setBusy("", false, null);
-            summaryView.setText("未配置订阅");
-            showEmpty("尚未导入 TVBox 订阅仓",
-                "点击下方一键导入免 Jar「精选直连仓（20 个实测 HTTPS 站）」，或在「配置/预设」中导入饭太硬、潇洒、多仓或扫码推源。",
-                "一键导入精选直连仓（推荐）", () -> importPreset("builtin_maccms"));
+            summaryView.setText("未配置接口");
+            showEmptyActions("尚未配置 TVBox 接口",
+                "并非固定接口：可自由输入任意 TVBox 单仓 / 多仓地址（URL）、粘贴 JSON 或手机扫码推源；也可在主页「设置 → TVBox 接口配置」中随时自定义。\n低版本安卓（如 Android 5.0）建议优先使用免 Jar 接口或内置「精选直连仓」。",
+                new String[]{ "+ 自定义输入接口地址", "一键导入精选直连仓（免Jar · 兼容安卓5.0+）", "更多预设 / 粘贴 / 扫码" },
+                new Runnable[]{ this::promptAddConfigUrl, () -> importPreset("builtin_maccms"), this::showConfigMenu });
             return;
         }
         if (MODE_FAV.equals(viewMode)) {
@@ -339,15 +370,38 @@ public class TvBoxNativeActivity extends Activity {
         }
         if (reloadSite && MODE_BROWSE.equals(viewMode)) {
             if (activeSiteKey.isEmpty()) {
+                initialBootCheckPending = false;
+                TvNativePrefs.finishTvBoxSiteLoad(this);
                 setBusy("", false, null);
-                showEmpty("当前配置暂无可用站源", "可在「配置/预设」开启远程 Jar 支持或切换其他配置。", "打开配置管理", this::showConfigMenu);
+                showEmptyActions("当前配置暂无可用站源",
+                    "可在「自定义/配置」中输入新接口地址、开启远程 Jar 支持或切换其他配置。",
+                    new String[]{ "+ 自定义输入接口地址", "打开配置管理" },
+                    new Runnable[]{ this::promptAddConfigUrl, this::showConfigMenu });
+            } else if (initialBootCheckPending) {
+                initialBootCheckPending = false;
+                String activeConfigId = next.optString("activeConfigId", "");
+                if (!TvNativePrefs.beginTvBoxSiteLoad(this, activeConfigId, activeSiteKey)) {
+                    String badName = activeSiteName.isEmpty() ? activeSiteKey : activeSiteName;
+                    summaryView.setText("安全恢复模式");
+                    setBusy("上次加载站源「" + badName + "」异常中断，已暂停自动加载", false, null);
+                    showEmptyActions("已暂停自动加载「" + badName + "」",
+                        "检测到上次打开该站源时发生异常中断（常见于第三方爬虫与低版本安卓系统不兼容）。\n您可以直接输入自定义接口、切换其他站源、清空重置接口，或手动重试当前站源。",
+                        new String[]{ "+ 自定义输入接口地址", "切换其他站源", "配置 / 重置接口", "仍然重试加载" },
+                        new Runnable[]{ this::promptAddConfigUrl, this::showSitePicker, this::showConfigMenu, () -> loadHome(false) });
+                    return;
+                }
+                loadHome(true);
             } else {
-                loadHome();
+                loadHome(false);
             }
         }
     }
 
     private void loadHome() {
+        loadHome(false);
+    }
+
+    private void loadHome(boolean guardAlreadyArmed) {
         if (activeSiteKey.isEmpty()) return;
         viewMode = MODE_BROWSE;
         searchSeq.incrementAndGet();
@@ -357,12 +411,18 @@ public class TvBoxNativeActivity extends Activity {
         pageCount = 1;
         final int ticket = ++generation;
         final String targetSite = activeSiteKey;
+        if (!guardAlreadyArmed) {
+            String cfgId = state == null ? "" : state.optString("activeConfigId", "");
+            TvNativePrefs.finishTvBoxSiteLoad(this);
+            TvNativePrefs.beginTvBoxSiteLoad(this, cfgId, targetSite);
+        }
         loading = true;
         moreBtn.setVisibility(View.GONE);
         setBusy("正在加载「" + activeSiteName + "」首页…", true, null);
         worker.execute(() -> {
             try {
                 JSONObject data = engine.home(targetSite);
+                TvNativePrefs.finishTvBoxSiteLoad(TvBoxNativeActivity.this);
                 runOnUiThread(() -> {
                     if (!alive(ticket) || !MODE_BROWSE.equals(viewMode) || !targetSite.equals(activeSiteKey)) return;
                     loading = false;
@@ -390,20 +450,29 @@ public class TvBoxNativeActivity extends Activity {
                         }
                     }
                     if (items.isEmpty()) {
-                        showEmpty("该站源首页暂无片单", "可切换上方分类、换用其他站源或使用「一键测速去失效」。", "切换站源", this::showSitePicker);
+                        showEmptyActions("该站源首页暂无片单",
+                            "可切换上方分类、换用其他站源、输入自定义接口或使用「一键测速去失效」。",
+                            new String[]{ "切换站源", "+ 自定义 / 切换接口" },
+                            new Runnable[]{ this::showSitePicker, this::showConfigMenu });
                     } else {
                         emptyPanel.setVisibility(View.GONE);
                         grid.setVisibility(View.VISIBLE);
                         grid.setSelection(0);
                     }
                 });
-            } catch (Exception err) {
+            } catch (Throwable err) {
+                rethrowFatal(err);
+                TvNativePrefs.finishTvBoxSiteLoad(TvBoxNativeActivity.this);
                 runOnUiThread(() -> {
                     if (!alive(ticket)) return;
                     loading = false;
                     String msg = TvUi.message(err);
                     setBusy(msg, false, this::loadHome);
-                    if (items.isEmpty()) showEmpty("站源加载失败", msg, "切换站源", this::showSitePicker);
+                    if (items.isEmpty()) {
+                        showEmptyActions("站源加载失败", msg,
+                            new String[]{ "切换其他站源", "+ 自定义 / 切换接口", "重试当前站源" },
+                            new Runnable[]{ this::showSitePicker, this::showConfigMenu, this::loadHome });
+                    }
                 });
             }
         });
@@ -483,7 +552,8 @@ public class TvBoxNativeActivity extends Activity {
                         grid.setVisibility(View.VISIBLE);
                     }
                 });
-            } catch (Exception err) {
+            } catch (Throwable err) {
+                rethrowFatal(err);
                 runOnUiThread(() -> {
                     if (!alive(ticket)) return;
                     loading = false;
@@ -602,7 +672,8 @@ public class TvBoxNativeActivity extends Activity {
                         showEmpty("未搜索到「" + keyword + "」", "可换简短关键词、开启远程 Jar 或切换其他配置仓。", "重新搜索", this::promptSearch);
                     }
                 });
-            } catch (Exception err) {
+            } catch (Throwable err) {
+                rethrowFatal(err);
                 main.post(() -> {
                     if (destroyed || searchSeq.get() != seq) return;
                     stopSearchBtn.setVisibility(View.GONE);
@@ -732,7 +803,8 @@ public class TvBoxNativeActivity extends Activity {
                     if (nextState != null) applyState(nextState, true);
                     else setBusy(msg, false, null);
                 });
-            } catch (Exception err) {
+            } catch (Throwable err) {
+                rethrowFatal(err);
                 runOnUiThread(() -> {
                     if (!alive(ticket)) return;
                     setBusy("", false, null);
@@ -825,47 +897,67 @@ public class TvBoxNativeActivity extends Activity {
 
     // ---- Configs / Presets / Multi-Repo / Jar / Danmaku / Sync Lives ----
 
+    private void promptAddConfigUrl() {
+        TvUi.promptInput(this, "自定义 TVBox 接口地址", "支持任意单仓/多仓/加密配置/中文域名 URL", "", "导入并启用",
+            InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, url -> {
+                if (!url.isEmpty()) runStoreOp("正在拉取并解析自定义 TVBox 接口…", true, () -> {
+                    engine.resetRuntimes();
+                    TvNativePrefs.finishTvBoxSiteLoad(this);
+                    return store.addConfigUrl("", url);
+                });
+            });
+    }
+
+    private void promptAddConfigJson() {
+        TvUi.promptInput(this, "粘贴自定义 TVBox JSON 配置", "粘贴 JSON 或带注释 TVBox 配置", "", "导入并启用",
+            InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE, json -> {
+                if (!json.isEmpty()) runStoreOp("正在解析配置内容…", true, () -> {
+                    engine.resetRuntimes();
+                    TvNativePrefs.finishTvBoxSiteLoad(this);
+                    return store.addConfigText("自定义 JSON", json, "text");
+                });
+            });
+    }
+
+    private void confirmResetAllConfigs() {
+        new AlertDialog.Builder(this).setTitle("清空全部 TVBox 接口与缓存？")
+            .setMessage("将移除所有已导入的 TVBox 接口配置、关闭远程 Jar 并清理爬虫缓存（TVBox 收藏、观看历史与红果数据保留）。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确认重置", (cd, cw) -> runStoreOp("正在清空全部 TVBox 接口与缓存…", true, () -> {
+                engine.resetRuntimes();
+                TvNativePrefs.finishTvBoxSiteLoad(this);
+                return store.resetConfigs();
+            })).show();
+    }
+
     private void showConfigMenu() {
         boolean allowJar = state != null && state.optBoolean("allowJar", false);
         JSONArray repos = state == null ? null : state.optJSONArray("repos");
         JSONArray lives = state == null ? null : state.optJSONArray("lives");
         List<String> menu = new ArrayList<>();
-        menu.add("⭐ 一键导入热门实测预设仓（7 组）");
-        menu.add("+ 输入 TVBox 单仓 / 多仓链接（URL）");
-        menu.add("+ 粘贴 TVBox JSON 配置内容");
-        menu.add("📂 切换 / 刷新 / 删除已导入配置");
+        menu.add("+ 自定义输入 TVBox 接口地址（单仓 / 多仓 URL）");
+        menu.add("+ 粘贴自定义 TVBox JSON 配置内容");
+        menu.add("⭐ 一键导入热门实测预设仓（含免 Jar 兼容安卓 5.0+）");
+        menu.add("📂 切换 / 刷新 / 删除已导入接口");
         if (repos != null && repos.length() > 1) {
             menu.add("🔀 切换多仓子线路（当前：" + state.optString("activeRepoName", "默认") + "）");
         }
-        menu.add("🛡️ 允许加载远程 .jar 爬虫（当前：" + (allowJar ? "已开启" : "已关闭") + "）");
+        menu.add("🛡️ 允许加载远程 .jar 爬虫（当前：" + (allowJar ? "已开启" : "已关闭") + "，安卓 5.0 建议关闭）");
         if (lives != null && lives.length() > 0) {
             menu.add("📺 同步当前配置内置直播源到 IPTV（" + lives.length() + " 组）");
         }
         menu.add("💬 配置自定义弹幕 API 模板");
         menu.add("🔧 自定义拉取 User-Agent");
         menu.add("🧹 清除爬虫与代理缓存");
+        menu.add("🚨 清空全部 TVBox 接口与缓存（异常恢复）");
 
-        new AlertDialog.Builder(this).setTitle("TVBox 配置与高级设置")
+        new AlertDialog.Builder(this).setTitle("TVBox 接口自定义与高级设置")
             .setItems(menu.toArray(new String[0]), (d, which) -> {
                 String picked = menu.get(which);
-                if (picked.startsWith("⭐")) showPresetsDialog();
-                else if (picked.contains("链接")) {
-                    TvUi.promptInput(this, "导入 TVBox 订阅地址", "支持单仓/多仓/加密配置/中文域名 URL", "", "导入",
-                        InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, url -> {
-                            if (!url.isEmpty()) runStoreOp("正在拉取并解析 TVBox 配置…", true, () -> {
-                                engine.resetRuntimes();
-                                return store.addConfigUrl("", url);
-                            });
-                        });
-                } else if (picked.contains("粘贴")) {
-                    TvUi.promptInput(this, "粘贴 TVBox JSON 配置", "粘贴 JSON 或带注释 TVBox 配置", "", "导入",
-                        InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE, json -> {
-                            if (!json.isEmpty()) runStoreOp("正在解析配置内容…", true, () -> {
-                                engine.resetRuntimes();
-                                return store.addConfigText("粘贴配置", json, "text");
-                            });
-                        });
-                } else if (picked.startsWith("📂")) showSavedConfigsDialog();
+                if (picked.contains("接口地址")) promptAddConfigUrl();
+                else if (picked.contains("粘贴")) promptAddConfigJson();
+                else if (picked.startsWith("⭐")) showPresetsDialog();
+                else if (picked.startsWith("📂")) showSavedConfigsDialog();
                 else if (picked.startsWith("🔀")) showMultiRepoPicker(repos);
                 else if (picked.startsWith("🛡️")) toggleAllowJar(allowJar);
                 else if (picked.startsWith("📺")) syncLivesToIptv();
@@ -876,6 +968,8 @@ public class TvBoxNativeActivity extends Activity {
                         engine.resetRuntimes();
                         return store.clearCaches();
                     });
+                } else if (picked.startsWith("🚨")) {
+                    confirmResetAllConfigs();
                 }
             }).setNegativeButton("关闭", null).show();
     }
@@ -977,7 +1071,8 @@ public class TvBoxNativeActivity extends Activity {
                     setBusy("", false, null);
                     Toast.makeText(this, "已同步 " + res.optInt("synced", 0) + " 组直播源到「直播」页面", Toast.LENGTH_LONG).show();
                 });
-            } catch (Exception err) {
+            } catch (Throwable err) {
+                rethrowFatal(err);
                 runOnUiThread(() -> {
                     if (!alive(ticket)) return;
                     setBusy("", false, null);
@@ -1128,7 +1223,8 @@ public class TvBoxNativeActivity extends Activity {
                         loadState(reloadSiteAfter, null);
                     }
                 });
-            } catch (Exception err) {
+            } catch (Throwable err) {
+                rethrowFatal(err);
                 runOnUiThread(() -> {
                     if (!alive(ticket)) return;
                     setBusy("", false, null);
@@ -1190,6 +1286,7 @@ public class TvBoxNativeActivity extends Activity {
         destroyed = true;
         generation++;
         searchSeq.incrementAndGet();
+        TvNativePrefs.finishTvBoxSiteLoad(this);
         main.removeCallbacksAndMessages(null);
         worker.shutdownNow();
         super.onDestroy();

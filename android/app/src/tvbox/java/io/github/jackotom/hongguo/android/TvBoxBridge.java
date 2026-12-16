@@ -27,7 +27,7 @@ final class TvBoxBridge {
     private static final int MAX_FILE_BYTES = 4 * 1024 * 1024;
     private static final Set<String> METHODS = new HashSet<>(Arrays.asList(
         "getState", "addConfigUrl", "addConfigText", "addPreset", "pickConfigFile",
-        "switchRepo", "refreshConfig", "selectConfig", "removeConfig",
+        "switchRepo", "refreshConfig", "selectConfig", "removeConfig", "resetConfigs",
         "selectSite", "selectParse", "setAllowJar", "setConfigUa", "setDanmakuApi",
         "syncLivesToIptv", "savePanCredentials", "openPanLogin", "clearCaches",
         "toggleFavorite", "recordHistory", "removeHistory", "clearHistory",
@@ -224,7 +224,8 @@ final class TvBoxBridge {
                 if (closed) return;
                 try {
                     respond(id, task.run(), null);
-                } catch (Exception error) {
+                } catch (Throwable error) {
+                    if (error instanceof OutOfMemoryError) throw (OutOfMemoryError) error;
                     respond(id, null, safeMessage(error, "TVBox 操作未完成，请重试"));
                 }
             });
@@ -271,6 +272,11 @@ final class TvBoxBridge {
                 JSONObject res = store.removeConfig(params.optString("configId", ""));
                 engine.resetRuntimes();
                 return res;
+            }
+            case "resetConfigs": {
+                engine.resetRuntimes();
+                TvNativePrefs.finishTvBoxSiteLoad(activity);
+                return store.resetConfigs();
             }
             case "selectSite":
                 return store.selectSite(params.optString("siteKey", ""));
@@ -512,6 +518,9 @@ final class TvBoxBridge {
     }
 
     private static String safeMessage(Throwable error, String fallback) {
+        if (error instanceof LinkageError) {
+            return "该站源爬虫与当前安卓系统版本不兼容（" + error.getClass().getSimpleName() + "），请切换其他站源或改用免 Jar 接口";
+        }
         String msg = error == null ? null : error.getMessage();
         if (msg == null || msg.trim().isEmpty()) return fallback;
         String clean = msg.replaceAll("[\\r\\n]+", " ").trim();

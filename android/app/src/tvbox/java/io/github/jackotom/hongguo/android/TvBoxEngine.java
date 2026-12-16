@@ -77,35 +77,59 @@ final class TvBoxEngine {
         TvBoxWebDavSite.clearCache();
     }
 
+    /** Converts LinkageError / VerifyError / NoSuchMethodError / StackOverflowError thrown by
+     *  incompatible third-party spiders on legacy Android versions (e.g. Android 5.0 API 21) into
+     *  a recoverable IOException so background worker threads never crash the app process. */
+    static Exception wrapSpiderError(String siteLabel, Throwable err) {
+        if (err instanceof OutOfMemoryError) throw (OutOfMemoryError) err;
+        if (err instanceof Exception) return (Exception) err;
+        String label = (siteLabel == null || siteLabel.trim().isEmpty()) ? "当前站源" : siteLabel.trim();
+        Throwable root = err;
+        while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+        String detail = root.getMessage();
+        if (detail == null || detail.trim().isEmpty()) detail = root.getClass().getSimpleName();
+        else if (detail.length() > 96) detail = detail.substring(0, 96) + "…";
+        String ver = android.os.Build.VERSION.RELEASE;
+        String verText = (ver == null || ver.isEmpty()) ? "当前低版本系统" : ("Android " + ver);
+        if (err instanceof LinkageError) {
+            return new IOException("站源「" + label + "」使用了高版本系统接口，与 " + verText + " 不兼容（" + detail + "），请切换免 Jar 直连站或在设置中自定义兼容接口", err);
+        }
+        return new IOException("站源「" + label + "」运行异常（" + detail + "），请切换其他站源或更换接口", err);
+    }
+
     JSONObject home(String siteKey) throws Exception {
         JSONObject payload = store.getActiveConfigPayload();
         JSONObject site = requireSite(payload, siteKey);
         String kind = site.optString("engineKind", "other");
-        JSONObject raw;
-        if ("maccms_xml".equals(kind) || "maccms_json".equals(kind) || "remote_api".equals(kind)) {
-            raw = TvBoxStandardSite.home(site);
-        } else if ("rule".equals(kind)) {
-            raw = TvBoxRuleEngine.home(site);
-        } else if ("js".equals(kind)) {
-            raw = jsEngine.home(site);
-        } else if ("webdav".equals(kind)) {
-            raw = TvBoxWebDavSite.home(store);
-        } else if ("jar".equals(kind)) {
-            Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
-            raw = parseSpiderJson(spider.homeContent(true));
-            JSONArray list = raw.optJSONArray("list");
-            if (list == null || list.length() == 0) {
-                try {
-                    JSONObject videoHome = parseSpiderJson(spider.homeVideoContent());
-                    if (videoHome.optJSONArray("list") != null && videoHome.optJSONArray("list").length() > 0) {
-                        raw.put("list", videoHome.optJSONArray("list"));
-                    }
-                } catch (Throwable ignored) {}
+        try {
+            JSONObject raw;
+            if ("maccms_xml".equals(kind) || "maccms_json".equals(kind) || "remote_api".equals(kind)) {
+                raw = TvBoxStandardSite.home(site);
+            } else if ("rule".equals(kind)) {
+                raw = TvBoxRuleEngine.home(site);
+            } else if ("js".equals(kind)) {
+                raw = jsEngine.home(site);
+            } else if ("webdav".equals(kind)) {
+                raw = TvBoxWebDavSite.home(store);
+            } else if ("jar".equals(kind)) {
+                Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
+                raw = parseSpiderJson(spider.homeContent(true));
+                JSONArray list = raw.optJSONArray("list");
+                if (list == null || list.length() == 0) {
+                    try {
+                        JSONObject videoHome = parseSpiderJson(spider.homeVideoContent());
+                        if (videoHome.optJSONArray("list") != null && videoHome.optJSONArray("list").length() > 0) {
+                            raw.put("list", videoHome.optJSONArray("list"));
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            } else {
+                throw new IOException("当前站源类型暂不支持浏览（" + site.optString("api") + "）");
             }
-        } else {
-            throw new IOException("当前站源类型暂不支持浏览（" + site.optString("api") + "）");
+            return normalizeBrowseResponse(raw, siteKey, site.optString("name", siteKey));
+        } catch (Throwable err) {
+            throw wrapSpiderError(site.optString("name", siteKey), err);
         }
-        return normalizeBrowseResponse(raw, siteKey, site.optString("name", siteKey));
     }
 
     JSONObject category(String siteKey, String tid, String page, JSONObject filtersObj) throws Exception {
@@ -114,45 +138,53 @@ final class TvBoxEngine {
         String kind = site.optString("engineKind", "other");
         HashMap<String, String> filters = toHashMap(filtersObj);
         String pg = (page == null || page.trim().isEmpty()) ? "1" : page.trim();
-        JSONObject raw;
-        if ("maccms_xml".equals(kind) || "maccms_json".equals(kind) || "remote_api".equals(kind)) {
-            raw = TvBoxStandardSite.category(site, tid, pg, filters);
-        } else if ("rule".equals(kind)) {
-            raw = TvBoxRuleEngine.category(site, tid, pg, filters);
-        } else if ("js".equals(kind)) {
-            raw = jsEngine.category(site, tid, pg, filters);
-        } else if ("webdav".equals(kind)) {
-            raw = TvBoxWebDavSite.category(store, tid, pg);
-        } else if ("jar".equals(kind)) {
-            Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
-            raw = parseSpiderJson(spider.categoryContent(tid == null ? "" : tid, pg, !filters.isEmpty(), filters));
-        } else {
-            throw new IOException("当前站源类型暂不支持分类浏览");
+        try {
+            JSONObject raw;
+            if ("maccms_xml".equals(kind) || "maccms_json".equals(kind) || "remote_api".equals(kind)) {
+                raw = TvBoxStandardSite.category(site, tid, pg, filters);
+            } else if ("rule".equals(kind)) {
+                raw = TvBoxRuleEngine.category(site, tid, pg, filters);
+            } else if ("js".equals(kind)) {
+                raw = jsEngine.category(site, tid, pg, filters);
+            } else if ("webdav".equals(kind)) {
+                raw = TvBoxWebDavSite.category(store, tid, pg);
+            } else if ("jar".equals(kind)) {
+                Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
+                raw = parseSpiderJson(spider.categoryContent(tid == null ? "" : tid, pg, !filters.isEmpty(), filters));
+            } else {
+                throw new IOException("当前站源类型暂不支持分类浏览");
+            }
+            return normalizeBrowseResponse(raw, siteKey, site.optString("name", siteKey));
+        } catch (Throwable err) {
+            throw wrapSpiderError(site.optString("name", siteKey), err);
         }
-        return normalizeBrowseResponse(raw, siteKey, site.optString("name", siteKey));
     }
 
     JSONObject detail(String siteKey, String vodId) throws Exception {
         JSONObject payload = store.getActiveConfigPayload();
         JSONObject site = requireSite(payload, siteKey);
         String kind = site.optString("engineKind", "other");
-        JSONObject raw;
-        if ("maccms_xml".equals(kind) || "maccms_json".equals(kind) || "remote_api".equals(kind)) {
-            raw = TvBoxStandardSite.detail(site, vodId);
-        } else if ("rule".equals(kind)) {
-            raw = TvBoxRuleEngine.detail(site, vodId);
-        } else if ("js".equals(kind)) {
-            raw = jsEngine.detail(site, vodId);
-        } else if ("webdav".equals(kind)) {
-            raw = TvBoxWebDavSite.detail(store, vodId);
-        } else if ("jar".equals(kind)) {
-            Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
-            raw = parseSpiderJson(spider.detailContent(Collections.singletonList(vodId)));
-        } else {
-            throw new IOException("当前站源暂不支持详情读取");
+        try {
+            JSONObject raw;
+            if ("maccms_xml".equals(kind) || "maccms_json".equals(kind) || "remote_api".equals(kind)) {
+                raw = TvBoxStandardSite.detail(site, vodId);
+            } else if ("rule".equals(kind)) {
+                raw = TvBoxRuleEngine.detail(site, vodId);
+            } else if ("js".equals(kind)) {
+                raw = jsEngine.detail(site, vodId);
+            } else if ("webdav".equals(kind)) {
+                raw = TvBoxWebDavSite.detail(store, vodId);
+            } else if ("jar".equals(kind)) {
+                Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
+                raw = parseSpiderJson(spider.detailContent(Collections.singletonList(vodId)));
+            } else {
+                throw new IOException("当前站源暂不支持详情读取");
+            }
+            return normalizeDetailResponse(raw, siteKey, site.optString("name", siteKey), vodId,
+                "maccms_json".equals(kind) || "maccms_xml".equals(kind));
+        } catch (Throwable err) {
+            throw wrapSpiderError(site.optString("name", siteKey), err);
         }
-        return normalizeDetailResponse(raw, siteKey, site.optString("name", siteKey), vodId,
-            "maccms_json".equals(kind) || "maccms_xml".equals(kind));
     }
 
     JSONObject search(String siteKey, String keyword, String page) throws Exception {
@@ -334,29 +366,33 @@ final class TvBoxEngine {
     private JSONObject searchOneSite(JSONObject payload, JSONObject site, String keyword, String page) throws Exception {
         String kind = site.optString("engineKind", "other");
         String pg = (page == null || page.trim().isEmpty()) ? "1" : page.trim();
-        JSONObject raw;
-        if ("maccms_xml".equals(kind) || "maccms_json".equals(kind) || "remote_api".equals(kind)) {
-            raw = TvBoxStandardSite.search(site, keyword, pg);
-        } else if ("rule".equals(kind)) {
-            raw = TvBoxRuleEngine.search(site, keyword, pg);
-        } else if ("js".equals(kind)) {
-            raw = jsEngine.search(site, keyword, pg);
-        } else if ("webdav".equals(kind)) {
-            raw = TvBoxWebDavSite.search(store, keyword);
-        } else if ("jar".equals(kind)) {
-            Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
-            String res;
-            if (!"1".equals(pg)) {
-                try { res = spider.searchContent(keyword, false, pg); }
-                catch (Throwable ignored) { res = spider.searchContent(keyword, false); }
+        try {
+            JSONObject raw;
+            if ("maccms_xml".equals(kind) || "maccms_json".equals(kind) || "remote_api".equals(kind)) {
+                raw = TvBoxStandardSite.search(site, keyword, pg);
+            } else if ("rule".equals(kind)) {
+                raw = TvBoxRuleEngine.search(site, keyword, pg);
+            } else if ("js".equals(kind)) {
+                raw = jsEngine.search(site, keyword, pg);
+            } else if ("webdav".equals(kind)) {
+                raw = TvBoxWebDavSite.search(store, keyword);
+            } else if ("jar".equals(kind)) {
+                Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
+                String res;
+                if (!"1".equals(pg)) {
+                    try { res = spider.searchContent(keyword, false, pg); }
+                    catch (Throwable ignored) { res = spider.searchContent(keyword, false); }
+                } else {
+                    res = spider.searchContent(keyword, false);
+                }
+                raw = parseSpiderJson(res);
             } else {
-                res = spider.searchContent(keyword, false);
+                throw new IOException("当前站源暂不支持搜索");
             }
-            raw = parseSpiderJson(res);
-        } else {
-            throw new IOException("当前站源暂不支持搜索");
+            return normalizeBrowseResponse(raw, site.optString("key"), site.optString("name", site.optString("key")));
+        } catch (Throwable err) {
+            throw wrapSpiderError(site.optString("name", site.optString("key")), err);
         }
-        return normalizeBrowseResponse(raw, site.optString("key"), site.optString("name", site.optString("key")));
     }
 
     TvBoxParserResolver.ResolvedStream resolvePlay(String siteKey, String flag, String epUrl, String preferredParseName) throws Exception {
@@ -370,26 +406,30 @@ final class TvBoxEngine {
         JSONObject site = requireSite(payload, siteKey);
         String kind = site.optString("engineKind", "other");
         JSONArray vipFlags = payload.optJSONArray("flags");
-        JSONObject rawPlay;
-        if ("maccms_xml".equals(kind) || "maccms_json".equals(kind) || "remote_api".equals(kind)) {
-            rawPlay = TvBoxStandardSite.play(site, flag, epUrl, vipFlags);
-        } else if ("rule".equals(kind)) {
-            rawPlay = TvBoxRuleEngine.play(site, flag, epUrl);
-        } else if ("js".equals(kind)) {
-            rawPlay = jsEngine.play(site, flag, epUrl);
-        } else if ("webdav".equals(kind)) {
-            rawPlay = TvBoxWebDavSite.play(store, flag, epUrl);
-        } else if ("jar".equals(kind)) {
-            Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
-            List<String> flagList = new ArrayList<>();
-            if (vipFlags != null) {
-                for (int i = 0; i < vipFlags.length(); i++) flagList.add(vipFlags.optString(i, ""));
+        try {
+            JSONObject rawPlay;
+            if ("maccms_xml".equals(kind) || "maccms_json".equals(kind) || "remote_api".equals(kind)) {
+                rawPlay = TvBoxStandardSite.play(site, flag, epUrl, vipFlags);
+            } else if ("rule".equals(kind)) {
+                rawPlay = TvBoxRuleEngine.play(site, flag, epUrl);
+            } else if ("js".equals(kind)) {
+                rawPlay = jsEngine.play(site, flag, epUrl);
+            } else if ("webdav".equals(kind)) {
+                rawPlay = TvBoxWebDavSite.play(store, flag, epUrl);
+            } else if ("jar".equals(kind)) {
+                Spider spider = jarLoader.getSpider(site, payload.optString("spider", ""));
+                List<String> flagList = new ArrayList<>();
+                if (vipFlags != null) {
+                    for (int i = 0; i < vipFlags.length(); i++) flagList.add(vipFlags.optString(i, ""));
+                }
+                rawPlay = parseSpiderJson(spider.playerContent(flag == null ? "" : flag, epUrl == null ? "" : epUrl, flagList));
+            } else {
+                rawPlay = new JSONObject().put("parse", 1).put("url", epUrl);
             }
-            rawPlay = parseSpiderJson(spider.playerContent(flag == null ? "" : flag, epUrl == null ? "" : epUrl, flagList));
-        } else {
-            rawPlay = new JSONObject().put("parse", 1).put("url", epUrl);
+            return TvBoxParserResolver.resolve(appContext, payload, site, flag, rawPlay, preferredParseName);
+        } catch (Throwable err) {
+            throw wrapSpiderError(site.optString("name", siteKey), err);
         }
-        return TvBoxParserResolver.resolve(appContext, payload, site, flag, rawPlay, preferredParseName);
     }
 
     /** Concurrently probe active config's sites, record real latency/health, sort fastest first,

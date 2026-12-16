@@ -39,6 +39,13 @@ public final class PlayerOptionsTest {
         check("player_options".equals(app.requestedFile), "one native preference file");
         check(!defaults.getBoolean("danmaku"), "danmaku is opt-in by default");
         check(!defaults.getBoolean("autoBackgroundAudio"), "autoBackgroundAudio is opt-in by default");
+        check(!defaults.getBoolean("tvPortrait"), "tvPortrait is false (landscape) by default on TV");
+        check(PlayerOptions.update(app,new JSONObject().put("tvPortrait",true)).getBoolean("tvPortrait"), "enable tvPortrait after commit");
+        check(PlayerOptions.read(new MemoryContext(prefs)).getBoolean("tvPortrait"), "tvPortrait survives new context");
+        String savedTvPortrait=PlayerOptions.read(app).toString();
+        for(Object bad:new Object[]{"true",1,JSONObject.NULL}) { rejects(()->PlayerOptions.update(app,new JSONObject().put("tvPortrait",bad)),"invalid tvPortrait accepted");check(savedTvPortrait.equals(PlayerOptions.read(app).toString()),"invalid tvPortrait update remains atomic"); }
+        PlayerOptions.update(app,new JSONObject().put("tvPortrait",false));
+        check(!PlayerOptions.read(app).getBoolean("tvPortrait"),"disable tvPortrait");
         check(PlayerOptions.update(app,new JSONObject().put("autoBackgroundAudio",true)).getBoolean("autoBackgroundAudio"), "enable autoBackgroundAudio after commit");
         check(PlayerOptions.read(new MemoryContext(prefs)).getBoolean("autoBackgroundAudio"), "autoBackgroundAudio survives new context");
         String savedAutoAudio=PlayerOptions.read(app).toString();

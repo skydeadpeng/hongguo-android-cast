@@ -531,4 +531,279 @@ public final class TvSyncHelper {
             }
         });
     }
+
+    // ---- Direct TVBox Custom Interface Management Inside Settings (No need to enter TVBox) ----
+
+    public interface SettingsCallback {
+        void onUpdated(String message);
+    }
+
+    public static String tvBoxConfigSummary(Context context) {
+        try {
+            JSONObject st = TvBoxStore.shared(context).getState();
+            JSONArray configs = st.optJSONArray("configs");
+            if (configs == null || configs.length() == 0) {
+                return "未配置 · 点击自定义";
+            }
+            String activeId = st.optString("activeConfigId", "");
+            JSONObject active = null;
+            for (int i = 0; i < configs.length(); i++) {
+                JSONObject c = configs.optJSONObject(i);
+                if (c != null && activeId.equals(c.optString("id"))) {
+                    active = c;
+                    break;
+                }
+            }
+            if (active == null) active = configs.optJSONObject(0);
+            String name = active == null ? "已配置" : active.optString("name", "已配置").trim();
+            if (name.length() > 14) name = name.substring(0, 14) + "…";
+            int siteCount = active == null ? 0 : active.optInt("siteCount", 0);
+            return name + "（" + siteCount + " 站 · 点击自定义）";
+        } catch (Throwable ignored) {
+            return "点击自定义 / 重置";
+        }
+    }
+
+    public static void showTvBoxConfigDialog(Activity activity, SettingsCallback callback) {
+        WORK.execute(() -> {
+            JSONObject st;
+            try {
+                st = TvBoxStore.shared(activity).getState();
+            } catch (Throwable err) {
+                if (err instanceof OutOfMemoryError) throw (OutOfMemoryError) err;
+                st = new JSONObject();
+            }
+            final JSONObject state = st;
+            MAIN.post(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                renderTvBoxConfigDialog(activity, state, callback);
+            });
+        });
+    }
+
+    private static void renderTvBoxConfigDialog(Activity activity, JSONObject state, SettingsCallback callback) {
+        JSONArray configs = state.optJSONArray("configs");
+        int cfgCount = configs == null ? 0 : configs.length();
+        String activeId = state.optString("activeConfigId", "");
+        String activeName = "未配置";
+        String activeUrl = "";
+        if (configs != null) {
+            for (int i = 0; i < configs.length(); i++) {
+                JSONObject c = configs.optJSONObject(i);
+                if (c != null && activeId.equals(c.optString("id"))) {
+                    activeName = c.optString("name", "已配置");
+                    activeUrl = c.optString("url", "");
+                    break;
+                }
+            }
+        }
+        boolean allowJar = state.optBoolean("allowJar", false);
+        JSONArray repos = state.optJSONArray("repos");
+
+        List<String> items = new ArrayList<>();
+        items.add("+ 自定义输入 TVBox 接口地址（单仓 / 多仓 URL）");
+        items.add("+ 粘贴自定义 TVBox JSON 配置内容");
+        items.add("⭐ 一键导入预设接口（含免 Jar · 兼容安卓 5.0+）");
+        if (cfgCount > 0) {
+            items.add("📂 切换 / 刷新 / 删除已保存接口（共 " + cfgCount + " 个）");
+        }
+        if (repos != null && repos.length() > 1) {
+            items.add("🔀 切换当前多仓子线路（当前：" + state.optString("activeRepoName", "默认") + "）");
+        }
+        items.add("🛡️ 远程 .jar 爬虫开关（当前：" + (allowJar ? "已开启" : "已关闭") + "，安卓 5.0 建议关闭）");
+        items.add("🚨 清空全部 TVBox 接口与缓存（闪退 / 异常恢复）");
+
+        final String prefillUrl = activeUrl;
+        new AlertDialog.Builder(activity)
+            .setTitle("TVBox 接口配置（当前：" + activeName + "）")
+            .setItems(items.toArray(new String[0]), (d, which) -> {
+                String picked = items.get(which);
+                if (picked.contains("接口地址")) {
+                    TvUi.promptInput(activity, "自定义 TVBox 接口地址",
+                        "输入任意 http/https 单仓、多仓、加密或中文域名接口 URL（导入后自动切换并开启 TVBox 入口）",
+                        prefillUrl, "导入并启用",
+                        InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI,
+                        url -> {
+                            if (url.isEmpty()) return;
+                            runSettingsStoreOp(activity, "正在拉取并解析自定义 TVBox 接口…", true, callback, () -> {
+                                TvBoxEngine.shared(activity).resetRuntimes();
+                                TvNativePrefs.finishTvBoxSiteLoad(activity);
+                                JSONObject next = TvBoxStore.shared(activity).addConfigUrl("", url);
+                                int count = next.optJSONArray("sites") == null ? 0 : next.optJSONArray("sites").length();
+                                return new OpOutcome(next, "已启用自定义 TVBox 接口（共 " + count + " 站）");
+                            });
+                        });
+                } else if (picked.contains("粘贴")) {
+                    TvUi.promptInput(activity, "粘贴自定义 TVBox JSON 配置",
+                        "粘贴标准 JSON 或带注释 TVBox 配置文本",
+                        "", "导入并启用",
+                        InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+                        json -> {
+                            if (json.isEmpty()) return;
+                            runSettingsStoreOp(activity, "正在解析自定义 JSON 配置…", true, callback, () -> {
+                                TvBoxEngine.shared(activity).resetRuntimes();
+                                TvNativePrefs.finishTvBoxSiteLoad(activity);
+                                JSONObject next = TvBoxStore.shared(activity).addConfigText("自定义 JSON", json, "text");
+                                int count = next.optJSONArray("sites") == null ? 0 : next.optJSONArray("sites").length();
+                                return new OpOutcome(next, "已导入自定义 TVBox JSON（共 " + count + " 站）");
+                            });
+                        });
+                } else if (picked.startsWith("⭐")) {
+                    showSettingsPresetsDialog(activity, callback);
+                } else if (picked.startsWith("📂")) {
+                    showSettingsSavedConfigsDialog(activity, configs, activeId, callback);
+                } else if (picked.startsWith("🔀")) {
+                    showSettingsMultiRepoDialog(activity, activeId, repos, state.optString("activeRepoUrl", ""), callback);
+                } else if (picked.startsWith("🛡️")) {
+                    if (!allowJar) {
+                        new AlertDialog.Builder(activity).setTitle("开启远程 .jar 爬虫支持？")
+                            .setMessage("开启后可加载第三方自定义爬虫 JAR。\n提示：部分第三方 JAR 仅针对高版本安卓编译，安卓 5.0 设备建议保持关闭或优先选用免 Jar 接口。")
+                            .setNegativeButton("取消", null)
+                            .setPositiveButton("确认开启", (cd, cw) -> runSettingsStoreOp(activity, "正在开启远程 Jar 支持…", false, callback, () -> {
+                                TvBoxEngine.shared(activity).resetRuntimes();
+                                return new OpOutcome(TvBoxStore.shared(activity).setAllowJar(true), "已开启 TVBox 远程 Jar 支持");
+                            })).show();
+                    } else {
+                        runSettingsStoreOp(activity, "正在关闭远程 Jar 支持…", false, callback, () -> {
+                            TvBoxEngine.shared(activity).resetRuntimes();
+                            return new OpOutcome(TvBoxStore.shared(activity).setAllowJar(false), "已关闭 TVBox 远程 Jar 支持");
+                        });
+                    }
+                } else if (picked.startsWith("🚨")) {
+                    new AlertDialog.Builder(activity).setTitle("清空全部 TVBox 接口与缓存？")
+                        .setMessage("将删除所有已保存的 TVBox 接口配置、关闭远程 Jar 并清理爬虫缓存，方便重新输入自定义接口（TVBox 收藏、观看历史与红果短剧数据保留）。")
+                        .setNegativeButton("取消", null)
+                        .setPositiveButton("确认清空", (cd, cw) -> runSettingsStoreOp(activity, "正在清空 TVBox 接口与缓存…", false, callback, () -> {
+                            TvBoxEngine.shared(activity).resetRuntimes();
+                            TvNativePrefs.finishTvBoxSiteLoad(activity);
+                            JSONObject next = TvBoxStore.shared(activity).resetConfigs();
+                            return new OpOutcome(next, "已清空全部 TVBox 接口与缓存，可重新添加自定义接口");
+                        })).show();
+                }
+            })
+            .setNegativeButton("关闭", null)
+            .show();
+    }
+
+    private static void showSettingsPresetsDialog(Activity activity, SettingsCallback callback) {
+        String[] labels = new String[TvBoxPresets.ALL.length];
+        for (int i = 0; i < TvBoxPresets.ALL.length; i++) {
+            TvBoxPresets.Preset p = TvBoxPresets.ALL[i];
+            String compat = p.needsJar ? "含Jar · 建议安卓7.0+" : "免Jar · 兼容安卓5.0+";
+            labels[i] = p.name + " [" + compat + " · " + p.tag + "]\n" + p.desc;
+        }
+        new AlertDialog.Builder(activity).setTitle("选择预设接口导入")
+            .setItems(labels, (d, which) -> {
+                TvBoxPresets.Preset p = TvBoxPresets.ALL[which];
+                runSettingsStoreOp(activity, "正在导入「" + p.name + "」…", true, callback, () -> {
+                    TvBoxEngine.shared(activity).resetRuntimes();
+                    TvNativePrefs.finishTvBoxSiteLoad(activity);
+                    JSONObject next = TvBoxStore.shared(activity).addPreset(p.id);
+                    return new OpOutcome(next, "已导入「" + p.name + "」并设为当前 TVBox 接口");
+                });
+            })
+            .setNegativeButton("取消", null).show();
+    }
+
+    private static void showSettingsSavedConfigsDialog(Activity activity, JSONArray configs, String activeId, SettingsCallback callback) {
+        if (configs == null || configs.length() == 0) return;
+        String[] labels = new String[configs.length()];
+        for (int i = 0; i < configs.length(); i++) {
+            JSONObject c = configs.optJSONObject(i);
+            if (c == null) { labels[i] = "配置"; continue; }
+            String id = c.optString("id", "");
+            String url = c.optString("url", "");
+            labels[i] = (id.equals(activeId) ? "✓ " : "") + c.optString("name", "接口")
+                + "（" + c.optInt("siteCount", 0) + " 站）" + (url.isEmpty() ? "" : "\n" + url);
+        }
+        new AlertDialog.Builder(activity).setTitle("管理已保存的 TVBox 接口")
+            .setItems(labels, (d, which) -> {
+                JSONObject c = configs.optJSONObject(which);
+                if (c == null) return;
+                String id = c.optString("id", "");
+                String name = c.optString("name", "接口");
+                new AlertDialog.Builder(activity).setTitle(name)
+                    .setItems(new String[]{ "切换到此接口", "在线刷新此接口", "删除此接口" }, (ad, aw) -> {
+                        if (aw == 0) {
+                            runSettingsStoreOp(activity, "正在切换接口…", false, callback, () -> {
+                                TvBoxEngine.shared(activity).resetRuntimes();
+                                TvNativePrefs.finishTvBoxSiteLoad(activity);
+                                return new OpOutcome(TvBoxStore.shared(activity).selectConfig(id), "已切换 TVBox 接口为「" + name + "」");
+                            });
+                        } else if (aw == 1) {
+                            runSettingsStoreOp(activity, "正在刷新接口…", false, callback, () -> {
+                                TvBoxEngine.shared(activity).resetRuntimes();
+                                TvNativePrefs.finishTvBoxSiteLoad(activity);
+                                return new OpOutcome(TvBoxStore.shared(activity).refreshConfig(id), "已刷新 TVBox 接口「" + name + "」");
+                            });
+                        } else if (aw == 2) {
+                            runSettingsStoreOp(activity, "正在删除接口…", false, callback, () -> {
+                                TvBoxEngine.shared(activity).resetRuntimes();
+                                TvNativePrefs.finishTvBoxSiteLoad(activity);
+                                return new OpOutcome(TvBoxStore.shared(activity).removeConfig(id), "已删除 TVBox 接口「" + name + "」");
+                            });
+                        }
+                    }).setNegativeButton("取消", null).show();
+            }).setNegativeButton("关闭", null).show();
+    }
+
+    private static void showSettingsMultiRepoDialog(Activity activity, String cfgId, JSONArray repos, String activeUrl, SettingsCallback callback) {
+        if (repos == null || repos.length() == 0) return;
+        String[] labels = new String[repos.length()];
+        for (int i = 0; i < repos.length(); i++) {
+            JSONObject r = repos.optJSONObject(i);
+            String u = r == null ? "" : r.optString("url", "");
+            String n = r == null ? ("子仓 " + (i + 1)) : r.optString("name", "子仓 " + (i + 1));
+            labels[i] = (u.equals(activeUrl) ? "✓ " : "") + n;
+        }
+        new AlertDialog.Builder(activity).setTitle("切换多仓子线路")
+            .setItems(labels, (d, which) -> {
+                JSONObject r = repos.optJSONObject(which);
+                if (r == null) return;
+                String u = r.optString("url", "");
+                String n = r.optString("name", "子仓");
+                runSettingsStoreOp(activity, "正在切换子仓「" + n + "」…", false, callback, () -> {
+                    TvBoxEngine.shared(activity).resetRuntimes();
+                    TvNativePrefs.finishTvBoxSiteLoad(activity);
+                    return new OpOutcome(TvBoxStore.shared(activity).switchRepo(cfgId, u), "已切换多仓子线路为「" + n + "」");
+                });
+            }).setNegativeButton("取消", null).show();
+    }
+
+    private static final class OpOutcome {
+        final JSONObject state;
+        final String notice;
+        OpOutcome(JSONObject state, String notice) {
+            this.state = state;
+            this.notice = notice;
+        }
+    }
+
+    private interface OpTask {
+        OpOutcome run() throws Exception;
+    }
+
+    private static void runSettingsStoreOp(Activity activity, String progressMsg, boolean autoEnableEntry, SettingsCallback callback, OpTask task) {
+        Toast.makeText(activity, progressMsg, Toast.LENGTH_SHORT).show();
+        WORK.execute(() -> {
+            try {
+                OpOutcome res = task.run();
+                if (autoEnableEntry && !TvNativePrefs.showTvBox(activity)) {
+                    TvNativePrefs.setShowTvBox(activity, true);
+                }
+                TvBoxBridge.notifyExternalStateUpdate(res.state, null);
+                MAIN.post(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                    Toast.makeText(activity, res.notice, Toast.LENGTH_LONG).show();
+                    if (callback != null) callback.onUpdated(res.notice);
+                });
+            } catch (Throwable err) {
+                if (err instanceof OutOfMemoryError) throw (OutOfMemoryError) err;
+                MAIN.post(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                    TvUi.error(activity, TvUi.message(err), null);
+                });
+            }
+        });
+    }
 }

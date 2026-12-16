@@ -1308,6 +1308,20 @@ export default function TvBoxPage({ isTv, notify }) {
                     notify?.(`已清理 ${Math.round((res?.clearedBytes || 0) / 1024)} KB 缓存`);
                   } catch (err) { notify?.(err?.message); }
                 }}>清理 Jar / JS 缓存</button>
+                {(state?.configs || []).length > 0 && (
+                  <button type="button" className="button" disabled={configBusy} onClick={async () => {
+                    setConfigBusy(true);
+                    try {
+                      const next = await tvboxCall('resetConfigs');
+                      if (mounted.current) { setState(next); setPanel(''); }
+                      notify?.('已清空全部 TVBox 接口与缓存');
+                    } catch (err) {
+                      notify?.(err?.message || '重置失败');
+                    } finally {
+                      if (mounted.current) setConfigBusy(false);
+                    }
+                  }}>清空全部接口与缓存</button>
+                )}
                 <button type="button" className="button" onClick={() => setShowAdvancedSec(v => !v)}>
                   {showAdvancedSec ? '收起高级设置' : '高级设置'}
                 </button>

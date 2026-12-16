@@ -101,6 +101,8 @@ public final class IptvPlayerActivity extends Activity {
     private boolean registeredInstance;
     private volatile boolean destroyed;
     private boolean active;
+    private boolean enteringPip;
+    private boolean pausedByStopInPip;
 
     private IptvStore store;
     private String sourceId = "";
@@ -313,7 +315,10 @@ public final class IptvPlayerActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or2, ob) -> {
-            if ((r - l) != (or2 - ol) || (b - t) != (ob - ot)) applyAspectRatio();
+            if ((r - l) != (or2 - ol) || (b - t) != (ob - ot)) {
+                applyAspectRatio();
+                updateRotateButtonLabel();
+            }
         });
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
@@ -480,20 +485,21 @@ public final class IptvPlayerActivity extends Activity {
         topBar.addView(audioTrackBtn, marginStartLp(dp(6)));
 
         ratioBtn = makePillButton(RATIO_LABELS[ratioMode], false, v -> cycleAspectRatio());
-        if (BuildConfig.IS_TV) {
-            ratioBtn.setId(View.generateViewId());
-            ratioBtn.setNextFocusRightId(ratioBtn.getId());
-        }
         topBar.addView(ratioBtn, marginStartLp(dp(6)));
 
-        if (!BuildConfig.IS_TV) {
-            if (PlayerPipHelper.isSupported(this)) {
-                pipBtn = makePillButton("小窗", false, v -> enterPipMode());
-                topBar.addView(pipBtn, marginStartLp(dp(6)));
-            }
-            rotateBtn = makePillButton("竖屏", false, v -> toggleOrientation());
-            topBar.addView(rotateBtn, marginStartLp(dp(6)));
+        if (!BuildConfig.IS_TV && PlayerPipHelper.isSupported(this)) {
+            pipBtn = makePillButton("小窗", false, v -> enterPipMode());
+            topBar.addView(pipBtn, marginStartLp(dp(6)));
+        }
 
+        rotateBtn = makePillButton("竖屏", false, v -> toggleOrientation());
+        if (BuildConfig.IS_TV) {
+            rotateBtn.setId(View.generateViewId());
+            rotateBtn.setNextFocusRightId(rotateBtn.getId());
+        }
+        topBar.addView(rotateBtn, marginStartLp(dp(6)));
+
+        if (!BuildConfig.IS_TV) {
             castBtn = makePillButton("投屏", true, v -> showCastChoices());
             topBar.addView(castBtn, marginStartLp(dp(6)));
         }
@@ -658,10 +664,8 @@ public final class IptvPlayerActivity extends Activity {
         // Slide-over Channel Drawer (hidden by default)
         buildChannelDrawer();
 
-        // Touch handling on phone video surface
-        if (!BuildConfig.IS_TV) {
-            root.setOnTouchListener(this::onVideoTouch);
-        }
+        // Touch handling on phone or touchscreen devices installing TV builds
+        root.setOnTouchListener(this::onVideoTouch);
 
         hud = new PlayerHud(new PlayerHud.Scheduler() {
             @Override public void cancel(Runnable action) { main.removeCallbacks(action); }
@@ -1693,15 +1697,19 @@ public final class IptvPlayerActivity extends Activity {
     }
 
     private void toggleOrientation() {
-        if (BuildConfig.IS_TV) return;
-        boolean land = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
-        setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        boolean toPortrait = TvPlayerOrientation.toggle(this, root, false);
+        if (rotateBtn != null) {
+            rotateBtn.setText(TvPlayerOrientation.buttonLabel(!toPortrait));
+            rotateBtn.setContentDescription(TvPlayerOrientation.buttonDescription(!toPortrait));
+        }
+        showGestureBadge(toPortrait ? "已切换竖屏" : "已切换横屏");
     }
 
     private void updateRotateButtonLabel() {
         if (rotateBtn == null) return;
-        boolean land = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
-        rotateBtn.setText(land ? "竖屏" : "横屏");
+        boolean land = TvPlayerOrientation.isActivityLandscape(this, root);
+        rotateBtn.setText(TvPlayerOrientation.buttonLabel(land));
+        rotateBtn.setContentDescription(TvPlayerOrientation.buttonDescription(land));
     }
 
     private void loadEpgForCurrent(int token, IptvStore.ChannelRecord ch, boolean updateOsd) {
@@ -1940,13 +1948,16 @@ public final class IptvPlayerActivity extends Activity {
         if (hud != null) hud.suspend();
         topBar.setVisibility(View.GONE);
         bottomBar.setVisibility(View.GONE);
+        enteringPip = true;
         if (!PlayerPipHelper.enter(this, videoWidth, videoHeight)) {
+            enteringPip = false;
             if (hud != null) hud.interact();
             Toast.makeText(this, "无法进入画中画模式", Toast.LENGTH_SHORT).show();
         }
     }
 
     @Override public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        enteringPip = false;
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         if (isInPictureInPictureMode) {
             if (drawerOpen) closeChannelDrawer();
@@ -1970,7 +1981,7 @@ public final class IptvPlayerActivity extends Activity {
     }
 
     private void showOsd(String text) {
-        if (osdView == null) return;
+        if (osdView == null || PlayerPipHelper.isInPip(this)) return;
         osdView.setText(text);
         osdView.setVisibility(View.VISIBLE);
         if (hideOsdTask != null) main.removeCallbacks(hideOsdTask);
@@ -2751,16 +2762,26 @@ public final class IptvPlayerActivity extends Activity {
         out.putInt("ratioMode", ratioMode);
     }
 
+    @Override protected void onStart() {
+        super.onStart();
+        if (pausedByStopInPip && PlayerPipHelper.isInPip(this) && !casting() && prepared && playerSurface != null && !playerSurface.isPlaying()) {
+            pausedByStopInPip = false;
+            playerSurface.start();
+        }
+    }
+
     @Override protected void onResume() {
         super.onResume();
         active = true;
+        enteringPip = false;
+        pausedByStopInPip = false;
         if (!casting() && prepared && playerSurface != null && !playerSurface.isPlaying()) playerSurface.start();
         updateHudEligibility();
     }
 
     @Override protected void onPause() {
         active = false;
-        if (!PlayerPipHelper.isInPip(this)) {
+        if (!PlayerPipHelper.isInPip(this) && !enteringPip) {
             cancelAllStreamTimers();
             cancelDigitInput();
             if (hud != null) hud.suspend();
@@ -2775,6 +2796,7 @@ public final class IptvPlayerActivity extends Activity {
         cancelAllStreamTimers();
         WebDavAutoSync.triggerAfterPlayback(this);
         if (!casting() && playerSurface != null && prepared) {
+            pausedByStopInPip = PlayerPipHelper.isInPip(this) && playerSurface.isPlaying();
             try { playerSurface.pause(); } catch (Exception ignored) {}
         }
         super.onStop();

@@ -7,6 +7,7 @@ import dalvik.system.DexClassLoader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -17,6 +18,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -94,17 +98,21 @@ final class TvBoxJarLoader {
                 recentJarKey = jarCacheKey(jarSpec);
                 return cached;
             }
-            DexClassLoader loader = loadJar(jarSpec);
-            Spider spider = instantiateSpider(loader, api);
-            spider.siteKey = siteKey;
-            String extStr = resolveSpiderExt(site);
             try {
-                spider.init(appContext, extStr);
-            } catch (AbstractMethodError | NoSuchMethodError e) {
-                spider.init(appContext);
+                DexClassLoader loader = loadJar(jarSpec);
+                Spider spider = instantiateSpider(loader, api);
+                spider.siteKey = siteKey;
+                String extStr = resolveSpiderExt(site);
+                try {
+                    spider.init(appContext, extStr);
+                } catch (AbstractMethodError | NoSuchMethodError e) {
+                    spider.init(appContext);
+                }
+                spiders.put(cacheId, spider);
+                return spider;
+            } catch (Throwable err) {
+                throw TvBoxEngine.wrapSpiderError(site.optString("name", siteKey), err);
             }
-            spiders.put(cacheId, spider);
-            return spider;
         }
     }
 
@@ -195,11 +203,13 @@ final class TvBoxJarLoader {
         jarFile.setReadOnly();
         jarFile.setWritable(false, false);
 
+        String dexPath = buildCompatDexPath(jarFile, jarDir, key, android.os.Build.VERSION.SDK_INT);
+
         File optDir = new File(appContext.getCodeCacheDir(), "tvbox_dex_" + key);
         optDir.mkdirs();
 
         DexClassLoader loader = new DexClassLoader(
-            jarFile.getAbsolutePath(),
+            dexPath,
             optDir.getAbsolutePath(),
             null,
             getClass().getClassLoader()
@@ -208,6 +218,53 @@ final class TvBoxJarLoader {
         loaders.put(key, loader);
         recentJarKey = key;
         return loader;
+    }
+
+    /** Android 5.0–7.1 (API 21–25) DexClassLoader only loads classes.dex from a single JAR and ignores
+     *  classes2.dex..classesN.dex. Extract secondary dex entries into single-dex read-only sibling ZIPs
+     *  joined with File.pathSeparator so multi-dex community JAR spiders resolve on Android 5.0+. */
+    static String buildCompatDexPath(File jarFile, File jarDir, String key, int sdkInt) {
+        if (jarFile == null) return "";
+        if (sdkInt >= 26 || jarDir == null || !jarFile.isFile()) {
+            return jarFile.getAbsolutePath();
+        }
+        List<String> paths = new ArrayList<>();
+        paths.add(jarFile.getAbsolutePath());
+        try (ZipFile zf = new ZipFile(jarFile)) {
+            for (int idx = 2; idx <= 16; idx++) {
+                ZipEntry entry = zf.getEntry("classes" + idx + ".dex");
+                if (entry == null) break;
+                File subZip = new File(jarDir, "sp_" + key + "_dex" + idx + ".zip");
+                if (!subZip.isFile() || subZip.length() < 128) {
+                    if (subZip.exists()) {
+                        subZip.setWritable(true);
+                        subZip.delete();
+                    }
+                    File tmp = new File(jarDir, subZip.getName() + ".tmp");
+                    try (InputStream in = zf.getInputStream(entry);
+                         ZipOutputStream zout = new ZipOutputStream(new FileOutputStream(tmp))) {
+                        zout.putNextEntry(new ZipEntry("classes.dex"));
+                        byte[] buf = new byte[16 * 1024];
+                        int n;
+                        while ((n = in.read(buf)) != -1) zout.write(buf, 0, n);
+                        zout.closeEntry();
+                    }
+                    if (!tmp.renameTo(subZip)) {
+                        tmp.delete();
+                        break;
+                    }
+                }
+                subZip.setReadOnly();
+                subZip.setWritable(false, false);
+                paths.add(subZip.getAbsolutePath());
+            }
+        } catch (Throwable ignored) {}
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < paths.size(); i++) {
+            if (i > 0) sb.append(File.pathSeparator);
+            sb.append(paths.get(i));
+        }
+        return sb.toString();
     }
 
     private void initJarRuntime(String key, DexClassLoader loader) {
@@ -265,7 +322,12 @@ final class TvBoxJarLoader {
                 throw new IOException("类 " + className + " 未继承 Spider");
             } catch (ClassNotFoundException e) {
                 lastErr = e;
+            } catch (LinkageError e) {
+                lastErr = e;
             }
+        }
+        if (lastErr instanceof LinkageError) {
+            throw TvBoxEngine.wrapSpiderError(api, lastErr);
         }
         throw new IOException("未在 spider JAR 中找到站源类：" + api + (lastErr != null ? " (" + lastErr.getMessage() + ")" : ""));
     }

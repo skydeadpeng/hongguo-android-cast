@@ -958,6 +958,8 @@ public class TvNativeActivity extends Activity {
             });
             Button decoder = settingRow("解码方式", decoderLabel(options.optString("decoder", "auto")));
             decoder.setOnClickListener(view -> chooseDecoder(decoder));
+            Button orient = settingRow("播放画面方向", orientationLabel(options.optBoolean("tvPortrait", false)));
+            orient.setOnClickListener(view -> chooseOrientation(orient));
             section("扩展功能（默认关闭，开启后在顶栏显示入口）");
             boolean sourcesOn = TvNativePrefs.showSources(this);
             Button sourcesToggle = settingRow("显示影视来源（25 个内置源）", sourcesOn ? "已开启" : "已关闭");
@@ -981,6 +983,12 @@ public class TvNativeActivity extends Activity {
                 showSettings();
                 state(next ? "已开启「TVBox」，顶栏已显示入口" : "已隐藏「TVBox」入口", false, null);
             });
+            Button tvboxConfig = settingRow("TVBox 接口配置（自定义 URL / 切换 / 重置）", TvSyncHelper.tvBoxConfigSummary(this));
+            tvboxConfig.setOnClickListener(view -> TvSyncHelper.showTvBoxConfigDialog(this, message -> {
+                rebuildNavigation();
+                showSettings();
+                if (message != null && !message.isEmpty()) state(message, false, null);
+            }));
             if (tvboxOn) {
                 Button openTvBox = settingRow("TVBox 订阅与点播", "打开 TVBox");
                 openTvBox.setOnClickListener(view -> TvPlay.launch(this, new Intent(this, TvBoxNativeActivity.class)));
@@ -1052,6 +1060,21 @@ public class TvNativeActivity extends Activity {
         row.addView(button, new LinearLayout.LayoutParams(-2, dp(44)));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.bottomMargin = dp(4);
         pagePanel.addView(row, params); return button;
+    }
+    private String orientationLabel(boolean portrait) {
+        return portrait ? "竖屏（手机竖看）" : "横屏（电视默认）";
+    }
+    private void chooseOrientation(Button button) {
+        try {
+            boolean current = PlayerOptions.read(this).optBoolean("tvPortrait", false);
+            String[] labels = { "横屏（电视默认）", "竖屏（低版本手机竖看短剧）" };
+            int selected = current ? 1 : 0;
+            new AlertDialog.Builder(this).setTitle("播放画面方向").setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                dialog.dismiss();
+                boolean portrait = which == 1;
+                saveOption("tvPortrait", portrait, button, orientationLabel(portrait));
+            }).setNegativeButton("取消", null).show();
+        } catch (Exception error) { state(TvUi.message(error), false, null); }
     }
     private String decoderLabel(String value) {
         return "hw".equals(value) ? "硬解优先"
