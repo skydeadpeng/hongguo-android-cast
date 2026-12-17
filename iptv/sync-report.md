@@ -1,8 +1,8 @@
 # 全国省运营商 IPTV 直播源自动同步报告
 
 - 仓库：`skydeadpeng/hongguo-android-cast@main`
-- 最近内容变更时间：2026-12-15T14:54:52.333Z
-- 覆盖省份：**29** 省 · **55** 份省运营商播放列表 · **16574** 条直连 HTTP/HLS 线路（IPv4: 14884 / IPv6: 1690）
+- 最近内容变更时间：2026-12-17T23:21:10.862Z
+- 覆盖省份：**29** 省 · **55** 份省运营商播放列表 · **16585** 条直连 HTTP/HLS 线路（IPv4: 14895 / IPv6: 1690）
 - 说明：仅收录公开 GitHub 仓库中手机/电视可直接播放的 `http://` / `https://` 纯单播/OTT 源，已无条件剔除所有组播协议（`rtp://` / `udp://` / `igmp://`）、`rtsp://`、公网/局域网 `udpxy` 组播转发（`/rtp/` / `/udp/` / `224-239.x.x.x`）及失效占位地址；具体能否在当前宽带下秒开由手机/电视端「智能测速精选」实时判定。
 
 | 省份 | 运营商 | 频道数 | 线路数 (IPv4 / IPv6) | 上游来源 | 文件 |
@@ -24,7 +24,7 @@
 | 江苏 | 电信 | 681 | 937 (937 / 0) | jsiptv, myiptv-nj | [iptv/isp/jiangsu-telecom.m3u](isp/jiangsu-telecom.m3u) |
 | 江苏 | 联通 | 182 | 225 (225 / 0) | JSLT, lesca, sumingyd | [iptv/isp/jiangsu-unicom.m3u](isp/jiangsu-unicom.m3u) |
 | 江苏 | 移动 | 757 | 1500 (933 / 567) | cicivi, 0x1301FDF, 0x1301FDF-v6, molu, sumingyd, myiptv-cdn | [iptv/isp/jiangsu-mobile.m3u](isp/jiangsu-mobile.m3u) |
-| 浙江 | 联通 | 198 | 217 (217 / 0) | sumingyd, myiptv-hz | [iptv/isp/zhejiang-unicom.m3u](isp/zhejiang-unicom.m3u) |
+| 浙江 | 联通 | 209 | 228 (228 / 0) | sumingyd, myiptv-hz | [iptv/isp/zhejiang-unicom.m3u](isp/zhejiang-unicom.m3u) |
 | 浙江 | 移动 | 313 | 501 (501 / 0) | sumingyd, myiptv-cdn | [iptv/isp/zhejiang-mobile.m3u](isp/zhejiang-mobile.m3u) |
 | 浙江 | 广电 | 12 | 48 (48 / 0) | myiptv-cztv | [iptv/isp/zhejiang-broadcast.m3u](isp/zhejiang-broadcast.m3u) |
 | 安徽 | 电信 | 132 | 133 (133 / 0) | myiptv-hf | [iptv/isp/anhui-telecom.m3u](isp/anhui-telecom.m3u) |

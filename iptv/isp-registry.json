@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "repo": "skydeadpeng/hongguo-android-cast",
   "branch": "main",
-  "updatedAt": "2026-12-15T14:54:52.333Z",
+  "updatedAt": "2026-12-17T23:21:10.862Z",
   "stats": {
     "provinceCount": 29,
     "playlistCount": 55,
-    "totalStreams": 16574,
-    "ipv4Streams": 14884,
+    "totalStreams": 16585,
+    "ipv4Streams": 14895,
     "ipv6Streams": 1690
   },
   "provinces": [
@@ -413,12 +413,12 @@
             "name": "浙江联通单播",
             "file": "iptv/isp/zhejiang-unicom.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/zhejiang-unicom.m3u",
-            "channelCount": 198,
-            "streamCount": 217,
-            "ipv4Count": 217,
+            "channelCount": 209,
+            "streamCount": 228,
+            "ipv4Count": 228,
             "ipv6Count": 0,
-            "sha256": "4c426a6249a084534ed0d7bf16a1eb958ebb8e37f9ec7049557d567b1faec50b",
-            "updatedAt": "2026-12-09T04:34:13.256Z",
+            "sha256": "58cd33ec8dcf6153ba7b1eb5474aa5d809b89ca1beca4f1360bb9dd0665e5e7b",
+            "updatedAt": "2026-12-17T23:21:10.862Z",
             "upstreams": [
               "sumingyd",
               "myiptv-hz"
