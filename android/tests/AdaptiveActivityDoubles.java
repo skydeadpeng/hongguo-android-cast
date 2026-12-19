@@ -52,6 +52,7 @@ class PlaybackCache {
  void protect(String sid,String vid,int i,String q,int ceiling){protect(sid,vid,i,q);String k=scoped(sid,vid,i,q,ceiling);scopedReservations.put(k,scopedReservations.getOrDefault(k,0)+1);}
  void release(String sid,String vid,int i,String q,int ceiling){release(sid,vid,i,q);String k=scoped(sid,vid,i,q,ceiling);int n=scopedReservations.getOrDefault(k,0);if(n<=1)scopedReservations.remove(k);else scopedReservations.put(k,n-1);}
  File find(String sid,String vid,int i,String q,int ceiling){scopedFinds.add(scoped(sid,vid,i,q,ceiling));if(ceiling==0)return find(sid,vid,i,q);return hits.contains(key(vid,q)+":"+ceiling)?new File("fixture-bound-"+vid+"-"+q+"-"+ceiling+".mp4"):null;}
+ File awaitInFlight(String sid,String vid,int i,String q,int ceiling){return null;}
  File fetchForeground(String sid,String vid,int i,PlaybackSources.Plan plan,String q)throws Exception{fetchedPlans.add(plan);scopedFetches.add(scoped(sid,vid,i,q,plan.playbackCeiling));return fetchForeground(sid,vid,i,plan.url,q);}
  File fetch(String sid,String vid,int i,PlaybackSources.Plan plan,String q)throws Exception{fetchedPlans.add(plan);backgroundFetches.add(vid+":"+q);scopedFetches.add(scoped(sid,vid,i,q,plan.playbackCeiling));return new File("fixture-background-"+vid+"-"+q+".mp4");}
  File fetch(String sid,String vid,int i,String url,String q)throws Exception{backgroundFetches.add(vid+":"+q);return new File("fixture-background-"+vid+"-"+q+".mp4");}
@@ -61,7 +62,7 @@ class PlaybackCache {
  void invalidate(String sid,String vid,int i,String q){invalidatedOwners.add(ownerKey(sid,vid,i,q));invalidations.add(key(vid,q));hits.remove(key(vid,q));}
 }
 class NetworkGuard {static final String UA="fixture-ua",REFERER="https://fixture.invalid/";interface TransferProgress {void onProgress(long bytes,long totalBytes);}}
-class SoftDecoder {static void stop(Object layer){}static void detachBrokenNuPlayer(Object view,Object player){}static boolean supportsReuse(Object layer){return false;}static void setPlaying(Object layer,boolean play){}static void flushProgress(Object layer){}}
+class SoftDecoder {static void stop(Object layer){}static void detachBrokenNuPlayer(Object view,Object player){}static boolean supportsReuse(Object layer){return false;}static void setPlaying(Object layer,boolean play){}static void flushProgress(Object layer){}static boolean queueNext(Object layer,Uri uri,String title,String vid){return false;}static void clearQueuedNext(Object layer){}}
 class SourcePlaybackSessions {
  static final class Session {
   final List<Object> moduleVariants=Collections.emptyList();int activeModuleVariant=-1;

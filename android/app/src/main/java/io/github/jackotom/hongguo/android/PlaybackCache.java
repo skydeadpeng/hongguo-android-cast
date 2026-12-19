@@ -63,6 +63,9 @@ final class PlaybackCache {
     File find(String sid,String vid,int index,String quality,int ceiling) throws Exception {
         discardLegacyAuto(sid,vid,index,quality);return policy.find(sid,playbackCacheVid(vid,quality,ceiling),index);
     }
+    File awaitInFlight(String sid,String vid,int index,String quality,int ceiling) throws Exception {
+        discardLegacyAuto(sid,vid,index,quality);return policy.awaitInFlight(sid,playbackCacheVid(vid,quality,ceiling),index);
+    }
     void protect(String sid,String vid,int index,String quality,int ceiling) {policy.protect(sid,playbackCacheVid(vid,quality,ceiling),index);}
     void release(String sid,String vid,int index,String quality,int ceiling) {policy.release(sid,playbackCacheVid(vid,quality,ceiling),index);}
     void invalidate(String sid,String vid,int index,String quality,int ceiling) throws Exception {policy.invalidate(sid,playbackCacheVid(vid,quality,ceiling),index);}

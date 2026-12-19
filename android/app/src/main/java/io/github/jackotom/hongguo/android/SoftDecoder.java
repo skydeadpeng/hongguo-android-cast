@@ -19,6 +19,7 @@ final class SoftDecoder {
         default boolean hasAdjacentEpisode(int delta) { return false; }
         default void onSoftMoveEpisode(int delta) {}
         default void onSoftEnterPip() {}
+        default void onSoftAutoAdvanced(String vid) {}
     }
     private SoftDecoder() {}
 
@@ -122,6 +123,26 @@ final class SoftDecoder {
                     .getMethod("switchMedia", Uri.class, String.class, String.class, long.class, String.class, boolean.class)
                     .invoke(layer, uri, userAgent, referer, startAtMs, title, startHidden)
             );
+        } catch (Throwable ignored) { return false; }
+    }
+    static boolean queueNext(Object layer, Uri uri, String title, String vid) {
+        if (layer == null || uri == null || vid == null || vid.isEmpty()) return false;
+        try {
+            return Boolean.TRUE.equals(
+                layer.getClass()
+                    .getMethod("queueNext", Uri.class, String.class, String.class)
+                    .invoke(layer, uri, title, vid)
+            );
+        } catch (Throwable ignored) { return false; }
+    }
+    static void clearQueuedNext(Object layer) {
+        if (layer == null) return;
+        try { layer.getClass().getMethod("clearQueuedNext").invoke(layer); } catch (Throwable ignored) { }
+    }
+    static boolean advanceQueuedNext(Object layer) {
+        if (layer == null) return false;
+        try {
+            return Boolean.TRUE.equals(layer.getClass().getMethod("advanceQueuedNext").invoke(layer));
         } catch (Throwable ignored) { return false; }
     }
     static void flushProgress(Object layer) {

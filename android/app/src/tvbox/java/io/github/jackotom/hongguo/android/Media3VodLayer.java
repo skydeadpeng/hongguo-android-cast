@@ -74,6 +74,8 @@ public final class Media3VodLayer {
     private PlayerHud hud;
     private String boundUa = "";
     private String boundReferer = "";
+    private String queuedNextVid;
+    private String queuedNextTitle;
     private final Handler main = new Handler(Looper.getMainLooper());
     private long length = -1L;
     private long pendingSeekMs;
@@ -207,6 +209,40 @@ public final class Media3VodLayer {
                     }
                 }
 
+                @Override public void onMediaItemTransition(MediaItem mediaItem, int reason) {
+                    if (ended || player == null || mediaItem == null || queuedNextVid == null) return;
+                    if (!queuedNextVid.equals(mediaItem.mediaId)) return;
+                    String advancedVid = queuedNextVid;
+                    String nextTitle = queuedNextTitle;
+                    queuedNextVid = null;
+                    queuedNextTitle = null;
+                    started = true;
+                    firstFrameRendered = true;
+                    pendingSeekMs = 0L;
+                    lastKnownTimeMs = 0L;
+                    lastReportAt = 0L;
+                    cancelWatchdog();
+                    int idx = player.getCurrentMediaItemIndex();
+                    if (idx > 0) {
+                        try { player.removeMediaItems(0, idx); } catch (Throwable ignored) { }
+                    }
+                    long dur = player.getDuration();
+                    length = (dur > 0 && dur != C.TIME_UNSET) ? dur : -1L;
+                    if (titleView != null && nextTitle != null) titleView.setText(nextTitle);
+                    if (seek != null) {
+                        seek.setMax(length > 0 ? (int) Math.min(Integer.MAX_VALUE, length) : 1000);
+                        seek.setProgress(0);
+                    }
+                    if (speedIndex >= 0 && speedIndex < SPEEDS.length && SPEEDS[speedIndex] != 1.0f) {
+                        player.setPlaybackParameters(new PlaybackParameters(SPEEDS[speedIndex]));
+                    }
+                    if (host != null) host.onSoftAutoAdvanced(advancedVid);
+                    syncAdjacentButtons();
+                    refreshUi();
+                    refreshToggle();
+                    syncHudEligibility();
+                }
+
                 @Override public void onRenderedFirstFrame() {
                     if (ended) return;
                     firstFrameRendered = true;
@@ -282,6 +318,8 @@ public final class Media3VodLayer {
         this.pendingSeekMs = Math.max(0L, startAtMs);
         this.lastKnownTimeMs = this.pendingSeekMs;
         this.lastReportAt = 0L;
+        this.queuedNextVid = null;
+        this.queuedNextTitle = null;
         if (titleView != null) titleView.setText(title == null ? "Media3 兼容播放" : title);
         if (seek != null) { seek.setMax(1000); seek.setProgress(0); }
         if (status != null) status.setText("00:00 / --:--");
@@ -328,6 +366,53 @@ public final class Media3VodLayer {
     private void syncAdjacentButtons() {
         if (prevBtn != null) prevBtn.setVisibility(host != null && host.hasAdjacentEpisode(-1) ? View.VISIBLE : View.GONE);
         if (nextBtn != null) nextBtn.setVisibility(host != null && host.hasAdjacentEpisode(1) ? View.VISIBLE : View.GONE);
+    }
+
+    /** Appends a locally cached next episode to ExoPlayer's playlist for 0ms gapless transition. */
+    public boolean queueNext(Uri uri, String title, String vid) {
+        if (player == null || ended || uri == null || vid == null || vid.isEmpty()) return false;
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if (!"file".equals(scheme) && !"content".equals(scheme)) return false;
+        try {
+            int curIdx = player.getCurrentMediaItemIndex();
+            if (vid.equals(queuedNextVid) && player.getMediaItemCount() > curIdx + 1) return true;
+            while (player.getMediaItemCount() > curIdx + 1) {
+                player.removeMediaItem(player.getMediaItemCount() - 1);
+            }
+            MediaItem nextItem = new MediaItem.Builder().setUri(uri).setMediaId(vid).build();
+            player.addMediaItem(nextItem);
+            queuedNextVid = vid;
+            queuedNextTitle = title;
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** Clears any pre-queued next episode from ExoPlayer's playlist (e.g. autoplay off or sleep timer). */
+    public void clearQueuedNext() {
+        queuedNextVid = null;
+        queuedNextTitle = null;
+        if (player == null) return;
+        try {
+            int curIdx = player.getCurrentMediaItemIndex();
+            while (player.getMediaItemCount() > curIdx + 1) {
+                player.removeMediaItem(player.getMediaItemCount() - 1);
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    /** Jumps instantaneously to the already-buffered next MediaItem in ExoPlayer's playlist. */
+    public boolean advanceQueuedNext() {
+        if (player == null || ended || queuedNextVid == null) return false;
+        try {
+            if (!player.hasNextMediaItem()) return false;
+            player.seekToNextMediaItem();
+            player.play();
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     /** Reports the latest position back to PlayerActivity before pause or exit. */

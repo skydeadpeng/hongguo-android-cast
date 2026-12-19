@@ -267,7 +267,14 @@ final class PlaybackSources {
             for (Throwable suppressed=webError;suppressed!=null;suppressed=suppressed.getCause())
                 for (Throwable extra:suppressed.getSuppressed())EpisodeResolver.trace("DIAG webSuppressed "+extra.getClass().getName()+": "+extra.getMessage());
             if (cancelled(webError) || terminalGuestFailure(webError,allowUnavailablePublicFallback)) throw webError;
-            try { return register(bindSeries(resolveApp(sid,vid,requestedQuality,true,0,lookup),sid),vid,true); }
+            try {
+                Plan appPlan = register(bindSeries(resolveApp(sid,vid,requestedQuality,true,0,lookup),sid),vid,true);
+                if (webError instanceof EpisodeResolver.ResolverException
+                        && "SOURCE_INVALID".equals(((EpisodeResolver.ResolverException) webError).code)) {
+                    markWebFailure(sid, "*");
+                }
+                return appPlan;
+            }
             catch (Exception appError) {
                 if (!cancelled(appError) && appError != webError) appError.addSuppressed(webError);
                 throw appError;
@@ -382,11 +389,15 @@ final class PlaybackSources {
     }
     private static boolean webFailureActive(String sid,String vid) {
         synchronized(failedWebUntil) {
-            String key=sid+"\n"+vid;Long until=failedWebUntil.get(key);
-            if(until==null)return false;
-            if(System.nanoTime()-until>=0){failedWebUntil.remove(key);return false;}
-            return true;
+            if(webFailureEntryActive(sid+"\n"+vid))return true;
+            return !"*".equals(vid) && webFailureEntryActive(sid+"\n*");
         }
+    }
+    private static boolean webFailureEntryActive(String key) {
+        Long until=failedWebUntil.get(key);
+        if(until==null)return false;
+        if(System.nanoTime()-until>=0){failedWebUntil.remove(key);return false;}
+        return true;
     }
     private static boolean cancelled(Exception error) {
         if(Thread.currentThread().isInterrupted())return true;

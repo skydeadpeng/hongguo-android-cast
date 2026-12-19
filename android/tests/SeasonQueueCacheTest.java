@@ -60,6 +60,19 @@ public final class SeasonQueueCacheTest {
             deferred.moveToNoPrune(5);ok(has(np,0)&&has(np,1)&&has(np,4)&&has(np,5)&&has(np,6),"moveToNoPrune defers disk deletion until background prune");
             deferred.prune();ok(!has(np,0)&&!has(np,1)&&has(np,4)&&has(np,5)&&has(np,6),"background prune cleans out-of-window files after moveToNoPrune");
             deferred.close();
+            // awaitInFlight joins an already-running background prefetch without starting a redundant lookup.
+            CountDownLatch joinStarted=new CountDownLatch(1),joinFinish=new CountDownLatch(1);Path joinDir=dir.resolve("join");
+            PlaybackCachePolicy joinPolicy=new PlaybackCachePolicy(joinDir.toFile(),1000,100,2000,(u,f,m)->{joinStarted.countDown();joinFinish.await(3,TimeUnit.SECONDS);Files.write(f.toPath(),new byte[24]);});
+            PlaybackCachePolicy.QueueWindow joinWin=joinPolicy.openQueueWindow(queue(),0,true,2,false);
+            ExecutorService joinExec=Executors.newFixedThreadPool(2);
+            Future<File> bg=joinExec.submit(()->joinPolicy.fetch("a","v2",2,"fixture"));
+            ok(joinStarted.await(3,TimeUnit.SECONDS),"background prefetch flight started");
+            Future<File> fg=joinExec.submit(()->joinPolicy.awaitInFlight("a","v2",2));
+            joinFinish.countDown();
+            File bgFile=bg.get(5,TimeUnit.SECONDS),fgFile=fg.get(5,TimeUnit.SECONDS);
+            ok(bgFile!=null&&fgFile!=null&&bgFile.equals(fgFile)&&fgFile.length()==24,"awaitInFlight returns completed background prefetch file");
+            ok(joinPolicy.awaitInFlight("a","v3",3)==null,"awaitInFlight returns null immediately when no flight exists");
+            joinWin.close();joinExec.shutdownNow();
             System.out.println("PASS SeasonQueueCacheTest checks="+checks+" ahead=5 realTemporaryFiles=true oldReadersProtected=true networkRequests=0");
         }finally{try(java.util.stream.Stream<Path> paths=Files.walk(dir)){paths.sorted(Comparator.reverseOrder()).forEach(p->{try{Files.deleteIfExists(p);}catch(IOException e){throw new RuntimeException(e);}});}}
     }

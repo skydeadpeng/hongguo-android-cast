@@ -19,6 +19,9 @@ final class CencDecryptor {
     private static final long MAX_FILE = 96L * 1024 * 1024;
     private final RandomAccessFile file;
     private final long length;
+    private final byte[] readCache = new byte[64 * 1024];
+    private long readCachePos = -1L;
+    private int readCacheLen;
     private int boxes, subsamples;
     private final List<Box> mdats = new ArrayList<>(), erase = new ArrayList<>();
     private final List<Sample> allSamples = new ArrayList<>(), encrypted = new ArrayList<>();
@@ -53,12 +56,51 @@ final class CencDecryptor {
     private void bounds(long position, long size, long end) throws IOException {
         if (position < 0 || size < 0 || position > end || size > end - position || end > length) throw invalid("box/sample bounds");
     }
-    private long u32(long position, long end) throws IOException { bounds(position, 4, end); file.seek(position); return file.readInt() & 0xffffffffL; }
-    private long u64(long position, long end) throws IOException { bounds(position, 8, end); file.seek(position); long n = file.readLong(); if (n < 0) throw invalid("64-bit offset overflow"); return n; }
-    private int u16(long position, long end) throws IOException { bounds(position, 2, end); file.seek(position); return file.readUnsignedShort(); }
-    private int u8(long position, long end) throws IOException { bounds(position, 1, end); file.seek(position); return file.readUnsignedByte(); }
+    private void fillReadCache(long position, int needed) throws IOException {
+        if (readCachePos >= 0L && position >= readCachePos && position + needed <= readCachePos + readCacheLen) return;
+        int toRead = (int) Math.min(readCache.length, length - position);
+        file.seek(position);
+        file.readFully(readCache, 0, toRead);
+        readCachePos = position;
+        readCacheLen = toRead;
+    }
+    private long u32(long position, long end) throws IOException {
+        bounds(position, 4, end); fillReadCache(position, 4);
+        int o = (int) (position - readCachePos);
+        return ((readCache[o] & 0xffL) << 24) | ((readCache[o + 1] & 0xffL) << 16) | ((readCache[o + 2] & 0xffL) << 8) | (readCache[o + 3] & 0xffL);
+    }
+    private long u64(long position, long end) throws IOException {
+        bounds(position, 8, end); fillReadCache(position, 8);
+        int o = (int) (position - readCachePos);
+        long hi = ((readCache[o] & 0xffL) << 24) | ((readCache[o + 1] & 0xffL) << 16) | ((readCache[o + 2] & 0xffL) << 8) | (readCache[o + 3] & 0xffL);
+        long lo = ((readCache[o + 4] & 0xffL) << 24) | ((readCache[o + 5] & 0xffL) << 16) | ((readCache[o + 6] & 0xffL) << 8) | (readCache[o + 7] & 0xffL);
+        long n = (hi << 32) | lo;
+        if (n < 0) throw invalid("64-bit offset overflow");
+        return n;
+    }
+    private int u16(long position, long end) throws IOException {
+        bounds(position, 2, end); fillReadCache(position, 2);
+        int o = (int) (position - readCachePos);
+        return ((readCache[o] & 0xff) << 8) | (readCache[o + 1] & 0xff);
+    }
+    private int u8(long position, long end) throws IOException {
+        bounds(position, 1, end); fillReadCache(position, 1);
+        return readCache[(int) (position - readCachePos)] & 0xff;
+    }
     private String type(long position, long end) throws IOException { byte[] b = bytes(position, 4, end); for (byte v : b) if ((v & 255) < 32 || (v & 255) > 126) throw invalid("box type"); return new String(b, StandardCharsets.US_ASCII); }
-    private byte[] bytes(long position, int count, long end) throws IOException { bounds(position, count, end); byte[] result = new byte[count]; file.seek(position); file.readFully(result); return result; }
+    private byte[] bytes(long position, int count, long end) throws IOException {
+        bounds(position, count, end);
+        byte[] result = new byte[count];
+        if (count == 0) return result;
+        if (count <= readCache.length) {
+            fillReadCache(position, count);
+            System.arraycopy(readCache, (int) (position - readCachePos), result, 0, count);
+        } else {
+            file.seek(position);
+            file.readFully(result);
+        }
+        return result;
+    }
     private int count(long n) throws IOException { if (n > MAX_SAMPLES) throw invalid("sample/count limit"); return (int) n; }
     private void versionZero(Box box) throws IOException { if (u32(box.body, box.end) != 0) throw unsupported(box.type + " version/flags"); }
     private List<Box> children(long start, long end) throws IOException {
@@ -289,15 +331,64 @@ final class CencDecryptor {
     }
     private static void interrupted() throws IOException { if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("CENC_CANCELLED"); }
     private void decrypt(byte[] key) throws Exception {
+        readCachePos = -1L; readCacheLen = 0;
         byte[] buffer = new byte[32 * 1024], output = new byte[32 * 1024 + 16];
+        byte[] window = new byte[512 * 1024];
         SecretKeySpec aes = new SecretKeySpec(key, "AES");
-        for (Sample sample : encrypted) {
+        Cipher ctr = Cipher.getInstance("AES/CTR/NoPadding");
+        encrypted.sort(Comparator.comparingLong(sample -> sample.offset));
+        int idx = 0;
+        while (idx < encrypted.size()) {
             interrupted();
-            Cipher ctr = Cipher.getInstance("AES/CTR/NoPadding"); ctr.init(Cipher.DECRYPT_MODE, aes, new IvParameterSpec(sample.iv));
-            long at = sample.offset;
-            if (sample.clear == null) crypt(ctr, at, sample.size, buffer, output);
-            else for (int i = 0; i < sample.clear.length; i++) { at += sample.clear[i]; crypt(ctr, at, sample.cipher[i], buffer, output); at += sample.cipher[i]; }
-            if (ctr.doFinal().length != 0) throw invalid("unexpected AES-CTR buffering");
+            Sample first = encrypted.get(idx);
+            if (first.size <= 0) {
+                ctr.init(Cipher.DECRYPT_MODE, aes, new IvParameterSpec(first.iv));
+                if (ctr.doFinal().length != 0) throw invalid("unexpected AES-CTR buffering");
+                idx++;
+                continue;
+            }
+            if (first.size > window.length) {
+                ctr.init(Cipher.DECRYPT_MODE, aes, new IvParameterSpec(first.iv));
+                long at = first.offset;
+                if (first.clear == null) crypt(ctr, at, first.size, buffer, output);
+                else for (int s = 0; s < first.clear.length; s++) { at += first.clear[s]; crypt(ctr, at, first.cipher[s], buffer, output); at += first.cipher[s]; }
+                if (ctr.doFinal().length != 0) throw invalid("unexpected AES-CTR buffering");
+                idx++;
+                continue;
+            }
+            long winStart = first.offset;
+            long winEnd = first.offset + first.size;
+            int endIdx = idx + 1;
+            while (endIdx < encrypted.size()) {
+                Sample next = encrypted.get(endIdx);
+                if (next.size <= 0) { endIdx++; continue; }
+                long nextEnd = next.offset + next.size;
+                if (nextEnd - winStart > window.length) break;
+                if (nextEnd > winEnd) winEnd = nextEnd;
+                endIdx++;
+            }
+            int winLen = (int) (winEnd - winStart);
+            file.seek(winStart);
+            file.readFully(window, 0, winLen);
+            for (int k = idx; k < endIdx; k++) {
+                interrupted();
+                Sample sample = encrypted.get(k);
+                ctr.init(Cipher.DECRYPT_MODE, aes, new IvParameterSpec(sample.iv));
+                int rel = (int) (sample.offset - winStart);
+                if (sample.clear == null) {
+                    cryptInMemory(ctr, window, rel, sample.size, output);
+                } else {
+                    for (int s = 0; s < sample.clear.length; s++) {
+                        rel += sample.clear[s];
+                        cryptInMemory(ctr, window, rel, sample.cipher[s], output);
+                        rel += sample.cipher[s];
+                    }
+                }
+                if (ctr.doFinal().length != 0) throw invalid("unexpected AES-CTR buffering");
+            }
+            file.seek(winStart);
+            file.write(window, 0, winLen);
+            idx = endIdx;
         }
         // These patches keep all box sizes/chunk offsets and the file length exactly unchanged.
         for (Description description : descriptions) { file.seek(description.entry.start + 4); file.write(description.codec.getBytes(StandardCharsets.US_ASCII)); }
@@ -308,6 +399,16 @@ final class CencDecryptor {
             while (at < box.end) { int n = (int) Math.min(buffer.length, box.end - at); file.seek(at); file.write(buffer, 0, n); at += n; }
         }
         if (file.length() != length) throw invalid("file length changed");
+    }
+    private void cryptInMemory(Cipher ctr, byte[] window, int offset, int length, byte[] output) throws Exception {
+        int remaining = length, pos = offset;
+        while (remaining > 0) {
+            int n = Math.min(32 * 1024, remaining);
+            int written = ctr.update(window, pos, n, output, 0);
+            if (written != n) throw invalid("unsupported AES-CTR provider buffering");
+            System.arraycopy(output, 0, window, pos, written);
+            pos += n; remaining -= n;
+        }
     }
     private void crypt(Cipher ctr, long offset, int length, byte[] buffer, byte[] output) throws Exception {
         int remaining = length;

@@ -6,16 +6,23 @@
 
 | 版本 | 当前发行 | 应用 ID | 界面 |
 | --- | --- | --- | --- |
-| 手机 | 0.13.34 / code157 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含红果原生直投、IPTV 直播、TVBox（含 WebDAV/Alist 直连）、25 源热更新与手机投屏控制 |
-| TV WebView | 0.13.34 / code157 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 内置 DLNA DMR / 红果直投接收端 + 原生/Media3 播放器，含 IPTV、TVBox 与 25 源 |
-| 原生 TV 独立版 | 0.1.57 / code58 | `io.github.jackotom.hongguo.android.tvnative` | 零 WebView 原生 Java 横屏界面（Android 5.0+），完整同步内置 DLNA DMR / 红果直投、IPTV、TVBox、25 源与 libVLC 软解 |
+| 手机 | 0.13.35 / code158 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含红果原生直投、IPTV 直播、TVBox（含 WebDAV/Alist 直连）、25 源热更新与手机投屏控制 |
+| TV WebView | 0.13.35 / code158 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 内置 DLNA DMR / 红果直投接收端 + 原生/Media3 播放器，含 IPTV、TVBox 与 25 源 |
+| 原生 TV 独立版 | 0.1.58 / code59 | `io.github.jackotom.hongguo.android.tvnative` | 零 WebView 原生 Java 横屏界面（Android 5.0+），完整同步内置 DLNA DMR / 红果直投、IPTV、TVBox、25 源与 libVLC 软解 |
 | 远古盒子专版 | 0.1.48 / code49 | `io.github.jackotom.hongguo.android.tvnative` | 面向 Android 4.2–4.4（`minSdk 17`）远古盒子长期保留，专注红果短剧播放与远端线路热切换 |
 
 手机 / TV WebView 版支持 Android 8.0（API26）及以上；原生 TV `0.1.49+` 支持 Android 5.0（API21）及以上（Android 4.2–4.4 老设备自动停留在 `0.1.48`）。三包可以共存；原生 TV 不依赖系统 WebView。各包私有记录与下载独立，不进行跨包自动迁移。`release-compatible` 是非 debuggable 的 release 构建，沿用既有安装证书，在同包内覆盖更新保留本机记录。原生 TV 0.1.22 起内置软解（libVLC，仅 tvNative flavor），手机 / TV WebView 自 0.12.98 起同样按设备架构分发 `arm64-v8a` / `armeabi-v7a` 安装包，应用内更新按设备支持的 ABI 自动选择对应包。
 
 原生 TV 提供海报分类、搜索、收藏、观看历史与续播、分季选集、官方账号入口、下载 / 离线播放 / 删除、遥控焦点及完整滚动设置。自动检查默认开启：成功检查间隔24小时，失败15分钟后重试；下载与系统安装分别确认，播放期间不弹窗。原生版本使用自己的 `update-tvnative.json`，不混用手机 / TV WebView 渠道。
 
-下载：[手机 / TV WebView 0.13.34](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.34) · [原生 TV 0.1.57](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.57) · [Android 4.2–4.4 老盒子专版 0.1.48](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+下载：[手机 / TV WebView 0.13.35](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.35) · [原生 TV 0.1.58](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.58) · [Android 4.2–4.4 老盒子专版 0.1.48](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+
+## 0.13.35 / tvNative 0.1.58 TV 零黑屏切集（VideoView 静默预热 + Media3 无缝队列 + CENC 解密提速）（2026-12-19）
+
+- **默认 `VideoView` 下一集后台静默预热无缝接力**：播放中提前将已缓存的下一集在 `1×1` 隐藏视图（静音 + `AUDIOFOCUS_NONE`）中完成 `MediaPlayer`/`MediaCodec` 预初始化，播完或点击下一集直接全屏接管起播并延后退场旧画面，大幅消除 TV 端 1–3 秒冷启黑屏（单解码硬件盒出错自动静默降级）。
+- **Media3 原生 ExoPlayer 播放列表 0ms 无缝衔接**：`Media3VodLayer` 新增 `queueNext`/`advanceQueuedNext`/`onMediaItemTransition`，在播放中直接将已缓存的下一集预挂入 ExoPlayer 播放列表，跨集复用同一解码器与 `SurfaceView` 实现 0ms 无黑屏切集与手动秒切。
+- **CENC 解密提速 20×–50×、复用在途预取与 2 集前瞻缓存**：`CencDecryptor` 改为单 `Cipher` + 64 KB 读缓存 + 512 KB 顺序块内存解密，消除每集上万次随机小块闪存系统调用；新增 `PlaybackCachePolicy.awaitInFlight` 直接复用正在下载中的预取任务免重复联网取源，缓存窗口扩至提前预取 2 集，并对官网反爬壳自动启用系列级快速直连 App 接口。
+- 详情见 [0.13.35 / tvNative 0.1.58 发行记录](docs/android-release-2026-12-19-0.13.35.md) 及近期各版本记录（[README 近期更新](README.md#近期更新0138--01335--tvnative-0158)）。
 
 ## 0.13.34 / tvNative 0.1.57 安卓与 TV 切集卡顿优化及 Media3/libVLC 预取与热实例复用（2026-12-19）
 

@@ -265,6 +265,28 @@ final class PlaybackCachePolicy {
         if (!file.delete() && file.exists()) throw new IOException("清理播放缓存失败");
     }
     synchronized File find(String sid, String vid, int index) throws IOException { return findKey(key(sid, vid, index)); }
+    /** Joins an already-running background prefetch for the same cache entry without re-resolving its URL.
+     *  Returns null immediately if no transfer is in flight or if the background transfer fails. */
+    File awaitInFlight(String sid, String vid, int index) throws IOException {
+        String key = key(sid, vid, index);
+        synchronized (this) {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("播放缓存任务已取消");
+            File hit = findKey(key);
+            if (hit != null) return hit;
+            Flight flight = flights.get(key);
+            if (flight == null || flight.invalidated) return null;
+            flight.obsolete = false;
+            while (!flight.complete) {
+                try { wait(); }
+                catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    throw new InterruptedIOException("播放缓存任务已取消");
+                }
+            }
+            if (flight.error != null) return null;
+            return flight.result;
+        }
+    }
     private File findKey(String key) throws IOException {
         ensureDirectory();
         File file = new File(directory, key);
