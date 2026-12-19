@@ -305,6 +305,12 @@
 - **修复 Media3 / libVLC 软解零预取与跨集热实例复用**：修复 `launchSoftDecoder` 从未调用 `schedulePrefetch(token)` 且误调用 `releaseCurrent()` 释放当前在播缓存保护的问题；新增 `SoftDecoder.supportsReuse` / `switchMedia` 并在 `Media3VodLayer`（起播缓冲调优至 `500ms / 1500ms`）与 `VlcSoftLayer` 实现跨集直接复用已热身播放器、`SurfaceView` 与 `PlayerHud` 覆盖层（`STATE_ENDED` / `EndReached` 改用 `hud.quiet()`，保留尾帧至新集首帧渲染）。
 - 手机 / TV WebView **0.13.34 / code 157**（标签 `v0.13.34`）与原生 TV **0.1.57 / code 58**（标签 `v0.1.57`，`minSdk = 21`）已于 2026-12-19 正式发布（冻结提交 `dc01c81`，全部 8 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 8/8 一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 均已更新并带 `abis` 字段，`npm run check:android` 68/68、更新清单单测 37/37、`PlaybackProgressTest` 10/25、`PlaybackCachePolicyTest` 453、`CastCacheWindowTest` 11/187、`SeasonQueueCacheTest` 54、三端 `lintVital*` 与 `ANDROID_RELEASE_OK` 全部通过；未在模拟器完成端到端实测）；发行记录见 `docs/android-release-2026-12-19-0.13.34.md`。
 
+## TV 零黑屏切集（VideoView 静默预热 + Media3 无缝队列 + CENC 解密提速）与 0.13.35 / `tvNative` 0.1.58 联合发行（2026-12-19）
+
+- **双轨零黑屏预热切集**：针对 TV 默认 `VideoView` 换集 1–3 秒冷启黑屏，在 `PlayerActivity` 新增 `PrewarmJob` 后台静默预热引擎（当前集稳播 2s 后在 `playerRoot` 底层 `1×1` 隐藏视图 + 静音 + API 26+ `AUDIOFOCUS_NONE` 预初始化已缓存下一集，自动连播与手动下一集直接 `promotePrewarm` 全屏接管并经 `retireOldVideo` 延后退场旧视图；单解码老盒子出错自动静默置 `prewarmDisabled = true` 回落）；同时在 `Media3VodLayer` / `SoftDecoder` 新增 `queueNext` / `advanceQueuedNext` / `onMediaItemTransition`，支持 ExoPlayer 播放列表单解码器 0ms 无缝衔接与手动秒切。
+- **`CencDecryptor` 提速与预取链路补强**：`CencDecryptor` 改为单 `Cipher` 复用 + 64 KB 读缓存 + 512 KB 顺序块内存解密，消除每集上万次随机小块闪存读写；`PlaybackCachePolicy` / `PlaybackCache` 新增 `awaitInFlight` 复用在途预取免重复联网取源；缓存窗口扩至 `ahead = 2` 并新增 `scheduleSecondLookahead` 提前缓存后 2 集；`PlaybackSources` 在官网无 `_ROUTER_DATA` 反爬壳（`SOURCE_INVALID`）且 App 接口成功时记系列级快速直连标记。
+- 手机 / TV WebView **0.13.35 / code 158**（标签 `v0.13.35`）与原生 TV **0.1.58 / code 59**（标签 `v0.1.58`，`minSdk = 21`）已于 2026-12-19 正式发布（冻结提交 `2864737`，全部 8 个分架构与通用包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 8/8 一致，`android/update-phone.json`、`android/update-tv.json`、`android/update-tvnative.json` 均已更新并带 `abis` 字段，`CencDecryptorTest` 163、`PlaybackCachePolicyTest` 453、`CastCacheWindowTest` 11/187、`SeasonQueueCacheTest` 57、`PlaybackProgressTest` 10/25、`npm run check:android` 68/68、更新清单单测 37/37、三端 `lintVital*` 与 `ANDROID_RELEASE_OK` 全部通过）；发行记录见 `docs/android-release-2026-12-19-0.13.35.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。
