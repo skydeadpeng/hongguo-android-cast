@@ -62,13 +62,18 @@ public final class Media3VodLayer {
     private LinearLayout topBar;
     private LinearLayout bottomBar;
     private SeekBar seek;
+    private TextView titleView;
     private TextView status;
     private TextView metaView;
+    private Button prevBtn;
+    private Button nextBtn;
     private Button toggle;
     private Button speedBtn;
     private Button ratioBtn;
     private Button rotateBtn;
     private PlayerHud hud;
+    private String boundUa = "";
+    private String boundReferer = "";
     private final Handler main = new Handler(Looper.getMainLooper());
     private long length = -1L;
     private long pendingSeekMs;
@@ -139,13 +144,17 @@ public final class Media3VodLayer {
             );
             this.trackSelector = selector;
             DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(12_000, 36_000, 1_000, 2_000)
+                .setBufferDurationsMs(12_000, 36_000, 500, 1_500)
                 .build();
 
+            String normUa = (userAgent == null || userAgent.trim().isEmpty()) ? NetworkGuard.UA : userAgent.trim();
+            String normRef = referer == null ? "" : referer.trim();
+            this.boundUa = normUa;
+            this.boundReferer = normRef;
             Map<String, String> headers = new HashMap<>();
-            if (referer != null && !referer.trim().isEmpty()) headers.put("Referer", referer.trim());
+            if (!normRef.isEmpty()) headers.put("Referer", normRef);
             OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(vodHttpClient())
-                .setUserAgent((userAgent == null || userAgent.trim().isEmpty()) ? NetworkGuard.UA : userAgent.trim());
+                .setUserAgent(normUa);
             if (!headers.isEmpty()) httpFactory.setDefaultRequestProperties(headers);
             DefaultDataSource.Factory dataFactory = new DefaultDataSource.Factory(activity, httpFactory);
             DefaultMediaSourceFactory msFactory = new DefaultMediaSourceFactory(activity)
@@ -191,7 +200,7 @@ public final class Media3VodLayer {
                     } else if (state == Player.STATE_ENDED) {
                         ended = true;
                         cancelWatchdog();
-                        if (hud != null) hud.destroy();
+                        if (hud != null) hud.quiet();
                         long finalPos = length > 0 ? length : Math.max(lastKnownTimeMs, Math.max(0L, player.getCurrentPosition()));
                         host.onSoftProgress(finalPos, Math.max(0L, length));
                         host.onSoftEnded();
@@ -253,10 +262,78 @@ public final class Media3VodLayer {
         }
     }
 
+    /** Reuses the warm ExoPlayer, SurfaceView, and HUD overlay across episode switches. */
+    public boolean switchMedia(Uri uri, String userAgent, String referer,
+                               long startAtMs, String title, boolean startHidden) {
+        if (player == null || overlay == null || activity == null || host == null || uri == null) return false;
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if ("http".equals(scheme) || "https".equals(scheme)) {
+            String normUa = (userAgent == null || userAgent.trim().isEmpty()) ? NetworkGuard.UA : userAgent.trim();
+            String normRef = referer == null ? "" : referer.trim();
+            if (!normUa.equals(boundUa) || !normRef.equals(boundReferer)) return false;
+        }
+        cancelWatchdog();
+        this.ended = false;
+        this.started = false;
+        this.firstFrameRendered = false;
+        this.seeking = false;
+        this.length = -1L;
+        this.silentStart = startHidden;
+        this.pendingSeekMs = Math.max(0L, startAtMs);
+        this.lastKnownTimeMs = this.pendingSeekMs;
+        this.lastReportAt = 0L;
+        if (titleView != null) titleView.setText(title == null ? "Media3 兼容播放" : title);
+        if (seek != null) { seek.setMax(1000); seek.setProgress(0); }
+        if (status != null) status.setText("00:00 / --:--");
+        syncAdjacentButtons();
+
+        watchdog = () -> {
+            if (!started && !ended) {
+                ended = true;
+                silentStart = false;
+                syncHudEligibility();
+                if (host != null) host.onSoftFailed("Media3 兼容解码起播等待超时，请重试");
+            }
+        };
+        main.postDelayed(watchdog, 25_000L);
+
+        try {
+            MediaItem.Builder item = new MediaItem.Builder().setUri(uri);
+            String u = uri.toString().toLowerCase(Locale.ROOT);
+            if (u.contains(".m3u8") || u.contains("/playlist.m3u8") || u.contains("/index.m3u8")) {
+                item.setMimeType(MimeTypes.APPLICATION_M3U8);
+            } else if (u.contains(".mpd")) {
+                item.setMimeType(MimeTypes.APPLICATION_MPD);
+            }
+            player.setMediaItem(item.build());
+            player.prepare();
+            player.setPlayWhenReady(true);
+            startTicking();
+            if (hud != null) {
+                if (startHidden) {
+                    hud.quiet();
+                    overlay.requestFocus();
+                } else {
+                    hud.interact();
+                }
+            }
+            refreshToggle();
+            syncHudEligibility();
+            return true;
+        } catch (Throwable error) {
+            return false;
+        }
+    }
+
+    private void syncAdjacentButtons() {
+        if (prevBtn != null) prevBtn.setVisibility(host != null && host.hasAdjacentEpisode(-1) ? View.VISIBLE : View.GONE);
+        if (nextBtn != null) nextBtn.setVisibility(host != null && host.hasAdjacentEpisode(1) ? View.VISIBLE : View.GONE);
+    }
+
     /** Reports the latest position back to PlayerActivity before pause or exit. */
     public void flushProgress() {
         SoftDecoder.Host currentHost = host;
-        if (currentHost == null) return;
+        if (ended || currentHost == null) return;
         long pos = player != null ? Math.max(0L, player.getCurrentPosition()) : Math.max(0L, lastKnownTimeMs);
         lastKnownTimeMs = pos;
         currentHost.onSoftProgress(pos, Math.max(0L, length));
@@ -337,13 +414,13 @@ public final class Media3VodLayer {
 
         LinearLayout titleCol = new LinearLayout(activity);
         titleCol.setOrientation(LinearLayout.VERTICAL);
-        TextView caption = new TextView(activity);
-        caption.setText(title == null ? "Media3 兼容播放" : title);
-        caption.setTextColor(0xFFF5F5F5);
-        caption.setTextSize(15);
-        caption.setSingleLine(true);
-        caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        titleCol.addView(caption);
+        titleView = new TextView(activity);
+        titleView.setText(title == null ? "Media3 兼容播放" : title);
+        titleView.setTextColor(0xFFF5F5F5);
+        titleView.setTextSize(15);
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titleCol.addView(titleView);
 
         metaView = new TextView(activity);
         metaView.setText("Media3 兼容解码");
@@ -443,14 +520,12 @@ public final class Media3VodLayer {
         LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         arLp.topMargin = dp(8);
 
-        if (host != null && host.hasAdjacentEpisode(-1)) {
-            Button prevBtn = chipButton("上一集", false);
-            prevBtn.setOnClickListener(v -> {
-                SoftDecoder.Host h = host;
-                if (h != null) h.onSoftMoveEpisode(-1);
-            });
-            actionRow.addView(prevBtn, chipMargin());
-        }
+        prevBtn = chipButton("上一集", false);
+        prevBtn.setOnClickListener(v -> {
+            SoftDecoder.Host h = host;
+            if (h != null) h.onSoftMoveEpisode(-1);
+        });
+        actionRow.addView(prevBtn, chipMargin());
 
         Button rewBtn = chipButton("-10秒", false);
         rewBtn.setOnClickListener(v -> { seekBy(-10_000L); touchHud(); });
@@ -464,14 +539,13 @@ public final class Media3VodLayer {
         fwdBtn.setOnClickListener(v -> { seekBy(10_000L); touchHud(); });
         actionRow.addView(fwdBtn, chipMargin());
 
-        if (host != null && host.hasAdjacentEpisode(1)) {
-            Button nextBtn = chipButton("下一集", false);
-            nextBtn.setOnClickListener(v -> {
-                SoftDecoder.Host h = host;
-                if (h != null) h.onSoftMoveEpisode(1);
-            });
-            actionRow.addView(nextBtn, chipMargin());
-        }
+        nextBtn = chipButton("下一集", false);
+        nextBtn.setOnClickListener(v -> {
+            SoftDecoder.Host h = host;
+            if (h != null) h.onSoftMoveEpisode(1);
+        });
+        actionRow.addView(nextBtn, chipMargin());
+        syncAdjacentButtons();
         HorizontalScrollView actionScroll = new HorizontalScrollView(activity);
         actionScroll.setHorizontalScrollBarEnabled(false);
         actionScroll.setFillViewport(true);

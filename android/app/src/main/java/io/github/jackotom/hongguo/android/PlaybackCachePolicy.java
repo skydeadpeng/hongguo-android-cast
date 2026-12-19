@@ -120,6 +120,17 @@ final class PlaybackCachePolicy {
                 if(closed)return;current=position;refreshRetention();prune();
             }
         }
+        /** Updates window coordinates and marks obsolete transfers without blocking the caller on disk deletion. */
+        void moveToNoPrune(int position) {
+            synchronized(PlaybackCachePolicy.this) {
+                if(position<0||position>=entries.size())throw new IllegalArgumentException("缓存队列位置无效");
+                if(closed)return;current=position;refreshRetention();
+                for(Map.Entry<String,Flight> pending:flights.entrySet()) {
+                    Flight flight=pending.getValue();
+                    if(shouldPrune(flight.series,flight.index)&&!inCastWindow(flight.series,flight.index)&&!protectedKeys.containsKey(pending.getKey()))flight.obsolete=true;
+                }
+            }
+        }
         /** Also usable by a late reader release after close; only this queue's owned cache is eligible. */
         void prune() {
             synchronized(PlaybackCachePolicy.this) {

@@ -52,6 +52,14 @@ public final class SeasonQueueCacheTest {
             PlaybackCachePolicy.QueueWindow active=async.openQueueWindow(queue(),0,true,5,true);
             ExecutorService executor=Executors.newSingleThreadExecutor();Future<Boolean> download=executor.submit(()->{try{async.fetch("a","v1",1,"fixture");return false;}catch(IOException expected){return true;}});
             ok(started.await(3,TimeUnit.SECONDS),"old transfer started");active.moveTo(6);finish.countDown();ok(download.get(5,TimeUnit.SECONDS),"obsolete old transfer rejected");ok(async.find("a","v1",1)==null,"obsolete transfer not published");active.close();executor.shutdownNow();
+            // moveToNoPrune advances coordinates without blocking on disk deletion until background prune() runs.
+            Path noPruneDir=dir.resolve("noprune");
+            PlaybackCachePolicy np=new PlaybackCachePolicy(noPruneDir.toFile(),1000,100,2000,(u,f,m)->Files.write(f.toPath(),new byte[16]));
+            PlaybackCachePolicy.QueueWindow deferred=np.openQueueWindow(queue(),1,true,1,false);
+            fill(np);
+            deferred.moveToNoPrune(5);ok(has(np,0)&&has(np,1)&&has(np,4)&&has(np,5)&&has(np,6),"moveToNoPrune defers disk deletion until background prune");
+            deferred.prune();ok(!has(np,0)&&!has(np,1)&&has(np,4)&&has(np,5)&&has(np,6),"background prune cleans out-of-window files after moveToNoPrune");
+            deferred.close();
             System.out.println("PASS SeasonQueueCacheTest checks="+checks+" ahead=5 realTemporaryFiles=true oldReadersProtected=true networkRequests=0");
         }finally{try(java.util.stream.Stream<Path> paths=Files.walk(dir)){paths.sorted(Comparator.reverseOrder()).forEach(p->{try{Files.deleteIfExists(p);}catch(IOException e){throw new RuntimeException(e);}});}}
     }

@@ -32,6 +32,7 @@ final class PlaybackCache {
         private final PlaybackCachePolicy.QueueWindow lease;
         private QueueWindow(PlaybackCachePolicy.QueueWindow lease) { this.lease=lease; }
         void moveTo(int position) { lease.moveTo(position); }
+        void moveToNoPrune(int position) { lease.moveToNoPrune(position); }
         void prune() { lease.prune(); }
         @Override public void close() { lease.close(); }
     }

@@ -39,7 +39,7 @@ class Worker {
  final Deque<Job> pending=new ArrayDeque<>();Future<?> submit(Runnable r){Job j=new Job(r);pending.addLast(j);return j;}void execute(Runnable r){submit(r);}void flush(){while(!pending.isEmpty())pending.removeFirst().run();}
 }
 class PlaybackCache {
- static final class QueueWindow {int position,prunes;boolean closed;QueueWindow(int p){position=p;}void moveTo(int p){position=p;}void prune(){prunes++;}void close(){closed=true;}}
+ static final class QueueWindow {int position,prunes;boolean closed;QueueWindow(int p){position=p;}void moveTo(int p){position=p;}void moveToNoPrune(int p){position=p;}void prune(){prunes++;}void close(){closed=true;}}
  QueueWindow openQueueWindow(JSONObject fallback,List<JSONObject> episodes,int p,boolean cleanup,int ahead,boolean casting){return new QueueWindow(p);}
  final Map<String,Integer> ownerReservations=new HashMap<>();final List<String> releasedOwners=new ArrayList<>(),fetchedOwners=new ArrayList<>(),invalidatedOwners=new ArrayList<>();
  String ownerKey(String sid,String vid,int index,String quality){return sid+":"+vid+":"+index+":"+quality;}
@@ -61,7 +61,7 @@ class PlaybackCache {
  void invalidate(String sid,String vid,int i,String q){invalidatedOwners.add(ownerKey(sid,vid,i,q));invalidations.add(key(vid,q));hits.remove(key(vid,q));}
 }
 class NetworkGuard {static final String UA="fixture-ua",REFERER="https://fixture.invalid/";interface TransferProgress {void onProgress(long bytes,long totalBytes);}}
-class SoftDecoder {static void stop(Object layer){}static void detachBrokenNuPlayer(Object view,Object player){}}
+class SoftDecoder {static void stop(Object layer){}static void detachBrokenNuPlayer(Object view,Object player){}static boolean supportsReuse(Object layer){return false;}static void setPlaying(Object layer,boolean play){}static void flushProgress(Object layer){}}
 class SourcePlaybackSessions {
  static final class Session {
   final List<Object> moduleVariants=Collections.emptyList();int activeModuleVariant=-1;

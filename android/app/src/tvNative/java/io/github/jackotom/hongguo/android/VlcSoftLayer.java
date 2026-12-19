@@ -40,13 +40,18 @@ public final class VlcSoftLayer {
     private LinearLayout topBar;
     private LinearLayout bottomBar;
     private SeekBar seek;
+    private TextView titleView;
     private TextView status;
     private TextView metaView;
+    private Button prevBtn;
+    private Button nextBtn;
     private Button toggle;
     private Button speedBtn;
     private Button ratioBtn;
     private Button rotateBtn;
     private PlayerHud hud;
+    private String boundUa = "";
+    private String boundReferer = "";
     private final Handler main = new Handler(Looper.getMainLooper());
     private long length = -1L;
     private long pendingSeekMs;
@@ -101,11 +106,13 @@ public final class VlcSoftLayer {
         };
         main.postDelayed(watchdog, 30_000L);
         try {
+            this.boundUa = userAgent == null ? "" : userAgent;
+            this.boundReferer = referer == null ? "" : referer;
             ArrayList<String> args = new ArrayList<>();
             args.add("--no-video-title-show");
             args.add("--audio-time-stretch");
-            if (userAgent != null && !userAgent.isEmpty()) args.add("--http-user-agent=" + userAgent);
-            if (referer != null && !referer.isEmpty()) args.add("--http-referrer=" + referer);
+            if (!boundUa.isEmpty()) args.add("--http-user-agent=" + boundUa);
+            if (!boundReferer.isEmpty()) args.add("--http-referrer=" + boundReferer);
             engine = new LibVLC(activity.getApplicationContext(), args);
             player = new MediaPlayer(engine);
         } catch (Throwable error) {
@@ -128,7 +135,7 @@ public final class VlcSoftLayer {
                         ended = true;
                         vlcPlaying = false;
                         cancelWatchdog();
-                        if (hud != null) hud.destroy();
+                        if (hud != null) hud.quiet();
                         long finalPos = length > 0 ? length : Math.max(lastKnownTimeMs, Math.max(0L, player.getTime()));
                         host.onSoftProgress(finalPos, Math.max(0L, length));
                         host.onSoftEnded();
@@ -226,6 +233,68 @@ public final class VlcSoftLayer {
             stop();
             return false;
         }
+    }
+
+    /** Reuses the warm LibVLC engine, SurfaceView, and HUD overlay across episode switches. */
+    public boolean switchMedia(Uri uri, String userAgent, String referer, long startAtMs, String title, boolean startHidden) {
+        if (engine == null || player == null || overlay == null || activity == null || host == null || uri == null) return false;
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if ("http".equals(scheme) || "https".equals(scheme)) {
+            String ua = userAgent == null ? "" : userAgent;
+            String ref = referer == null ? "" : referer;
+            if (!ua.equals(boundUa) || !ref.equals(boundReferer)) return false;
+        }
+        cancelWatchdog();
+        this.ended = false;
+        this.started = false;
+        this.vlcPlaying = false;
+        this.userPaused = false;
+        this.seeking = false;
+        this.length = -1L;
+        this.silentStart = startHidden;
+        this.pendingSeekMs = Math.max(0L, startAtMs);
+        this.lastKnownTimeMs = this.pendingSeekMs;
+        this.lastReport = 0L;
+        if (titleView != null) titleView.setText(title == null ? "内置软解播放" : title);
+        if (seek != null) { seek.setMax(1000); seek.setProgress(0); }
+        if (status != null) status.setText("00:00 / --:--");
+        syncAdjacentButtons();
+
+        watchdog = () -> {
+            if (!started && !ended) {
+                ended = true;
+                silentStart = false;
+                syncHudEligibility();
+                if (host != null) host.onSoftFailed("内置软解起播等待超时，请稍后重试");
+            }
+        };
+        main.postDelayed(watchdog, 30_000L);
+
+        try {
+            Media media = new Media(engine, uri);
+            media.setHWDecoderEnabled(false, false);
+            player.setMedia(media);
+            media.release();
+            player.play();
+            if (hud != null) {
+                if (startHidden) {
+                    hud.quiet();
+                    overlay.requestFocus();
+                } else {
+                    hud.interact();
+                }
+            }
+            refreshToggle();
+            syncHudEligibility();
+            return true;
+        } catch (Throwable error) {
+            return false;
+        }
+    }
+
+    private void syncAdjacentButtons() {
+        if (prevBtn != null) prevBtn.setVisibility(host != null && host.hasAdjacentEpisode(-1) ? View.VISIBLE : View.GONE);
+        if (nextBtn != null) nextBtn.setVisibility(host != null && host.hasAdjacentEpisode(1) ? View.VISIBLE : View.GONE);
     }
 
     private void applyPendingSeek() {
@@ -361,13 +430,13 @@ public final class VlcSoftLayer {
 
         LinearLayout titleCol = new LinearLayout(activity);
         titleCol.setOrientation(LinearLayout.VERTICAL);
-        TextView caption = new TextView(activity);
-        caption.setText(title == null ? "内置软解播放" : title);
-        caption.setTextColor(0xFFF5F5F5);
-        caption.setTextSize(15);
-        caption.setSingleLine(true);
-        caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        titleCol.addView(caption);
+        titleView = new TextView(activity);
+        titleView.setText(title == null ? "内置软解播放" : title);
+        titleView.setTextColor(0xFFF5F5F5);
+        titleView.setTextSize(15);
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titleCol.addView(titleView);
 
         metaView = new TextView(activity);
         metaView.setText("内置软解 (libVLC)");
@@ -466,14 +535,12 @@ public final class VlcSoftLayer {
         LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         arLp.topMargin = dp(8);
 
-        if (host != null && host.hasAdjacentEpisode(-1)) {
-            Button prevBtn = chipButton("上一集", false);
-            prevBtn.setOnClickListener(v -> {
-                SoftDecoder.Host h = host;
-                if (h != null) h.onSoftMoveEpisode(-1);
-            });
-            actionRow.addView(prevBtn, chipMargin());
-        }
+        prevBtn = chipButton("上一集", false);
+        prevBtn.setOnClickListener(v -> {
+            SoftDecoder.Host h = host;
+            if (h != null) h.onSoftMoveEpisode(-1);
+        });
+        actionRow.addView(prevBtn, chipMargin());
 
         Button rewBtn = chipButton("-10秒", false);
         rewBtn.setOnClickListener(v -> { seekBy(-10_000L); touchHud(); });
@@ -487,14 +554,13 @@ public final class VlcSoftLayer {
         fwdBtn.setOnClickListener(v -> { seekBy(10_000L); touchHud(); });
         actionRow.addView(fwdBtn, chipMargin());
 
-        if (host != null && host.hasAdjacentEpisode(1)) {
-            Button nextBtn = chipButton("下一集", false);
-            nextBtn.setOnClickListener(v -> {
-                SoftDecoder.Host h = host;
-                if (h != null) h.onSoftMoveEpisode(1);
-            });
-            actionRow.addView(nextBtn, chipMargin());
-        }
+        nextBtn = chipButton("下一集", false);
+        nextBtn.setOnClickListener(v -> {
+            SoftDecoder.Host h = host;
+            if (h != null) h.onSoftMoveEpisode(1);
+        });
+        actionRow.addView(nextBtn, chipMargin());
+        syncAdjacentButtons();
         HorizontalScrollView actionScroll = new HorizontalScrollView(activity);
         actionScroll.setHorizontalScrollBarEnabled(false);
         actionScroll.setFillViewport(true);

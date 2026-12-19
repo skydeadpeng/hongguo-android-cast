@@ -38,7 +38,7 @@ public final class PlayerActivity extends Activity {
     private boolean danmakuEnabled;
     private String danmakuNotice = "弹幕默认关闭，开启后只读匿名时间轴弹幕";
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService resolver = Executors.newSingleThreadExecutor();
+    private final ExecutorService resolver = Executors.newFixedThreadPool(2);
     private Future<?> resolution;
     private final ExecutorService cacheWorker = Executors.newFixedThreadPool(2);
     private final Set<String> caching = Collections.newSetFromMap(new ConcurrentHashMap<String,Boolean>());
@@ -1439,16 +1439,25 @@ public final class PlayerActivity extends Activity {
         if (destroyed || position < 0 || position >= queue.size()) return;
         stopAudioOnlyPlayer();
         boolean wasSoft = softActive;
-        SoftDecoder.stop(softLayer); softLayer = null; softActive = false; adoptedMedia = null;
+        String initialDecMode = decoderMode();
+        boolean keepSoft = wasSoft && softLayer != null && !recovering && !casting()
+            && ("sw".equals(initialDecMode) || "media3".equals(initialDecMode) || (sessionSoftFallback && !"hw".equals(initialDecMode)))
+            && SoftDecoder.supportsReuse(softLayer);
+        if (keepSoft) {
+            SoftDecoder.setPlaying(softLayer, false);
+            adoptedMedia = null;
+        } else {
+            SoftDecoder.stop(softLayer); softLayer = null; softActive = false; adoptedMedia = null;
+        }
         activeExternalSession = null; externalHlsVariant = -1;
-        cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false; JSONObject previousEpisode = episode; if (!recovering) saveProgress(); video.stopPlayback(); releaseCurrent(); mediaPlayer = null;
+        cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false; JSONObject previousEpisode = episode; if (!recovering && !keepSoft) saveProgress(); video.stopPlayback(); if (!keepSoft) releaseCurrent(); mediaPlayer = null;
         current = position; episode = queue.get(current); series = owner(episode); final JSONObject target = episode, targetSeries = series;
         if (previousEpisode != null && !recovering && !previousEpisode.optString("vid").equals(target.optString("vid"))) {
-            persistProgress(targetSeries, target, Math.max(0, startAt), 0, true);
+            persistProgress(targetSeries, target, Math.max(0, startAt), 0, false);
         }
         if (!offline) {
             if (localWindow == null) localWindow = cache.openQueueWindow(queueSeries == null ? series : queueSeries, queue, current, cleanup, 1, false);
-            else localWindow.moveTo(current);
+            else localWindow.moveToNoPrune(current);
         }
         final int previousToken = generation, token = ++generation; final String targetQuality = actualQuality;
         final int maximumEdge = automaticCeiling;
@@ -1469,7 +1478,6 @@ public final class PlayerActivity extends Activity {
         if (silentEpisodeTransition || suppressActivityBarsOnSoftSwitch || screenLocked || isInPipMode()) hideControlsQuietly();
         else showControls();
         updateButtons();
-        pruneCache();
         if (resolution != null) resolution.cancel(true);
         resolution = resolver.submit(() -> {
             try {
@@ -1507,6 +1515,7 @@ public final class PlayerActivity extends Activity {
                     // compatibility/software layer directly; "auto" falls back only on decode errors.
                     String decMode = decoderMode();
                     if (("sw".equals(decMode) || "media3".equals(decMode) || (sessionSoftFallback && !"hw".equals(decMode))) && launchSoftDecoder(token, media)) return;
+                    if (softLayer != null) { SoftDecoder.stop(softLayer); softLayer = null; softActive = false; }
                     if (suppressActivityBarsOnSoftSwitch) {
                         suppressActivityBarsOnSoftSwitch = false;
                         if (!silentEpisodeTransition) showControls();
@@ -1571,6 +1580,7 @@ public final class PlayerActivity extends Activity {
             }
             if (isVideoForeground() && !userPaused) video.start();
             recordProgress(targetSeries, target, resumeAt); renderStatus(); updateButtons();
+            pruneCache();
             if (!offline && autoplay) schedulePrefetch(token);
         });
     }
@@ -1603,8 +1613,8 @@ public final class PlayerActivity extends Activity {
             } else if (autoplay && current + 1 < queue.size()) {
                 JSONObject nextEp = queue.get(current + 1);
                 resumeAt = 0;
-                // Record the next episode immediately so exiting while it resolves/buffers never wipes progress to "Ep N · 0:00".
-                persistProgress(owner(nextEp), nextEp, 0, 0, true);
+                // Record the next episode immediately (async apply) so exiting while it resolves/buffers never wipes progress without stalling TV eMMC.
+                persistProgress(owner(nextEp), nextEp, 0, 0, false);
                 prepared = false;
                 quietEpisodeSwitch = true;
                 loadAt(current + 1, null, 0);
@@ -2076,6 +2086,7 @@ public final class PlayerActivity extends Activity {
     }
     private void playbackError(int token, String message) {
         if (destroyed || token != generation || isFinishing()) return;
+        if (softLayer != null) { SoftDecoder.stop(softLayer); softLayer = null; softActive = false; releaseCurrent(); }
         cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false;
         prepared = false; video.stopPlayback(); status.setText(message == null ? "本集片源暂不可用" : message); updateButtons();
         if (isInPipMode()) {
@@ -2099,22 +2110,36 @@ public final class PlayerActivity extends Activity {
      *  decode the source itself, e.g. H.265 on phones and TVs without hardware HEVC. Returns false
      *  when the layer is unavailable so the regular error flow continues. */
     private boolean launchSoftDecoder(int token, PreparedMedia media) {
-        if (softActive || destroyed || token != generation || isFinishing()) return false;
+        if (destroyed || token != generation || isFinishing()) return false;
         String mode = decoderMode();
         if (!SoftDecoder.available(mode) || media == null || media.uri == null) return false;
         PlaybackSources.Plan plan = media.plan;
         String userAgent = plan == null ? NetworkGuard.UA : plan.userAgent, referer = plan == null ? NetworkGuard.REFERER : plan.referer;
         String caption = series.optString("title", "红果短剧") + " · 第 " + episode.optInt("index") + " 集";
         boolean startHidden = silentEpisodeTransition || screenLocked || isInPipMode();
-        Object layer = SoftDecoder.start(softHost, this, media.uri, userAgent, referer, Math.max(0, lastGoodPosition), caption, mode, startHidden);
-        if (layer == null) return false;
-        softLayer = layer; softActive = true; softToken = token; adoptedMedia = media;
+        Object layer = null;
+        if (softActive && softLayer != null) {
+            if (SoftDecoder.switchMedia(softLayer, media.uri, userAgent, referer, Math.max(0, lastGoodPosition), caption, startHidden)) {
+                layer = softLayer;
+            } else {
+                SoftDecoder.stop(softLayer); softLayer = null; softActive = false;
+            }
+        }
+        if (layer == null) {
+            if (softActive) return false;
+            layer = SoftDecoder.start(softHost, this, media.uri, userAgent, referer, Math.max(0, lastGoodPosition), caption, mode, startHidden);
+            if (layer == null) return false;
+            softLayer = layer; softActive = true;
+        }
+        softToken = token; adoptedMedia = media;
         silentEpisodeTransition = false; suppressActivityBarsOnSoftSwitch = false;
         if (!isVideoForeground() && listenMode && !BuildConfig.IS_TV) SoftDecoder.setVideoDisabled(layer, true);
         if (audioDuckScale != BackgroundAudioPolicy.VOLUME_FULL) SoftDecoder.setVolume(layer, audioDuckScale);
         try { video.stopPlayback(); } catch (RuntimeException ignored) { }
-        releaseCurrent(); mediaPlayer = null; decoderPreparing = false; cancelPlaybackWatchdogs();
+        mediaPlayer = null; decoderPreparing = false; cancelPlaybackWatchdogs();
         currentKind = SoftDecoder.labelForLayer(layer) + "播放中"; renderStatus(); updateControlsState(); updateButtons();
+        pruneCache();
+        if (!offline && autoplay) schedulePrefetch(token);
         return true;
     }
     private String decoderMode() {
@@ -2125,10 +2150,10 @@ public final class PlayerActivity extends Activity {
         @Override public JSONObject series() { return PlayerActivity.this.series; }
         @Override public JSONObject episode() { return PlayerActivity.this.episode; }
         @Override public void onSoftEnded() {
-            softActive = false; SoftDecoder.stop(softLayer); softLayer = null;
             completed = true;
             long dur = lastKnownDuration;
             if (sleepTimer.consumeEndOfEpisode()) {
+                softActive = false; SoftDecoder.stop(softLayer); softLayer = null;
                 updateSleepButton();
                 resumeAt = 0;
                 if (PlayerActivity.this.episode != null) {
@@ -2138,13 +2163,17 @@ public final class PlayerActivity extends Activity {
                 if (listenMode) syncListenNotification(false);
                 Toast.makeText(PlayerActivity.this, "本集已播完，已按定时暂停", Toast.LENGTH_LONG).show();
             } else if (autoplay && current + 1 < queue.size()) {
+                if (!SoftDecoder.supportsReuse(softLayer)) {
+                    softActive = false; SoftDecoder.stop(softLayer); softLayer = null;
+                }
                 JSONObject nextEp = queue.get(current + 1);
                 resumeAt = 0;
-                persistProgress(owner(nextEp), nextEp, 0, 0, true);
+                persistProgress(owner(nextEp), nextEp, 0, 0, false);
                 prepared = false;
                 quietEpisodeSwitch = true;
                 loadAt(current + 1, null, 0);
             } else {
+                softActive = false; SoftDecoder.stop(softLayer); softLayer = null;
                 boolean seriesEnd = current + 1 == queue.size() && dur > 0;
                 resumeAt = 0;
                 if (PlayerActivity.this.episode != null) {
@@ -2375,6 +2404,7 @@ public final class PlayerActivity extends Activity {
         if (owns && !before) {
             saveProgressBeforeCast();
             cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false; ++generation;
+            if (softLayer != null) { SoftDecoder.stop(softLayer); softLayer = null; softActive = false; }
             if (resolution != null) resolution.cancel(true);
             video.stopPlayback(); mediaPlayer = null; discardPendingMedia(); releaseCurrent(); closeLocalWindow();
             prepared = false; completed = false; buffering = false;
@@ -3165,7 +3195,7 @@ public final class PlayerActivity extends Activity {
                 } else if (autoplay && current + 1 < queue.size()) {
                     JSONObject nextEp = queue.get(current + 1);
                     resumeAt = 0;
-                    persistProgress(owner(nextEp), nextEp, 0, 0, true);
+                    persistProgress(owner(nextEp), nextEp, 0, 0, false);
                     quietEpisodeSwitch = true;
                     loadAt(current + 1, null, 0);
                 } else {

@@ -107,6 +107,23 @@ final class SoftDecoder {
             return shown ? layer : null;
         } catch (Throwable error) { return null; }
     }
+    static boolean supportsReuse(Object layer) {
+        if (layer == null) return false;
+        try {
+            layer.getClass().getMethod("switchMedia", Uri.class, String.class, String.class, long.class, String.class, boolean.class);
+            return true;
+        } catch (Throwable ignored) { return false; }
+    }
+    static boolean switchMedia(Object layer, Uri uri, String userAgent, String referer, long startAtMs, String title, boolean startHidden) {
+        if (layer == null || uri == null) return false;
+        try {
+            return Boolean.TRUE.equals(
+                layer.getClass()
+                    .getMethod("switchMedia", Uri.class, String.class, String.class, long.class, String.class, boolean.class)
+                    .invoke(layer, uri, userAgent, referer, startAtMs, title, startHidden)
+            );
+        } catch (Throwable ignored) { return false; }
+    }
     static void flushProgress(Object layer) {
         if (layer == null) return;
         try { layer.getClass().getMethod("flushProgress").invoke(layer); } catch (Throwable ignored) { }
