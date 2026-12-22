@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "repo": "skydeadpeng/hongguo-android-cast",
   "branch": "main",
-  "updatedAt": "2026-12-20T23:04:18.726Z",
+  "updatedAt": "2026-12-22T01:57:42.565Z",
   "stats": {
     "provinceCount": 29,
     "playlistCount": 55,
-    "totalStreams": 16585,
-    "ipv4Streams": 14895,
+    "totalStreams": 16600,
+    "ipv4Streams": 14910,
     "ipv6Streams": 1690
   },
   "provinces": [
@@ -607,12 +607,12 @@
             "name": "江西移动单播",
             "file": "iptv/isp/jiangxi-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/jiangxi-mobile.m3u",
-            "channelCount": 198,
-            "streamCount": 294,
-            "ipv4Count": 294,
+            "channelCount": 203,
+            "streamCount": 299,
+            "ipv4Count": 299,
             "ipv6Count": 0,
-            "sha256": "3b763eefa17eee8d6e932f29ef1e371c3026d89a80821908e2a8557f82eae7e4",
-            "updatedAt": "2026-12-20T23:04:18.726Z",
+            "sha256": "7204f0624e8278249a47f3ffbc8d5445d01b464e11f0e09e45c8768eaf3a1f0e",
+            "updatedAt": "2026-12-22T01:57:42.565Z",
             "upstreams": [
               "sumingyd",
               "myiptv-cdn"
@@ -785,12 +785,12 @@
             "name": "湖南移动单播",
             "file": "iptv/isp/hunan-mobile.m3u",
             "url": "https://raw.githubusercontent.com/skydeadpeng/hongguo-android-cast/main/iptv/isp/hunan-mobile.m3u",
-            "channelCount": 334,
-            "streamCount": 1016,
-            "ipv4Count": 861,
+            "channelCount": 344,
+            "streamCount": 1026,
+            "ipv4Count": 871,
             "ipv6Count": 155,
-            "sha256": "b11516ad6c7e552e976548963a15baed04a1973bf00faa4a1d12943f1dc8036c",
-            "updatedAt": "2026-12-20T23:04:18.726Z",
+            "sha256": "54920116e0f58731432d65f8e1cc514fa81197cabba88fc142c6088d01c139a9",
+            "updatedAt": "2026-12-22T01:57:42.565Z",
             "upstreams": [
               "sumingyd",
               "tianunusual-v6"

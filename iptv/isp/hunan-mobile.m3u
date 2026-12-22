@@ -25,6 +25,26 @@ http://tvgslb.hn.chinamobile.com:8089/180000001002/32025091110262252695540491433
 http://tvgslb.hn.chinamobile.com:8089/180000001001/00000001000000000064000000308827/main.m3u8
 #EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/四川卫视4K.png" group-title="4K频道",四川卫视4K
 http://tvgslb.hn.chinamobile.com:8089/180000001002/32025091110262063636605981698869/main.m3u8
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/重庆卫视4K.png" group-title="4K频道",重庆卫视4K(可回看)
+http://gslbserv.taipan.hna.bcs.ottcn.com:8089/180000001002/32026111610500347864354399268579/index.m3u8?channel-id=itv.cmvideo.cn_flv
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/重庆卫视4K.png" group-title="4K频道",重庆卫视4K
+http://tvgslb.hn.chinamobile.com:8089/180000001002/32026111610500347864354399268579/main.m3u8
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/天津卫视4K.png" group-title="4K频道",天津卫视4K(可回看)
+http://gslbserv.taipan.hna.bcs.ottcn.com:8089/180000001001/32026111610494232583292284550318/index.m3u8?channel-id=itv.cmvideo.cn_flv
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/天津卫视4K.png" group-title="4K频道",天津卫视4K
+http://tvgslb.hn.chinamobile.com:8089/180000001001/32026111610494232583292284550318/main.m3u8
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/辽宁卫视4K.png" group-title="4K频道",辽宁卫视4K(可回看)
+http://gslbserv.taipan.hna.bcs.ottcn.com:8089/180000001002/32026111610500220133776679806559/index.m3u8?channel-id=itv.cmvideo.cn_flv
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/辽宁卫视4K.png" group-title="4K频道",辽宁卫视4K
+http://tvgslb.hn.chinamobile.com:8089/180000001002/32026111610500220133776679806559/main.m3u8
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/江西卫视4K.png" group-title="4K频道",江西卫视4K(可回看)
+http://gslbserv.taipan.hna.bcs.ottcn.com:8089/180000001001/32026111610500376311633574640630/index.m3u8?channel-id=itv.cmvideo.cn_flv
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/江西卫视4K.png" group-title="4K频道",江西卫视4K
+http://tvgslb.hn.chinamobile.com:8089/180000001001/32026111610500376311633574640630/main.m3u8
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/贵州卫视4K.png" group-title="4K频道",贵州卫视4K(可回看)
+http://gslbserv.taipan.hna.bcs.ottcn.com:8089/180000001001/32026111610500452798330640866493/index.m3u8?channel-id=itv.cmvideo.cn_flv
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/贵州卫视4K.png" group-title="4K频道",贵州卫视4K
+http://tvgslb.hn.chinamobile.com:8089/180000001001/32026111610500452798330640866493/main.m3u8
 #EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/多彩文体4K.png" group-title="4K频道",多彩文体4K
 http://tvgslb.hn.chinamobile.com:8089/000000001000/5000000007000010001/1.m3u8?channel-id=bestzb&Contentid=5000000007000010001&livemode=1&stbId=lzz123
 #EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/多彩文体4K.png" group-title="4K频道",多彩文体4K
@@ -147,21 +167,21 @@ http://tvgslb.hn.chinamobile.com:8089/000000001000/7680777599813046442/1.m3u8?ch
 http://tvgslb.hn.chinamobile.com:8089/000000001000/reallive-cctv5/1.m3u8?channel-id=ystenlive&Contentid=reallive-cctv5&livemode=1&stbId=lzz123
 #EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5.png" group-title="央视频道",CCTV5-体育
 http://tvgslb.hn.chinamobile.com:8089/000000001000/4867251683694877276/1.m3u8?channel-id=wasusyt&Contentid=4867251683694877276&livemode=1&stbId=lzz123
-#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5+.png" group-title="央视频道",CCTV5+体育赛事
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5%2B.png" group-title="央视频道",CCTV5+体育赛事
 http://tvgslb.hn.chinamobile.com:8089/000000001000/1000000005000265016/1.m3u8?channel-id=ystenlive&Contentid=1000000005000265016&livemode=1&stbId=lzz123
-#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5+.png" group-title="央视频道",CCTV5+体育赛事
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5%2B.png" group-title="央视频道",CCTV5+体育赛事
 http://tvgslb.hn.chinamobile.com:8089/180000001002/00000001000000000008000000047442/main.m3u8
-#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5+.png" group-title="央视频道",CCTV5+体育赛事
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5%2B.png" group-title="央视频道",CCTV5+体育赛事
 http://tvgslb.hn.chinamobile.com:8089/000000001000/5000000011000031127/1.m3u8?channel-id=bestzb&Contentid=5000000011000031127&livemode=1&stbId=lzz123
-#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5+.png" group-title="央视频道",CCTV5+体育赛事
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5%2B.png" group-title="央视频道",CCTV5+体育赛事
 http://tvgslb.hn.chinamobile.com:8089/000000001000/1000000001000018504/1.m3u8?channel-id=ystenlive&Contentid=1000000001000018504&livemode=1&stbId=lzz123
-#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5+.png" group-title="央视频道",CCTV5+体育赛事
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5%2B.png" group-title="央视频道",CCTV5+体育赛事
 http://tvgslb.hn.chinamobile.com:8089/000000001000/6000000001000015875/1.m3u8?channel-id=wasusyt&Contentid=6000000001000015875&livemode=1&stbId=lzz123
-#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5+.png" group-title="央视频道",CCTV5+体育赛事
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5%2B.png" group-title="央视频道",CCTV5+体育赛事
 http://tvgslb.hn.chinamobile.com:8089/000000001000/1000000001000020505/1.m3u8?channel-id=ystenlive&Contentid=1000000001000020505&livemode=1&stbId=lzz123
-#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5+.png" group-title="央视频道",CCTV5+体育赛事
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5%2B.png" group-title="央视频道",CCTV5+体育赛事
 http://tvgslb.hn.chinamobile.com:8089/000000001000/5350361928876847638/1.m3u8?channel-id=hnbblive&Contentid=5350361928876847638&livemode=1&stbId=lzz123
-#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5+.png" group-title="央视频道",CCTV5+体育赛事
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV5%2B.png" group-title="央视频道",CCTV5+体育赛事
 http://tvgslb.hn.chinamobile.com:8089/000000001000/reallive-cctv5plus/1.m3u8?channel-id=ystenlive&Contentid=reallive-cctv5plus&livemode=1&stbId=lzz123
 #EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CCTV6.png" group-title="央视频道",CCTV6-电影
 http://tvgslb.hn.chinamobile.com:8089/180000001002/00000001000000000008000000047435/main.m3u8
@@ -413,6 +433,12 @@ http://tvgslb.hn.chinamobile.com:8089/180000001002/00000001000000000024000000361
 http://tvgslb.hn.chinamobile.com:8089/000000001000/5000000006000012123/1.m3u8?channel-id=bestzb&Contentid=5000000006000012123&livemode=1&stbId=lzz123
 #EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CETV4.png" group-title="央视频道",CETV4
 http://tvgslb.hn.chinamobile.com:8089/000000001000/6000000005000042312/1.m3u8?channel-id=wasusyt&Contentid=6000000005000042312&livemode=1&stbId=lzz123
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CHC动作电影.png" group-title="CHC频道",CHC动作电影
+http://tvgslb.hn.chinamobile.com:8089/180000001002/00000001000000000050000000448842/main.m3u8
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CHC家庭影院.png" group-title="CHC频道",CHC家庭影院
+http://tvgslb.hn.chinamobile.com:8089/180000001002/00000001000000000050000000448840/main.m3u8
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CHC影迷电影.png" group-title="CHC频道",CHC影迷电影
+http://tvgslb.hn.chinamobile.com:8089/180000001002/00000001000000000050000000448841/main.m3u8
 #EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/北京卫视.png" group-title="卫视频道",北京卫视
 http://tvgslb.hn.chinamobile.com:8089/180000001002/00000001000000000008000000047443/main.m3u8
 #EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/北京卫视.png" group-title="卫视频道",北京卫视
@@ -867,11 +893,11 @@ http://tvgslb.hn.chinamobile.com:8089/000000001000/5000000006000040017/1.m3u8?ch
 http://tvgslb.hn.chinamobile.com:8089/000000001000/7400528621461986101/1.m3u8?channel-id=hnbblive&Contentid=7400528621461986101&livemode=1&stbId=lzz123
 #EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/陕西卫视.png" group-title="卫视频道",陕西卫视
 http://tvgslb.hn.chinamobile.com:8089/000000001000/7120278140251237664/1.m3u8?channel-id=ystenlive&Contentid=7120278140251237664&livemode=1&stbId=lzz123
-#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/四川康巴卫视.png" group-title="卫视频道",四川康巴卫视
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/康巴卫视.png" group-title="卫视频道",四川康巴卫视
 http://tvgslb.hn.chinamobile.com:8089/000000001000/1000000005000266002/1.m3u8?channel-id=ystenlive&Contentid=1000000005000266002&livemode=1&stbId=lzz123
-#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/四川康巴卫视.png" group-title="卫视频道",四川康巴卫视
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/康巴卫视.png" group-title="卫视频道",四川康巴卫视
 http://tvgslb.hn.chinamobile.com:8089/000000001000/5000000003000001598/1.m3u8?channel-id=bestzb&Contentid=5000000003000001598&livemode=1&stbId=lzz123
-#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/四川康巴卫视.png" group-title="卫视频道",四川康巴卫视
+#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/康巴卫视.png" group-title="卫视频道",四川康巴卫视
 http://tvgslb.hn.chinamobile.com:8089/000000001000/9131971102485823367/1.m3u8?channel-id=ystenlive&Contentid=9131971102485823367&livemode=1&stbId=lzz123
 #EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/天津卫视.png" group-title="卫视频道",天津卫视
 http://tvgslb.hn.chinamobile.com:8089/180000001002/00000001000000000008000000047444/main.m3u8
@@ -931,12 +957,6 @@ http://tvgslb.hn.chinamobile.com:8089/000000001000/5000000006000040019/1.m3u8?ch
 http://tvgslb.hn.chinamobile.com:8089/000000001000/8567124785369040339/1.m3u8?channel-id=ystenlive&Contentid=8567124785369040339&livemode=1&stbId=lzz123
 #EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/云南卫视.png" group-title="卫视频道",云南卫视
 http://tvgslb.hn.chinamobile.com:8089/000000001000/6546334374314681368/1.m3u8?channel-id=hnbblive&Contentid=6546334374314681368&livemode=1&stbId=lzz123
-#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CHC动作电影.png" group-title="CHC频道",CHC动作电影
-http://tvgslb.hn.chinamobile.com:8089/180000001002/00000001000000000050000000448842/main.m3u8
-#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CHC家庭影院.png" group-title="CHC频道",CHC家庭影院
-http://tvgslb.hn.chinamobile.com:8089/180000001002/00000001000000000050000000448840/main.m3u8
-#EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/CHC影迷电影.png" group-title="CHC频道",CHC影迷电影
-http://tvgslb.hn.chinamobile.com:8089/180000001002/00000001000000000050000000448841/main.m3u8
 #EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/湖南爱晚.png" group-title="湖南频道",湖南爱晚
 http://tvgslb.hn.chinamobile.com:8089/180000001002/00000001000000000008000000047425/main.m3u8
 #EXTINF:-1 tvg-logo="https://gh-proxy.org/https://raw.githubusercontent.com/sumingyd/guangyu/main/img/湖南爱晚.png" group-title="湖南频道",湖南爱晚
