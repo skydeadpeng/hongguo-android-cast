@@ -73,7 +73,11 @@ public final class PlayerActivity extends Activity {
     private PrewarmJob prewarm;
     private VideoView retiringVideo;
     private Runnable retireVideoTask;
+    private Runnable prewarmRenderWatchdog;
     private boolean prewarmDisabled;
+    private boolean deviceEmitsRenderStart;
+    private boolean promotedAwaitingRenderStart;
+    private long currentPreparedAtMs;
     private volatile boolean prewarmLookupBusy;
     private PreparedMedia queuedSoftMedia;
     private int queuedSoftIndex = -1;
@@ -1420,6 +1424,8 @@ public final class PlayerActivity extends Activity {
     private void cancelPlaybackWatchdogs() {
         if (playbackPrepareTimeout != null) { main.removeCallbacks(playbackPrepareTimeout); playbackPrepareTimeout = null; }
         if (bufferingTimeout != null) { main.removeCallbacks(bufferingTimeout); bufferingTimeout = null; }
+        if (prewarmRenderWatchdog != null) { main.removeCallbacks(prewarmRenderWatchdog); prewarmRenderWatchdog = null; }
+        promotedAwaitingRenderStart = false;
     }
     private boolean validPlaybackCallback(int token, VideoView view) {
         return !destroyed && token == generation && view == video && !casting() && !castWasActive;
@@ -1497,7 +1503,7 @@ public final class PlayerActivity extends Activity {
             SoftDecoder.stop(softLayer); softLayer = null; softActive = false; adoptedMedia = null;
         }
         activeExternalSession = null; externalHlsVariant = -1;
-        cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false; JSONObject previousEpisode = episode; if (!recovering && !keepSoft) saveProgress(); video.stopPlayback(); if (!keepSoft) releaseCurrent(); mediaPlayer = null;
+        cancelQualitySwitch(); cancelPrewarm(); retireOldVideo(); cancelPlaybackWatchdogs(); decoderPreparing = false; currentPreparedAtMs = 0L; JSONObject previousEpisode = episode; if (!recovering && !keepSoft) saveProgress(); video.stopPlayback(); if (!keepSoft) releaseCurrent(); mediaPlayer = null;
         current = position; episode = queue.get(current); series = owner(episode); final JSONObject target = episode, targetSeries = series;
         if (previousEpisode != null && !recovering && !previousEpisode.optString("vid").equals(target.optString("vid"))) {
             persistProgress(targetSeries, target, Math.max(0, startAt), 0, false);
@@ -1513,7 +1519,7 @@ public final class PlayerActivity extends Activity {
         discardPendingMedia();
         if (recovering) recoveryBudget.carry(previousToken, token); else { recoveryBudget.reset(token); lastMediaError = null; currentManual = false; currentCache = false; currentWeb = false; }
         pendingPipErrorMessage = null;
-        resumeAt = Math.max(0, startAt); lastGoodPosition = resumeAt; pendingSeekTarget = -1; lastKnownDuration = 0L; prepared = false; completed = false; userPaused = remainPaused;
+        resumeAt = Math.max(0, startAt); lastGoodPosition = resumeAt; pendingSeekTarget = -1; lastKnownDuration = 0L; currentPreparedAtMs = 0L; prepared = false; completed = false; userPaused = remainPaused;
         if (!recovering) {
             boolean allowQuiet = !casting() && !remainPaused && hudDialogs == 0 && !dragging && !touchingControls;
             silentEpisodeTransition = requestQuiet && allowQuiet;
@@ -1596,6 +1602,7 @@ public final class PlayerActivity extends Activity {
                 return;
             }
             mediaPlayer = player; prepared = true; completed = false;
+            currentPreparedAtMs = SystemClock.elapsedRealtime();
             adoptedMedia = media;
             if (externalSource) currentKind = media.kind;
             watchProgressSeeks(player, token, targetView);
@@ -1640,6 +1647,9 @@ public final class PlayerActivity extends Activity {
         view.setOnInfoListener((player, what, extra) -> {
             if (destroyed || token != generation || video != view) return false;
             if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                deviceEmitsRenderStart = true;
+                promotedAwaitingRenderStart = false;
+                if (prewarmRenderWatchdog != null) { main.removeCallbacks(prewarmRenderWatchdog); prewarmRenderWatchdog = null; }
                 retireOldVideo();
                 silentEpisodeTransition = false; suppressActivityBarsOnSoftSwitch = false; updateControlsState();
             } else if (what == MEDIA_INFO_VIDEO_NOT_PLAYING) {
@@ -1930,7 +1940,7 @@ public final class PlayerActivity extends Activity {
 
         final int token = ++generation;
         final JSONObject target = episode, targetSeries = owner(episode);
-        cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false;
+        cancelQualitySwitch(); cancelPrewarm(); retireOldVideo(); cancelPlaybackWatchdogs(); decoderPreparing = false; currentPreparedAtMs = 0L;
         if (resolution != null) resolution.cancel(true);
         saveProgress();
         video.stopPlayback();
@@ -2004,6 +2014,7 @@ public final class PlayerActivity extends Activity {
             return;
         }
         cancelPrewarm();
+        retireOldVideo();
         final QualitySwitch job = new QualitySwitch(generation, ++qualitySerial, requested, episode, localWindow); qualitySwitch = job;
         status.setText(currentKind + " · 后台准备 " + qualityLabel(requested) + "；当前播放保持"); updateButtons();
         resolveQualitySwitch(job, requested);
@@ -2139,7 +2150,7 @@ public final class PlayerActivity extends Activity {
     private void playbackError(int token, String message) {
         if (destroyed || token != generation || isFinishing()) return;
         if (softLayer != null) { SoftDecoder.stop(softLayer); softLayer = null; softActive = false; releaseCurrent(); }
-        cancelQualitySwitch(); cancelPlaybackWatchdogs(); decoderPreparing = false;
+        cancelQualitySwitch(); cancelPrewarm(); retireOldVideo(); cancelPlaybackWatchdogs(); decoderPreparing = false; currentPreparedAtMs = 0L;
         prepared = false; video.stopPlayback(); status.setText(message == null ? "本集片源暂不可用" : message); updateButtons();
         if (isInPipMode()) {
             pendingPipErrorMessage = status.getText().toString();
@@ -2442,6 +2453,46 @@ public final class PlayerActivity extends Activity {
         quietEpisodeSwitch = false;
         return true;
     }
+    private boolean canPrewarmVideoView() {
+        return !singleDecoderSwitch() && !prewarmDisabled;
+    }
+    private VideoView newPrewarmVideoView() {
+        return new VideoView(this) {
+            @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                // Keep 1x1 pre-warm surfaces non-zero; stock VideoView integer-truncates
+                // non-square videos (e.g. 9:16 portrait) to 0x1 or 1x0 under LayoutParams(1, 1).
+                if (getMeasuredWidth() <= 0 || getMeasuredHeight() <= 0) {
+                    setMeasuredDimension(Math.max(1, getMeasuredWidth()), Math.max(1, getMeasuredHeight()));
+                }
+            }
+        };
+    }
+    private void armPrewarmRenderWatchdog(int token, VideoView activeView) {
+        if (prewarmRenderWatchdog != null) { main.removeCallbacks(prewarmRenderWatchdog); prewarmRenderWatchdog = null; }
+        if (!deviceEmitsRenderStart) {
+            promotedAwaitingRenderStart = false;
+            return;
+        }
+        promotedAwaitingRenderStart = true;
+        final Runnable[] captured = new Runnable[1];
+        prewarmRenderWatchdog = captured[0] = () -> {
+            if (prewarmRenderWatchdog != captured[0]) return;
+            prewarmRenderWatchdog = null;
+            if (!validPlaybackCallback(token, activeView) || !promotedAwaitingRenderStart) return;
+            promotedAwaitingRenderStart = false;
+            if (!isVideoForeground() || userPaused || completed || buffering || softActive || audioOnlyActive) return;
+            boolean progressing = false;
+            try { progressing = activeView.isPlaying() || safeCurrentPosition() > 500; } catch (RuntimeException ignored) { }
+            if (!progressing) return;
+            // Audio/clock advanced on the promoted pre-warm VideoView with no video frame rendered:
+            // disable concurrent pre-warm for this session and recover on a clean single VideoView.
+            prewarmDisabled = true;
+            int pos = Math.max(0, safeCurrentPosition());
+            loadAtInternal(current, null, pos, false, false, false);
+        };
+        main.postDelayed(prewarmRenderWatchdog, 2200L);
+    }
     private void maybePrepareNextTransition() {
         if (destroyed || !active || offline || externalSource || casting() || castWasActive
                 || !autoplay || sleepTimer.isEndOfEpisode() || qualitySwitch != null) return;
@@ -2460,12 +2511,13 @@ public final class PlayerActivity extends Activity {
                 scheduleSecondLookahead(token);
                 return;
             }
-            if (prewarmDisabled) {
-                scheduleSecondLookahead(token);
-                return;
+            if (!canPrewarmVideoView()) {
+                if (lookaheadStartedGen == token) return;
+            } else {
+                // Let the current episode settle after prepare/resume before touching a second hardware decoder.
+                long settledMs = currentPreparedAtMs > 0L ? SystemClock.elapsedRealtime() - currentPreparedAtMs : 0L;
+                if (settledMs < 2000L && (lastKnownDuration <= 0 || lastKnownDuration > 6000)) return;
             }
-            // Let the current episode render smoothly before touching a second hardware decoder.
-            if (lastGoodPosition < 2000 && (lastKnownDuration <= 0 || lastKnownDuration > 6000)) return;
         }
         if (prewarmLookupBusy) return;
         final JSONObject nextEp = queue.get(nextIdx);
@@ -2510,7 +2562,7 @@ public final class PlayerActivity extends Activity {
                             } else {
                                 releasePrepared(nextMedia);
                             }
-                        } else {
+                        } else if (canPrewarmVideoView()) {
                             startPrewarm(token, nextIdx, nextEp, readyUri, targetQuality, targetCeiling, isManual);
                         }
                     });
@@ -2549,7 +2601,7 @@ public final class PlayerActivity extends Activity {
     }
     private void startPrewarm(int token, int nextIdx, JSONObject nextEp, Uri readyUri, String targetQuality, int targetCeiling, boolean isManual) {
         if (destroyed || !active || token != generation || softActive || audioOnlyActive || casting() || castWasActive
-                || !autoplay || sleepTimer.isEndOfEpisode() || prewarmDisabled || prewarm != null || qualitySwitch != null
+                || !autoplay || sleepTimer.isEndOfEpisode() || !canPrewarmVideoView() || prewarm != null || qualitySwitch != null
                 || playerRoot == null || !prepared || completed || userPaused) return;
         PreparedMedia nextMedia;
         try { nextMedia = reserveMedia(nextEp, targetQuality, targetCeiling, localWindow); }
@@ -2560,7 +2612,7 @@ public final class PlayerActivity extends Activity {
         nextMedia.kind = isManual ? "手动下载 · 本地播放" : "播放缓存 · 本地播放";
         final PrewarmJob job = new PrewarmJob(token, nextIdx, nextEp, nextMedia);
         prewarm = job;
-        final VideoView candidate = new VideoView(this);
+        final VideoView candidate = newPrewarmVideoView();
         job.view = candidate;
         if (Build.VERSION.SDK_INT >= 26) {
             try { candidate.setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE); } catch (Throwable ignored) { }
@@ -2594,10 +2646,6 @@ public final class PlayerActivity extends Activity {
                     cancelPrewarm();
                     return;
                 }
-                if (requestedSpeed != 1f) {
-                    try { PlayerOptions.setVerifiedSpeed(mp, requestedSpeed, false); } catch (Exception ignored) { }
-                    if (mp.isPlaying()) mp.pause();
-                }
                 candidate.seekTo(0);
                 job.player = mp;
                 job.videoWidth = w;
@@ -2617,6 +2665,7 @@ public final class PlayerActivity extends Activity {
     private boolean promotePrewarm(int position) {
         PrewarmJob job = prewarm;
         if (job == null || !job.ready || job.view == null || job.player == null
+                || !canPrewarmVideoView()
                 || job.generation != generation || job.targetIndex != position
                 || position != current + 1 || position >= queue.size()
                 || destroyed || casting() || softActive || audioOnlyActive) {
@@ -2642,6 +2691,7 @@ public final class PlayerActivity extends Activity {
         currentWeb = false;
         resumeAt = 0; lastGoodPosition = 0; pendingSeekTarget = -1;
         prepared = true; completed = false; buffering = false; userPaused = false; decoderPreparing = false;
+        currentPreparedAtMs = SystemClock.elapsedRealtime();
         cancelPlaybackWatchdogs();
         if (danmaku != null) danmaku.suspend();
         videoWidth = job.videoWidth; videoHeight = job.videoHeight;
@@ -2649,6 +2699,14 @@ public final class PlayerActivity extends Activity {
         int dur = 0;
         try { dur = video.getDuration(); } catch (RuntimeException ignored) { }
         lastKnownDuration = dur > 0 ? dur : 0L;
+        video.setFocusable(true);
+        video.setFocusableInTouchMode(true);
+        installVideoTouch(video);
+        video.setLayoutParams(new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        video.requestLayout();
+        bindPlayback(video, token, episode);
+        watchProgressSeeks(mediaPlayer, token, video);
+        final VideoView activeView = video;
         try {
             mediaPlayer.setVolume(audioDuckScale, audioDuckScale);
             if (requestedSpeed != 1f) actualSpeed = PlayerOptions.setVerifiedSpeed(mediaPlayer, requestedSpeed, false);
@@ -2656,13 +2714,6 @@ public final class PlayerActivity extends Activity {
         } catch (Exception ignored) {
             try { actualSpeed = PlayerOptions.observedSpeed(mediaPlayer); } catch (RuntimeException ignored2) { actualSpeed = Float.NaN; }
         }
-        video.setFocusable(true);
-        video.setFocusableInTouchMode(true);
-        installVideoTouch(video);
-        video.setLayoutParams(new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
-        bindPlayback(video, token, episode);
-        watchProgressSeeks(mediaPlayer, token, video);
-        final VideoView activeView = video;
         mediaPlayer.setOnVideoSizeChangedListener((mp, width, height) -> {
             if (video == activeView && token == generation) {
                 videoWidth = width; videoHeight = height;
@@ -2673,7 +2724,10 @@ public final class PlayerActivity extends Activity {
         });
         applyAspectRatio();
         PlayerPipHelper.updateAspectRatio(this, videoWidth, videoHeight);
-        if (isVideoForeground()) video.start();
+        if (isVideoForeground()) {
+            video.start();
+            armPrewarmRenderWatchdog(token, activeView);
+        }
         if (old != null && old != video) {
             retireOldVideo();
             old.setOnPreparedListener(null);
@@ -2803,7 +2857,7 @@ public final class PlayerActivity extends Activity {
         boolean owns = casting();
         if (owns && !before) {
             saveProgressBeforeCast();
-            cancelQualitySwitch(); cancelPrewarm(); clearQueuedSoftNext(); cancelPlaybackWatchdogs(); decoderPreparing = false; ++generation;
+            cancelQualitySwitch(); cancelPrewarm(); retireOldVideo(); clearQueuedSoftNext(); cancelPlaybackWatchdogs(); decoderPreparing = false; currentPreparedAtMs = 0L; ++generation;
             if (softLayer != null) { SoftDecoder.stop(softLayer); softLayer = null; softActive = false; }
             if (resolution != null) resolution.cancel(true);
             video.stopPlayback(); mediaPlayer = null; discardPendingMedia(); releaseCurrent(); closeLocalWindow();
@@ -4033,6 +4087,7 @@ public final class PlayerActivity extends Activity {
         }
         if (PlayerPipHelper.shouldPauseOnActivityPause(casting(), isInPipMode(), enteringPip, listenMode)) {
             cancelPrewarm();
+            retireOldVideo();
             if (softActive && softLayer != null && SoftDecoder.isPlaying(softLayer)) {
                 softPausedByLifecycle = true;
                 SoftDecoder.setPlaying(softLayer, false);
@@ -4061,6 +4116,8 @@ public final class PlayerActivity extends Activity {
             }
             syncListenNotification(false);
         } else if (!casting() && !listenMode) {
+            cancelPrewarm();
+            retireOldVideo();
             if (softActive && softLayer != null && SoftDecoder.isPlaying(softLayer)) {
                 softPausedByLifecycle = true;
                 SoftDecoder.setPlaying(softLayer, false);

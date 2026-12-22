@@ -32,7 +32,7 @@ playlist='PlaybackPlaylist.' in source
 names=['selectEpisode']
 if modern:
     names+=['releaseCurrent','reserveMedia','releasePrepared','discardPendingMedia','adoptMedia','prepareMedia','stageProgress','loadAt','loadAtInternal','attachPreparedListener','bindPlayback','recoverMedia','lowerCurrentMedia','validSwitch','releaseSwitch','cancelQualitySwitch','failQualitySwitch','selectQuality','switchQuality','resolveQualitySwitch','prepareQualitySwitch','validCandidate','lowerQualitySwitch','finishQualitySwitch','schedulePrefetch','renderStatus','qualityLabel']
-for extra in ['resetDownloadMarks','reportDownloadProgress','stageCeiling','prepareStage','resolveRetry','logRefetch','cancelPlaybackWatchdogs','validPlaybackCallback','armPreparationTimeout','updateBufferingWatchdog','observedShortEdge','failCurrentMedia','handleVideoNotPlaying','restoreAutomaticCeiling','cacheEpisode','isVideoForeground']:
+for extra in ['resetDownloadMarks','reportDownloadProgress','stageCeiling','prepareStage','resolveRetry','logRefetch','cancelPlaybackWatchdogs','validPlaybackCallback','armPreparationTimeout','updateBufferingWatchdog','observedShortEdge','failCurrentMedia','handleVideoNotPlaying','restoreAutomaticCeiling','cacheEpisode','isVideoForeground','canPrewarmVideoView','armPrewarmRenderWatchdog','retireOldVideo','cancelPrewarm','clearQueuedSoftNext','advanceQueuedSoftNext','maybePrepareNextTransition','scheduleSecondLookahead','startPrewarm','promotePrewarm']:
     if re.search(r'\b'+extra+r'\(',source): names.append(extra)
 if playlist: names+=['owner','mediaKey','closeLocalWindow','pruneReleasedWindow','saveProgress','restoreSelection','savePlaybackState']
 if 'void recordProgress(' in source: names+=['recordProgress','watchProgressSeeks']
@@ -42,7 +42,7 @@ for name in names:
     if not found:raise SystemExit('MISSING_ACTUAL_ACTIVITY_METHOD '+name)
     methods.extend(method.replace('android.util.Log.w(', 'PlayerLog.w(') for method in found)
 nested=[]
-for name in (['RecoveryBudget','PreparedMedia','QualitySwitch'] if modern else [])+(['RetryLookupFailure'] if 'class RetryLookupFailure' in source else []):
+for name in (['RecoveryBudget','PreparedMedia','QualitySwitch'] if modern else [])+(['RetryLookupFailure'] if 'class RetryLookupFailure' in source else [])+(['PrewarmJob'] if 'class PrewarmJob' in source else []):
     found=blocks(r'^    (?:private )?static (?:final )?class '+name+r'(?: extends [\w.]+)?\s*\{')
     if not found:raise SystemExit('MISSING_ACTUAL_ACTIVITY_CLASS '+name)
     nested+=found
@@ -72,7 +72,12 @@ final class AdaptiveActivityHarness {
  int audioOnlyPosition(){return lastGoodPosition;}
  long audioOnlyDuration(){return lastKnownDuration;}
  final SleepTimerStub sleepTimer=new SleepTimerStub();
- static final class SleepTimerStub{boolean consumeEndOfEpisode(){return false;}}
+ static final class SleepTimerStub{boolean consumeEndOfEpisode(){return false;}boolean isEndOfEpisode(){return false;}}
+ PrewarmJob prewarm;VideoView retiringVideo;Runnable retireVideoTask,prewarmRenderWatchdog;
+ boolean prewarmDisabled,deviceEmitsRenderStart,promotedAwaitingRenderStart;long currentPreparedAtMs;
+ volatile boolean prewarmLookupBusy;
+ PreparedMedia queuedSoftMedia;int queuedSoftIndex=-1;String queuedSoftVid;int lookaheadStartedGen=-1;
+ VideoView newPrewarmVideoView(){return new VideoView(this);}
  String decoderMode(){return mockDecoderMode;}boolean launchSoftDecoder(int token,PreparedMedia media){if(!allowSoftLaunch)return false;softLaunchCalls++;softActive=true;return true;}
  void applyAspectRatio(){}void updateSleepButton(){}void selectExternalQuality(){}String externalQualitySummary(){return "";}
  long safeDuration(){int d=video==null?0:video.getDuration();return d>0?d:lastKnownDuration;}

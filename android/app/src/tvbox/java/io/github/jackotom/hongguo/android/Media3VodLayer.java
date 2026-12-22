@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -368,8 +369,11 @@ public final class Media3VodLayer {
         if (nextBtn != null) nextBtn.setVisibility(host != null && host.hasAdjacentEpisode(1) ? View.VISIBLE : View.GONE);
     }
 
-    /** Appends a locally cached next episode to ExoPlayer's playlist for 0ms gapless transition. */
+    /** Appends a locally cached next episode to ExoPlayer's playlist for 0ms gapless transition.
+     *  Skipped on API < 23 (Android 5.x) where vendor OMX hardware decoders lack setOutputSurface
+     *  and can black-screen on concatenated MP4 codec reuse; switchMedia() keeps warm ExoPlayer reuse. */
     public boolean queueNext(Uri uri, String title, String vid) {
+        if (Build.VERSION.SDK_INT < 23) return false;
         if (player == null || ended || uri == null || vid == null || vid.isEmpty()) return false;
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if (!"file".equals(scheme) && !"content".equals(scheme)) return false;

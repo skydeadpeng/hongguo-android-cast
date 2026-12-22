@@ -77,6 +77,56 @@ public final class AdaptiveActivityTest {
   singleDec.pump();singleDec.video.complete(720,1280);
   check(singleDec.quality.equals("720p")&&singleDec.actualQuality.equals("720p")&&PlayerOptions.saved.equals(Collections.singletonList("720p")),"single-decoder switch commits preferred quality and adopts 720p");
   check(singleDec.video.position==54000&&singleDec.userPaused&&!singleDec.video.playing&&singleDec.actualSpeed==1.5f,"single-decoder switch preserves paused position and speed");
-  System.out.println("PASS AdaptiveActivityTest checks="+checks+" actualActivityMethods=true stageCacheKeyExact=true preferredPreserved=true decoderFallback=true tvConfirm=true generationGuard=true manualUntouched=true singleDecoderSwitch=true networkRequests=0 emulator=not_used");
+
+  // Issue #37: Android TV 5.1.1 / tvNative (singleDecoderSwitch=true) must never spawn a concurrent pre-warm VideoView,
+  // while keeping 2-episode ahead lookahead caching and clean single-VideoView episode continuation.
+  SystemClock.now=10_000L;
+  AdaptiveActivityHarness tv51=fresh();tv51.singleDecoderMode=true;tv51.autoplay=true;tv51.quality="auto";tv51.actualQuality="auto";
+  tv51.loadAt(0,null,0);ready(tv51,720);
+  tv51.cache.hits.add("v2:auto");PlaybackSources.calls.clear();
+  SystemClock.now=15_000L;
+  tv51.maybePrepareNextTransition();tv51.pump();
+  check(tv51.prewarm==null&&tv51.playerRoot.views.isEmpty(),"single-decoder TV never creates a concurrent pre-warm VideoView");
+  check(PlaybackSources.calls.equals(Collections.singletonList("resolve:v3:auto")),"single-decoder TV still triggers 2nd-episode lookahead once ep2 is cached");
+  VideoView tv51Only=tv51.video;
+  tv51.video.completion.complete(tv51.video.player);tv51.pump();tv51.video.complete(720,1280);
+  check(tv51.current==1&&tv51.video==tv51Only&&tv51.prepared&&tv51.video.playing,"single-decoder TV advances episode on the existing single VideoView without pre-warm swap");
+
+  // Resumed episode (断点续播) settle guard + API 26+ pre-warm promotion + silent black-screen watchdog recovery.
+  SystemClock.now=20_000L;
+  AdaptiveActivityHarness pw=fresh();pw.singleDecoderMode=false;pw.autoplay=true;pw.quality="auto";pw.actualQuality="auto";
+  pw.cache.hits.add("v2:auto");pw.cache.hits.add("v3:auto");
+  pw.loadAt(0,null,35000);ready(pw,720);
+  pw.video.info.info(pw.mediaPlayer,MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START,0);
+  check(pw.deviceEmitsRenderStart,"regular episode marks deviceEmitsRenderStart on MEDIA_INFO_VIDEO_RENDERING_START");
+  pw.maybePrepareNextTransition();pw.pump();
+  check(pw.prewarm==null,"resumed episode at 35s does not pre-warm immediately before settling 2s after prepare");
+  SystemClock.now=22_500L;
+  pw.maybePrepareNextTransition();pw.pump();
+  check(pw.prewarm!=null&&pw.playerRoot.views.size()==1,"API 26+ multi-decoder device starts pre-warm after 2s settle");
+  VideoView prewarmEp2=pw.prewarm.view;prewarmEp2.complete(720,1280);
+  check(pw.prewarm.ready,"pre-warm candidate becomes ready");
+  VideoView oldEp1=pw.video;
+  pw.video.completion.complete(pw.mediaPlayer);
+  check(pw.current==1&&pw.video==prewarmEp2&&pw.retiringVideo==oldEp1&&pw.promotedAwaitingRenderStart&&pw.prewarmRenderWatchdog!=null,"promotePrewarm hands off to candidate and arms render watchdog");
+  pw.video.info.info(pw.mediaPlayer,MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START,0);
+  check(!pw.promotedAwaitingRenderStart&&pw.prewarmRenderWatchdog==null&&pw.retiringVideo==null,"MEDIA_INFO_VIDEO_RENDERING_START clears watchdog and retires old VideoView");
+
+  // Silent audio-only black-screen recovery when a promoted pre-warm never renders a video frame.
+  SystemClock.now=26_000L;
+  pw.maybePrepareNextTransition();pw.pump();
+  check(pw.prewarm!=null,"ep3 starts pre-warming");
+  VideoView prewarmEp3=pw.prewarm.view;prewarmEp3.complete(720,1280);
+  pw.video.completion.complete(pw.mediaPlayer);
+  check(pw.current==2&&pw.video==prewarmEp3&&pw.promotedAwaitingRenderStart&&pw.prewarmRenderWatchdog!=null,"ep3 promotes and arms render watchdog");
+  pw.video.position=2400;
+  Runnable blackWatchdog=pw.prewarmRenderWatchdog;
+  blackWatchdog.run();pw.pump();
+  check(pw.prewarmDisabled&&!pw.promotedAwaitingRenderStart,"render watchdog disables pre-warm when promoted VideoView advances without rendering a frame");
+  check(pw.current==2&&pw.resumeAt==2400&&!pw.canPrewarmVideoView(),"watchdog reloads current episode at preserved position on single VideoView");
+  pw.video.complete(720,1280);
+  check(pw.prepared&&pw.video.playing&&pw.video.position==2400,"recovered single VideoView resumes playing at exact position");
+
+  System.out.println("PASS AdaptiveActivityTest checks="+checks+" actualActivityMethods=true stageCacheKeyExact=true preferredPreserved=true decoderFallback=true tvConfirm=true generationGuard=true manualUntouched=true singleDecoderSwitch=true prewarmGuard=true networkRequests=0 emulator=not_used");
  }
 }

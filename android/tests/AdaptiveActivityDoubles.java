@@ -2,7 +2,9 @@ package io.github.jackotom.hongguo.android;
 
 import java.io.*;import java.net.*;import java.util.*;import java.util.concurrent.*;import org.json.*;
 /** Deterministic boundary doubles: no Android process, disk media, decoder or network traffic. */
-class SystemClock {static long elapsedRealtime(){return 0;}}
+class SystemClock {static long now=10_000L;static long elapsedRealtime(){return now;}}
+class Build {static final class VERSION {static int SDK_INT=34;}}
+class AudioManager {static final int AUDIOFOCUS_NONE=0;}
 class Uri {
  final String value;Uri(String s){value=s;}static Uri parse(String s){return new Uri(s);}static Uri fromFile(File f){return new Uri("file:"+f.getPath());}String getScheme(){return value.split(":")[0];}String getPath(){try{return new java.net.URI(value).getPath();}catch(Exception e){return null;}}
 }
@@ -15,7 +17,7 @@ class MediaPlayer {
 class VideoView {
  interface Prepared {void prepared(MediaPlayer p);}interface Error {boolean error(MediaPlayer p,int what,int extra);}interface Info {boolean info(MediaPlayer p,int what,int extra);}interface Completion {void complete(MediaPlayer p);}
  Prepared prepared;Error error;Info info;Completion completion;MediaPlayer player;Uri uri;int position,stops;boolean playing,deferSeek;
- VideoView(Object owner){}void setFocusable(boolean b){}void setFocusableInTouchMode(boolean b){}void setOnPreparedListener(Prepared p){prepared=p;}void setOnErrorListener(Error e){error=e;}void setOnInfoListener(Info i){info=i;}void setOnCompletionListener(Completion c){completion=c;}
+ VideoView(Object owner){}void setFocusable(boolean b){}void setFocusableInTouchMode(boolean b){}void setAudioFocusRequest(int f){}void setLayoutParams(FrameLayout.LayoutParams p){}void requestLayout(){}void setOnPreparedListener(Prepared p){prepared=p;}void setOnErrorListener(Error e){error=e;}void setOnInfoListener(Info i){info=i;}void setOnCompletionListener(Completion c){completion=c;}
  void setVideoURI(Uri u,Map<String,String> h){uri=u;}
  int getCurrentPosition(){return position;}int getDuration(){return 180000;}boolean isPlaying(){return playing;}void start(){playing=true;if(player!=null)player.playing=true;}void pause(){playing=false;if(player!=null)player.playing=false;}void stopPlayback(){playing=false;stops++;}
  void seekTo(int v){position=v;if(!deferSeek&&player!=null&&player.seek!=null)player.seek.complete(player);}void complete(int width,int height){player=new MediaPlayer();player.width=width;player.height=height;if(prepared!=null)prepared.prepared(player);}void fail(int what,int extra){if(error!=null)error.error(player,what,extra);}
@@ -23,7 +25,7 @@ class VideoView {
 class Label {String text="";boolean enabled;void setText(String s){text=s;}void setEnabled(boolean v){enabled=v;}}
 class SeekBar {int value;void setProgress(int v){value=v;}}
 class FrameLayout {static class LayoutParams {LayoutParams(int w,int h,int gravity){}}final List<VideoView> views=new ArrayList<>();void addView(VideoView v,int index,LayoutParams p){views.add(index,v);}void removeView(VideoView v){views.remove(v);}}
-class Gravity {static final int CENTER=17;}
+class Gravity {static final int CENTER=17,START=8388611,TOP=48;}
 class Toast {static final int LENGTH_LONG=1;static final List<String> messages=new ArrayList<>();static Toast makeText(Object a,String s,int duration){messages.add(s);return new Toast();}void show(){}}
 class PlayerLog {static final List<String> warnings=new ArrayList<>();static void w(String tag,String message){warnings.add(tag+": "+message);}}
 class AlertDialog {
@@ -62,7 +64,7 @@ class PlaybackCache {
  void invalidate(String sid,String vid,int i,String q){invalidatedOwners.add(ownerKey(sid,vid,i,q));invalidations.add(key(vid,q));hits.remove(key(vid,q));}
 }
 class NetworkGuard {static final String UA="fixture-ua",REFERER="https://fixture.invalid/";interface TransferProgress {void onProgress(long bytes,long totalBytes);}}
-class SoftDecoder {static void stop(Object layer){}static void detachBrokenNuPlayer(Object view,Object player){}static boolean supportsReuse(Object layer){return false;}static void setPlaying(Object layer,boolean play){}static void flushProgress(Object layer){}static boolean queueNext(Object layer,Uri uri,String title,String vid){return false;}static void clearQueuedNext(Object layer){}}
+class SoftDecoder {static void stop(Object layer){}static void detachBrokenNuPlayer(Object view,Object player){}static boolean supportsReuse(Object layer){return false;}static void setPlaying(Object layer,boolean play){}static void flushProgress(Object layer){}static boolean queueNext(Object layer,Uri uri,String title,String vid){return false;}static void clearQueuedNext(Object layer){}static boolean advanceQueuedNext(Object layer){return false;}}
 class SourcePlaybackSessions {
  static final class Session {
   final List<Object> moduleVariants=Collections.emptyList();int activeModuleVariant=-1;
