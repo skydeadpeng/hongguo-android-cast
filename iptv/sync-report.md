@@ -1,8 +1,8 @@
 # 全国省运营商 IPTV 直播源自动同步报告
 
 - 仓库：`skydeadpeng/hongguo-android-cast@main`
-- 最近内容变更时间：2026-12-17T23:21:10.862Z
-- 覆盖省份：**29** 省 · **55** 份省运营商播放列表 · **16585** 条直连 HTTP/HLS 线路（IPv4: 14895 / IPv6: 1690）
+- 最近内容变更时间：2026-12-22T01:57:42.565Z
+- 覆盖省份：**29** 省 · **55** 份省运营商播放列表 · **16600** 条直连 HTTP/HLS 线路（IPv4: 14910 / IPv6: 1690）
 - 说明：仅收录公开 GitHub 仓库中手机/电视可直接播放的 `http://` / `https://` 纯单播/OTT 源，已无条件剔除所有组播协议（`rtp://` / `udp://` / `igmp://`）、`rtsp://`、公网/局域网 `udpxy` 组播转发（`/rtp/` / `/udp/` / `224-239.x.x.x`）及失效占位地址；具体能否在当前宽带下秒开由手机/电视端「智能测速精选」实时判定。
 
 | 省份 | 运营商 | 频道数 | 线路数 (IPv4 / IPv6) | 上游来源 | 文件 |
@@ -34,7 +34,7 @@
 | 福建 | 移动 | 206 | 394 (394 / 0) | sumingyd, myiptv-cdn | [iptv/isp/fujian-mobile.m3u](isp/fujian-mobile.m3u) |
 | 福建 | 广电 | 9 | 16 (16 / 0) | myiptv-xm | [iptv/isp/fujian-broadcast.m3u](isp/fujian-broadcast.m3u) |
 | 江西 | 电信 | 3 | 5 (5 / 0) | sumingyd | [iptv/isp/jiangxi-telecom.m3u](isp/jiangxi-telecom.m3u) |
-| 江西 | 移动 | 198 | 294 (294 / 0) | sumingyd, myiptv-cdn | [iptv/isp/jiangxi-mobile.m3u](isp/jiangxi-mobile.m3u) |
+| 江西 | 移动 | 203 | 299 (299 / 0) | sumingyd, myiptv-cdn | [iptv/isp/jiangxi-mobile.m3u](isp/jiangxi-mobile.m3u) |
 | 江西 | 广电 | 99 | 100 (100 / 0) | myiptv-gd | [iptv/isp/jiangxi-broadcast.m3u](isp/jiangxi-broadcast.m3u) |
 | 山东 | 电信 | 256 | 271 (271 / 0) | sumingyd | [iptv/isp/shandong-telecom.m3u](isp/shandong-telecom.m3u) |
 | 山东 | 联通 | 38 | 38 (38 / 0) | laobaitv-jn, laobaitv-zb | [iptv/isp/shandong-unicom.m3u](isp/shandong-unicom.m3u) |
@@ -42,7 +42,7 @@
 | 河南 | 电信 | 154 | 156 (156 / 0) | sumingyd | [iptv/isp/henan-telecom.m3u](isp/henan-telecom.m3u) |
 | 河南 | 移动 | 456 | 1118 (663 / 455) | vnsu, elykia, sumingyd, myiptv-v6 | [iptv/isp/henan-mobile.m3u](isp/henan-mobile.m3u) |
 | 湖北 | 移动 | 253 | 1500 (1500 / 0) | sumingyd, myiptv-cdn2, myiptv-wh | [iptv/isp/hubei-mobile.m3u](isp/hubei-mobile.m3u) |
-| 湖南 | 移动 | 334 | 1016 (861 / 155) | sumingyd, tianunusual-v6 | [iptv/isp/hunan-mobile.m3u](isp/hunan-mobile.m3u) |
+| 湖南 | 移动 | 344 | 1026 (871 / 155) | sumingyd, tianunusual-v6 | [iptv/isp/hunan-mobile.m3u](isp/hunan-mobile.m3u) |
 | 湖南 | 广电 | 85 | 85 (85 / 0) | myiptv-cable | [iptv/isp/hunan-broadcast.m3u](isp/hunan-broadcast.m3u) |
 | 广东 | 联通 | 232 | 271 (271 / 0) | sumingyd, myiptv-gz | [iptv/isp/guangdong-unicom.m3u](isp/guangdong-unicom.m3u) |
 | 广东 | 移动 | 105 | 128 (128 / 0) | sumingyd | [iptv/isp/guangdong-mobile.m3u](isp/guangdong-mobile.m3u) |
