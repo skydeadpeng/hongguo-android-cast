@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 59,
-  "versionName": "0.1.58",
+  "versionCode": 60,
+  "versionName": "0.1.59",
   "minSdk": 21,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.58/HongguoNative-0.1.58-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 28516277,
-  "sha256": "74481d82a988ea6f5a0a306d0ad0da3d4cce264a2a87e208f2ed35ab54be1cce",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.59/HongguoNative-0.1.59-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 28517228,
+  "sha256": "f39f21d02a87026f63c28dc9223200d939c86590f13049cff12ba21d25fcb43c",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.58/HongguoNative-0.1.58-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 28516277,
-      "sha256": "74481d82a988ea6f5a0a306d0ad0da3d4cce264a2a87e208f2ed35ab54be1cce"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.59/HongguoNative-0.1.59-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 28517228,
+      "sha256": "f39f21d02a87026f63c28dc9223200d939c86590f13049cff12ba21d25fcb43c"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.58/HongguoNative-0.1.58-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 28309081,
-      "sha256": "aaafc855885dea1b1e4994f1d0325101e4313daea1d5e2e93151493e92dbb359"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.59/HongguoNative-0.1.59-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 28310034,
+      "sha256": "52b715fa5492c418c522435b3d5f871850b5c42f3181da82bb2561ca9b7e5a38"
     }
   },
-  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.58`（code 59，`minSdk 21`）\n\n### 核心优化：彻底消除 TV 切换下一集几秒黑屏\n- **默认硬解（`VideoView`）下一集后台静默预热无缝接力**：\n  - 当前集稳定播放后，提前将已缓存的下一集在隐藏 `1×1` 视图（静音 + `AUDIOFOCUS_NONE`）中完成 `MediaPlayer`/`MediaCodec` 预初始化，自动连播或手动按「下一集」直接全屏接管并延后退场旧画面，消除 TV 端解码器冷启黑屏（单解码器老盒子出错自动静默回落）。\n- **Media3 原生 ExoPlayer 播放列表 0ms 无缝衔接**：\n  - `Media3VodLayer` 新增 `queueNext` / `advanceQueuedNext` / `onMediaItemTransition`，将已缓存的下一集直接 `addMediaItem` 预挂入播放列表，跨集复用单一硬件解码器与 `SurfaceView` 实现真正 0ms 无黑屏衔接，单解码老盒子在「优先 Media3 播放」下同样流畅秒切。\n- **`CencDecryptor` 解密提速 20×–50× + 复用在途预取 + 2 集前瞻缓存**：\n  - `CencDecryptor` 改为单 `Cipher` + 64 KB 读缓存 + 512 KB 顺序块内存解密，大幅降低 TV 慢闪存解密耗时；新增 `PlaybackCachePolicy.awaitInFlight` 复用正在下载中的预取流免重复联网取源，缓存窗口扩至提前预取 2 集，并对官网反爬壳启用系列级快速直连 App 接口。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视与低版本安卓手机；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子 / 低版本手机（推荐）**：`HongguoNative-0.1.58-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子 / 低版本手机（含 Android 5.0–7.1）**：`HongguoNative-0.1.58-tvNative-release-compatible-armeabi-v7a.apk`\n",
-  "publishedAt": "2026-12-19T15:12:17.864Z"
+  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.59`（code 60，`minSdk 21`）\n\n### 核心修复：解决 Android 5.1.1 等老电视续播黑屏（有声音没画面，Issue #37）\n- **修复单硬解/老电视连播与断点续播黑屏有声**：\n  - `PlayerActivity` 双 `VideoView` 下一集后台预热补齐 `singleDecoderSwitch()`（`tvNative` 与 Android < 8.0）守卫，避免在 Android 5.1.1 等单硬件解码器 / 单视频叠加层电视上并发创建第二个 `VideoView` 引发叠加层抢占及双 `SurfaceView` Z-order 黑屏。\n  - 修复 `LayoutParams(1, 1)` 在 AOSP `VideoView.onMeasure()` 下对 9:16 竖屏短剧整数截断为 `0×1` 零宽表面的隐患，并改用 `currentPreparedAtMs` 稳帧判断与接管渲染看门狗自愈保护。\n  - `Media3VodLayer.queueNext()` 在 Android 5.x（API < 23）跳过播放列表跨 MP4 解码器复用，沿用 `0.1.57` 稳定的 `switchMedia()` 热实例复用路径（Android 6.0+ 仍保持 0ms 无缝播放列表衔接）。\n- **完整保留 `0.1.58` 提速优化**：\n  - 保留 `CencDecryptor` 内存顺序块解密提速（20×–50×）、`PlaybackCachePolicy.awaitInFlight` 复用在途预取、2 集前瞻缓存与官网反爬系列级快速直连 App 接口。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视与低版本安卓手机；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子 / 低版本手机（推荐）**：`HongguoNative-0.1.59-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子 / 低版本手机（含 Android 5.0–7.1）**：`HongguoNative-0.1.59-tvNative-release-compatible-armeabi-v7a.apk`\n",
+  "publishedAt": "2026-12-22T12:36:30.786Z"
 }
