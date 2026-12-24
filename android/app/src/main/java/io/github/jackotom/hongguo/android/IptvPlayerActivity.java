@@ -221,16 +221,7 @@ public final class IptvPlayerActivity extends Activity {
         if (!BuildConfig.IS_TV && savedInstanceState == null) {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         }
-        if (Build.VERSION.SDK_INT >= 28) {
-            WindowManager.LayoutParams lp = getWindow().getAttributes();
-            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            getWindow().setAttributes(lp);
-        }
-        getWindow().setFlags(
-            WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
-            WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().getDecorView().setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        PlayerFullscreen.prepareWindow(this);
 
         store = IptvStore.shared(this);
         int savedRatio = getSharedPreferences(PREFS_FILE, MODE_PRIVATE).getInt("ratioMode", RATIO_FIT);
@@ -328,7 +319,22 @@ public final class IptvPlayerActivity extends Activity {
                 applySafeInsets();
                 return WindowInsets.CONSUMED;
             });
+        } else if (Build.VERSION.SDK_INT >= 28) {
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.view.DisplayCutout cutout = insets.getDisplayCutout();
+                if (cutout == null && view != null) {
+                    WindowInsets rootInsets = view.getRootWindowInsets();
+                    if (rootInsets != null && rootInsets != insets) cutout = rootInsets.getDisplayCutout();
+                }
+                safeLeft = cutout == null ? 0 : Math.max(0, cutout.getSafeInsetLeft());
+                safeTop = cutout == null ? 0 : Math.max(0, cutout.getSafeInsetTop());
+                safeRight = cutout == null ? 0 : Math.max(0, cutout.getSafeInsetRight());
+                safeBottom = cutout == null ? 0 : Math.max(0, cutout.getSafeInsetBottom());
+                applySafeInsets();
+                return insets;
+            });
         }
+        if (Build.VERSION.SDK_INT >= 20) root.requestApplyInsets();
 
         playerSurface = TvBoxHook.createIptvSurface(this);
         if (playerSurface == null) {
@@ -2748,8 +2754,17 @@ public final class IptvPlayerActivity extends Activity {
 
     @Override public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        PlayerFullscreen.applyImmersive(this);
         updateRotateButtonLabel();
-        if (root != null) root.post(this::applyAspectRatio);
+        if (root != null) {
+            root.post(this::applyAspectRatio);
+            if (Build.VERSION.SDK_INT >= 28) root.requestApplyInsets();
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) PlayerFullscreen.applyImmersive(this);
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
@@ -2772,6 +2787,7 @@ public final class IptvPlayerActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        PlayerFullscreen.applyImmersive(this);
         active = true;
         enteringPip = false;
         pausedByStopInPip = false;

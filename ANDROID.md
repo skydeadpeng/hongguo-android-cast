@@ -6,7 +6,7 @@
 
 | 版本 | 当前发行 | 应用 ID | 界面 |
 | --- | --- | --- | --- |
-| 手机 | 0.13.36 / code159 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含红果原生直投、IPTV 直播、TVBox（含 WebDAV/Alist 直连）、25 源热更新与手机投屏控制 |
+| 手机 | 0.13.37 / code160 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含红果原生直投、IPTV 直播、TVBox（含 WebDAV/Alist 直连）、25 源热更新与手机投屏控制 |
 | TV WebView | 0.13.36 / code159 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 内置 DLNA DMR / 红果直投接收端 + 原生/Media3 播放器，含 IPTV、TVBox 与 25 源 |
 | 原生 TV 独立版 | 0.1.60 / code61 | `io.github.jackotom.hongguo.android.tvnative` | 零 WebView 原生 Java 横屏界面（Android 5.0+），完整同步内置 DLNA DMR / 红果直投、IPTV、TVBox、25 源与 libVLC 软解 |
 | 远古盒子专版 | 0.1.48 / code49 | `io.github.jackotom.hongguo.android.tvnative` | 面向 Android 4.2–4.4（`minSdk 17`）远古盒子长期保留，专注红果短剧播放与远端线路热切换 |
@@ -15,7 +15,13 @@
 
 原生 TV 提供海报分类、搜索、收藏、观看历史与续播、分季选集、官方账号入口、下载 / 离线播放 / 删除、遥控焦点及完整滚动设置。自动检查默认开启：成功检查间隔24小时，失败15分钟后重试；下载与系统安装分别确认，播放期间不弹窗。原生版本使用自己的 `update-tvnative.json`，不混用手机 / TV WebView 渠道。
 
-下载：[手机 / TV WebView 0.13.36](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.36) · [原生 TV 0.1.60](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.60) · [Android 4.2–4.4 老盒子专版 0.1.48](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+下载：[手机 0.13.37](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.37) · [TV WebView 0.13.36](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.36) · [原生 TV 0.1.60](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.60) · [Android 4.2–4.4 老盒子专版 0.1.48](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+
+## 手机 0.13.37 修复鸿蒙 2.0 / Android 9–10 刘海屏浅色模式全屏顶/左白条（Issue #36）（2026-12-24）
+
+- **修复鸿蒙 2.0 / Android 9–10（API 28–29）刘海屏与挖孔屏全屏播放白条及控制栏二次偏移（Issue #36）**：新增 `PlayerFullscreen` 统一全屏与刘海区控制器，为 `PlayerActivity`、`IptvPlayerActivity` 与 `TvBoxPlayerActivity` 补齐 API < 30 缺失的 `SYSTEM_UI_FLAG_LAYOUT_STABLE | SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION`，关闭 `PhoneWindow` `mContentRoot`（`screen_simple.xml` `fitsSystemWindows="true"`）在刘海区的自动内缩并消除顶栏二次偏移；在 `setContentView` 前及 `onResume`、`onConfigurationChanged`、`onWindowFocusChanged(true)` 全生命周期自动维持沉浸式全屏，`IptvPlayerActivity` 补齐 API 28–29 `DisplayCutout` 安全区回调，`Media3VodLayer` 兼容解码层顶/底控制栏同步避让手机刘海区。
+- **独立纯黑 `PlayerTheme` 与厂商刘海兼容声明**：新增纯黑 `PlayerTheme`（`windowBackground = #000000`、透明状态栏/导航栏、API 28+ `windowLayoutInDisplayCutoutMode = shortEdges`）并补充华为 `android.notch_support=true` 与小米 `notch.config=portrait|landscape` 声明，彻底隔离浅色模式 `#F5F5F7` 窗口底色。
+- **TV WebView 维持 `0.13.36`、原生 TV `tvNative` 维持 `0.1.60`**；详情见 [0.13.37 手机版发行记录](docs/android-release-2026-12-24-0.13.37.md) 及近期各版本记录（[README 近期更新](README.md#近期更新0138--01337--tvnative-0160)）。
 
 ## 0.13.36 / tvNative 0.1.60 修复 Android 6.0 超宽 HEVC 卡死无响应与 MStar Media3 防花屏 / 倍速降级（Issue #38、#39）（2026-12-24）
 

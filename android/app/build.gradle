@@ -27,8 +27,8 @@ android {
         // for the desugaring check, so it must stay a plain number here.
         minSdk 21
         targetSdk 35
-        versionCode 159
-        versionName '0.13.36'
+        versionCode 160
+        versionName '0.13.37'
         testInstrumentationRunner 'io.github.jackotom.hongguo.android.ProductionPlaybackInstrumentation'
     }
     flavorDimensions 'device'

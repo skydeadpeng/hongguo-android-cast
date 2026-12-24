@@ -110,7 +110,7 @@ final class PlayerHudHarness extends HudActivityBase {
  int detachStuckCalls;void detachStuckNuPlayer(VideoView v,MediaPlayer p){detachStuckCalls++;}
  boolean active,started=true,prepared,completed,userPaused,buffering,dragging,touchingControls,controlsVisibleAtDown,videoTouchActive,videoTapHideRequested,quietEpisodeSwitch,silentEpisodeTransition,suppressActivityBarsOnSoftSwitch,destroyed,decoderPreparing,castWasActive,softActive,externalSource,listenMode,enteringPip,softPausedByLifecycle,audioOnlyActive,autoBackgroundAudioEnabled,autoListenActivated;Object softLayer;Runnable playbackPrepareTimeout,bufferingTimeout,prewarmRenderWatchdog;int generation,hudDialogs,lastGoodPosition,wakeKey=KeyEvent.KEYCODE_UNKNOWN,toggleCalls,seekCalls;Object qualitySwitch;
  boolean deviceEmitsRenderStart,promotedAwaitingRenderStart;String pendingPipErrorMessage;
- boolean isVideoForeground(){return active;}void retireOldVideo(){}void cancelPrewarm(){}void clearQueuedSoftNext(){}void playbackError(int token,String msg){}
+ boolean isVideoForeground(){return active;}void applyImmersiveUi(){}void retireOldVideo(){}void cancelPrewarm(){}void clearQueuedSoftNext(){}void playbackError(int token,String msg){}
  boolean syncListenNotification(boolean startIfNeeded){return true;}void stopListenMode(boolean updateUi){listenMode=false;autoListenActivated=false;}
  boolean isDeviceInteractive(){return true;}void onSystemBackgroundTrigger(BackgroundAudioPolicy.Trigger t){}void restoreVideoFromAudioOnly(){}void unregisterScreenOffReceiver(){}void stopAudioOnlyPlayer(){}
  // Independent danmaku and install-lock lifecycle boundaries.

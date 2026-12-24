@@ -669,6 +669,17 @@ public final class Media3VodLayer {
 
         root.addView(bottomBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
+        if (!BuildConfig.IS_TV) {
+            PlayerFullscreen.installCutoutSafeInsets(root, (left, top, right, bottom) -> {
+                if (topBar != null) {
+                    topBar.setPadding(dp(16) + left, dp(14) + Math.max(dp(14), top), dp(16) + right, dp(12));
+                }
+                if (bottomBar != null) {
+                    bottomBar.setPadding(dp(16) + left, dp(12), dp(16) + right, dp(14) + Math.max(dp(8), bottom));
+                }
+            });
+        }
+
         overlay = root;
         ViewGroup parent = activity.findViewById(android.R.id.content);
         if (parent != null) {

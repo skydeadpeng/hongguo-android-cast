@@ -193,9 +193,7 @@ public final class PlayerActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         LIVE_PLAYERS.incrementAndGet(); registeredPlayer = true;
-        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
-            WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        applyImmersiveUi();
+        PlayerFullscreen.prepareWindow(this);
         TvPlayerOrientation.applySavedOnStartup(this);
         try {
             store = new LibraryStore(this); cache = PlaybackCache.get(this);
@@ -257,9 +255,7 @@ public final class PlayerActivity extends Activity {
         }
     }
     private void applyImmersiveUi() {
-        int flags = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
-        if (Build.VERSION.SDK_INT >= 19) flags |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
-        getWindow().getDecorView().setSystemUiVisibility(flags);
+        PlayerFullscreen.applyImmersive(this);
     }
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private Button button(String text, Runnable action) {
@@ -548,6 +544,10 @@ public final class PlayerActivity extends Activity {
         } else if (Build.VERSION.SDK_INT >= 28) {
             playerRoot.setOnApplyWindowInsetsListener((view, insets) -> {
                 DisplayCutout cutout = insets.getDisplayCutout();
+                if (cutout == null && view != null) {
+                    WindowInsets root = view.getRootWindowInsets();
+                    if (root != null && root != insets) cutout = root.getDisplayCutout();
+                }
                 setPhoneSafeArea(cutout == null ? 0 : cutout.getSafeInsetLeft(), cutout == null ? 0 : cutout.getSafeInsetTop(),
                     cutout == null ? 0 : cutout.getSafeInsetRight(), cutout == null ? 0 : cutout.getSafeInsetBottom());
                 return insets;
@@ -4179,8 +4179,13 @@ public final class PlayerActivity extends Activity {
         }
         super.onStop();
     }
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) applyImmersiveUi();
+    }
     @Override protected void onResume() {
         super.onResume();
+        applyImmersiveUi();
         started = true;
         active = true;
         enteringPip = false;

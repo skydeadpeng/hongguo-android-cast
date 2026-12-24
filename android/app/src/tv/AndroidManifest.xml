@@ -13,7 +13,7 @@
         </activity>
         <activity android:name=".PlayerActivity" android:screenOrientation="landscape" />
         <activity android:name=".IptvPlayerActivity" android:screenOrientation="landscape" />
-        <activity android:name=".TvBoxPlayerActivity" android:exported="false" android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize" />
+        <activity android:name=".TvBoxPlayerActivity" android:theme="@style/PlayerTheme" android:exported="false" android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize" />
         <activity android:name=".TvBoxPanLoginActivity" android:exported="false" android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|orientation|screenSize" />
     </application>
 </manifest>

@@ -13,8 +13,14 @@
                 <data android:host="www.hongguoduanju.com" />
             </intent-filter>
         </activity>
-        <activity android:name=".PlayerActivity" android:exported="false" android:supportsPictureInPicture="true" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize" />
-        <activity android:name=".IptvPlayerActivity" android:exported="false" android:supportsPictureInPicture="true" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize" />
+        <activity android:name=".PlayerActivity" android:theme="@style/PlayerTheme" android:exported="false" android:supportsPictureInPicture="true" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize">
+            <meta-data android:name="android.notch_support" android:value="true" />
+            <meta-data android:name="notch.config" android:value="portrait|landscape" />
+        </activity>
+        <activity android:name=".IptvPlayerActivity" android:theme="@style/PlayerTheme" android:exported="false" android:supportsPictureInPicture="true" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize">
+            <meta-data android:name="android.notch_support" android:value="true" />
+            <meta-data android:name="notch.config" android:value="portrait|landscape" />
+        </activity>
         <provider android:name=".UpdateProvider" android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true" />
         <provider android:name=".MediaProvider" android:authorities="${applicationId}.media" android:exported="false" android:grantUriPermissions="true" />
     </application>

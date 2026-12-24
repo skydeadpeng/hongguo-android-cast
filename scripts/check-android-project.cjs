@@ -108,7 +108,48 @@ try {
 
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.ok(scripts['build:android'] && scripts['build:android:ui']);
-  console.log('ANDROID_PROJECT_OK phone+tv native_bridge independent_source iptv_bridge_parity');
+
+  // Issue #36 guard: all three video players must use pure-black PlayerTheme (never inheriting
+  // light-mode #F5F5F7 windowBackground) and carry API < 30 SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+  // + LAYOUT_HIDE_NAVIGATION + LAYOUT_STABLE via PlayerFullscreen across lifecycle & focus changes.
+  for (const styleFile of [
+    'android/app/src/main/res/values/styles.xml',
+    'android/app/src/main/res/values-night/styles.xml',
+    'android/app/src/main/res/values-v28/styles.xml',
+  ]) {
+    const styleXml = read(styleFile);
+    assert.match(styleXml, /<style\s+name="PlayerTheme"/, `${styleFile} missing PlayerTheme`);
+    assert.match(styleXml, /PlayerTheme[\s\S]*?windowBackground">#000000</, `${styleFile} PlayerTheme must use #000000 windowBackground`);
+    assert.match(styleXml, /PlayerTheme[\s\S]*?statusBarColor">#00000000</, `${styleFile} PlayerTheme must use transparent statusBarColor`);
+  }
+  assert.match(read('android/app/src/main/res/values-v28/styles.xml'), /windowLayoutInDisplayCutoutMode">shortEdges</);
+  assert.match(manifest, /PlayerActivity[^>]*android:theme="@style\/PlayerTheme"/);
+  assert.match(manifest, /IptvPlayerActivity[^>]*android:theme="@style\/PlayerTheme"/);
+  assert.match(manifest, /android\.notch_support/);
+  assert.match(read('android/app/src/phone/AndroidManifest.xml'), /TvBoxPlayerActivity[^>]*android:theme="@style\/PlayerTheme"/);
+  const fullscreenJava = read(java + 'PlayerFullscreen.java');
+  for (const flag of [
+    'SYSTEM_UI_FLAG_LAYOUT_STABLE',
+    'SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN',
+    'SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION',
+    'SYSTEM_UI_FLAG_FULLSCREEN',
+    'SYSTEM_UI_FLAG_HIDE_NAVIGATION',
+    'SYSTEM_UI_FLAG_IMMERSIVE_STICKY',
+  ]) {
+    assert.ok(fullscreenJava.includes(flag), `PlayerFullscreen.java missing ${flag}`);
+  }
+  for (const playerFile of [
+    java + 'PlayerActivity.java',
+    java + 'IptvPlayerActivity.java',
+    'android/app/src/tvbox/java/io/github/jackotom/hongguo/android/TvBoxPlayerActivity.java',
+  ]) {
+    const playerSrc = read(playerFile);
+    assert.ok(playerSrc.includes('PlayerFullscreen.prepareWindow(this)'), `${playerFile} missing PlayerFullscreen.prepareWindow`);
+    assert.ok(playerSrc.includes('PlayerFullscreen.applyImmersive(this)'), `${playerFile} missing PlayerFullscreen.applyImmersive`);
+    assert.ok(playerSrc.includes('onWindowFocusChanged(boolean hasFocus)'), `${playerFile} missing onWindowFocusChanged immersive restore`);
+  }
+
+  console.log('ANDROID_PROJECT_OK phone+tv native_bridge independent_source iptv_bridge_parity player_fullscreen_cutout');
 } catch (error) {
   console.error('ANDROID_PROJECT_INVALID ' + error.message);
   process.exit(1);
