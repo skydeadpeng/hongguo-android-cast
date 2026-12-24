@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "phone",
   "packageName": "io.github.jackotom.hongguo.android",
-  "versionCode": 159,
-  "versionName": "0.13.36",
+  "versionCode": 160,
+  "versionName": "0.13.37",
   "minSdk": 26,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.36/Hongguo-0.13.36-phone-release-compatible.apk",
-  "size": 8982971,
-  "sha256": "af2058592e2cba759ad6bf32d7ca6f1a92bbe4c13d8a4b61b8803c77e689ccd7",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.37/Hongguo-0.13.37-phone-release-compatible.apk",
+  "size": 8984643,
+  "sha256": "f2abecb0dd68bc8e9e4c091941c05659720ca2718fd25d2af993a01aa9b6aa9c",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.36/Hongguo-0.13.36-phone-release-compatible-arm64-v8a.apk",
-      "size": 7070899,
-      "sha256": "973f1362a4d616f191b768c1abdfea8884db23446640c894b34228146ea16ebb"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.37/Hongguo-0.13.37-phone-release-compatible-arm64-v8a.apk",
+      "size": 7072575,
+      "sha256": "872f45f97a3565da157fd82870e7e3b3af8583234e13e5e45e1ce833c2e56d95"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.36/Hongguo-0.13.36-phone-release-compatible-armeabi-v7a.apk",
-      "size": 7209920,
-      "sha256": "0e20bd824afddef43cbc8b6e5a4bada56db178d2bdd9aa78bbb0621f4d55b422"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.13.37/Hongguo-0.13.37-phone-release-compatible-armeabi-v7a.apk",
+      "size": 7211596,
+      "sha256": "7d71a110dee7a07f4b7d301f69e9aee98ff0349327f9972499e67b2abfa598f2"
     }
   },
-  "notes": "## 红果短剧 Android `0.13.36`（手机 + TV WebView，code 159）\n\n### 核心修复：超宽 HEVC 硬件能力守卫、Media3 TextureView 防花屏与倍速不支持降级（Issue #38、#39）\n- **修复部分超宽 HEVC 剧集在 1080p 上限电视上卡顿 / 异常（Issue #38）**：\n  - 新增 `HardwareCodecGuard` 本机硬件解码器分辨率能力守卫，在「自动」清晰度下自动识别超宽 HEVC 码流（例如《国师定大明第十一季》`1924×1080`、SPS 编码宽 `1928 > 1920`），对硬解上限为 1080p（`1920×1080`）的电视自动优选硬件可解的 `1282×720`；标准 `1920×1080` / 竖屏 `1080×1920` 与 4K 电视保持 1080p 不降档，用户手动固定 1080p 亦不覆盖。\n- **修复 Media3 同窗双 `SurfaceView` 花屏，新增 Media3 `TextureView`（GL）防花屏模式（Issue #39）**：\n  - 切入 Media3 兼容解码时自动隐藏底层 `VideoView`（`View.GONE`），消除 MStar 等单硬件视频叠加层芯片上的同窗双 `SurfaceView` 打洞层冲突。\n  - 在详情页「播放解码引擎」新增 **Media3 兼容（TextureView 防花屏）**（`media3_gl`），保留硬件解码与 ExoPlayer 0.5×–3.0× 原生倍速的同时改走 GPU OpenGL ES 合成，避开 MStar HWC `SurfaceView` 横向撕裂/花屏。\n- **系统 `MediaPlayer` 不支持倍速精准识别与 UI 降级（Issue #39）**：\n  - `PlayerOptions.setVerifiedSpeed` 新增 `SpeedUnsupportedException`，精准捕获 OEM 系统播放器 `setPlaybackParams` 抛出的 `IllegalStateException`/`UnsupportedOperationException`，播放器自动禁用倍速按钮并提示可切换 Media3 解码使用倍速，不再反复弹窗报错。\n- **同步合入 `0.1.59` 切集预热加固**：\n  - 同步 `newPrewarmVideoView()` 防止 9:16 竖屏短剧 `1×1` 预热视图被 `VideoView.onMeasure` 整数截断为 `0×1`、`currentPreparedAtMs` 稳帧 2 秒后再预热与 `armPrewarmRenderWatchdog()` 有声无画自动降级自愈保护。\n\n### 安装包选择（分架构兼容签名版，Android 8.0+）\n- **手机 / 平板（64 位推荐）**：`Hongguo-0.13.36-phone-release-compatible-arm64-v8a.apk`（32 位老手机选 `-armeabi-v7a.apk`）\n- **Android TV / 盒子 WebView 版（64 位推荐）**：`Hongguo-0.13.36-tv-release-compatible-arm64-v8a.apk`（32 位电视选 `-armeabi-v7a.apk`）\n- **无系统 WebView / Android 5.0–7.1 老电视或低版本手机**：请前往同步发布的 **[原生 TV 版 `tvNative v0.1.60`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.60)**（Android 4.2–4.4 远古盒子请使用 **[`v0.1.48` 专版](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)**）。\n",
-  "publishedAt": "2026-12-24T05:39:58.065Z"
+  "notes": "## 红果短剧 Android 手机版 `0.13.37`（code 160）\n\n### 核心修复：解决鸿蒙 2.0 / Android 9–10 刘海屏与挖孔屏浅色模式全屏顶/左白条（Issue #36）\n- **修复刘海屏 / 挖孔屏全屏播放顶部与横屏左侧 `#F5F5F7` 白条及顶栏二次偏移（Issue #36）**：\n  - 新增 `PlayerFullscreen` 统一全屏沉浸式与刘海区控制器：为红果/25 源播放器（`PlayerActivity`）、IPTV 电视直播播放器（`IptvPlayerActivity`）与 TVBox 播放器（`TvBoxPlayerActivity`）补齐 API < 30（Android 8–10 / 鸿蒙 2.0）缺失的 `SYSTEM_UI_FLAG_LAYOUT_STABLE | SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION`，关闭系统 `PhoneWindow` 在刘海区对内容区的自动内缩，消除顶/左白条与顶部控制栏双倍偏移。\n  - 在 `setContentView` 前以及 `onResume`、`onConfigurationChanged`、`onWindowFocusChanged(true)`（如弹出选集/倍速/清晰度对话框或下拉通知栏返回后）全生命周期自动重申全屏沉浸状态；`IptvPlayerActivity` 补齐 API 28–29 `DisplayCutout` 安全区监听，`Media3VodLayer` 兼容解码层顶/底栏同步避让手机刘海区。\n- **独立纯黑 `PlayerTheme` 与厂商刘海兼容元数据**：\n  - 三个全屏播放器切换至独立纯黑 `PlayerTheme`（`windowBackground = #000000`、透明状态栏与导航栏、API 28+ `windowLayoutInDisplayCutoutMode = shortEdges`），并补充华为 `android.notch_support=true` 与小米 `notch.config=portrait|landscape` 兼容声明，彻底隔离系统浅色模式底色。\n\n### 安装包选择（分架构兼容签名版，Android 8.0+，可直接覆盖升级保留全部记录）\n- **手机 / 平板（64 位推荐）**：`Hongguo-0.13.37-phone-release-compatible-arm64-v8a.apk`\n- **32 位老手机**：`Hongguo-0.13.37-phone-release-compatible-armeabi-v7a.apk`\n- **双架构通用手机包**：`Hongguo-0.13.37-phone-release-compatible.apk`\n- **Android TV / 盒子 WebView 版**：无改动维持 **[`v0.13.36`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.36)**；**无系统 WebView / Android 5.0–7.1 老电视或低版本手机**请使用 **[原生 TV 版 `tvNative v0.1.60`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.60)**（Android 4.2–4.4 远古盒子请使用 **[`v0.1.48` 专版](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)**）。\n",
+  "publishedAt": "2026-12-24T15:06:33.153Z"
 }
