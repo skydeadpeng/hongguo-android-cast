@@ -14,9 +14,16 @@ final class AppMediaSource {
         AppSourceException(String message, String code) { super(message); this.code = code; }
     }
     interface ModelProvider { JSONObject fetch(String vid) throws Exception; }
+    /** Pure-Java hook for device hardware codec bounds; null preserves unconstrained selection. */
+    interface CodecConstraint {
+        boolean hardwareSupported(String codec, int width, int height);
+        default int softwareShortEdgeCap() { return 0; }
+    }
     private static final String[] MEDIA_DOMAINS = { "qznovelvod.com", "fqnovelvod.com", "douyinvod.com" };
     private final ModelProvider provider;
-    AppMediaSource(ModelProvider provider) { this.provider = provider; }
+    private final CodecConstraint codecConstraint;
+    AppMediaSource(ModelProvider provider) { this(provider, null); }
+    AppMediaSource(ModelProvider provider, CodecConstraint codecConstraint) { this.provider = provider; this.codecConstraint = codecConstraint; }
     /** Returns the shared plan JSON (url/contentKey/userAgent/referer/source/vid/quality[/width/height/variants]). */
     JSONObject resolve(String vid, String requestedQuality, Integer playbackCeiling) throws Exception {
         if (vid == null || !vid.matches("[0-9]{1,30}")) throw new AppSourceException("分集请求信息无效", "INVALID_INPUT");
@@ -33,7 +40,7 @@ final class AppMediaSource {
         catch (InterruptedIOException error) { throw new AppSourceException("App片源请求已取消", "ERR_CANCELED"); }
         catch (Exception error) { throw new AppSourceException("App片源登记或取源未完成，请重试", "APP_INVALID_RESPONSE"); }
         if (model == null) throw new AppSourceException("App接口未返回本集片源模型", "APP_EMPTY_RESPONSE");
-        List<Object[]> ranked = rank(videoRows(model), quality, bounded, playbackCeiling);
+        List<Object[]> ranked = rank(videoRows(model), quality, bounded, playbackCeiling, codecConstraint);
         if (ranked.isEmpty()) throw new AppSourceException(bounded ? "本集暂无尺寸可确认且满足播放清晰度边界的片源"
             : quality.equals("auto") ? "本集暂未提供兼容的 H.264/HEVC 片源" : "本集暂无尺寸可确认且满足 " + quality + " 的片源，未降级", "QUALITY_UNAVAILABLE");
         List<JSONObject> variants = decode(ranked, vid);
@@ -65,9 +72,11 @@ final class AppMediaSource {
         }
         return rows;
     }
-    /** [row, codecRank, pixels, width, height, qualityLabel]; bounded keeps confirmed sizes within the ceiling. */
-    private static List<Object[]> rank(List<JSONObject> rows, String quality, boolean bounded, Integer ceiling) throws JSONException {
+    /** [row, codecRank, pixels, width, height, qualityLabel, hwTier]; bounded keeps confirmed sizes within the ceiling. */
+    private static List<Object[]> rank(List<JSONObject> rows, String quality, boolean bounded, Integer ceiling, CodecConstraint constraint) throws JSONException {
         List<Object[]> ranked = new ArrayList<>();
+        boolean applyHwGuard = constraint != null && quality.equals("auto") && !bounded;
+        boolean anyHwSupported = false;
         for (JSONObject row : rows) {
             boolean hasUrl = !text(row.opt("main_url")).isEmpty() || !text(row.opt("backup_url")).isEmpty() || row.optJSONArray("backup_url_list") != null;
             if (!hasUrl) continue;
@@ -82,14 +91,31 @@ final class AppMediaSource {
             int pixels = size[0] > 0 && size[1] > 0 ? Math.min(size[0], size[1]) : digits(label);
             if (bounded && (size[0] <= 0 || size[1] <= 0 || ceiling != null && ceiling > 0 && pixels > ceiling)) continue;
             if (!quality.equals("auto") && !MediaQuality.meets(size[0], size[1], quality)) continue;
-            ranked.add(new Object[]{ row, rank, pixels, size[0], size[1], label });
+            String canonicalCodec = rank == 0 ? "h264" : "hevc";
+            boolean hwOk = !applyHwGuard || constraint.hardwareSupported(canonicalCodec, size[0], size[1]);
+            if (applyHwGuard && hwOk) anyHwSupported = true;
+            ranked.add(new Object[]{ row, rank, pixels, size[0], size[1], label, hwOk ? 0 : 1 });
+        }
+        if (applyHwGuard && !anyHwSupported) {
+            int swCap = constraint.softwareShortEdgeCap();
+            if (swCap > 0) {
+                for (Object[] item : ranked) {
+                    int px = (Integer) item[2];
+                    item[6] = (px > 0 && px <= swCap) ? 0 : 1;
+                }
+            } else {
+                for (Object[] item : ranked) item[6] = 0;
+            }
         }
         // Highest short edge first for bounded and auto: the video_tab model lists
         // every rung under a single codec, so a codec-major order pinned selections
-        // to the lowest H.264 rung. Same-rung ties keep H.264 ahead; a fixed
-        // non-bounded quality keeps its meets-filtered closest-match order.
+        // to the lowest H.264 rung. Same-rung ties keep H.264 ahead; when a device
+        // hardware constraint is active on auto, hardware-playable rungs (or software-
+        // safe capped rungs on legacy Android 5–6 devices without HW HEVC) lead first.
         Comparator<Object[]> order = bounded || quality.equals("auto")
-            ? Comparator.<Object[], Integer>comparing((Object[] a) -> -((Integer) a[2])).thenComparing(a -> (Integer) a[1])
+            ? Comparator.<Object[], Integer>comparing((Object[] a) -> (Integer) a[6])
+                .thenComparing(a -> -((Integer) a[2]))
+                .thenComparing(a -> (Integer) a[1])
             : Comparator.<Object[], Integer>comparing(a -> Math.min((Integer) a[3], (Integer) a[4])).thenComparing(a -> (Integer) a[1]);
         ranked.sort(order);
         return ranked;

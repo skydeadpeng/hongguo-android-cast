@@ -55,6 +55,7 @@ public final class PlayerActivity extends Activity {
     private int externalHlsReloadSerial;
     private final Set<PreparedMedia> pendingMedia = new HashSet<>();
     private float requestedSpeed = 1f, actualSpeed = Float.NaN;
+    private boolean systemSpeedUnsupported;
     private int videoWidth, videoHeight, qualitySerial;
     private volatile QualitySwitch qualitySwitch;
     private static final class PrewarmJob {
@@ -807,7 +808,7 @@ public final class PlayerActivity extends Activity {
         if (longPressBoostTask != null) { main.removeCallbacks(longPressBoostTask); longPressBoostTask = null; }
     }
     private void startSpeedBoost() {
-        if (destroyed || !active || !prepared || casting() || softActive || mediaPlayer == null || video == null || !video.isPlaying()) return;
+        if (destroyed || !active || !prepared || casting() || softActive || systemSpeedUnsupported || mediaPlayer == null || video == null || !video.isPlaying()) return;
         if (!gestures.tryStartBoost()) return;
         float base = Float.isFinite(actualSpeed) && actualSpeed > 0f ? actualSpeed : requestedSpeed;
         speedBeforeBoost = base;
@@ -817,6 +818,10 @@ public final class PlayerActivity extends Activity {
             actualSpeed = applied;
             if (controlsHud != null && controlsHud.isVisible()) controlsHud.hideNow();
             showGestureBadge("» " + rateLabel(applied) + " 倍速播放中", true, 0L);
+        } catch (PlayerOptions.SpeedUnsupportedException unsupported) {
+            systemSpeedUnsupported = true;
+            speedBoostActive = false;
+            updateButtons();
         } catch (Exception ignored) {
             speedBoostActive = false;
         }
@@ -1135,9 +1140,9 @@ public final class PlayerActivity extends Activity {
             qualityButton.setText(offline ? "本地 · 清晰度不可切" : softActive ? "软解播放 · 清晰度不可切" : "清晰度 " + qualityLabel(quality) + (quality.equals(actualQuality) ? "" : " · 当前 " + qualityLabel(actualQuality)) + (qualitySwitch == null ? "" : " · 准备中"));
         }
         qualityButton.setContentDescription(qualityButton.getText());
-        speedButton.setEnabled(prepared && !softActive);
-        speedButton.setText(Float.isNaN(actualSpeed) ? prepared ? "倍速 设备未确认" : "倍速 待确认" : "倍速 " + rateLabel(actualSpeed));
-        speedButton.setContentDescription(speedButton.getText());
+        speedButton.setEnabled(prepared && !softActive && !systemSpeedUnsupported);
+        speedButton.setText(systemSpeedUnsupported ? "倍速 不支持" : Float.isNaN(actualSpeed) ? prepared ? "倍速 设备未确认" : "倍速 待确认" : "倍速 " + rateLabel(actualSpeed));
+        speedButton.setContentDescription(systemSpeedUnsupported ? "本机系统播放器不支持倍速，可在设置切换 Media3 解码" : speedButton.getText());
         autoplayButton.setText(autoplay ? "连播 开" : "连播 关"); autoplayButton.setContentDescription(autoplay ? "自动连播已开启" : "自动连播已关闭");
         updateControlsState();
     }
@@ -1430,6 +1435,17 @@ public final class PlayerActivity extends Activity {
     private boolean validPlaybackCallback(int token, VideoView view) {
         return !destroyed && token == generation && view == video && !casting() && !castWasActive;
     }
+    private void setBaseVideoVisible(boolean visible) {
+        if (video != null) video.setVisibility(visible ? View.VISIBLE : View.GONE);
+    }
+    private void detachStuckNuPlayer(VideoView view, MediaPlayer player) {
+        SoftDecoder.detachBrokenNuPlayer(view, player);
+    }
+    private boolean shouldLowerBeforeCpuSoftDecode() {
+        return Build.VERSION.SDK_INT <= 23 && "auto".equals(decoderMode())
+            && !offline && !currentManual && !externalSource
+            && observedShortEdge() >= 1080 && HardwareCodecGuard.hasHardwareHevc();
+    }
     private void armPreparationTimeout(int token, VideoView view) {
         if (playbackPrepareTimeout != null) main.removeCallbacks(playbackPrepareTimeout);
         decoderPreparing = true;
@@ -1438,6 +1454,7 @@ public final class PlayerActivity extends Activity {
             if (playbackPrepareTimeout != captured[0]) return;
             playbackPrepareTimeout = null;
             if (!validPlaybackCallback(token, view) || !decoderPreparing || prepared || !isVideoForeground()) return;
+            detachStuckNuPlayer(view, mediaPlayer);
             failCurrentMedia(token, "设备准备视频超时，正在尝试其他片源", false);
         };
         main.postDelayed(playbackPrepareTimeout, 20000);
@@ -1451,6 +1468,7 @@ public final class PlayerActivity extends Activity {
             if (bufferingTimeout != captured[0]) return;
             bufferingTimeout = null;
             if (!validPlaybackCallback(token, view) || !isVideoForeground() || !prepared || completed || userPaused || !buffering || qualitySwitch != null) return;
+            detachStuckNuPlayer(view, mediaPlayer);
             failCurrentMedia(token, "视频持续缓冲超时，正在自动重新取源", false);
         };
         main.postDelayed(bufferingTimeout, 30000);
@@ -1494,13 +1512,14 @@ public final class PlayerActivity extends Activity {
         boolean wasSoft = softActive;
         String initialDecMode = decoderMode();
         boolean keepSoft = wasSoft && softLayer != null && !recovering && !casting()
-            && ("sw".equals(initialDecMode) || "media3".equals(initialDecMode) || (sessionSoftFallback && !"hw".equals(initialDecMode)))
+            && ("sw".equals(initialDecMode) || SoftDecoder.isMedia3Mode(initialDecMode) || (sessionSoftFallback && !"hw".equals(initialDecMode)))
             && SoftDecoder.supportsReuse(softLayer);
         if (keepSoft) {
             SoftDecoder.setPlaying(softLayer, false);
             adoptedMedia = null;
         } else {
             SoftDecoder.stop(softLayer); softLayer = null; softActive = false; adoptedMedia = null;
+            setBaseVideoVisible(true);
         }
         activeExternalSession = null; externalHlsVariant = -1;
         cancelQualitySwitch(); cancelPrewarm(); retireOldVideo(); cancelPlaybackWatchdogs(); decoderPreparing = false; currentPreparedAtMs = 0L; JSONObject previousEpisode = episode; if (!recovering && !keepSoft) saveProgress(); video.stopPlayback(); if (!keepSoft) releaseCurrent(); mediaPlayer = null;
@@ -1564,11 +1583,11 @@ public final class PlayerActivity extends Activity {
                     currentKind = media.kind; currentManual = media.manual; currentCache = media.cached; currentWeb = false;
                     sourceShortEdge = media.plan != null && media.plan.width > 0 && media.plan.height > 0 ? Math.min(media.plan.width, media.plan.height) : 0; renderStatus();
                     VideoView targetView = video;
-                    // Decoder preference: "media3" (phone/tv) or "sw" (tvNative) launches the
+                    // Decoder preference: "media3" / "media3_gl" or "sw" (tvNative) launches the
                     // compatibility/software layer directly; "auto" falls back only on decode errors.
                     String decMode = decoderMode();
-                    if (("sw".equals(decMode) || "media3".equals(decMode) || (sessionSoftFallback && !"hw".equals(decMode))) && launchSoftDecoder(token, media)) return;
-                    if (softLayer != null) { SoftDecoder.stop(softLayer); softLayer = null; softActive = false; }
+                    if (("sw".equals(decMode) || SoftDecoder.isMedia3Mode(decMode) || (sessionSoftFallback && !"hw".equals(decMode))) && launchSoftDecoder(token, media)) return;
+                    if (softLayer != null) { SoftDecoder.stop(softLayer); softLayer = null; softActive = false; setBaseVideoVisible(true); }
                     if (suppressActivityBarsOnSoftSwitch) {
                         suppressActivityBarsOnSoftSwitch = false;
                         if (!silentEpisodeTransition) showControls();
@@ -1618,8 +1637,17 @@ public final class PlayerActivity extends Activity {
                     if (externalSource) updateButtons();
                 }
             });
-            try { actualSpeed = PlayerOptions.setVerifiedSpeed(player, requestedSpeed, false); }
-            catch (Exception error) { actualSpeed = PlayerOptions.observedSpeed(player); Toast.makeText(this, "设备未接受倍速设置，当前速度以播放器确认为准", Toast.LENGTH_LONG).show(); }
+            if (systemSpeedUnsupported && Math.abs(requestedSpeed - 1f) > .001f) {
+                actualSpeed = PlayerOptions.observedSpeed(player);
+            } else {
+                try { actualSpeed = PlayerOptions.setVerifiedSpeed(player, requestedSpeed, false); }
+                catch (PlayerOptions.SpeedUnsupportedException error) {
+                    systemSpeedUnsupported = true;
+                    actualSpeed = PlayerOptions.observedSpeed(player);
+                    Toast.makeText(this, "本机系统播放器不支持倍速，可在设置切换 Media3 解码使用倍速", Toast.LENGTH_LONG).show();
+                }
+                catch (Exception error) { actualSpeed = PlayerOptions.observedSpeed(player); Toast.makeText(this, "设备未接受倍速设置，当前速度以播放器确认为准", Toast.LENGTH_LONG).show(); }
+            }
             int dur = video.getDuration();
             if (dur > 0) lastKnownDuration = dur;
             if (resumeAt > 0 && (dur <= 0 || resumeAt < dur - 1500)) {
@@ -1689,12 +1717,13 @@ public final class PlayerActivity extends Activity {
         view.setOnErrorListener((player, what, extra) -> {
             if (token == generation && !destroyed && video == view) {
                 String reason = "当前片源或设备解码暂不可用（" + what + "/" + extra + "）";
+                detachStuckNuPlayer(view, player);
                 boolean decoderError = what == -38 || extra == -38 || extra == Integer.MIN_VALUE
                     || what == MediaPlayer.MEDIA_ERROR_UNSUPPORTED
                     || extra == MediaPlayer.MEDIA_ERROR_UNSUPPORTED
                     || extra == MediaPlayer.MEDIA_ERROR_MALFORMED;
                 if (decoderError) {
-                    SoftDecoder.detachBrokenNuPlayer(view, player);
+                    if (shouldLowerBeforeCpuSoftDecode() && lowerCurrentMedia(token, reason)) return true;
                     if (!"hw".equals(decoderMode()) && launchSoftDecoder(token, adoptedMedia)) {
                         sessionSoftFallback = true;
                         return true;
@@ -1712,7 +1741,10 @@ public final class PlayerActivity extends Activity {
         if (!validPlaybackCallback(token, view) || !isVideoForeground() || listenMode || softActive || audioOnlyActive) return;
         try { int pos = view.getCurrentPosition(); if (pos > 0) lastGoodPosition = pos; } catch (RuntimeException ignored) { }
         view.setOnInfoListener(null);
-        SoftDecoder.detachBrokenNuPlayer(view, player);
+        detachStuckNuPlayer(view, player);
+        if (shouldLowerBeforeCpuSoftDecode() && lowerCurrentMedia(token, "系统硬解无法渲染当前视频画面（805/" + extra + "），已自动降档")) {
+            return;
+        }
         if (!"hw".equals(decoderMode()) && launchSoftDecoder(token, adoptedMedia)) {
             sessionSoftFallback = true;
             return;
@@ -1766,6 +1798,10 @@ public final class PlayerActivity extends Activity {
     }
     private void selectSpeed() {
         if (!prepared || mediaPlayer == null) return;
+        if (systemSpeedUnsupported) {
+            Toast.makeText(this, "本机系统播放器不支持倍速，可在设置或剧集操作切换 Media3 解码", Toast.LENGTH_LONG).show();
+            return;
+        }
         String[] labels = new String[PlayerOptions.SPEEDS.length]; int selected = -1;
         for (int i = 0; i < labels.length; i++) { labels[i] = rateLabel(PlayerOptions.SPEEDS[i]); if (Math.abs(actualSpeed - PlayerOptions.SPEEDS[i]) < .001f) selected = i; }
         showPlayerDialog(new AlertDialog.Builder(this).setTitle("播放倍速 · 设备实际确认").setSingleChoiceItems(labels, selected, (dialog, which) -> {
@@ -1776,6 +1812,10 @@ public final class PlayerActivity extends Activity {
                 try { PlayerOptions.update(this, new JSONObject().put("speed", (double) accepted)); }
                 catch (Exception error) { if (Float.isFinite(before)) PlayerOptions.setVerifiedSpeed(mediaPlayer, before, wasPlaying); throw error; }
                 requestedSpeed = accepted; actualSpeed = accepted;
+            } catch (PlayerOptions.SpeedUnsupportedException error) {
+                systemSpeedUnsupported = true;
+                actualSpeed = PlayerOptions.observedSpeed(mediaPlayer);
+                Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
             } catch (Exception error) { actualSpeed = PlayerOptions.observedSpeed(mediaPlayer); Toast.makeText(this, "倍速设置未成功：" + error.getMessage(), Toast.LENGTH_LONG).show(); }
             updateButtons();
         }).setNegativeButton("关闭", null).create());
@@ -2149,7 +2189,7 @@ public final class PlayerActivity extends Activity {
     }
     private void playbackError(int token, String message) {
         if (destroyed || token != generation || isFinishing()) return;
-        if (softLayer != null) { SoftDecoder.stop(softLayer); softLayer = null; softActive = false; releaseCurrent(); }
+        if (softLayer != null) { SoftDecoder.stop(softLayer); softLayer = null; softActive = false; setBaseVideoVisible(true); releaseCurrent(); }
         cancelQualitySwitch(); cancelPrewarm(); retireOldVideo(); cancelPlaybackWatchdogs(); decoderPreparing = false; currentPreparedAtMs = 0L;
         prepared = false; video.stopPlayback(); status.setText(message == null ? "本集片源暂不可用" : message); updateButtons();
         if (isInPipMode()) {
@@ -2190,8 +2230,15 @@ public final class PlayerActivity extends Activity {
         }
         if (layer == null) {
             if (softActive) return false;
+            // Hide the base VideoView (SurfaceView) before adding Media3/libVLC's video surface so
+            // single-overlay HWC chips (e.g. MStar tcl_m7642) never suffer dual-SurfaceView punch-through tearing.
+            try { video.stopPlayback(); } catch (RuntimeException ignored) { }
+            setBaseVideoVisible(false);
             layer = SoftDecoder.start(softHost, this, media.uri, userAgent, referer, Math.max(0, lastGoodPosition), caption, mode, startHidden);
-            if (layer == null) return false;
+            if (layer == null) {
+                setBaseVideoVisible(true);
+                return false;
+            }
             softLayer = layer; softActive = true;
         }
         softToken = token; adoptedMedia = media;
@@ -2199,6 +2246,7 @@ public final class PlayerActivity extends Activity {
         if (!isVideoForeground() && listenMode && !BuildConfig.IS_TV) SoftDecoder.setVideoDisabled(layer, true);
         if (audioDuckScale != BackgroundAudioPolicy.VOLUME_FULL) SoftDecoder.setVolume(layer, audioDuckScale);
         try { video.stopPlayback(); } catch (RuntimeException ignored) { }
+        setBaseVideoVisible(false);
         cancelPrewarm();
         mediaPlayer = null; decoderPreparing = false; cancelPlaybackWatchdogs();
         currentKind = SoftDecoder.labelForLayer(layer) + "播放中"; renderStatus(); updateControlsState(); updateButtons();
@@ -2221,7 +2269,7 @@ public final class PlayerActivity extends Activity {
             completed = true;
             long dur = lastKnownDuration;
             if (sleepTimer.consumeEndOfEpisode()) {
-                softActive = false; SoftDecoder.stop(softLayer); softLayer = null;
+                softActive = false; SoftDecoder.stop(softLayer); softLayer = null; setBaseVideoVisible(true);
                 updateSleepButton();
                 resumeAt = 0;
                 if (PlayerActivity.this.episode != null) {
@@ -2232,7 +2280,7 @@ public final class PlayerActivity extends Activity {
                 Toast.makeText(PlayerActivity.this, "本集已播完，已按定时暂停", Toast.LENGTH_LONG).show();
             } else if (autoplay && current + 1 < queue.size()) {
                 if (!SoftDecoder.supportsReuse(softLayer)) {
-                    softActive = false; SoftDecoder.stop(softLayer); softLayer = null;
+                    softActive = false; SoftDecoder.stop(softLayer); softLayer = null; setBaseVideoVisible(true);
                 }
                 JSONObject nextEp = queue.get(current + 1);
                 resumeAt = 0;
@@ -2241,7 +2289,7 @@ public final class PlayerActivity extends Activity {
                 quietEpisodeSwitch = true;
                 loadAt(current + 1, null, 0);
             } else {
-                softActive = false; SoftDecoder.stop(softLayer); softLayer = null;
+                softActive = false; SoftDecoder.stop(softLayer); softLayer = null; setBaseVideoVisible(true);
                 boolean seriesEnd = current + 1 == queue.size() && dur > 0;
                 resumeAt = 0;
                 if (PlayerActivity.this.episode != null) {
@@ -2306,7 +2354,7 @@ public final class PlayerActivity extends Activity {
         }
         @Override public void onSoftFailed(String message) {
             clearQueuedSoftNext();
-            softActive = false; SoftDecoder.stop(softLayer); softLayer = null;
+            softActive = false; SoftDecoder.stop(softLayer); softLayer = null; setBaseVideoVisible(true);
             if (destroyed) return;
             main.post(() -> { if (!destroyed && !softActive) playbackError(softToken, message + "；原错误：" + lastMediaError); });
         }
@@ -3996,7 +4044,12 @@ public final class PlayerActivity extends Activity {
         }
         applyAspectRatio();
     }
-    private void exitPlayer() { if (controlsHud != null) controlsHud.suspend(); flushProgress(); finish(); }
+    private void exitPlayer() {
+        if (controlsHud != null) controlsHud.suspend();
+        if (decoderPreparing && video != null) detachStuckNuPlayer(video, mediaPlayer);
+        flushProgress();
+        finish();
+    }
     @Override public void onBackPressed() { exitPlayer(); }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (softActive && softLayer != null) {

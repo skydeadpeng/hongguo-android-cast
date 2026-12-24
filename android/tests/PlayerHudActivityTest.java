@@ -183,6 +183,13 @@ public final class PlayerHudActivityTest {
         check(!visible(locked), "screenLocked keeps HUD hidden across showControls");
         locked.screenLocked = false; locked.pipMode = true; locked.showControls();
         check(!visible(locked), "PiP keeps HUD hidden across showControls");
+        // Issue #38: exiting while VideoView prepare is stalled detaches stuck NuPlayer to avoid ANR.
+        PlayerHudHarness stuckExit = ready(); stuckExit.decoderPreparing = true;
+        stuckExit.exitPlayer();
+        check(stuckExit.detachStuckCalls == 1 && stuckExit.finishes == 1, "exitPlayer detaches NuPlayer when prepare is stalled");
+        PlayerHudHarness cleanExit = ready(); cleanExit.decoderPreparing = false;
+        cleanExit.exitPlayer();
+        check(cleanExit.detachStuckCalls == 0 && cleanExit.finishes == 1, "exitPlayer does not detach healthy prepared player");
         System.out.println("PASS PlayerHudActivityTest checks=" + checks + " actualActivityMethods=true topAndBottomTogether=true phoneTouch=true swipeEpisode=true tvWake=true softOverlayIsolation=true silentAutoNext=true lifecycle=true mediaInfo=true noNetwork=true deviceUntouched=true");
     }
 }

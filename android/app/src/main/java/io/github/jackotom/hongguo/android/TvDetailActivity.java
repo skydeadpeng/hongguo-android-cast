@@ -451,8 +451,8 @@ public class TvDetailActivity extends Activity {
     }
     private void chooseDecoderEngine() {
         try {
-            String[] values = { "auto", "hw", "media3", "sw" };
-            String[] labels = { "自动（硬解失败切内置软解）", "硬解优先", "Media3 兼容解码", "内置软解 (libVLC)" };
+            String[] values = { "auto", "hw", "media3", "media3_gl", "sw" };
+            String[] labels = { "自动（硬解失败切内置软解）", "硬解优先", "Media3 兼容解码", "Media3 兼容解码（TextureView 防花屏）", "内置软解 (libVLC)" };
             String current = PlayerOptions.read(this).optString("decoder", "auto");
             int selected = 0;
             for (int i = 0; i < values.length; i++) if (values[i].equals(current)) selected = i;

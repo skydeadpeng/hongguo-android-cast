@@ -100,13 +100,17 @@ class HudActivityBase {
 }
 final class BuildConfig { static final boolean IS_TV = false; }
 final class PlayerOptions { static JSONObject read(Object ctx) { return new JSONObject(); } }
+final class PlayerPipHelper { static boolean shouldPauseOnActivityPause(boolean casting, boolean inPip, boolean enteringPip, boolean listen) { return !casting && !inPip && !enteringPip && !listen; } }
 final class BackgroundAudioPolicy { enum Trigger { USER_LEAVE, SCREEN_OFF } static boolean shouldStopListenOnResume(boolean listen, boolean auto) { return listen && auto; } }
 final class SoftDecoder { static boolean softHudVisible; static void stop(Object layer) {} static boolean isPlaying(Object layer) { return false; } static void setPlaying(Object layer, boolean play) {} static void setVideoDisabled(Object layer, boolean d) {} static boolean hideHudIfVisible(Object layer) { if (!softHudVisible || layer == null) return false; softHudVisible = false; return true; } }
 final class SourceMediaProxy { static void shutdownIfIdle() {} }
 final class PlayerHudHarness extends HudActivityBase {
  final MainLoop main=new MainLoop();final Worker resolver=new Worker(),cacheWorker=new Worker();
- final View top=new View(),bottom=new View(),toggle=new View(),back=new View();VideoView video=new VideoView();
- boolean active,prepared,completed,userPaused,buffering,dragging,touchingControls,controlsVisibleAtDown,videoTouchActive,videoTapHideRequested,quietEpisodeSwitch,silentEpisodeTransition,suppressActivityBarsOnSoftSwitch,destroyed,decoderPreparing,castWasActive,softActive,externalSource,listenMode,enteringPip,softPausedByLifecycle,audioOnlyActive,autoBackgroundAudioEnabled,autoListenActivated;Object softLayer;Runnable playbackPrepareTimeout,bufferingTimeout;int generation,hudDialogs,lastGoodPosition,wakeKey=KeyEvent.KEYCODE_UNKNOWN,toggleCalls,seekCalls;Object qualitySwitch;
+ final View top=new View(),bottom=new View(),toggle=new View(),back=new View();VideoView video=new VideoView();MediaPlayer mediaPlayer;
+ int detachStuckCalls;void detachStuckNuPlayer(VideoView v,MediaPlayer p){detachStuckCalls++;}
+ boolean active,started=true,prepared,completed,userPaused,buffering,dragging,touchingControls,controlsVisibleAtDown,videoTouchActive,videoTapHideRequested,quietEpisodeSwitch,silentEpisodeTransition,suppressActivityBarsOnSoftSwitch,destroyed,decoderPreparing,castWasActive,softActive,externalSource,listenMode,enteringPip,softPausedByLifecycle,audioOnlyActive,autoBackgroundAudioEnabled,autoListenActivated;Object softLayer;Runnable playbackPrepareTimeout,bufferingTimeout,prewarmRenderWatchdog;int generation,hudDialogs,lastGoodPosition,wakeKey=KeyEvent.KEYCODE_UNKNOWN,toggleCalls,seekCalls;Object qualitySwitch;
+ boolean deviceEmitsRenderStart,promotedAwaitingRenderStart;String pendingPipErrorMessage;
+ boolean isVideoForeground(){return active;}void retireOldVideo(){}void cancelPrewarm(){}void clearQueuedSoftNext(){}void playbackError(int token,String msg){}
  boolean syncListenNotification(boolean startIfNeeded){return true;}void stopListenMode(boolean updateUi){listenMode=false;autoListenActivated=false;}
  boolean isDeviceInteractive(){return true;}void onSystemBackgroundTrigger(BackgroundAudioPolicy.Trigger t){}void restoreVideoFromAudioOnly(){}void unregisterScreenOffReceiver(){}void stopAudioOnlyPlayer(){}
  // Independent danmaku and install-lock lifecycle boundaries.

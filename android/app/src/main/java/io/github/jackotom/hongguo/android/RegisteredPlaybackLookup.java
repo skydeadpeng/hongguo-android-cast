@@ -30,6 +30,6 @@ final class RegisteredPlaybackLookup {
             } catch (RegisteredPlaybackModel.ModelError error) {
                 throw new AppMediaSource.AppSourceException(error.getMessage(), error.code);
             }
-        }).resolve(vid, quality, ceiling == 0 ? null : Integer.valueOf(ceiling));
+        }, HardwareCodecGuard.deviceConstraint()).resolve(vid, quality, ceiling == 0 ? null : Integer.valueOf(ceiling));
     }
 }

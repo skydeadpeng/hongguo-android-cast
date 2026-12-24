@@ -1079,13 +1079,14 @@ public class TvNativeActivity extends Activity {
     private String decoderLabel(String value) {
         return "hw".equals(value) ? "硬解优先"
             : "media3".equals(value) ? "Media3 兼容解码"
+            : "media3_gl".equals(value) ? "Media3 防花屏 (TextureView)"
             : "sw".equals(value) ? "内置软解 (libVLC)"
             : "自动";
     }
     private void chooseDecoder(Button button) {
         try {
-            String[] values = { "auto", "hw", "media3", "sw" };
-            String[] labels = { "自动（硬解失败时内置软解）", "硬解优先", "Media3 兼容解码", "内置软解 (libVLC)" };
+            String[] values = { "auto", "hw", "media3", "media3_gl", "sw" };
+            String[] labels = { "自动（硬解失败时内置软解）", "硬解优先", "Media3 兼容解码", "Media3 兼容解码（TextureView 防花屏）", "内置软解 (libVLC)" };
             String current = PlayerOptions.read(this).optString("decoder", "auto"); int selected = 0;
             for (int i = 0; i < values.length; i++) if (values[i].equals(current)) selected = i;
             new AlertDialog.Builder(this).setTitle("解码方式").setSingleChoiceItems(labels, selected, (dialog, which) -> { dialog.dismiss(); saveOption("decoder", values[which], button, decoderLabel(values[which])); }).setNegativeButton("取消", null).show();

@@ -23,12 +23,20 @@ final class SoftDecoder {
     }
     private SoftDecoder() {}
 
+    static boolean isMedia3Mode(String mode) {
+        return "media3".equals(mode) || "media3_gl".equals(mode);
+    }
+
+    static boolean isTextureMode(String mode) {
+        return "media3_gl".equals(mode);
+    }
+
     static Class<?> resolveLayerClass() {
         return resolveLayerClass("auto");
     }
 
     static Class<?> resolveLayerClass(String mode) {
-        boolean wantMedia3 = "media3".equals(mode);
+        boolean wantMedia3 = isMedia3Mode(mode);
         if (wantMedia3) {
             try { return Class.forName("io.github.jackotom.hongguo.android.Media3VodLayer"); }
             catch (Throwable ignored) {}
@@ -71,11 +79,18 @@ final class SoftDecoder {
     }
 
     static String label(String mode) {
+        if (isTextureMode(mode) && hasMedia3()) return "Media3 防花屏解码";
         return labelForClass(resolveLayerClass(mode));
     }
 
     static String labelForLayer(Object layer) {
-        return layer == null ? label() : labelForClass(layer.getClass());
+        if (layer == null) return label();
+        try {
+            if (Boolean.TRUE.equals(layer.getClass().getMethod("isTextureMode").invoke(layer))) {
+                return "Media3 防花屏解码";
+            }
+        } catch (Throwable ignored) { }
+        return labelForClass(layer.getClass());
     }
 
     private static String labelForClass(Class<?> cls) {
@@ -97,7 +112,15 @@ final class SoftDecoder {
             Class<?> type = resolveLayerClass(mode);
             if (type == null) return null;
             Object layer = type.getDeclaredConstructor().newInstance();
+            boolean useTexture = isTextureMode(mode);
             boolean shown;
+            if (useTexture) {
+                try {
+                    shown = (Boolean) type.getMethod("start", SoftDecoder.Host.class, Activity.class, Uri.class, String.class, String.class, long.class, String.class, boolean.class, boolean.class)
+                        .invoke(layer, host, activity, uri, userAgent, referer, startAtMs, title, startHidden, true);
+                    return shown ? layer : null;
+                } catch (NoSuchMethodException ignored) { }
+            }
             try {
                 shown = (Boolean) type.getMethod("start", SoftDecoder.Host.class, Activity.class, Uri.class, String.class, String.class, long.class, String.class, boolean.class)
                     .invoke(layer, host, activity, uri, userAgent, referer, startAtMs, title, startHidden);
@@ -213,11 +236,12 @@ final class SoftDecoder {
             layer.getClass().getMethod("onPipModeChanged", boolean.class).invoke(layer, inPip);
         } catch (Throwable ignored) { }
     }
-    /** Android 5.0–5.1 AOSP NuPlayer can deadlock inside mediaserver's NuPlayerDriver::reset()
-     *  after an OMX decoder flush error (1/-38). Detaching VideoView's mMediaPlayer and releasing
-     *  it on a daemon thread keeps fallback, stopPlayback(), and surfaceDestroyed() ANR-free. */
+    /** Android 5.0–6.0 (API 21–23) share the monolithic mediaserver process where AOSP NuPlayer can
+     *  deadlock inside NuPlayerDriver::reset() after an OMX stall or flush error (e.g. 1/-38,
+     *  MEDIA_ERROR_SERVER_DIED, or oversized HEVC prepare hang). Detaching VideoView's mMediaPlayer
+     *  and releasing it on a daemon thread keeps fallback, stopPlayback(), and surfaceDestroyed() ANR-free. */
     static void detachBrokenNuPlayer(android.widget.VideoView view, android.media.MediaPlayer errored) {
-        if (android.os.Build.VERSION.SDK_INT < 21 || android.os.Build.VERSION.SDK_INT > 22 || view == null) return;
+        if (android.os.Build.VERSION.SDK_INT < 21 || android.os.Build.VERSION.SDK_INT > 23 || view == null) return;
         android.media.MediaPlayer target = errored;
         try {
             java.lang.reflect.Field mpField = android.widget.VideoView.class.getDeclaredField("mMediaPlayer");

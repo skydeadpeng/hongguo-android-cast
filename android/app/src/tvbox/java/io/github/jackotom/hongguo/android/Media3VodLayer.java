@@ -10,6 +10,7 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.SurfaceView;
+import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -59,7 +60,10 @@ public final class Media3VodLayer {
     private Activity activity;
     private SoftDecoder.Host host;
     private FrameLayout overlay;
+    private View videoSurface;
     private SurfaceView surface;
+    private TextureView textureView;
+    private boolean useTextureView;
     private LinearLayout topBar;
     private LinearLayout bottomBar;
     private SeekBar seek;
@@ -99,14 +103,21 @@ public final class Media3VodLayer {
     /** Builds the fullscreen overlay and starts Media3 playback. Returns false on init failure. */
     public boolean start(SoftDecoder.Host host, Activity activity, Uri uri,
                          String userAgent, String referer, long startAtMs, String title) {
-        return start(host, activity, uri, userAgent, referer, startAtMs, title, false);
+        return start(host, activity, uri, userAgent, referer, startAtMs, title, false, false);
     }
 
     public boolean start(SoftDecoder.Host host, Activity activity, Uri uri,
                          String userAgent, String referer, long startAtMs, String title, boolean startHidden) {
+        return start(host, activity, uri, userAgent, referer, startAtMs, title, startHidden, false);
+    }
+
+    public boolean start(SoftDecoder.Host host, Activity activity, Uri uri,
+                         String userAgent, String referer, long startAtMs, String title,
+                         boolean startHidden, boolean useTexture) {
         if (host == null || activity == null || uri == null) return false;
         this.host = host;
         this.activity = activity;
+        this.useTextureView = useTexture;
         this.silentStart = startHidden;
         this.firstFrameRendered = false;
         this.pendingSeekMs = Math.max(0L, startAtMs);
@@ -176,8 +187,12 @@ public final class Media3VodLayer {
         buildOverlay(title, startHidden);
 
         try {
-            player.setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT);
-            player.setVideoSurfaceView(surface);
+            if (useTextureView && textureView != null) {
+                player.setVideoTextureView(textureView);
+            } else {
+                player.setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT);
+                player.setVideoSurfaceView(surface);
+            }
             player.addListener(new Player.Listener() {
                 @Override public void onPlaybackStateChanged(int state) {
                     if (ended || player == null) return;
@@ -265,7 +280,7 @@ public final class Media3VodLayer {
                     applySurfaceSize();
                     PlayerPipHelper.updateAspectRatio(activity, videoW, videoH);
                     if (metaView != null) {
-                        metaView.setText(videoW + "×" + videoH + " · Media3");
+                        metaView.setText(videoW + "×" + videoH + (useTextureView ? " · Media3 GL" : " · Media3"));
                     }
                 }
 
@@ -487,9 +502,18 @@ public final class Media3VodLayer {
             syncHudEligibility();
         });
 
-        surface = new SurfaceView(activity);
-        surface.setFocusable(false);
-        root.addView(surface, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+        if (useTextureView) {
+            textureView = new TextureView(activity);
+            textureView.setFocusable(false);
+            surface = null;
+            videoSurface = textureView;
+        } else {
+            surface = new SurfaceView(activity);
+            surface.setFocusable(false);
+            textureView = null;
+            videoSurface = surface;
+        }
+        root.addView(videoSurface, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
 
         // Top HUD bar
         topBar = new LinearLayout(activity);
@@ -512,7 +536,7 @@ public final class Media3VodLayer {
         titleCol.addView(titleView);
 
         metaView = new TextView(activity);
-        metaView.setText("Media3 兼容解码");
+        metaView.setText(useTextureView ? "Media3 防花屏 (TextureView)" : "Media3 兼容解码");
         metaView.setTextColor(0xFFB8B8B8);
         metaView.setTextSize(12);
         titleCol.addView(metaView);
@@ -818,17 +842,21 @@ public final class Media3VodLayer {
         rotateBtn.setContentDescription(TvPlayerOrientation.buttonDescription(land));
     }
 
+    public boolean isTextureMode() {
+        return useTextureView;
+    }
+
     private void applySurfaceSize() {
-        if (surface == null || overlay == null || videoW <= 0 || videoH <= 0) return;
+        if (videoSurface == null || overlay == null || videoW <= 0 || videoH <= 0) return;
         int cw = overlay.getWidth();
         int ch = overlay.getHeight();
         if (cw <= 0 || ch <= 0) return;
         int[] dims = PlayerGestures.computeSurfaceSize(cw, ch, videoW, videoH, videoSar, fillScreen ? 1 : 0);
-        ViewGroup.LayoutParams lp = surface.getLayoutParams();
+        ViewGroup.LayoutParams lp = videoSurface.getLayoutParams();
         if (lp.width != dims[0] || lp.height != dims[1]) {
             lp.width = dims[0];
             lp.height = dims[1];
-            surface.setLayoutParams(lp);
+            videoSurface.setLayoutParams(lp);
         }
     }
 
@@ -1008,6 +1036,10 @@ public final class Media3VodLayer {
         trackSelector = null;
         try {
             if (player != null) {
+                try {
+                    if (textureView != null) player.clearVideoTextureView(textureView);
+                    if (surface != null) player.clearVideoSurfaceView(surface);
+                } catch (Throwable ignored) { }
                 player.release();
                 player = null;
             }

@@ -111,6 +111,12 @@ public final class VlcSoftLayer {
             ArrayList<String> args = new ArrayList<>();
             args.add("--no-video-title-show");
             args.add("--audio-time-stretch");
+            // Keep CPU software HEVC playback smooth on weak Android 5–9 TV SoCs:
+            // skip deblocking on non-reference frames, allow fast libavcodec paths, and drop late frames.
+            args.add("--avcodec-skiploopfilter=1");
+            args.add("--avcodec-fast");
+            args.add("--drop-late-frames");
+            args.add("--skip-frames");
             if (!boundUa.isEmpty()) args.add("--http-user-agent=" + boundUa);
             if (!boundReferer.isEmpty()) args.add("--http-referrer=" + boundReferer);
             engine = new LibVLC(activity.getApplicationContext(), args);
@@ -342,7 +348,8 @@ public final class VlcSoftLayer {
         rotateBtn.setContentDescription(TvPlayerOrientation.buttonDescription(land));
     }
 
-    /** Removes the overlay and frees the decoder. Safe to call twice. */
+    /** Removes the overlay and frees the decoder off the UI thread so a saturated CPU decode
+     *  thread on weak TVs cannot ANR Back/exit/switch. Safe to call twice. */
     public void stop() {
         if (!ended) flushProgress();
         ended = true;
@@ -353,14 +360,14 @@ public final class VlcSoftLayer {
             surfaceLayoutListener = null;
         }
         cancelWatchdog();
-        try {
-            if (player != null) {
-                player.setEventListener(null);
-                player.stop();
-                player.getVLCVout().detachViews();
-            }
-        } catch (Throwable ignored) { }
-        releaseEngine();
+        final MediaPlayer doomedPlayer = player;
+        final LibVLC doomedEngine = engine;
+        player = null;
+        engine = null;
+        if (doomedPlayer != null) {
+            try { doomedPlayer.setEventListener(null); } catch (Throwable ignored) { }
+            try { doomedPlayer.getVLCVout().detachViews(); } catch (Throwable ignored) { }
+        }
         final View viewToRemove = overlay;
         overlay = null;
         if (activity != null && viewToRemove != null) {
@@ -371,6 +378,15 @@ public final class VlcSoftLayer {
             });
         }
         host = null;
+        if (doomedPlayer != null || doomedEngine != null) {
+            Thread cleanup = new Thread(() -> {
+                try { if (doomedPlayer != null) doomedPlayer.stop(); } catch (Throwable ignored) { }
+                try { if (doomedPlayer != null) doomedPlayer.release(); } catch (Throwable ignored) { }
+                try { if (doomedEngine != null) doomedEngine.release(); } catch (Throwable ignored) { }
+            }, "hongguo-vlc-release");
+            cleanup.setDaemon(true);
+            cleanup.start();
+        }
     }
 
     private void cancelWatchdog() {

@@ -15,6 +15,11 @@ import org.json.JSONObject;
 final class PlayerOptions {
     private static final String FILE = "player_options";
     static final float[] SPEEDS = { .75f, 1f, 1.25f, 1.5f, 2f };
+    /** Thrown when the device's system MediaPlayer lacks PlaybackParams speed support altogether. */
+    static final class SpeedUnsupportedException extends IllegalStateException {
+        SpeedUnsupportedException(String message) { super(message); }
+        SpeedUnsupportedException(String message, Throwable cause) { super(message, cause); }
+    }
     private static final Map<MediaPlayer, Float> confirmedSpeeds = Collections.synchronizedMap(new WeakHashMap<>());
     private PlayerOptions() { }
     private static SharedPreferences preferences(Context context) {
@@ -23,9 +28,10 @@ final class PlayerOptions {
     }
     /** auto: system player first, fall back to Media3 / libVLC on decode errors;
      *  hw: never engage fallback decoder; sw: direct software decode (tvNative);
-     *  media3: prefer Media3 ExoPlayer directly on phone/TV WebView. */
+     *  media3: prefer Media3 ExoPlayer (SurfaceView);
+     *  media3_gl: prefer Media3 ExoPlayer with TextureView (OpenGL ES) to avoid HWC tearing. */
     static String decoder(String input) {
-        if ("hw".equals(input) || "sw".equals(input) || "media3".equals(input)) return input;
+        if ("hw".equals(input) || "sw".equals(input) || "media3".equals(input) || "media3_gl".equals(input)) return input;
         return "auto";
     }
     static String quality(String input) {
@@ -63,10 +69,15 @@ final class PlayerOptions {
                 else if (player.isPlaying()) player.pause();
                 return 1f;
             }
-            throw new IllegalStateException("当前系统不支持硬件倍速（需 Android 6.0 及以上）");
+            throw new SpeedUnsupportedException("当前系统不支持硬件倍速（需 Android 6.0 及以上）");
         }
         float previous = observedSpeed(player);
-        float raw = player.getPlaybackParams().getSpeed();
+        float raw;
+        try {
+            raw = player.getPlaybackParams().getSpeed();
+        } catch (RuntimeException error) {
+            throw new SpeedUnsupportedException("本机系统播放器不支持倍速（可切换 Media3 解码使用倍速）", error);
+        }
         if (!Float.isFinite(previous)) {
             // A fresh prepared/paused decoder may also report 0 before its first rate
             // setting. Try the requested rate, but accept it only after positive readback.
@@ -80,17 +91,27 @@ final class PlayerOptions {
             if (player.isPlaying()) player.pause();
             return raw;
         }
+        boolean speedMismatch = false;
         try {
             player.setPlaybackParams(new PlaybackParams().allowDefaults().setSpeed(requested));
             // This verification must be a fresh positive read, not the paused-zero cache.
             float actual = player.getPlaybackParams().getSpeed();
-            if (!Float.isFinite(actual) || actual <= 0 || Math.abs(actual - requested) > .001f) throw new IllegalStateException("设备未接受此倍速");
+            if (!Float.isFinite(actual) || actual <= 0 || Math.abs(actual - requested) > .001f) {
+                speedMismatch = true;
+                throw new IllegalStateException("设备未接受此倍速");
+            }
             confirmedSpeeds.put(player, actual);
             if (playing) { if (!player.isPlaying()) player.start(); } else if (player.isPlaying()) player.pause();
             return actual;
         } catch (RuntimeException error) {
             if (Float.isFinite(previous)) try { player.setPlaybackParams(new PlaybackParams().allowDefaults().setSpeed(previous)); observedSpeed(player); } catch (RuntimeException ignored) { }
             try { if (playing) { if (!player.isPlaying()) player.start(); } else if (player.isPlaying()) player.pause(); } catch (RuntimeException ignored) { }
+            // OEM custom MediaPlayers (e.g. TCL MStar tcl_m7642) throw IllegalStateException or
+            // UnsupportedOperationException directly from setPlaybackParams when playback speed
+            // is unimplemented in their hardware pipeline.
+            if (!speedMismatch && (error instanceof IllegalStateException || error instanceof UnsupportedOperationException)) {
+                throw new SpeedUnsupportedException("本机系统播放器不支持倍速（可切换 Media3 解码使用倍速）", error);
+            }
             throw new IllegalStateException("设备未接受此倍速", error);
         }
     }

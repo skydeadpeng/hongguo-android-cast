@@ -64,7 +64,7 @@ class PlaybackCache {
  void invalidate(String sid,String vid,int i,String q){invalidatedOwners.add(ownerKey(sid,vid,i,q));invalidations.add(key(vid,q));hits.remove(key(vid,q));}
 }
 class NetworkGuard {static final String UA="fixture-ua",REFERER="https://fixture.invalid/";interface TransferProgress {void onProgress(long bytes,long totalBytes);}}
-class SoftDecoder {static void stop(Object layer){}static void detachBrokenNuPlayer(Object view,Object player){}static boolean supportsReuse(Object layer){return false;}static void setPlaying(Object layer,boolean play){}static void flushProgress(Object layer){}static boolean queueNext(Object layer,Uri uri,String title,String vid){return false;}static void clearQueuedNext(Object layer){}static boolean advanceQueuedNext(Object layer){return false;}}
+class SoftDecoder {static void stop(Object layer){}static void detachBrokenNuPlayer(Object view,Object player){}static boolean isMedia3Mode(String mode){return "media3".equals(mode)||"media3_gl".equals(mode);}static boolean supportsReuse(Object layer){return false;}static void setPlaying(Object layer,boolean play){}static void flushProgress(Object layer){}static boolean queueNext(Object layer,Uri uri,String title,String vid){return false;}static void clearQueuedNext(Object layer){}static boolean advanceQueuedNext(Object layer){return false;}}
 class SourcePlaybackSessions {
  static final class Session {
   final List<Object> moduleVariants=Collections.emptyList();int activeModuleVariant=-1;
@@ -95,8 +95,9 @@ class PlaybackSources {
  static boolean canLowerQuality(Exception e){return e instanceof QualityUnavailableException||e instanceof UnknownHostException||e instanceof SocketTimeoutException||e instanceof IOException&&"片源响应 HTTP 403".equals(e.getMessage());}
 }
 class PlayerOptions {
- static final List<String> saved=new ArrayList<>();static boolean failSave;
- static float observedSpeed(MediaPlayer p){return p.rate;}static float setVerifiedSpeed(MediaPlayer p,float requested,boolean playing){p.rate=requested;p.playing=playing;return requested;}
+ static final class SpeedUnsupportedException extends IllegalStateException {SpeedUnsupportedException(String m){super(m);}SpeedUnsupportedException(String m,Throwable c){super(m,c);}}
+ static final List<String> saved=new ArrayList<>();static boolean failSave,speedUnsupported;
+ static float observedSpeed(MediaPlayer p){return p.rate;}static float setVerifiedSpeed(MediaPlayer p,float requested,boolean playing){if(speedUnsupported&&Math.abs(requested-1f)>.001f)throw new SpeedUnsupportedException("本机系统播放器不支持倍速");p.rate=requested;p.playing=playing;return requested;}
  static void update(Object context,JSONObject value)throws Exception{if(failSave)throw new IOException("fixture preference commit failed");saved.add(value.getString("quality"));}
 }
 class LibraryStore {final List<String> histories=new ArrayList<>(),ownedHistories=new ArrayList<>();void history(JSONObject s,JSONObject e,int position){history(s,e,position,0);}void history(JSONObject s,JSONObject e,long position,long duration){histories.add(e.optString("vid")+":"+position);ownedHistories.add(s.optString("seriesId")+":"+e.optString("vid")+":"+e.optInt("index")+":"+position);}}

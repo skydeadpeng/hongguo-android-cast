@@ -53,7 +53,7 @@ final class AdaptiveActivityHarness {
  RETRY_FIELDS
  final Set<String> caching=new HashSet<>();final PlaybackCache cache=new PlaybackCache();final LibraryStore store=new LibraryStore();
  VideoView video=new VideoView(this);FrameLayout playerRoot=new FrameLayout();MediaPlayer mediaPlayer;
- String quality="1080p",actualQuality="1080p",protectedQuality="auto",currentKind="fixture",lastMediaError;float requestedSpeed=1,actualSpeed=1;
+ String quality="1080p",actualQuality="1080p",protectedQuality="auto",currentKind="fixture",lastMediaError;float requestedSpeed=1,actualSpeed=1;boolean systemSpeedUnsupported;
  final Label title=new Label(),status=new Label(),time=new Label();final SeekBar seek=new SeekBar();
  JSONObject series,episode,queueSeries,protectedEpisode;String protectedSeriesId="",queueIdentity="";PlaybackCache.QueueWindow localWindow,protectedWindow;boolean cleanup=true;final List<JSONObject>queue=new ArrayList<>();int current,generation=7,resumeAt,lastGoodPosition,qualitySerial,videoWidth,videoHeight,sourceShortEdge,automaticCeiling,protectedCeiling;Runnable playbackPrepareTimeout,bufferingTimeout;boolean decoderPreparing;
  boolean destroyed,offline,autoplay,prepared,completed,userPaused,active=true,started=true,inPipMode,enteringPip,protectedCurrent,currentManual,currentCache,currentWeb,buffering,castWasActive;
@@ -63,7 +63,10 @@ final class AdaptiveActivityHarness {
  int pendingSeekTarget=-1,externalModuleVariant=-1,externalHlsVariant=-1,externalPreferredHlsHeight;
  boolean externalSource,softActive,sessionSoftFallback,listenMode,audioOnlyActive;Object softLayer;PreparedMedia adoptedMedia;SourcePlaybackSessions.Session activeExternalSession;
  static final int MEDIA_INFO_VIDEO_NOT_PLAYING=805;
- String mockDecoderMode="hw";boolean allowSoftLaunch;int softLaunchCalls;
+ String mockDecoderMode="hw";boolean allowSoftLaunch,lowerBeforeCpuSoft;int softLaunchCalls,detachStuckCalls,baseVideoVisibilityChanges;boolean baseVideoVisible=true;
+ void setBaseVideoVisible(boolean visible){baseVideoVisible=visible;baseVideoVisibilityChanges++;}
+ void detachStuckNuPlayer(VideoView v,MediaPlayer p){detachStuckCalls++;}
+ boolean shouldLowerBeforeCpuSoftDecode(){return lowerBeforeCpuSoft;}
  float audioDuckScale=1.0f;
  static final class BackgroundAudioPolicy{static final float VOLUME_FULL=1.0f;}
  static final class PlayerPipHelper{static boolean isVideoPlaybackForeground(boolean r,boolean s,boolean p,boolean e){return r||(s&&(p||e));}static void updateAspectRatio(Object a,int w,int h){}}

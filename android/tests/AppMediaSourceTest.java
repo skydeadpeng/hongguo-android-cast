@@ -131,6 +131,44 @@ public final class AppMediaSourceTest {
         // provider failure mapping (plain transport IOException → APP_INVALID_RESPONSE)
         try { new AppMediaSource(vid -> { throw new IOException("x"); }).resolve("880006", "auto", null); throw new AssertionError("no error"); }
         catch (AppMediaSource.AppSourceException expected) { check("APP_INVALID_RESPONSE".equals(expected.code), "provider failure mapped, got " + expected.code); }
+        // Issue #38: device hardware codec constraint on auto quality avoids oversized 1924x1080 HEVC
+        // (coded_width=1928 > 1920) on 1080p-capped Android 6.0 TVs while keeping standard 1920x1080 / 1080x1920.
+        JSONObject oversizedS11 = model(
+            row(encoded("s11-360"), "bytevc1", "360p", 642, 360, KEY_B),
+            row(encoded("s11-480"), "bytevc1", "480p", 854, 480, KEY_B),
+            row(encoded("s11-540"), "bytevc1", "540p", 962, 540, KEY_B),
+            row(encoded("s11-720"), "bytevc1", "720p", 1282, 720, KEY_B),
+            row(encoded("s11-1080"), "bytevc1", "1080p", 1924, 1080, KEY_A));
+        AppMediaSource.CodecConstraint tv1080Cap = (codec, w, h) -> {
+            int longEdge = Math.max(w, h), shortEdge = Math.min(w, h);
+            int codedLong = "hevc".equals(codec) ? ((longEdge + 7) & ~7) : longEdge;
+            return codedLong <= 1920 && shortEdge <= 1080;
+        };
+        JSONObject s11Auto = new AppMediaSource(vid -> oversizedS11, tv1080Cap).resolve("880006", "auto", null);
+        check(s11Auto.getString("url").equals(url("s11-720")) && s11Auto.getInt("width") == 1282 && s11Auto.getInt("height") == 720,
+            "1080p-capped TV auto selects 1282x720 instead of oversized 1924x1080 HEVC");
+        JSONObject s11Explicit1080 = new AppMediaSource(vid -> oversizedS11, tv1080Cap).resolve("880006", "1080p", null);
+        check(s11Explicit1080.getString("url").equals(url("s11-1080")),
+            "explicit 1080p user preference is never silently overridden by auto hardware cap");
+        JSONObject normalS8 = model(
+            row(encoded("s8-720"), "bytevc1", "720p", 1280, 720, KEY_B),
+            row(encoded("s8-1080"), "bytevc1", "1080p", 1920, 1080, KEY_A));
+        check(new AppMediaSource(vid -> normalS8, tv1080Cap).resolve("880006", "auto", null).getString("url").equals(url("s8-1080")),
+            "standard 1920x1080 stays 1080p on 1080p-capped TV");
+        JSONObject normalPortrait = model(
+            row(encoded("p-720"), "bytevc1", "720p", 720, 1280, KEY_B),
+            row(encoded("p-1080"), "bytevc1", "1080p", 1080, 1920, KEY_A));
+        check(new AppMediaSource(vid -> normalPortrait, tv1080Cap).resolve("880006", "auto", null).getString("url").equals(url("p-1080")),
+            "standard portrait 1080x1920 stays 1080p on 1080p-capped TV");
+        AppMediaSource.CodecConstraint tv4kCap = (codec, w, h) -> Math.max(w, h) <= 3840 && Math.min(w, h) <= 2160;
+        check(new AppMediaSource(vid -> oversizedS11, tv4kCap).resolve("880006", "auto", null).getString("url").equals(url("s11-1080")),
+            "4K TV keeps 1924x1080 as primary");
+        AppMediaSource.CodecConstraint noHwHevcApi23 = new AppMediaSource.CodecConstraint() {
+            @Override public boolean hardwareSupported(String codec, int w, int h) { return "h264".equals(codec); }
+            @Override public int softwareShortEdgeCap() { return 720; }
+        };
+        check(new AppMediaSource(vid -> oversizedS11, noHwHevcApi23).resolve("880006", "auto", null).getString("url").equals(url("s11-720")),
+            "legacy TV without HW HEVC caps auto HEVC-only selection at 720p");
         // invalid input
         try { new AppMediaSource(vid -> new JSONObject()).resolve("abc", "auto", null); throw new AssertionError("no error"); }
         catch (AppMediaSource.AppSourceException expected) { check("INVALID_INPUT".equals(expected.code), "invalid vid code"); }

@@ -131,6 +131,40 @@ public final class PlaybackFailureActivityTest {
   cand.info.info(new MediaPlayer(),805,Integer.MIN_VALUE);blackSwitch.pump();
   check(blackSwitch.qualitySwitch==null||blackSwitch.qualitySwitch.view!=cand,"805 on quality switch candidate rejects broken candidate instead of promoting black screen");
   group("MEDIA_INFO_VIDEO_NOT_PLAYING (805) recovers black-screen audio-only playback across auto, hw, background and quality switch");
+  // Issue #38 regression: prepare/buffer timeouts and errors detach stuck NuPlayer before recovery,
+  // and legacy Android 6.0 HW-capable TVs lower 1080p -> 720p before falling back to CPU software decode.
+  AdaptiveActivityHarness detachPrep=fresh();detachPrep.quality="auto";detachPrep.actualQuality="auto";detachPrep.loadAt(0,null,0);detachPrep.pump();
+  int detBefore=detachPrep.detachStuckCalls;
+  detachPrep.playbackPrepareTimeout.run();detachPrep.pump();
+  check(detachPrep.detachStuckCalls==detBefore+1,"20s prepare timeout detaches stuck NuPlayer before recovery");
+  detachPrep.video.complete(720,1280);
+  detachPrep.video.info.info(detachPrep.mediaPlayer,MediaPlayer.MEDIA_INFO_BUFFERING_START,0);
+  int detBuf=detachPrep.detachStuckCalls;
+  detachPrep.bufferingTimeout.run();detachPrep.pump();
+  check(detachPrep.detachStuckCalls==detBuf+1,"30s buffering timeout detaches stuck NuPlayer before recovery");
+  AdaptiveActivityHarness lowerFirst=fresh();lowerFirst.quality="auto";lowerFirst.actualQuality="auto";lowerFirst.mockDecoderMode="auto";lowerFirst.allowSoftLaunch=true;lowerFirst.lowerBeforeCpuSoft=true;
+  lowerFirst.loadAt(0,null,0);ready(lowerFirst,1080);
+  int detErr=lowerFirst.detachStuckCalls;
+  lowerFirst.video.fail(-38,-38);lowerFirst.pump();
+  check(lowerFirst.detachStuckCalls==detErr+1&&lowerFirst.softLaunchCalls==0&&lowerFirst.actualQuality.equals("720p"),"Android 6.0 HW-HEVC TV lowers 1080p -> 720p on -38 error before falling back to CPU soft decode");
+  lowerFirst.video.complete(720,1282);
+  lowerFirst.lowerBeforeCpuSoft=false;
+  lowerFirst.video.info.info(lowerFirst.mediaPlayer,805,Integer.MIN_VALUE);
+  check(lowerFirst.softLaunchCalls==1&&lowerFirst.softActive&&lowerFirst.sessionSoftFallback,"720p 805 still hands off to soft decode when lowering no longer applies");
+  group("Issue #38 watchdogs and errors detach stuck NuPlayer and lower 1080p before CPU soft decode");
+  // Issue #39 regression: media3_gl launches soft/Media3 layer directly, and SpeedUnsupportedException
+  // marks systemSpeedUnsupported once without spamming repeated toasts on subsequent episodes.
+  AdaptiveActivityHarness m3gl=fresh();m3gl.mockDecoderMode="media3_gl";m3gl.allowSoftLaunch=true;
+  m3gl.loadAt(0,null,0);m3gl.pump();
+  check(m3gl.softLaunchCalls==1&&m3gl.softActive,"media3_gl decoder mode launches Media3 TextureView layer directly");
+  AdaptiveActivityHarness spd=fresh();spd.requestedSpeed=1.5f;PlayerOptions.speedUnsupported=true;
+  try {
+   spd.loadAt(0,null,0);ready(spd,1080);
+   check(spd.systemSpeedUnsupported&&Toast.messages.size()==1&&Toast.messages.get(0).contains("不支持倍速"),"first episode records systemSpeedUnsupported and toasts once");
+   spd.loadAt(1,null,0);ready(spd,1080);
+   check(spd.systemSpeedUnsupported&&Toast.messages.size()==1,"subsequent episode skips repeated speed failure toast");
+  } finally { PlayerOptions.speedUnsupported=false; }
+  group("Issue #39 media3_gl launch and single-notice system speed-unsupported guard");
   System.out.println("PLAYBACK_FAILURE_ACTIVITY_OK groups="+groups+" checks="+checks+" actualMethods=true boundedFreshAndGrades=true watchdog20s30s=true statePreserved=true manualUntouched=true networkRequests=0");
  }
 }

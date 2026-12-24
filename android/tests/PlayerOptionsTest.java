@@ -58,7 +58,7 @@ public final class PlayerOptionsTest {
         for(Object bad:new Object[]{"true",1,JSONObject.NULL}) { rejects(()->PlayerOptions.update(app,new JSONObject().put("danmaku",bad)),"invalid danmaku accepted");check(savedDanmaku.equals(PlayerOptions.read(app).toString()),"invalid danmaku update remains atomic"); }
         PlayerOptions.update(app,new JSONObject().put("danmaku",false));
         check(!PlayerOptions.read(app).getBoolean("danmaku"),"disable danmaku");
-        for (String dec : new String[]{"auto","hw","sw","media3"}) {
+        for (String dec : new String[]{"auto","hw","sw","media3","media3_gl"}) {
             JSONObject value=PlayerOptions.update(app,new JSONObject().put("decoder",dec));
             check(dec.equals(value.getString("decoder")), "decoder mode returned after commit");
             check(dec.equals(PlayerOptions.read(new MemoryContext(prefs)).getString("decoder")), "decoder mode survives new context");
@@ -147,14 +147,30 @@ public final class PlayerOptionsTest {
         MediaPlayer miState8=new MediaPlayer();miState8.playing=false;miState8.rate=1f;miState8.forbidPauseWhenStopped=true;
         check(PlayerOptions.setVerifiedSpeed(miState8,1f,false)==1f,"MiPlayer state-8 1x short-circuits cleanly");
         check(miState8.setCalls==0&&miState8.pauseCalls==0&&!miState8.playing,"MiPlayer state-8 never triggers setPlaybackParams or pause(-38)");
-        // Android 4.x / 5.x (API < 23): PlaybackParams does not exist; 1x succeeds without pause(), non-1x rejects cleanly.
+        // Issue #39 (TCL MStar tcl_m7642 Android 9): getPlaybackParams returns 1.0 but setPlaybackParams
+        // throws IllegalStateException(null) for all speeds -> classified as SpeedUnsupportedException.
+        MediaPlayer mstar=new MediaPlayer();mstar.playing=true;mstar.rate=1f;mstar.setThrowsIllegalState=true;
+        try {
+            PlayerOptions.setVerifiedSpeed(mstar,1.5f,true);
+            throw new AssertionError("MStar IllegalStateException must be rejected");
+        } catch (PlayerOptions.SpeedUnsupportedException expected) {
+            checks++;
+            check(expected.getMessage()!=null && expected.getMessage().contains("本机系统播放器不支持倍速"), "clear unsupported speed reason");
+        }
+        check(mstar.playing && PlayerOptions.observedSpeed(mstar)==1f, "MStar failure preserves playing state and observed 1x");
+        // Android 4.x / 5.x (API < 23): PlaybackParams does not exist; 1x succeeds without pause(), non-1x rejects as SpeedUnsupportedException.
         android.os.Build.VERSION.SDK_INT=19;
         try {
             MediaPlayer kitkat=new MediaPlayer();kitkat.playing=false;kitkat.readUnsupported=true;kitkat.forbidPauseWhenStopped=true;
             check(PlayerOptions.observedSpeed(kitkat)==1f,"API < 23 reports 1x without calling getPlaybackParams");
             check(PlayerOptions.setVerifiedSpeed(kitkat,1f,false)==1f,"API < 23 accepts 1x cleanly");
             check(kitkat.setCalls==0&&kitkat.pauseCalls==0,"API < 23 never calls setPlaybackParams or pause on stopped player");
-            rejects(()->PlayerOptions.setVerifiedSpeed(kitkat,1.5f,true),"API < 23 rejects non-1x speed cleanly");
+            try {
+                PlayerOptions.setVerifiedSpeed(kitkat,1.5f,true);
+                throw new AssertionError("API < 23 non-1x must fail");
+            } catch (PlayerOptions.SpeedUnsupportedException expected) {
+                checks++;
+            }
         } finally {
             android.os.Build.VERSION.SDK_INT=35;
         }
