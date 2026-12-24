@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 60,
-  "versionName": "0.1.59",
+  "versionCode": 61,
+  "versionName": "0.1.60",
   "minSdk": 21,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.59/HongguoNative-0.1.59-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 28517228,
-  "sha256": "f39f21d02a87026f63c28dc9223200d939c86590f13049cff12ba21d25fcb43c",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.60/HongguoNative-0.1.60-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 28520725,
+  "sha256": "7af0235e41bee571d29bb724f0521d4982e5a63b24d4c860bdcd5d63430a2c7d",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.59/HongguoNative-0.1.59-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 28517228,
-      "sha256": "f39f21d02a87026f63c28dc9223200d939c86590f13049cff12ba21d25fcb43c"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.60/HongguoNative-0.1.60-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 28520725,
+      "sha256": "7af0235e41bee571d29bb724f0521d4982e5a63b24d4c860bdcd5d63430a2c7d"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.59/HongguoNative-0.1.59-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 28310034,
-      "sha256": "52b715fa5492c418c522435b3d5f871850b5c42f3181da82bb2561ca9b7e5a38"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.60/HongguoNative-0.1.60-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 28313533,
+      "sha256": "f64a6d66bdba9b639de0b0520a74c1dfa17dfcc50ba5b669d7a07af4fbffebcb"
     }
   },
-  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.59`（code 60，`minSdk 21`）\n\n### 核心修复：解决 Android 5.1.1 等老电视续播黑屏（有声音没画面，Issue #37）\n- **修复单硬解/老电视连播与断点续播黑屏有声**：\n  - `PlayerActivity` 双 `VideoView` 下一集后台预热补齐 `singleDecoderSwitch()`（`tvNative` 与 Android < 8.0）守卫，避免在 Android 5.1.1 等单硬件解码器 / 单视频叠加层电视上并发创建第二个 `VideoView` 引发叠加层抢占及双 `SurfaceView` Z-order 黑屏。\n  - 修复 `LayoutParams(1, 1)` 在 AOSP `VideoView.onMeasure()` 下对 9:16 竖屏短剧整数截断为 `0×1` 零宽表面的隐患，并改用 `currentPreparedAtMs` 稳帧判断与接管渲染看门狗自愈保护。\n  - `Media3VodLayer.queueNext()` 在 Android 5.x（API < 23）跳过播放列表跨 MP4 解码器复用，沿用 `0.1.57` 稳定的 `switchMedia()` 热实例复用路径（Android 6.0+ 仍保持 0ms 无缝播放列表衔接）。\n- **完整保留 `0.1.58` 提速优化**：\n  - 保留 `CencDecryptor` 内存顺序块解密提速（20×–50×）、`PlaybackCachePolicy.awaitInFlight` 复用在途预取、2 集前瞻缓存与官网反爬系列级快速直连 App 接口。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视与低版本安卓手机；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子 / 低版本手机（推荐）**：`HongguoNative-0.1.59-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子 / 低版本手机（含 Android 5.0–7.1）**：`HongguoNative-0.1.59-tvNative-release-compatible-armeabi-v7a.apk`\n",
-  "publishedAt": "2026-12-22T12:36:30.786Z"
+  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.60`（code 61，`minSdk 21`）\n\n### 核心修复：解决 Android 6.0 播部分剧集卡死无响应 & MStar 电视 Media3 防花屏/倍速降级（Issue #38、#39）\n- **修复 Android 6.0 等老电视播超宽 HEVC 剧集卡顿 / 直接卡死无响应（Issue #38）**：\n  - 新增 `HardwareCodecGuard` 本机硬件解码分辨率上限探测：在「自动」清晰度下，对硬解宽上限 `1920` 的老电视自动识别超宽 HEVC（如《国师定大明第十一季》`1924×1080`、SPS 编码宽 `1928 > 1920`）并自动选硬件可解的 `1282×720`（标准 `1920×1080` / 竖屏 `1080×1920` 与 4K 电视保持 1080p）；无硬件 HEVC 的 Android 5.0–6.0 老设备 `auto` 软解自动封顶 720p。\n  - 将 `SoftDecoder.detachBrokenNuPlayer()` 的异步摘除保护由 Android 5.x 扩展至 **Android 6.0（API 23）**，并全面覆盖报错、20s 起播超时、30s 缓冲超时与起播卡住时按返回键退出，杜绝单进程 `mediaserver` 下主线程同步 `stopPlayback()` 引发的 ANR 无响应。\n  - Android 6.0 及以下具备硬件 HEVC 的设备若 1080p 硬解报错或 `805`，优先降档至 720p 重试硬解再视情况切软解；`VlcSoftLayer` 软解新增 `--avcodec-skiploopfilter=1`/`--avcodec-fast`/`--drop-late-frames`/`--skip-frames` 减负，并将 `stop()/release()` 移至后台守护线程，防止退播卡死 UI。\n- **修复 TCL MStar 等电视 Media3 / 软解花屏、新增 Media3 `TextureView` 防花屏模式与倍速不支持降级（Issue #39）**：\n  - 切入 Media3 兼容解码或 libVLC 软解时自动隐藏底层 `VideoView`（`View.GONE`），消除同窗双 `SurfaceView` 打洞层冲突。\n  - 在「设置 → 解码方式」与剧集菜单「播放解码引擎」新增 **Media3 兼容解码（TextureView 防花屏）**（`media3_gl`），改走 GPU OpenGL ES 合成避开 MStar HWC 横向撕裂，同时保留硬件解码与 ExoPlayer 0.5×–3.0× 全倍速能力。\n  - `PlayerOptions.setVerifiedSpeed` 新增 `SpeedUnsupportedException`，在系统 `MediaPlayer` 不支持 `setPlaybackParams` 时明确提示并禁用倍速按钮（引导切换 Media3 解码使用倍速），不再让用户反复点击报错。\n\n### 系统要求与安装包选择（分架构兼容签名版）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视与低版本安卓手机；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子 / 低版本手机（推荐）**：`HongguoNative-0.1.60-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子 / 低版本手机（含 Android 5.0–7.1）**：`HongguoNative-0.1.60-tvNative-release-compatible-armeabi-v7a.apk`\n",
+  "publishedAt": "2026-12-24T05:40:00.002Z"
 }
