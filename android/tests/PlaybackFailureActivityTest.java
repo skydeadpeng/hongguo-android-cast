@@ -157,6 +157,18 @@ public final class PlaybackFailureActivityTest {
   AdaptiveActivityHarness m3gl=fresh();m3gl.mockDecoderMode="media3_gl";m3gl.allowSoftLaunch=true;
   m3gl.loadAt(0,null,0);m3gl.pump();
   check(m3gl.softLaunchCalls==1&&m3gl.softActive,"media3_gl decoder mode launches Media3 TextureView layer directly");
+  // Issue #40 regression: tvNative Android 5–7 auto mode launches Media3 directly without VideoView,
+  // and a single-episode last-resort libVLC fallback does NOT poison subsequent episodes.
+  AdaptiveActivityHarness tvAutoM3=fresh();tvAutoM3.mockDecoderMode="auto";tvAutoM3.allowSoftLaunch=true;tvAutoM3.directAutoMedia3=true;
+  tvAutoM3.loadAt(0,null,0);tvAutoM3.pump();
+  check(tvAutoM3.softLaunchCalls==1&&tvAutoM3.softActive&&tvAutoM3.video.uri==null,"tvNative legacy auto mode launches Media3 directly without touching VideoView");
+  tvAutoM3.episodeVlcFallback=true;
+  tvAutoM3.loadAt(1,null,0);tvAutoM3.pump();
+  check(tvAutoM3.softLaunchCalls==2&&tvAutoM3.softActive&&!tvAutoM3.episodeVlcFallback,"next episode clears per-episode libVLC fallback flag and returns to Media3");
+  // Cached episode infers sourceShortEdge from ceiling/quality even when media.plan == null
+  AdaptiveActivityHarness cachedEdge=fresh();cachedEdge.quality="1080p";cachedEdge.actualQuality="1080p";cachedEdge.cache.hits.add("v1:1080p");
+  cachedEdge.loadAt(0,null,0);cachedEdge.pump();
+  check(cachedEdge.sourceShortEdge==1080,"cached 1080p episode populates sourceShortEdge even with null plan");
   AdaptiveActivityHarness spd=fresh();spd.requestedSpeed=1.5f;PlayerOptions.speedUnsupported=true;
   try {
    spd.loadAt(0,null,0);ready(spd,1080);

@@ -6,16 +6,21 @@
 
 | 版本 | 当前发行 | 应用 ID | 界面 |
 | --- | --- | --- | --- |
-| 手机 | 0.13.37 / code160 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含红果原生直投、IPTV 直播、TVBox（含 WebDAV/Alist 直连）、25 源热更新与手机投屏控制 |
-| TV WebView | 0.13.36 / code159 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 内置 DLNA DMR / 红果直投接收端 + 原生/Media3 播放器，含 IPTV、TVBox 与 25 源 |
-| 原生 TV 独立版 | 0.1.60 / code61 | `io.github.jackotom.hongguo.android.tvnative` | 零 WebView 原生 Java 横屏界面（Android 5.0+），完整同步内置 DLNA DMR / 红果直投、IPTV、TVBox、25 源与 libVLC 软解 |
+| 手机 | 0.13.38 / code161 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含红果原生直投、IPTV 直播、TVBox（含 WebDAV/Alist 直连）、25 源热更新与手机投屏控制 |
+| TV WebView | 0.13.38 / code161 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 内置 DLNA DMR / 红果直投接收端 + 原生/Media3 播放器，含 IPTV、TVBox 与 25 源 |
+| 原生 TV 独立版 | 0.1.61 / code62 | `io.github.jackotom.hongguo.android.tvnative` | 零 WebView 原生 Java 横屏界面（Android 5.0+），完整同步内置 DLNA DMR / 红果直投、IPTV、TVBox、25 源与 libVLC 软解 |
 | 远古盒子专版 | 0.1.48 / code49 | `io.github.jackotom.hongguo.android.tvnative` | 面向 Android 4.2–4.4（`minSdk 17`）远古盒子长期保留，专注红果短剧播放与远端线路热切换 |
 
 手机 / TV WebView 版支持 Android 8.0（API26）及以上；原生 TV `0.1.49+` 支持 Android 5.0（API21）及以上（Android 4.2–4.4 老设备自动停留在 `0.1.48`）。三包可以共存；原生 TV 不依赖系统 WebView。各包私有记录与下载独立，不进行跨包自动迁移。`release-compatible` 是非 debuggable 的 release 构建，沿用既有安装证书，在同包内覆盖更新保留本机记录。原生 TV 0.1.22 起内置软解（libVLC，仅 tvNative flavor），手机 / TV WebView 自 0.12.98 起同样按设备架构分发 `arm64-v8a` / `armeabi-v7a` 安装包，应用内更新按设备支持的 ABI 自动选择对应包。
 
 原生 TV 提供海报分类、搜索、收藏、观看历史与续播、分季选集、官方账号入口、下载 / 离线播放 / 删除、遥控焦点及完整滚动设置。自动检查默认开启：成功检查间隔24小时，失败15分钟后重试；下载与系统安装分别确认，播放期间不弹窗。原生版本使用自己的 `update-tvnative.json`，不混用手机 / TV WebView 渠道。
 
-下载：[手机 0.13.37](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.37) · [TV WebView 0.13.36](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.36) · [原生 TV 0.1.60](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.60) · [Android 4.2–4.4 老盒子专版 0.1.48](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+下载：[手机 / TV WebView 0.13.38](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.38) · [原生 TV 0.1.61](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.61) · [Android 4.2–4.4 老盒子专版 0.1.48](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+
+## 0.13.38 / tvNative 0.1.61 修复播一集后误切 libVLC 黑屏有声并全面升级 Media3 1.8.0 硬解管线（Issue #40）（2026-12-25）
+
+- **修复 Android 5–7 老电视播一集后自动切 libVLC 黑屏有声（Issue #40）**：调整 `SoftDecoder` 自动回落优先级为 `Media3VodLayer` 优先（不再跳过 Media3 直接掉进 libVLC 纯软解）；`tvNative` 在 Android 5.0–7.1（API < 26）的「自动」模式下默认直启 Media3（`SurfaceView` 硬解直出）并在初始化时隐藏底层 `VideoView` 彻底消除同窗双 `SurfaceView` 冲突与单进程 `mediaserver` 换集 `-38` / `805` 竞态；将 `libVLC` 兜底收敛为单集隔离（下一集自动恢复 Media3 硬解），并将 `VlcSoftLayer` 升级为 `VLCVideoLayout` + `setZOrderMediaOverlay(true)` 且移除过于激进的 `--skip-frames`，解决真需 libVLC 时黑屏有声问题。
+- **全面升级 Media3 `1.8.0` 流畅解码管线（三端共享）**：新增 `Media3DecoderPolicy` 与 `Media3PlaybackRenderers`，针对红果片源虚标 `HEVC Main@L6.2`（`level=186`）在 ≤1080p@30fps 且满足硬件能力时放宽 level 校验强制优先硬件解码器（把 `OMX.google.hevc.decoder` 软解排最后）；启用 `Mp4Extractor` GOP 依赖标记与 50ms 提前丢弃非参考帧、`player.setForegroundMode(true)` 换集复用兼容硬件 Codec、`PreloadConfiguration(2s)` 预缓冲与 Android 5 650ms 大 PCM 缓冲；新增单集硬解失败软解重试、HEVC 软解过载自动降档、音画漂移校准、首帧黑屏/画面停滞自愈与 32 位低内存（≤1.5 GB）720p 自动保护；详情见 [0.13.38 / tvNative 0.1.61 发行记录](docs/android-release-2026-12-25-0.13.38.md)。
 
 ## 手机 0.13.37 修复鸿蒙 2.0 / Android 9–10 刘海屏浅色模式全屏顶/左白条（Issue #36）（2026-12-24）
 

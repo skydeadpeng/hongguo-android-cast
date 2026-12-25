@@ -1077,16 +1077,19 @@ public class TvNativeActivity extends Activity {
         } catch (Exception error) { state(TvUi.message(error), false, null); }
     }
     private String decoderLabel(String value) {
-        return "hw".equals(value) ? "硬解优先"
+        return "hw".equals(value) ? "系统硬解 (VideoView)"
             : "media3".equals(value) ? "Media3 兼容解码"
             : "media3_gl".equals(value) ? "Media3 防花屏 (TextureView)"
             : "sw".equals(value) ? "内置软解 (libVLC)"
-            : "自动";
+            : android.os.Build.VERSION.SDK_INT < 26 ? "自动（Media3 优先）" : "自动（异常切 Media3）";
     }
     private void chooseDecoder(Button button) {
         try {
-            String[] values = { "auto", "hw", "media3", "media3_gl", "sw" };
-            String[] labels = { "自动（硬解失败时内置软解）", "硬解优先", "Media3 兼容解码", "Media3 兼容解码（TextureView 防花屏）", "内置软解 (libVLC)" };
+            String autoLabel = android.os.Build.VERSION.SDK_INT < 26
+                ? "自动（推荐 · Media3 硬解优先）"
+                : "自动（系统优先 · 异常切 Media3）";
+            String[] values = { "auto", "media3", "media3_gl", "hw", "sw" };
+            String[] labels = { autoLabel, "Media3 兼容解码（流畅推荐）", "Media3 防花屏解码（TextureView）", "系统硬解 (VideoView)", "内置软解 (libVLC)" };
             String current = PlayerOptions.read(this).optString("decoder", "auto"); int selected = 0;
             for (int i = 0; i < values.length; i++) if (values[i].equals(current)) selected = i;
             new AlertDialog.Builder(this).setTitle("解码方式").setSingleChoiceItems(labels, selected, (dialog, which) -> { dialog.dismiss(); saveOption("decoder", values[which], button, decoderLabel(values[which])); }).setNegativeButton("取消", null).show();

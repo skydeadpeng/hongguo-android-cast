@@ -20,6 +20,7 @@ final class SoftDecoder {
         default void onSoftMoveEpisode(int delta) {}
         default void onSoftEnterPip() {}
         default void onSoftAutoAdvanced(String vid) {}
+        default void onSoftOverload() {}
     }
     private SoftDecoder() {}
 
@@ -31,27 +32,39 @@ final class SoftDecoder {
         return "media3_gl".equals(mode);
     }
 
+    static boolean isMedia3Layer(Object layer) {
+        return layer != null && layer.getClass().getSimpleName().startsWith("Media3");
+    }
+
+    static boolean isVlcLayer(Object layer) {
+        return layer != null && layer.getClass().getSimpleName().startsWith("Vlc");
+    }
+
     static Class<?> resolveLayerClass() {
         return resolveLayerClass("auto");
     }
 
+    /** Resolves which playback layer handles a decoder mode:
+     *  - "sw": explicitly prefers VlcSoftLayer (libVLC CPU soft decode on tvNative);
+     *  - "media3" / "media3_gl" / "auto": always prefers Media3VodLayer (hardware-first ExoPlayer
+     *    with HEVC Main@L6.2 relaxation and per-episode software fallback), falling back to
+     *    VlcSoftLayer only when Media3 is unavailable or explicitly requested as last resort. */
     static Class<?> resolveLayerClass(String mode) {
-        boolean wantMedia3 = isMedia3Mode(mode);
-        if (wantMedia3) {
-            try { return Class.forName("io.github.jackotom.hongguo.android.Media3VodLayer"); }
-            catch (Throwable ignored) {}
+        if ("sw".equals(mode)) {
             if (LegacyTlsCompat.hasArmNeon()) {
                 try { return Class.forName("io.github.jackotom.hongguo.android.VlcSoftLayer"); }
                 catch (Throwable ignored) {}
             }
+            try { return Class.forName("io.github.jackotom.hongguo.android.Media3VodLayer"); }
+            catch (Throwable ignored) {}
             return null;
         }
+        try { return Class.forName("io.github.jackotom.hongguo.android.Media3VodLayer"); }
+        catch (Throwable ignored) {}
         if (LegacyTlsCompat.hasArmNeon()) {
             try { return Class.forName("io.github.jackotom.hongguo.android.VlcSoftLayer"); }
             catch (Throwable ignored) {}
         }
-        try { return Class.forName("io.github.jackotom.hongguo.android.Media3VodLayer"); }
-        catch (Throwable ignored) {}
         return null;
     }
 
@@ -79,6 +92,7 @@ final class SoftDecoder {
     }
 
     static String label(String mode) {
+        if ("sw".equals(mode) && hasVlc()) return "内置软解 (libVLC)";
         if (isTextureMode(mode) && hasMedia3()) return "Media3 防花屏解码";
         return labelForClass(resolveLayerClass(mode));
     }
@@ -229,6 +243,13 @@ final class SoftDecoder {
         } catch (Throwable ignored) {
             return false;
         }
+    }
+    static int videoShortEdge(Object layer) {
+        if (layer == null) return 0;
+        try {
+            Object v = layer.getClass().getMethod("videoShortEdge").invoke(layer);
+            return v instanceof Number ? Math.max(0, ((Number) v).intValue()) : 0;
+        } catch (Throwable ignored) { return 0; }
     }
     static void onPipModeChanged(Object layer, boolean inPip) {
         if (layer == null) return;

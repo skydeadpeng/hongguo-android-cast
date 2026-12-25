@@ -14,6 +14,7 @@ public final class HongguoApplication extends Application {
         if (BuildConfig.NATIVE_UI) {
             LegacyTlsCompat.install(this);
         }
+        HardwareCodecGuard.init(this);
         OfficialAccountVault.init(this);
         TvBoxPanVault.init(this);
         SourceRuntimeState.init(this);

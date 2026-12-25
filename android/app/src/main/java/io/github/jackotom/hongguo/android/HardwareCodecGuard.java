@@ -1,5 +1,7 @@
 package io.github.jackotom.hongguo.android;
 
+import android.app.ActivityManager;
+import android.content.Context;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
 import android.os.Build;
@@ -7,8 +9,9 @@ import android.util.Range;
 import java.util.Locale;
 
 /** Inspects device hardware video decoder limits (e.g. 1920x1080 HEVC max width on Android 6.0 TVs)
- *  so auto-quality selection avoids feeding oversized non-aligned streams (such as 1924x1080 /
- *  coded_width 1928 HEVC) into a 1080p-capped OMX decoder or choking weak CPUs on 1080p soft-decode. */
+ *  and 32-bit low-RAM constraints so auto-quality selection avoids feeding oversized non-aligned
+ *  streams (such as 1924x1080 / coded_width 1928 HEVC) into a 1080p-capped OMX decoder or
+ *  allocating 1080p buffers on <= 1.5 GB 32-bit TV boxes. */
 final class HardwareCodecGuard {
     static final class Profile {
         final boolean probed;
@@ -19,9 +22,17 @@ final class HardwareCodecGuard {
         final int hwAvcMaxLong;
         final int hwAvcMaxShort;
         final int apiLevel;
+        final boolean lowRamConstrained;
 
         Profile(boolean probed, boolean hasHardwareHevc, int hwHevcMaxLong, int hwHevcMaxShort,
                 boolean hasHardwareAvc, int hwAvcMaxLong, int hwAvcMaxShort, int apiLevel) {
+            this(probed, hasHardwareHevc, hwHevcMaxLong, hwHevcMaxShort,
+                hasHardwareAvc, hwAvcMaxLong, hwAvcMaxShort, apiLevel, false);
+        }
+
+        Profile(boolean probed, boolean hasHardwareHevc, int hwHevcMaxLong, int hwHevcMaxShort,
+                boolean hasHardwareAvc, int hwAvcMaxLong, int hwAvcMaxShort, int apiLevel,
+                boolean lowRamConstrained) {
             this.probed = probed;
             this.hasHardwareHevc = hasHardwareHevc;
             this.hwHevcMaxLong = hwHevcMaxLong;
@@ -30,6 +41,7 @@ final class HardwareCodecGuard {
             this.hwAvcMaxLong = hwAvcMaxLong;
             this.hwAvcMaxShort = hwAvcMaxShort;
             this.apiLevel = apiLevel;
+            this.lowRamConstrained = lowRamConstrained;
         }
 
         AppMediaSource.CodecConstraint toConstraint() {
@@ -39,9 +51,10 @@ final class HardwareCodecGuard {
                     return supportsHardware(codec, width, height);
                 }
                 @Override public int softwareShortEdgeCap() {
-                    // On Android 5.0–6.0 devices without hardware HEVC, cap auto CPU-soft-decode
-                    // selection at 720p so 1080p@30fps 4-B-frame HEVC does not saturate the CPU / ANR.
-                    return apiLevel > 0 && apiLevel <= 23 ? 720 : 0;
+                    // On 32-bit low-RAM TVs or Android 5.0–6.0 devices without hardware HEVC,
+                    // cap auto CPU-soft-decode selection at 720p so 1080p@30fps 4-B-frame HEVC
+                    // does not saturate the CPU / OOM / ANR.
+                    return (lowRamConstrained || (apiLevel > 0 && apiLevel <= 23)) ? 720 : 0;
                 }
             };
         }
@@ -56,6 +69,7 @@ final class HardwareCodecGuard {
             boolean hasHw = isHevc ? hasHardwareHevc : hasHardwareAvc;
             if (!hasHw) return false;
             if (width <= 0 || height <= 0) return true;
+            if (lowRamConstrained && !Media3DecoderPolicy.isWithinLowRamCap(width, height)) return false;
             int maxLong = isHevc ? hwHevcMaxLong : hwAvcMaxLong;
             int maxShort = isHevc ? hwHevcMaxShort : hwAvcMaxShort;
             if (maxLong <= 0 || maxShort <= 0) return true;
@@ -69,8 +83,41 @@ final class HardwareCodecGuard {
 
     private static volatile Profile cachedProfile;
     private static volatile boolean probedOnce;
+    private static volatile boolean detectedLowRamConstrained;
 
     private HardwareCodecGuard() { }
+
+    static void init(Context context) {
+        if (context == null) return;
+        try {
+            Context app = context.getApplicationContext();
+            Context target = app != null ? app : context;
+            boolean is32Bit = Build.VERSION.SDK_INT >= 21
+                ? (Build.SUPPORTED_64_BIT_ABIS == null || Build.SUPPORTED_64_BIT_ABIS.length == 0)
+                : true;
+            ActivityManager am = (ActivityManager) target.getSystemService(Context.ACTIVITY_SERVICE);
+            boolean isLowRam = false;
+            long totalMem = 0L;
+            if (am != null) {
+                if (Build.VERSION.SDK_INT >= 19) isLowRam = am.isLowRamDevice();
+                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                totalMem = mi.totalMem;
+            }
+            boolean constrained = Media3DecoderPolicy.isLowRamConstrained(is32Bit, isLowRam, totalMem);
+            if (constrained != detectedLowRamConstrained) {
+                synchronized (HardwareCodecGuard.class) {
+                    detectedLowRamConstrained = constrained;
+                    probedOnce = false;
+                    cachedProfile = null;
+                }
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    static boolean isLowRamConstrained() {
+        return detectedLowRamConstrained;
+    }
 
     static int alignUp8(int value) {
         return value <= 0 ? 0 : ((value + 7) & ~7);
@@ -144,7 +191,7 @@ final class HardwareCodecGuard {
                     }
                 }
             }
-            return new Profile(true, hasHevc, hevcLong, hevcShort, hasAvc, avcLong, avcShort, sdk);
+            return new Profile(true, hasHevc, hevcLong, hevcShort, hasAvc, avcLong, avcShort, sdk, detectedLowRamConstrained);
         } catch (Throwable ignored) {
             return null;
         }

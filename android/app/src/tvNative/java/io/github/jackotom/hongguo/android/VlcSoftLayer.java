@@ -22,6 +22,7 @@ import java.util.Locale;
 import org.videolan.libvlc.LibVLC;
 import org.videolan.libvlc.Media;
 import org.videolan.libvlc.MediaPlayer;
+import org.videolan.libvlc.util.VLCVideoLayout;
 
 /** Built-in software decoder layer: libVLC decodes in software what the device's hardware
  *  cannot (H.265/ByteVC2 on Android 5.0–7.1 TVs and boxes). Owns a full-screen overlay with
@@ -36,6 +37,7 @@ public final class VlcSoftLayer {
     private Activity activity;
     private SoftDecoder.Host host;
     private FrameLayout overlay;
+    private VLCVideoLayout videoLayout;
     private SurfaceView surface;
     private LinearLayout topBar;
     private LinearLayout bottomBar;
@@ -111,12 +113,11 @@ public final class VlcSoftLayer {
             ArrayList<String> args = new ArrayList<>();
             args.add("--no-video-title-show");
             args.add("--audio-time-stretch");
-            // Keep CPU software HEVC playback smooth on weak Android 5–9 TV SoCs:
-            // skip deblocking on non-reference frames, allow fast libavcodec paths, and drop late frames.
+            // Keep CPU software HEVC playback smooth on weak Android 5–9 TV SoCs without dropping
+            // every frame into a black screen (avoid aggressive --skip-frames).
             args.add("--avcodec-skiploopfilter=1");
             args.add("--avcodec-fast");
             args.add("--drop-late-frames");
-            args.add("--skip-frames");
             if (!boundUa.isEmpty()) args.add("--http-user-agent=" + boundUa);
             if (!boundReferer.isEmpty()) args.add("--http-referrer=" + boundReferer);
             engine = new LibVLC(activity.getApplicationContext(), args);
@@ -217,20 +218,26 @@ public final class VlcSoftLayer {
                         break;
                 }
             }));
-            player.getVLCVout().setVideoView(surface);
-            player.getVLCVout().attachViews();
-            android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
-            int initW = surface.getWidth() > 0 ? surface.getWidth() : dm.widthPixels;
-            int initH = surface.getHeight() > 0 ? surface.getHeight() : dm.heightPixels;
-            syncWindowSize(initW, initH);
-            surfaceLayoutListener = (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                int w = right - left, h = bottom - top;
-                if (w > 0 && h > 0 && (w != oldRight - oldLeft || h != oldBottom - oldTop)) {
-                    syncWindowSize(w, h);
-                    refreshRotateLabel();
-                }
-            };
-            surface.addOnLayoutChangeListener(surfaceLayoutListener);
+            // Attach VLCVideoLayout BEFORE adding overlay to android.R.id.content so VideoHelper
+            // inflates the SurfaceView, receives OnNewVideoLayoutListener callbacks, supports
+            // setVideoScale(), and lets us mark setZOrderMediaOverlay(true) before surfaceCreated().
+            player.attachViews(videoLayout, null, false, false);
+            surface = findSurfaceView(videoLayout);
+            if (surface != null) {
+                surface.setFocusable(false);
+                try { surface.setZOrderMediaOverlay(true); } catch (Throwable ignored) { }
+            }
+            attachOverlayToWindow(startHidden);
+            if (videoLayout != null) {
+                surfaceLayoutListener = (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                    int w = right - left, h = bottom - top;
+                    if (w > 0 && h > 0 && (w != oldRight - oldLeft || h != oldBottom - oldTop)) {
+                        syncWindowSize(w, h);
+                        refreshRotateLabel();
+                    }
+                };
+                videoLayout.addOnLayoutChangeListener(surfaceLayoutListener);
+            }
             player.setVideoScale(MediaPlayer.ScaleType.SURFACE_BEST_FIT);
             player.play();
             return true;
@@ -336,9 +343,32 @@ public final class VlcSoftLayer {
     private void syncWindowSize(int width, int height) {
         if (ended || player == null || width <= 0 || height <= 0) return;
         try {
-            player.getVLCVout().setWindowSize(width, height);
             player.setVideoScale(fillScreen ? MediaPlayer.ScaleType.SURFACE_FIT_SCREEN : MediaPlayer.ScaleType.SURFACE_BEST_FIT);
+            player.updateVideoSurfaces();
         } catch (Throwable ignored) { }
+    }
+
+    private static SurfaceView findSurfaceView(View root) {
+        if (root instanceof SurfaceView) return (SurfaceView) root;
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                SurfaceView found = findSurfaceView(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private void attachOverlayToWindow(boolean startHidden) {
+        if (activity == null || overlay == null) return;
+        ViewGroup parent = (ViewGroup) activity.findViewById(android.R.id.content);
+        if (parent != null && overlay.getParent() == null) {
+            parent.addView(overlay, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if (startHidden) overlay.requestFocus();
+            else if (toggle != null) toggle.requestFocus();
+            else overlay.requestFocus();
+        }
     }
 
     private void refreshRotateLabel() {
@@ -355,8 +385,8 @@ public final class VlcSoftLayer {
         ended = true;
         vlcPlaying = false;
         if (hud != null) hud.destroy();
-        if (surface != null && surfaceLayoutListener != null) {
-            try { surface.removeOnLayoutChangeListener(surfaceLayoutListener); } catch (Throwable ignored) { }
+        if (videoLayout != null && surfaceLayoutListener != null) {
+            try { videoLayout.removeOnLayoutChangeListener(surfaceLayoutListener); } catch (Throwable ignored) { }
             surfaceLayoutListener = null;
         }
         cancelWatchdog();
@@ -364,9 +394,11 @@ public final class VlcSoftLayer {
         final LibVLC doomedEngine = engine;
         player = null;
         engine = null;
+        videoLayout = null;
+        surface = null;
         if (doomedPlayer != null) {
             try { doomedPlayer.setEventListener(null); } catch (Throwable ignored) { }
-            try { doomedPlayer.getVLCVout().detachViews(); } catch (Throwable ignored) { }
+            try { doomedPlayer.detachViews(); } catch (Throwable ignored) { }
         }
         final View viewToRemove = overlay;
         overlay = null;
@@ -430,9 +462,9 @@ public final class VlcSoftLayer {
             syncHudEligibility();
         });
 
-        surface = new SurfaceView(activity);
-        surface.setFocusable(false);
-        root.addView(surface, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        videoLayout = new VLCVideoLayout(activity);
+        videoLayout.setFocusable(false);
+        root.addView(videoLayout, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // Top HUD bar
         topBar = new LinearLayout(activity);
@@ -587,13 +619,6 @@ public final class VlcSoftLayer {
         root.addView(bottomBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
         overlay = root;
-        ViewGroup parent = (ViewGroup) activity.findViewById(android.R.id.content);
-        if (parent != null) {
-            parent.addView(overlay, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            if (startHidden) overlay.requestFocus();
-            else if (toggle != null) toggle.requestFocus();
-            else overlay.requestFocus();
-        }
         refreshTime();
         if (startHidden) hud.quiet();
         else hud.interact();

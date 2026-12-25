@@ -38,6 +38,14 @@ public final class HardwareCodecGuardTest {
         check(noHevc.supportsHardware("h264", 1920, 1080), "H.264 still HW supported");
         check(noHevc.toConstraint().softwareShortEdgeCap() == 720, "API 23 no-HW-HEVC caps auto at 720p");
 
+        // 32-bit low-RAM TV (<= 1.5 GB RAM) caps automatic selection at 720p even when HW reports 1080p/4K
+        HardwareCodecGuard.Profile lowRam = new HardwareCodecGuard.Profile(true, true, 3840, 2160, true, 1920, 1080, 25, true);
+        check(!lowRam.supportsHardware("hevc", 1920, 1080), "low-RAM 32-bit caps HEVC 1080p");
+        check(!lowRam.supportsHardware("h264", 1920, 1080), "low-RAM 32-bit caps H.264 1080p");
+        check(lowRam.supportsHardware("hevc", 1280, 720), "low-RAM 32-bit allows 1280x720 HEVC");
+        check(lowRam.supportsHardware("hevc", 720, 1280), "low-RAM 32-bit allows portrait 720x1280 HEVC");
+        check(lowRam.toConstraint().softwareShortEdgeCap() == 720, "low-RAM 32-bit enforces 720p software cap");
+
         // Unprobed profile stays permissive
         HardwareCodecGuard.Profile unprobed = new HardwareCodecGuard.Profile(false, false, 0, 0, false, 0, 0, 23);
         check(unprobed.toConstraint() == null, "unprobed returns null constraint");

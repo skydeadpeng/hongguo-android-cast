@@ -43,7 +43,7 @@ public final class PlayerActivity extends Activity {
     private final ExecutorService cacheWorker = Executors.newFixedThreadPool(2);
     private final Set<String> caching = Collections.newSetFromMap(new ConcurrentHashMap<String,Boolean>());
     private VideoView video;
-    private Object softLayer; private boolean softActive, sessionSoftFallback; private PreparedMedia adoptedMedia; private int softToken;
+    private Object softLayer; private boolean softActive, sessionSoftFallback, episodeVlcFallback; private PreparedMedia adoptedMedia; private int softToken;
     private FrameLayout playerRoot;
     private MediaPlayer mediaPlayer;
     private String quality = "auto", actualQuality = "auto", protectedQuality = "auto";
@@ -351,6 +351,10 @@ public final class PlayerActivity extends Activity {
     private void buildViews() {
         FrameLayout root = new FrameLayout(this); playerRoot = root; root.setBackgroundColor(0xff000000);
         video = new VideoView(this); video.setFocusable(true); video.setFocusableInTouchMode(true);
+        if (prefersDirectSoftDecoder(decoderMode())) {
+            // Avoid allocating a redundant base SurfaceView overlay when launching Media3/libVLC directly.
+            video.setVisibility(View.GONE);
+        }
         root.addView(video, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or2, ob) -> {
             if ((r - l) != (or2 - ol) || (b - t) != (ob - ot)) {
@@ -1441,6 +1445,11 @@ public final class PlayerActivity extends Activity {
     private void detachStuckNuPlayer(VideoView view, MediaPlayer player) {
         SoftDecoder.detachBrokenNuPlayer(view, player);
     }
+    private boolean prefersDirectSoftDecoder(String mode) {
+        return "sw".equals(mode)
+            || SoftDecoder.isMedia3Mode(mode)
+            || (BuildConfig.NATIVE_UI && Build.VERSION.SDK_INT < 26 && "auto".equals(mode) && SoftDecoder.hasMedia3());
+    }
     private boolean shouldLowerBeforeCpuSoftDecode() {
         return Build.VERSION.SDK_INT <= 23 && "auto".equals(decoderMode())
             && !offline && !currentManual && !externalSource
@@ -1510,9 +1519,12 @@ public final class PlayerActivity extends Activity {
         clearQueuedSoftNext();
         stopAudioOnlyPlayer();
         boolean wasSoft = softActive;
+        boolean wasEpisodeVlc = episodeVlcFallback;
+        if (!recovering) episodeVlcFallback = false;
         String initialDecMode = decoderMode();
         boolean keepSoft = wasSoft && softLayer != null && !recovering && !casting()
-            && ("sw".equals(initialDecMode) || SoftDecoder.isMedia3Mode(initialDecMode) || (sessionSoftFallback && !"hw".equals(initialDecMode)))
+            && !wasEpisodeVlc
+            && (prefersDirectSoftDecoder(initialDecMode) || (sessionSoftFallback && !"hw".equals(initialDecMode)))
             && SoftDecoder.supportsReuse(softLayer);
         if (keepSoft) {
             SoftDecoder.setPlaying(softLayer, false);
@@ -1581,12 +1593,20 @@ public final class PlayerActivity extends Activity {
                         }
                     }
                     currentKind = media.kind; currentManual = media.manual; currentCache = media.cached; currentWeb = false;
-                    sourceShortEdge = media.plan != null && media.plan.width > 0 && media.plan.height > 0 ? Math.min(media.plan.width, media.plan.height) : 0; renderStatus();
+                    int inferredEdge = media.plan != null && media.plan.width > 0 && media.plan.height > 0
+                        ? Math.min(media.plan.width, media.plan.height)
+                        : media.ceiling > 0 ? media.ceiling
+                        : "1080p".equals(playedQuality) ? 1080
+                        : "720p".equals(playedQuality) ? 720
+                        : "480p".equals(playedQuality) ? 480
+                        : "360p".equals(playedQuality) ? 360 : 0;
+                    sourceShortEdge = inferredEdge; renderStatus();
                     VideoView targetView = video;
-                    // Decoder preference: "media3" / "media3_gl" or "sw" (tvNative) launches the
-                    // compatibility/software layer directly; "auto" falls back only on decode errors.
+                    // Decoder preference: "media3" / "media3_gl", "sw" (tvNative), or tvNative on
+                    // Android 5.0–7.1 in "auto" mode launches Media3 directly (bypassing legacy
+                    // monolithic-mediaserver VideoView). Android 8+ "auto" falls back to Media3 on decode errors.
                     String decMode = decoderMode();
-                    if (("sw".equals(decMode) || SoftDecoder.isMedia3Mode(decMode) || (sessionSoftFallback && !"hw".equals(decMode))) && launchSoftDecoder(token, media)) return;
+                    if ((prefersDirectSoftDecoder(decMode) || (sessionSoftFallback && !"hw".equals(decMode))) && launchSoftDecoder(token, media)) return;
                     if (softLayer != null) { SoftDecoder.stop(softLayer); softLayer = null; softActive = false; setBaseVideoVisible(true); }
                     if (suppressActivityBarsOnSoftSwitch) {
                         suppressActivityBarsOnSoftSwitch = false;
@@ -2209,12 +2229,14 @@ public final class PlayerActivity extends Activity {
         }
         showPlayerDialog(errorDialog.create());
     }
-    /** Falls back to the built-in software decoder (tvNative ships libVLC) when the device cannot
-     *  decode the source itself, e.g. H.265 on phones and TVs without hardware HEVC. Returns false
-     *  when the layer is unavailable so the regular error flow continues. */
+    /** Launches or reuses the Media3 / libVLC decoder layer. Returns false when unavailable so
+     *  the regular error flow continues. */
     private boolean launchSoftDecoder(int token, PreparedMedia media) {
+        return launchSoftDecoder(token, media, null);
+    }
+    private boolean launchSoftDecoder(int token, PreparedMedia media, String overrideMode) {
         if (destroyed || token != generation || isFinishing()) return false;
-        String mode = decoderMode();
+        String mode = overrideMode != null ? overrideMode : decoderMode();
         if (!SoftDecoder.available(mode) || media == null || media.uri == null) return false;
         PlaybackSources.Plan plan = media.plan;
         String userAgent = plan == null ? NetworkGuard.UA : plan.userAgent, referer = plan == null ? NetworkGuard.REFERER : plan.referer;
@@ -2222,7 +2244,9 @@ public final class PlayerActivity extends Activity {
         boolean startHidden = silentEpisodeTransition || screenLocked || isInPipMode();
         Object layer = null;
         if (softActive && softLayer != null) {
-            if (SoftDecoder.switchMedia(softLayer, media.uri, userAgent, referer, Math.max(0, lastGoodPosition), caption, startHidden)) {
+            Class<?> desiredType = SoftDecoder.resolveLayerClass(mode);
+            boolean sameLayer = desiredType != null && desiredType.isInstance(softLayer);
+            if (sameLayer && SoftDecoder.switchMedia(softLayer, media.uri, userAgent, referer, Math.max(0, lastGoodPosition), caption, startHidden)) {
                 layer = softLayer;
             } else {
                 SoftDecoder.stop(softLayer); softLayer = null; softActive = false;
@@ -2257,6 +2281,26 @@ public final class PlayerActivity extends Activity {
         }
         return true;
     }
+    private boolean lowerSoftMedia(int token, String reason, int decodedShortEdge) {
+        if (destroyed || token != generation || offline || currentManual || externalSource || episode == null) return false;
+        int observed = decodedShortEdge > 0 ? decodedShortEdge : observedShortEdge();
+        String lower = AdaptiveQuality.next(actualQuality, observed);
+        if (lower == null) return false;
+        int lowerCeiling = AdaptiveQuality.ceiling(lower);
+        if (observed > 0) lowerCeiling = Math.min(lowerCeiling, observed - 1);
+        int nextCeiling = automaticCeiling <= 0 ? lowerCeiling : Math.min(automaticCeiling, lowerCeiling);
+        int position = Math.max(0, lastGoodPosition);
+        try { cache.invalidate(owner(episode).optString("seriesId"), episode.optString("vid"), episode.optInt("index"), actualQuality, protectedCeiling); }
+        catch (Exception error) { return false; }
+        recoveryBudget.take(token, false, false, false);
+        lastMediaError = reason;
+        boolean wasPaused = userPaused, wasWeb = currentWeb;
+        actualQuality = lower;
+        automaticCeiling = nextCeiling;
+        loadAtInternal(current, null, position, wasPaused, true, wasWeb);
+        currentKind = "软解过载或解码受限 · 自动降低至 " + qualityLabel(lower); renderStatus();
+        return true;
+    }
     private String decoderMode() {
         try { return PlayerOptions.decoder(PlayerOptions.read(this).optString("decoder", "auto")); }
         catch (Exception error) { return "auto"; }
@@ -2279,7 +2323,7 @@ public final class PlayerActivity extends Activity {
                 if (listenMode) syncListenNotification(false);
                 Toast.makeText(PlayerActivity.this, "本集已播完，已按定时暂停", Toast.LENGTH_LONG).show();
             } else if (autoplay && current + 1 < queue.size()) {
-                if (!SoftDecoder.supportsReuse(softLayer)) {
+                if (episodeVlcFallback || !SoftDecoder.supportsReuse(softLayer)) {
                     softActive = false; SoftDecoder.stop(softLayer); softLayer = null; setBaseVideoVisible(true);
                 }
                 JSONObject nextEp = queue.get(current + 1);
@@ -2317,6 +2361,7 @@ public final class PlayerActivity extends Activity {
             adoptMedia(nextMedia);
             if (localWindow != null) localWindow.moveToNoPrune(current);
             recoveryBudget.reset(token);
+            episodeVlcFallback = false;
             lastMediaError = null;
             currentManual = nextMedia.manual;
             currentCache = nextMedia.cached;
@@ -2352,11 +2397,28 @@ public final class PlayerActivity extends Activity {
             resumeAt = lastGoodPosition;
             persistProgress(owner(PlayerActivity.this.episode), PlayerActivity.this.episode, pos, durationMs > 0L ? durationMs : lastKnownDuration, false);
         }
+        @Override public void onSoftOverload() {
+            if (destroyed || !softActive || softLayer == null) return;
+            int edge = SoftDecoder.videoShortEdge(softLayer);
+            lowerSoftMedia(softToken, "软解高码率过载", edge);
+        }
         @Override public void onSoftFailed(String message) {
+            boolean wasMedia3 = SoftDecoder.isMedia3Layer(softLayer);
+            int failedEdge = SoftDecoder.videoShortEdge(softLayer);
+            PreparedMedia failedMedia = adoptedMedia;
             clearQueuedSoftNext();
             softActive = false; SoftDecoder.stop(softLayer); softLayer = null; setBaseVideoVisible(true);
             if (destroyed) return;
-            main.post(() -> { if (!destroyed && !softActive) playbackError(softToken, message + "；原错误：" + lastMediaError); });
+            if (wasMedia3 && "auto".equals(decoderMode())) {
+                if (lowerSoftMedia(softToken, message, failedEdge)) return;
+                // Last-resort per-episode libVLC software fallback; next episode returns to Media3.
+                if (!episodeVlcFallback && SoftDecoder.hasVlc() && failedMedia != null && failedMedia.uri != null) {
+                    episodeVlcFallback = true;
+                    if (launchSoftDecoder(softToken, failedMedia, "sw")) return;
+                    episodeVlcFallback = false;
+                }
+            }
+            main.post(() -> { if (!destroyed && !softActive) playbackError(softToken, message + (lastMediaError == null ? "" : "；原错误：" + lastMediaError)); });
         }
     };
     private void updateDanmakuButton() {

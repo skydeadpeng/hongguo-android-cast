@@ -61,11 +61,12 @@ final class AdaptiveActivityHarness {
  boolean quietEpisodeSwitch,silentEpisodeTransition,suppressActivityBarsOnSoftSwitch,screenLocked,dragging,touchingControls;int hudDialogs,showControlsCalls,quietHudCalls;
  long lastProgressSavedAt,downloadMarkNano,downloadMarkBytes,lastKnownDuration;
  int pendingSeekTarget=-1,externalModuleVariant=-1,externalHlsVariant=-1,externalPreferredHlsHeight;
- boolean externalSource,softActive,sessionSoftFallback,listenMode,audioOnlyActive;Object softLayer;PreparedMedia adoptedMedia;SourcePlaybackSessions.Session activeExternalSession;
+ boolean externalSource,softActive,sessionSoftFallback,episodeVlcFallback,listenMode,audioOnlyActive;Object softLayer;PreparedMedia adoptedMedia;SourcePlaybackSessions.Session activeExternalSession;
  static final int MEDIA_INFO_VIDEO_NOT_PLAYING=805;
- String mockDecoderMode="hw";boolean allowSoftLaunch,lowerBeforeCpuSoft;int softLaunchCalls,detachStuckCalls,baseVideoVisibilityChanges;boolean baseVideoVisible=true;
+ String mockDecoderMode="hw";boolean allowSoftLaunch,lowerBeforeCpuSoft,directAutoMedia3;int softLaunchCalls,detachStuckCalls,baseVideoVisibilityChanges;boolean baseVideoVisible=true;
  void setBaseVideoVisible(boolean visible){baseVideoVisible=visible;baseVideoVisibilityChanges++;}
  void detachStuckNuPlayer(VideoView v,MediaPlayer p){detachStuckCalls++;}
+ boolean prefersDirectSoftDecoder(String mode){return "sw".equals(mode)||SoftDecoder.isMedia3Mode(mode)||(directAutoMedia3&&"auto".equals(mode));}
  boolean shouldLowerBeforeCpuSoftDecode(){return lowerBeforeCpuSoft;}
  float audioDuckScale=1.0f;
  static final class BackgroundAudioPolicy{static final float VOLUME_FULL=1.0f;}

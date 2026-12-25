@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.SurfaceView;
@@ -19,7 +20,9 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
+import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
@@ -29,9 +32,10 @@ import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
+import androidx.media3.exoplayer.DecoderCounters;
 import androidx.media3.exoplayer.DefaultLoadControl;
-import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import java.net.InetAddress;
@@ -79,9 +83,23 @@ public final class Media3VodLayer {
     private PlayerHud hud;
     private String boundUa = "";
     private String boundReferer = "";
+    private Uri currentUri;
+    private String currentEpisodeVid = "";
     private String queuedNextVid;
     private String queuedNextTitle;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final Media3DecoderPolicy.EpisodeSoftwareFallback episodeSoftwareFallback = new Media3DecoderPolicy.EpisodeSoftwareFallback();
+    private final Media3DecoderPolicy.SoftwareDropGuard softwareDropGuard = new Media3DecoderPolicy.SoftwareDropGuard();
+    private final Media3DecoderPolicy.SyncDriftGuard syncDriftGuard = new Media3DecoderPolicy.SyncDriftGuard();
+    private final Media3DecoderPolicy.VideoStallGuard videoStallGuard = new Media3DecoderPolicy.VideoStallGuard();
+    private volatile boolean activeDecoderHardware;
+    private volatile boolean activeDecoderSoftwareOnly;
+    private volatile String activeDecoderName = "";
+    private boolean overloadNotified;
+    private long firstFrameStartPosMs;
+    private String audioUnderrunEpisode = "";
+    private int audioUnderrunAttempts;
+    private long lastAudioUnderrunRecoveryMs;
     private long length = -1L;
     private long pendingSeekMs;
     private long lastKnownTimeMs;
@@ -118,10 +136,18 @@ public final class Media3VodLayer {
         this.host = host;
         this.activity = activity;
         this.useTextureView = useTexture;
+        this.currentUri = uri;
+        this.currentEpisodeVid = readHostEpisodeVid(host);
         this.silentStart = startHidden;
         this.firstFrameRendered = false;
+        this.overloadNotified = false;
         this.pendingSeekMs = Math.max(0L, startAtMs);
+        this.firstFrameStartPosMs = this.pendingSeekMs;
         this.lastKnownTimeMs = this.pendingSeekMs;
+        long nowMs = SystemClock.elapsedRealtime();
+        this.softwareDropGuard.reset();
+        this.syncDriftGuard.reset(nowMs);
+        this.videoStallGuard.resetEpisode(this.currentEpisodeVid, nowMs);
         try {
             double savedSpeed = PlayerOptions.read(activity).optDouble("speed", 1.0);
             int bestIdx = 2;
@@ -146,9 +172,22 @@ public final class Media3VodLayer {
         main.postDelayed(watchdog, 25_000L);
 
         try {
-            DefaultRenderersFactory renderers = new DefaultRenderersFactory(activity)
-                .setEnableDecoderFallback(true)
-                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER);
+            Media3PlaybackRenderers renderers = new Media3PlaybackRenderers(
+                activity,
+                () -> episodeSoftwareFallback.isSoftwareOnly(currentEpisodeVid),
+                new Media3PlaybackRenderers.DecoderObserver() {
+                    @Override public void onDecoderInitialized(String name, boolean hardwareAccelerated, boolean softwareOnly) {
+                        activeDecoderName = name == null ? "" : name;
+                        activeDecoderHardware = hardwareAccelerated;
+                        activeDecoderSoftwareOnly = softwareOnly;
+                        softwareDropGuard.reset();
+                        main.post(() -> refreshMetaLabel());
+                    }
+                    @Override public void onDecoderReleased(String name) {
+                        softwareDropGuard.reset();
+                    }
+                }
+            );
             DefaultTrackSelector selector = new DefaultTrackSelector(activity);
             selector.setParameters(
                 selector.buildUponParameters()
@@ -157,8 +196,15 @@ public final class Media3VodLayer {
                     .setExceedVideoConstraintsIfNecessary(true)
             );
             this.trackSelector = selector;
+            boolean legacyBuffer = Build.VERSION.SDK_INT <= 22;
             DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(12_000, 36_000, 500, 1_500)
+                .setBufferDurationsMs(
+                    legacyBuffer ? 50_000 : 15_000,
+                    legacyBuffer ? 60_000 : 30_000,
+                    1_000,
+                    2_000
+                )
+                .setTargetBufferBytes(12 * 1024 * 1024)
                 .build();
 
             String normUa = (userAgent == null || userAgent.trim().isEmpty()) ? NetworkGuard.UA : userAgent.trim();
@@ -171,14 +217,25 @@ public final class Media3VodLayer {
                 .setUserAgent(normUa);
             if (!headers.isEmpty()) httpFactory.setDefaultRequestProperties(headers);
             DefaultDataSource.Factory dataFactory = new DefaultDataSource.Factory(activity, httpFactory);
-            DefaultMediaSourceFactory msFactory = new DefaultMediaSourceFactory(activity)
-                .setDataSourceFactory(dataFactory);
+            DefaultMediaSourceFactory msFactory = Media3PlaybackRenderers.createMediaSourceFactory(activity, dataFactory);
 
             player = new ExoPlayer.Builder(activity, renderers)
                 .setTrackSelector(selector)
                 .setLoadControl(loadControl)
                 .setMediaSourceFactory(msFactory)
                 .build();
+            // Keep compatible hardware codecs alive (flush instead of destroy/recreate) across episode switches.
+            player.setForegroundMode(true);
+            player.setPreloadConfiguration(new ExoPlayer.PreloadConfiguration(2_000_000L));
+            player.setAudioAttributes(
+                new AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .build(),
+                true
+            );
+            player.setHandleAudioBecomingNoisy(true);
+            player.addAnalyticsListener(buildAnalyticsListener());
         } catch (Throwable error) {
             releaseEngine();
             return false;
@@ -232,11 +289,21 @@ public final class Media3VodLayer {
                     String nextTitle = queuedNextTitle;
                     queuedNextVid = null;
                     queuedNextTitle = null;
+                    currentEpisodeVid = advancedVid;
+                    if (mediaItem.localConfiguration != null && mediaItem.localConfiguration.uri != null) {
+                        currentUri = mediaItem.localConfiguration.uri;
+                    }
                     started = true;
                     firstFrameRendered = true;
+                    overloadNotified = false;
                     pendingSeekMs = 0L;
+                    firstFrameStartPosMs = 0L;
                     lastKnownTimeMs = 0L;
                     lastReportAt = 0L;
+                    long nowMs = SystemClock.elapsedRealtime();
+                    softwareDropGuard.reset();
+                    syncDriftGuard.reset(nowMs);
+                    videoStallGuard.resetEpisode(currentEpisodeVid, nowMs);
                     cancelWatchdog();
                     int idx = player.getCurrentMediaItemIndex();
                     if (idx > 0) {
@@ -279,13 +346,12 @@ public final class Media3VodLayer {
                     videoSar = videoSize.pixelWidthHeightRatio > 0f ? videoSize.pixelWidthHeightRatio : 1f;
                     applySurfaceSize();
                     PlayerPipHelper.updateAspectRatio(activity, videoW, videoH);
-                    if (metaView != null) {
-                        metaView.setText(videoW + "×" + videoH + (useTextureView ? " · Media3 GL" : " · Media3"));
-                    }
+                    refreshMetaLabel();
                 }
 
                 @Override public void onPlayerError(PlaybackException error) {
                     if (ended) return;
+                    if (tryPerEpisodeSoftwareRetry(error)) return;
                     ended = true;
                     silentStart = false;
                     cancelWatchdog();
@@ -295,13 +361,7 @@ public final class Media3VodLayer {
                 }
             });
 
-            MediaItem.Builder item = new MediaItem.Builder().setUri(uri);
-            String u = uri.toString().toLowerCase(Locale.ROOT);
-            if (u.contains(".m3u8") || u.contains("/playlist.m3u8") || u.contains("/index.m3u8")) {
-                item.setMimeType(MimeTypes.APPLICATION_M3U8);
-            } else if (u.contains(".mpd")) {
-                item.setMimeType(MimeTypes.APPLICATION_MPD);
-            }
+            MediaItem.Builder item = buildMediaItem(uri, currentEpisodeVid);
             player.setMediaItem(item.build());
             player.prepare();
             player.setPlayWhenReady(true);
@@ -328,14 +388,22 @@ public final class Media3VodLayer {
         this.ended = false;
         this.started = false;
         this.firstFrameRendered = false;
+        this.overloadNotified = false;
         this.seeking = false;
         this.length = -1L;
+        this.currentUri = uri;
+        this.currentEpisodeVid = readHostEpisodeVid(host);
         this.silentStart = startHidden;
         this.pendingSeekMs = Math.max(0L, startAtMs);
+        this.firstFrameStartPosMs = this.pendingSeekMs;
         this.lastKnownTimeMs = this.pendingSeekMs;
         this.lastReportAt = 0L;
         this.queuedNextVid = null;
         this.queuedNextTitle = null;
+        long nowMs = SystemClock.elapsedRealtime();
+        this.softwareDropGuard.reset();
+        this.syncDriftGuard.reset(nowMs);
+        this.videoStallGuard.resetEpisode(this.currentEpisodeVid, nowMs);
         if (titleView != null) titleView.setText(title == null ? "Media3 兼容播放" : title);
         if (seek != null) { seek.setMax(1000); seek.setProgress(0); }
         if (status != null) status.setText("00:00 / --:--");
@@ -352,13 +420,11 @@ public final class Media3VodLayer {
         main.postDelayed(watchdog, 25_000L);
 
         try {
-            MediaItem.Builder item = new MediaItem.Builder().setUri(uri);
-            String u = uri.toString().toLowerCase(Locale.ROOT);
-            if (u.contains(".m3u8") || u.contains("/playlist.m3u8") || u.contains("/index.m3u8")) {
-                item.setMimeType(MimeTypes.APPLICATION_M3U8);
-            } else if (u.contains(".mpd")) {
-                item.setMimeType(MimeTypes.APPLICATION_MPD);
-            }
+            // With setForegroundMode(true), stop() + clearMediaItems() flushes compatible hardware
+            // codecs for fast reuse without tearing down OMX instances across episode switches.
+            player.stop();
+            player.clearMediaItems();
+            MediaItem.Builder item = buildMediaItem(uri, currentEpisodeVid);
             player.setMediaItem(item.build());
             player.prepare();
             player.setPlayWhenReady(true);
@@ -857,6 +923,187 @@ public final class Media3VodLayer {
         return useTextureView;
     }
 
+    public int videoShortEdge() {
+        return videoW > 0 && videoH > 0 ? Math.min(videoW, videoH) : 0;
+    }
+
+    private static String readHostEpisodeVid(SoftDecoder.Host h) {
+        if (h == null) return "";
+        try {
+            org.json.JSONObject ep = h.episode();
+            return ep == null ? "" : ep.optString("vid", "");
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    private static MediaItem.Builder buildMediaItem(Uri uri, String mediaId) {
+        MediaItem.Builder item = new MediaItem.Builder().setUri(uri);
+        if (mediaId != null && !mediaId.isEmpty()) item.setMediaId(mediaId);
+        String u = uri.toString().toLowerCase(Locale.ROOT);
+        if (u.contains(".m3u8") || u.contains("/playlist.m3u8") || u.contains("/index.m3u8")) {
+            item.setMimeType(MimeTypes.APPLICATION_M3U8);
+        } else if (u.contains(".mpd")) {
+            item.setMimeType(MimeTypes.APPLICATION_MPD);
+        }
+        return item;
+    }
+
+    private void refreshMetaLabel() {
+        if (metaView == null) return;
+        String engineTag = useTextureView ? "Media3 GL" : "Media3";
+        String decTag = activeDecoderSoftwareOnly ? " 软解"
+            : activeDecoderHardware ? " 硬解"
+            : "";
+        if (videoW > 0 && videoH > 0) {
+            metaView.setText(videoW + "×" + videoH + " · " + engineTag + decTag);
+        } else {
+            metaView.setText((useTextureView ? "Media3 防花屏 (TextureView)" : "Media3 兼容解码") + decTag);
+        }
+    }
+
+    private boolean tryPerEpisodeSoftwareRetry(PlaybackException error) {
+        if (currentUri == null || player == null || currentEpisodeVid == null || currentEpisodeVid.isEmpty()) {
+            return false;
+        }
+        if (!Media3PlaybackRenderers.isVideoDecoderFailure(error)) return false;
+        Format fmt = player.getVideoFormat();
+        boolean hasSw = fmt == null || Media3PlaybackRenderers.hasSoftwareVideoDecoder(fmt);
+        if (!episodeSoftwareFallback.tryMarkSoftware(
+                currentEpisodeVid,
+                activeDecoderHardware,
+                activeDecoderSoftwareOnly,
+                true,
+                hasSw)) {
+            return false;
+        }
+        reopenCurrentInPlace(Math.max(0L, lastKnownTimeMs));
+        return true;
+    }
+
+    private boolean tryPerEpisodeSoftwareRetryFromStall(long resumePosMs) {
+        if (currentUri == null || player == null || currentEpisodeVid == null || currentEpisodeVid.isEmpty()) {
+            return false;
+        }
+        Format fmt = player.getVideoFormat();
+        boolean hasSw = fmt == null || Media3PlaybackRenderers.hasSoftwareVideoDecoder(fmt);
+        if (!episodeSoftwareFallback.tryMarkSoftware(
+                currentEpisodeVid,
+                activeDecoderHardware,
+                activeDecoderSoftwareOnly,
+                true,
+                hasSw)) {
+            return false;
+        }
+        reopenCurrentInPlace(Math.max(0L, resumePosMs));
+        return true;
+    }
+
+    private void reopenCurrentInPlace(long resumePosMs) {
+        if (ended || player == null || currentUri == null) return;
+        cancelWatchdog();
+        started = false;
+        firstFrameRendered = false;
+        overloadNotified = false;
+        pendingSeekMs = Math.max(0L, resumePosMs);
+        firstFrameStartPosMs = pendingSeekMs;
+        lastKnownTimeMs = pendingSeekMs;
+        long nowMs = SystemClock.elapsedRealtime();
+        softwareDropGuard.reset();
+        syncDriftGuard.reset(nowMs);
+        videoStallGuard.resetEpisode(currentEpisodeVid, nowMs);
+        queuedNextVid = null;
+        queuedNextTitle = null;
+        watchdog = () -> {
+            if (!started && !ended) {
+                ended = true;
+                silentStart = false;
+                syncHudEligibility();
+                if (host != null) host.onSoftFailed("Media3 兼容解码重试超时，请重试");
+            }
+        };
+        main.postDelayed(watchdog, 25_000L);
+        try {
+            player.stop();
+            player.clearMediaItems();
+            player.setMediaItem(buildMediaItem(currentUri, currentEpisodeVid).build());
+            player.prepare();
+            player.setPlayWhenReady(true);
+            refreshMetaLabel();
+        } catch (Throwable error) {
+            ended = true;
+            cancelWatchdog();
+            if (host != null) host.onSoftFailed("Media3 兼容解码重试未成功");
+        }
+    }
+
+    private AnalyticsListener buildAnalyticsListener() {
+        return new AnalyticsListener() {
+            @Override public void onDroppedVideoFrames(EventTime eventTime, int droppedFrames, long elapsedMs) {
+                if (ended || player == null || overloadNotified) return;
+                if (!activeDecoderSoftwareOnly || !player.isPlaying()) return;
+                Format vf = player.getVideoFormat();
+                if (vf == null || !MimeTypes.VIDEO_H265.equals(vf.sampleMimeType)) return;
+                if (softwareDropGuard.offer(droppedFrames, elapsedMs, eventTime.realtimeMs)) {
+                    overloadNotified = true;
+                    SoftDecoder.Host h = host;
+                    if (h != null) main.post(h::onSoftOverload);
+                }
+            }
+
+            @Override public void onVideoFrameProcessingOffset(EventTime eventTime, long totalProcessingOffsetUs, int frameCount) {
+                if (ended || player == null) return;
+                long nowMs = SystemClock.elapsedRealtime();
+                if (syncDriftGuard.offer(totalProcessingOffsetUs, frameCount, player.isPlaying(), nowMs)) {
+                    main.post(() -> {
+                        if (ended || player == null || !player.isPlaying() || seeking) return;
+                        long pos = player.getCurrentPosition();
+                        if (pos > 0L) player.seekTo(pos);
+                    });
+                }
+            }
+
+            @Override public void onAudioUnderrun(EventTime eventTime, int bufferSize, long bufferSizeMs, long elapsedSinceLastFeedMs) {
+                if (Build.VERSION.SDK_INT > 22 || ended || player == null || bufferSizeMs <= 0L) return;
+                long gapMs = elapsedSinceLastFeedMs - bufferSizeMs;
+                if (gapMs < 150L || !player.isPlaying() || player.getPlaybackState() != Player.STATE_READY) return;
+                String ep = currentEpisodeVid == null ? "" : currentEpisodeVid;
+                if (!ep.equals(audioUnderrunEpisode)) {
+                    audioUnderrunEpisode = ep;
+                    audioUnderrunAttempts = 0;
+                    lastAudioUnderrunRecoveryMs = 0L;
+                }
+                long nowMs = SystemClock.elapsedRealtime();
+                if (audioUnderrunAttempts >= 3 || nowMs - lastAudioUnderrunRecoveryMs < 10_000L) return;
+                audioUnderrunAttempts++;
+                lastAudioUnderrunRecoveryMs = nowMs;
+                main.post(() -> {
+                    if (ended || player == null || !player.isPlaying() || player.getPlaybackState() != Player.STATE_READY) return;
+                    long pos = player.getCurrentPosition();
+                    if (pos > 1L && player.getTotalBufferedDuration() >= 1_000L) {
+                        player.seekTo(pos - 1L);
+                    }
+                });
+            }
+
+            @Override public void onPositionDiscontinuity(EventTime eventTime, Player.PositionInfo oldPosition, Player.PositionInfo newPosition, int reason) {
+                softwareDropGuard.reset();
+                videoStallGuard.suspendObservation(SystemClock.elapsedRealtime());
+            }
+
+            @Override public void onPlaybackParametersChanged(EventTime eventTime, PlaybackParameters parameters) {
+                softwareDropGuard.reset();
+            }
+
+            @Override public void onIsPlayingChanged(EventTime eventTime, boolean isPlaying) {
+                if (!isPlaying) {
+                    softwareDropGuard.reset();
+                    videoStallGuard.suspendObservation(SystemClock.elapsedRealtime());
+                }
+            }
+        };
+    }
+
     private void applySurfaceSize() {
         if (videoSurface == null || overlay == null || videoW <= 0 || videoH <= 0) return;
         int cw = overlay.getWidth();
@@ -948,6 +1195,29 @@ public final class Media3VodLayer {
                 refreshUi();
                 syncHudEligibility();
                 long now = android.os.SystemClock.elapsedRealtime();
+                if (player.isPlaying()) {
+                    long curPos = Math.max(0L, player.getCurrentPosition());
+                    if (videoStallGuard.isFirstFrameBlackScreen(firstFrameRendered, true, curPos, firstFrameStartPosMs)) {
+                        if (tryPerEpisodeSoftwareRetryFromStall(curPos)) return;
+                        ended = true;
+                        cancelWatchdog();
+                        SoftDecoder.Host h = host;
+                        if (h != null) h.onSoftFailed("Media3 硬件渲染首帧黑屏，正在切换兼容解码");
+                        return;
+                    }
+                    DecoderCounters counters = player.getVideoDecoderCounters();
+                    int rendered = -1;
+                    if (counters != null) {
+                        counters.ensureUpdated();
+                        rendered = counters.renderedOutputBufferCount;
+                    }
+                    boolean stallEligible = started && firstFrameRendered && !seeking
+                        && player.getPlaybackState() == Player.STATE_READY && player.getVideoFormat() != null;
+                    if (videoStallGuard.offerRenderedFrames(currentEpisodeVid, now, rendered, stallEligible)) {
+                        if (tryPerEpisodeSoftwareRetryFromStall(curPos)) return;
+                        if (curPos > 0L) player.seekTo(curPos);
+                    }
+                }
                 if (player.isPlaying() && now - lastReportAt >= 2000L) {
                     lastReportAt = now;
                     flushProgress();
@@ -1047,10 +1317,8 @@ public final class Media3VodLayer {
         trackSelector = null;
         try {
             if (player != null) {
-                try {
-                    if (textureView != null) player.clearVideoTextureView(textureView);
-                    if (surface != null) player.clearVideoSurfaceView(surface);
-                } catch (Throwable ignored) { }
+                // Retire the codec while its Surface/Texture is still attached; detaching first
+                // can race vendor buffer allocation and block Surface.forceScopedDisconnect on TVs.
                 player.release();
                 player = null;
             }

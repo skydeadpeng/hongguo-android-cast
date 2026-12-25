@@ -27,8 +27,8 @@ android {
         // for the desugaring check, so it must stay a plain number here.
         minSdk 21
         targetSdk 35
-        versionCode 160
-        versionName '0.13.37'
+        versionCode 161
+        versionName '0.13.38'
         testInstrumentationRunner 'io.github.jackotom.hongguo.android.ProductionPlaybackInstrumentation'
     }
     flavorDimensions 'device'
@@ -41,8 +41,8 @@ android {
         tvNative {
             dimension 'device'
             applicationIdSuffix '.tvnative'
-            versionCode 61
-            versionName '0.1.60'
+            versionCode 62
+            versionName '0.1.61'
             buildConfigField 'boolean', 'IS_TV', 'true'
             buildConfigField 'boolean', 'NATIVE_UI', 'true'
         }
@@ -121,11 +121,11 @@ dependencies {
 def tvboxDeps = [
     'org.mozilla:rhino:1.8.1',
     'org.jsoup:jsoup:1.23.2',
-    'androidx.media3:media3-exoplayer:1.5.1',
-    'androidx.media3:media3-exoplayer-hls:1.5.1',
-    'androidx.media3:media3-exoplayer-dash:1.5.1',
-    'androidx.media3:media3-exoplayer-rtsp:1.5.1',
-    'androidx.media3:media3-datasource-okhttp:1.5.1',
+    'androidx.media3:media3-exoplayer:1.8.0',
+    'androidx.media3:media3-exoplayer-hls:1.8.0',
+    'androidx.media3:media3-exoplayer-dash:1.8.0',
+    'androidx.media3:media3-exoplayer-rtsp:1.8.0',
+    'androidx.media3:media3-datasource-okhttp:1.8.0',
     'wang.harlon.quickjs:wrapper-android:3.2.3',
     'com.google.code.gson:gson:2.11.0',
     'com.google.zxing:core:3.5.3',
