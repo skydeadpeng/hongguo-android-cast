@@ -252,6 +252,16 @@ final class IptvMediaProxy {
         return listener.getLocalPort();
     }
 
+    static int activePort() {
+        ServerSocket s = listener;
+        return (s != null && !s.isClosed()) ? s.getLocalPort() : -1;
+    }
+
+    static boolean isActivePort(int port) {
+        int active = activePort();
+        return active > 0 && port == active;
+    }
+
     static void closeSession(String sessionId) {
         if (sessionId == null) return;
         LiveSession session = SESSIONS.remove(sessionId);

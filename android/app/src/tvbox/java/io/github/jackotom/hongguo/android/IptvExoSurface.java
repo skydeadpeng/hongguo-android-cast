@@ -80,7 +80,8 @@ final class IptvExoSurface implements IptvPlayerSurface {
             .setBufferDurationsMs(12_000, 30_000, 1_000, 2_000)
             .build();
 
-        this.loopbackDataSourceFactory = new OkHttpDataSource.Factory(loopbackHttpClient())
+        this.loopbackDataSourceFactory = new OkHttpDataSource.Factory(
+                LoopbackCallFactory.wrap(loopbackHttpClient(), IptvMediaProxy::isActivePort))
             .setUserAgent(IptvStore.SUB_UA);
         DefaultMediaSourceFactory msFactory = new DefaultMediaSourceFactory(context)
             .setDataSourceFactory(this.loopbackDataSourceFactory);

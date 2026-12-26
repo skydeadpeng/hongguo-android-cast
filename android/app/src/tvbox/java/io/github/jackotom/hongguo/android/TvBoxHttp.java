@@ -163,6 +163,16 @@ final class TvBoxHttp {
         }
     }
 
+    /** Call.Factory for Media3 playback that keeps OkHttp for HTTPS/API 24+ while routing
+     *  TvBoxProxyServer loopback HTTP over direct Socket on Android 6.0 (API 23) where
+     *  NetworkSecurityPolicy ignores per-domain network_security_config exemptions. */
+    static Call.Factory playerCallFactory() {
+        return LoopbackCallFactory.wrap(playerHttpClient(), port -> {
+            int active = TvBoxProxyServer.shared().activePort();
+            return active > 0 && port == active;
+        });
+    }
+
     /** OkHttpClient dedicated to Media3 playback:
      *  - Permits loopback strictly to TvBoxProxyServer's own active port (sharedHttpsClient's
      *    safeIptvDns blocks 127.0.0.1, which would block local /media/ and /proxy playback).

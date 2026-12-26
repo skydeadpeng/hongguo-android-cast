@@ -879,7 +879,7 @@ public final class TvBoxPlayerActivity extends Activity {
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
             .setBufferDurationsMs(15_000, 45_000, 1_200, 2_500)
             .build();
-        OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(TvBoxHttp.playerHttpClient())
+        OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(TvBoxHttp.playerCallFactory())
             .setUserAgent(TvBoxHttp.BROWSER_UA);
         DefaultDataSource.Factory dataSourceFactory = new DefaultDataSource.Factory(this, httpFactory);
         DefaultMediaSourceFactory msFactory = new DefaultMediaSourceFactory(this)

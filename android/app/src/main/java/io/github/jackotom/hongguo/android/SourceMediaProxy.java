@@ -118,6 +118,16 @@ final class SourceMediaProxy {
         }
     }
 
+    static int activePort() {
+        ServerSocket s = listener;
+        return (s != null && !s.isClosed()) ? s.getLocalPort() : -1;
+    }
+
+    static boolean isActivePort(int port) {
+        int active = activePort();
+        return active > 0 && port == active;
+    }
+
     private static void start() throws IOException {
         if (listener != null) return;
         ServerSocket socket = new ServerSocket(0, 64, InetAddress.getByName("127.0.0.1"));

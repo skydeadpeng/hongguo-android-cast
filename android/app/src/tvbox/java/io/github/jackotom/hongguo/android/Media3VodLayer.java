@@ -213,7 +213,7 @@ public final class Media3VodLayer {
             this.boundReferer = normRef;
             Map<String, String> headers = new HashMap<>();
             if (!normRef.isEmpty()) headers.put("Referer", normRef);
-            OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(vodHttpClient())
+            OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(vodCallFactory())
                 .setUserAgent(normUa);
             if (!headers.isEmpty()) httpFactory.setDefaultRequestProperties(headers);
             DefaultDataSource.Factory dataFactory = new DefaultDataSource.Factory(activity, httpFactory);
@@ -1323,6 +1323,12 @@ public final class Media3VodLayer {
                 player = null;
             }
         } catch (Throwable ignored) {}
+    }
+
+    /** Call.Factory for Media3 VOD playback: keeps OkHttp for HTTPS & API 24+, and routes
+     *  SourceMediaProxy loopback HTTP over direct Socket on Android 6.0 (API 23). */
+    private static okhttp3.Call.Factory vodCallFactory() {
+        return LoopbackCallFactory.wrap(vodHttpClient(), SourceMediaProxy::isActivePort);
     }
 
     /** OkHttp client permitting local loopback proxies (127.0.0.1 for SourceMediaProxy) and

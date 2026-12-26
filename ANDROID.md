@@ -8,14 +8,20 @@
 | --- | --- | --- | --- |
 | 手机 | 0.13.38 / code161 | `io.github.jackotom.hongguo.android` | WebView + 原生/Media3 播放器，含红果原生直投、IPTV 直播、TVBox（含 WebDAV/Alist 直连）、25 源热更新与手机投屏控制 |
 | TV WebView | 0.13.38 / code161 | `io.github.jackotom.hongguo.android.tv` | WebView 横屏界面 + 内置 DLNA DMR / 红果直投接收端 + 原生/Media3 播放器，含 IPTV、TVBox 与 25 源 |
-| 原生 TV 独立版 | 0.1.61 / code62 | `io.github.jackotom.hongguo.android.tvnative` | 零 WebView 原生 Java 横屏界面（Android 5.0+），完整同步内置 DLNA DMR / 红果直投、IPTV、TVBox、25 源与 libVLC 软解 |
+| 原生 TV 独立版 | 0.1.62 / code63 | `io.github.jackotom.hongguo.android.tvnative` | 零 WebView 原生 Java 横屏界面（Android 5.0+），完整同步内置 DLNA DMR / 红果直投、IPTV、TVBox、25 源与 libVLC 软解 |
 | 远古盒子专版 | 0.1.48 / code49 | `io.github.jackotom.hongguo.android.tvnative` | 面向 Android 4.2–4.4（`minSdk 17`）远古盒子长期保留，专注红果短剧播放与远端线路热切换 |
 
 手机 / TV WebView 版支持 Android 8.0（API26）及以上；原生 TV `0.1.49+` 支持 Android 5.0（API21）及以上（Android 4.2–4.4 老设备自动停留在 `0.1.48`）。三包可以共存；原生 TV 不依赖系统 WebView。各包私有记录与下载独立，不进行跨包自动迁移。`release-compatible` 是非 debuggable 的 release 构建，沿用既有安装证书，在同包内覆盖更新保留本机记录。原生 TV 0.1.22 起内置软解（libVLC，仅 tvNative flavor），手机 / TV WebView 自 0.12.98 起同样按设备架构分发 `arm64-v8a` / `armeabi-v7a` 安装包，应用内更新按设备支持的 ABI 自动选择对应包。
 
 原生 TV 提供海报分类、搜索、收藏、观看历史与续播、分季选集、官方账号入口、下载 / 离线播放 / 删除、遥控焦点及完整滚动设置。自动检查默认开启：成功检查间隔24小时，失败15分钟后重试；下载与系统安装分别确认，播放期间不弹窗。原生版本使用自己的 `update-tvnative.json`，不混用手机 / TV WebView 渠道。
 
-下载：[手机 / TV WebView 0.13.38](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.38) · [原生 TV 0.1.61](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.61) · [Android 4.2–4.4 老盒子专版 0.1.48](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+下载：[手机 / TV WebView 0.13.38](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.13.38) · [原生 TV 0.1.62](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.62) · [Android 4.2–4.4 老盒子专版 0.1.48](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)。完整选择、数据隔离与构建说明见 [README 下载与安装](README.md#下载与安装)。以下版本段落按时间倒序归档。
+
+## tvNative 0.1.62 修复 Android 6.0 电视 IPTV 直播、TVBox 与 25 源本地代理明文拦截（Issue #43）（2026-12-26）
+
+- **根治 Android 6.0（API 23）本地回环代理 `CLEARTEXT communication to localhost not permitted`（Issue #43）**：新增 `LoopbackCallFactory`（包装 `okhttp3.Call.Factory` 供 Media3 `OkHttpDataSource.Factory` 复用），在不放宽 `AndroidManifest.xml` 全局 `usesCleartextTraffic="false"` 的前提下，当系统 `NetworkSecurityPolicy` 拦截本机回环明文（Android 6.0 不支持 `network_security_config.xml` 按域放行，及个别 API 24+ 异常 ROM）且目标端口严格等于本进程活动代理端口时，通过直连 `127.0.0.1:<port>` 的 HTTP/1.1 `Socket` 传输数据（支持 `206 Range`、`chunked`、无长度连续实时流、`HEAD`/`POST`、同代理与外链 `302` 交回原 `OkHttpClient` 及 `cancel()` 即时断连）；正常 Android 7.0+ 与 Android 5.x 零行为变化。
+- **一并打通 Android 6.0 全部三条 Media3 本地代理链路**：同步接入 `IptvExoSurface`（IPTV 直播 `IptvMediaProxy`）、`TvBoxPlayerActivity`（TVBox / 云盘 / 外挂字幕 / 内置 DLNA 接收 `TvBoxProxyServer`）与 `Media3VodLayer`（25 个外部影视源 `SourceMediaProxy`）。
+- **手机 / TV WebView 维持 `0.13.38`**（`minSdk = 26` 不受 API 23 影响）；详情见 [tvNative 0.1.62 发行记录](docs/android-release-2026-12-26-0.1.62.md)。
 
 ## 0.13.38 / tvNative 0.1.61 修复播一集后误切 libVLC 黑屏有声并全面升级 Media3 1.8.0 硬解管线（Issue #40）（2026-12-25）
 
