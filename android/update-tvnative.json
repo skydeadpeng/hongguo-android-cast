@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 62,
-  "versionName": "0.1.61",
+  "versionCode": 63,
+  "versionName": "0.1.62",
   "minSdk": 21,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.61/HongguoNative-0.1.61-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 28618094,
-  "sha256": "ec219fdba0e98aa456f7b89a6e2cf0bca819cc6772f10294266c6224cdb55241",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.62/HongguoNative-0.1.62-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 28622165,
+  "sha256": "d5e2a62dc76e0397ffbdc0b6fadf6778ee4b065559f2530558f67f57ab5a4f1c",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.61/HongguoNative-0.1.61-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 28618094,
-      "sha256": "ec219fdba0e98aa456f7b89a6e2cf0bca819cc6772f10294266c6224cdb55241"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.62/HongguoNative-0.1.62-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 28622165,
+      "sha256": "d5e2a62dc76e0397ffbdc0b6fadf6778ee4b065559f2530558f67f57ab5a4f1c"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.61/HongguoNative-0.1.61-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 28410905,
-      "sha256": "eb46ee75a34db6aaad4c87a694907fa6f67464d43250d09cf5485bd7e59a0135"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.62/HongguoNative-0.1.62-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 28414970,
+      "sha256": "16c4bbca76ca10a99d05108826b6df7159c678da1ec15028fd50c49ab0a78680"
     }
   },
-  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.61`（code 62，`minSdk 21`）\n\n### 核心修复：解决 Android 5–7 播一集后自动切 libVLC 黑屏有声，全面升级 Media3 `1.8.0` 流畅硬解管线（Issue #40）\n- **根治播完一集自动切入 `libVLC` 且黑屏有声（Issue #40）**：\n  - 修正 `SoftDecoder` 自动回落优先级为 **`Media3VodLayer` 优先**（不再跳过 Media3 直接掉进 libVLC 纯 CPU 软解）。\n  - 在 **Android 5.0–7.1（API < 26）** 的「自动」模式下，原生 TV 默认直启 **Media3（`SurfaceView` 硬解直出）** 且在初始化阶段即隐藏底层 `VideoView`，彻底避开 Android 5–6 单进程 `mediaserver` / `VideoView` 换集 `-38`、`805` 竞态与同窗双 `SurfaceView` 冲突；Android 8.0+ 维持系统优先并在异常时切 Media3。\n  - 将 `libVLC` 兜底收敛为**单集隔离**（仅当前集 Media3 降档后仍失败才临时启用，切入下一集自动恢复 Media3 硬解，绝不再锁死整场会话）。\n  - 修复 `VlcSoftLayer` 黑屏有声：改用 libVLC 官方 `VLCVideoLayout` + `player.attachViews(videoLayout, null, false, false)` 并对内部 `SurfaceView` 设置 `setZOrderMediaOverlay(true)` 消除 Z-Order 遮挡，移除过于激进的 `--skip-frames`。\n- **全面升级 Media3 `1.8.0` 流畅硬解与低配老电视自愈管线**：\n  - 新增 `Media3DecoderPolicy` 与 `Media3PlaybackRenderers`：针对红果 HEVC 片源常见虚标 `Main@L6.2`（`level=186`），在 `≤1080p@30fps` 且硬件能力满足时放宽 level 校验，**强制优先选择硬件解码器**（把 `OMX.google.hevc.decoder` 软解排最后）；`canReuseCodec` 防止跨集不兼容复用黑屏。\n  - 启用 `Mp4Extractor` GOP 依赖标记与 `50ms` 提前丢弃非参考帧、`player.setForegroundMode(true)` 换集复用兼容硬件 Codec、`PreloadConfiguration(2s)` 预缓冲与 Android 5（API ≤ 22）`650ms` 大 PCM 音频缓冲及 underrun 时钟恢复。\n  - 补齐单集硬解失败自动重试软解、HEVC 软解过载自动降清晰度、音画漂移 ≥150ms 就地校准、首帧黑屏/画面停滞自愈与 **32 位低内存（≤1.5 GB RAM）老电视 720p 自动保护**；顶部状态条实时显示 `Media3 硬解` / `Media3 软解`。\n\n### 系统要求与安装包选择（分架构兼容签名版，可直接覆盖升级保留全部记录）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视与低版本安卓手机；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子 / 低版本手机（推荐）**：`HongguoNative-0.1.61-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子 / 低版本手机（含 Android 5.0–7.1）**：`HongguoNative-0.1.61-tvNative-release-compatible-armeabi-v7a.apk`\n",
-  "publishedAt": "2026-12-25T00:21:57.411Z"
+  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.62`（code 63，`minSdk 21`）\n\n### 核心修复：解决 Android 6.0 电视 IPTV 直播、TVBox 与 25 源本地代理明文拦截（Issue #43）\n- **根治 Android 6.0（API 23）`CLEARTEXT communication to localhost not permitted`（Issue #43）**：\n  - 根因：`AndroidManifest.xml` 保持全局 `usesCleartextTraffic=\"false\"`，而 `network_security_config.xml` 的按域放行自 Android 7.0（API 24）才生效；在 Android 6.0（API 23）上，OkHttp 的 `AndroidPlatform.isCleartextTrafficPermitted(host)` 退化为无参全局检查，导致所有连向本机回环代理（`http://localhost:<port>` / `http://127.0.0.1:<port>`）的 Media3 播放请求全部被拒。\n  - 新增 `LoopbackCallFactory` 包装 Media3 `OkHttpDataSource.Factory` 的 `Call.Factory`：在不放宽全局 `usesCleartextTraffic=\"false\"` 的前提下，仅当系统 `NetworkSecurityPolicy` 拦截回环明文且目标端口严格等于本进程活动代理端口时，改走直连 `127.0.0.1:<port>` 的 HTTP/1.1 `Socket`（完整支持 `206 Range`、`chunked`、无长度实时流、`HEAD`/`POST`、同代理与外链 `302` 交回原 `OkHttpClient` 及 `cancel()` 即时断连）；正常 Android 7.0+ 与 Android 5.x 零行为变化，并顺带兜底个别魔改 ROM 误拦回环地址的问题。\n- **一并打通 Android 6.0 全部三条 Media3 本地代理链路**：\n  - **IPTV 电视直播**：`IptvExoSurface`（`IptvMediaProxy`，直接修复 Issue #43 全线路不可播）。\n  - **TVBox / 云盘 / 外挂字幕 / 内置 DLNA 接收**：`TvBoxPlayerActivity`（`TvBoxProxyServer`）。\n  - **25 个外部影视源**：`Media3VodLayer`（`SourceMediaProxy`）。\n\n### 系统要求与安装包选择（分架构兼容签名版，可直接覆盖升级保留全部记录）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视与低版本安卓手机；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子 / 低版本手机（推荐）**：`HongguoNative-0.1.62-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子 / 低版本手机（含 Android 5.0–7.1）**：`HongguoNative-0.1.62-tvNative-release-compatible-armeabi-v7a.apk`\n",
+  "publishedAt": "2026-12-26T04:50:35.714Z"
 }
