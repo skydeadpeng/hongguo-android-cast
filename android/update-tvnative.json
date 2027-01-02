@@ -3,24 +3,24 @@
   "channel": "android-compatible",
   "flavor": "tvnative",
   "packageName": "io.github.jackotom.hongguo.android.tvnative",
-  "versionCode": 63,
-  "versionName": "0.1.62",
+  "versionCode": 64,
+  "versionName": "0.1.63",
   "minSdk": 21,
-  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.62/HongguoNative-0.1.62-tvNative-release-compatible-arm64-v8a.apk",
-  "size": 28622165,
-  "sha256": "d5e2a62dc76e0397ffbdc0b6fadf6778ee4b065559f2530558f67f57ab5a4f1c",
+  "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.63/HongguoNative-0.1.63-tvNative-release-compatible-arm64-v8a.apk",
+  "size": 28622493,
+  "sha256": "2b3cd25802acfda92e92b7fbd1fe1a4cf67af4dd9c3d2f93bcd6bb9748407435",
   "abis": {
     "arm64-v8a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.62/HongguoNative-0.1.62-tvNative-release-compatible-arm64-v8a.apk",
-      "size": 28622165,
-      "sha256": "d5e2a62dc76e0397ffbdc0b6fadf6778ee4b065559f2530558f67f57ab5a4f1c"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.63/HongguoNative-0.1.63-tvNative-release-compatible-arm64-v8a.apk",
+      "size": 28622493,
+      "sha256": "2b3cd25802acfda92e92b7fbd1fe1a4cf67af4dd9c3d2f93bcd6bb9748407435"
     },
     "armeabi-v7a": {
-      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.62/HongguoNative-0.1.62-tvNative-release-compatible-armeabi-v7a.apk",
-      "size": 28414970,
-      "sha256": "16c4bbca76ca10a99d05108826b6df7159c678da1ec15028fd50c49ab0a78680"
+      "apkUrl": "https://github.com/skydeadpeng/hongguo-android-cast/releases/download/v0.1.63/HongguoNative-0.1.63-tvNative-release-compatible-armeabi-v7a.apk",
+      "size": 28415301,
+      "sha256": "10d56cfec94e420aee89c7db0c1ea158fb9eecf293f58f0082678bfc19c8dfc3"
     }
   },
-  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.62`（code 63，`minSdk 21`）\n\n### 核心修复：解决 Android 6.0 电视 IPTV 直播、TVBox 与 25 源本地代理明文拦截（Issue #43）\n- **根治 Android 6.0（API 23）`CLEARTEXT communication to localhost not permitted`（Issue #43）**：\n  - 根因：`AndroidManifest.xml` 保持全局 `usesCleartextTraffic=\"false\"`，而 `network_security_config.xml` 的按域放行自 Android 7.0（API 24）才生效；在 Android 6.0（API 23）上，OkHttp 的 `AndroidPlatform.isCleartextTrafficPermitted(host)` 退化为无参全局检查，导致所有连向本机回环代理（`http://localhost:<port>` / `http://127.0.0.1:<port>`）的 Media3 播放请求全部被拒。\n  - 新增 `LoopbackCallFactory` 包装 Media3 `OkHttpDataSource.Factory` 的 `Call.Factory`：在不放宽全局 `usesCleartextTraffic=\"false\"` 的前提下，仅当系统 `NetworkSecurityPolicy` 拦截回环明文且目标端口严格等于本进程活动代理端口时，改走直连 `127.0.0.1:<port>` 的 HTTP/1.1 `Socket`（完整支持 `206 Range`、`chunked`、无长度实时流、`HEAD`/`POST`、同代理与外链 `302` 交回原 `OkHttpClient` 及 `cancel()` 即时断连）；正常 Android 7.0+ 与 Android 5.x 零行为变化，并顺带兜底个别魔改 ROM 误拦回环地址的问题。\n- **一并打通 Android 6.0 全部三条 Media3 本地代理链路**：\n  - **IPTV 电视直播**：`IptvExoSurface`（`IptvMediaProxy`，直接修复 Issue #43 全线路不可播）。\n  - **TVBox / 云盘 / 外挂字幕 / 内置 DLNA 接收**：`TvBoxPlayerActivity`（`TvBoxProxyServer`）。\n  - **25 个外部影视源**：`Media3VodLayer`（`SourceMediaProxy`）。\n\n### 系统要求与安装包选择（分架构兼容签名版，可直接覆盖升级保留全部记录）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视与低版本安卓手机；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子 / 低版本手机（推荐）**：`HongguoNative-0.1.62-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子 / 低版本手机（含 Android 5.0–7.1）**：`HongguoNative-0.1.62-tvNative-release-compatible-armeabi-v7a.apk`\n",
-  "publishedAt": "2026-12-26T04:50:35.714Z"
+  "notes": "## 红果短剧 Android 原生 TV 版（无 WebView）`0.1.63`（code 64，`minSdk 21`）\n\n### 核心修复：解决原生 TV IPTV「省源直连」省份与运营商无法选择的问题\n- **修复省份选择始终停留在「自动检测」**：`TvIptvActivity` 此前误读 `autoConfig.optString(\"province\")` / `optString(\"isp\")`，而 `IptvStore` 实际输出 `geoProvince` / `geoIsp`，导致当前省份恒为空、省份网格勾选（✓）无法移动、一键加载始终提示「请先选择所在省份」，且选运营商时会清空已存省份。\n- **完善省份与运营商联动交互**：\n  - 新增 `pickProvinceIsp()` 对齐 WebView 端回落逻辑（当前运营商可用则沿用 → 该省首个可用运营商 → 当前运营商 → `telecom`），防止运营商为空时被 `IptvStore.saveGeoOverride` 丢弃所选省份。\n  - 未选省份时点选「选择运营商」会提示并自动跳转省份选择网格；运营商首项标明「自动检测（清除省份锁定）」，选中时同步清除省份锁定。\n  - 保存省份、运营商或切换「纯本省源模式」后自动重开省源菜单，即时展示更新后的当前值。\n\n### 系统要求与安装包选择（分架构兼容签名版，可直接覆盖升级保留全部记录）\n- **支持系统**：Android 5.0+（API 21+，内置 Conscrypt 现代根证书与 libVLC 软解，兼容 Android 5.0–7.1 老电视与低版本安卓手机；Android 4.2–4.4 老设备自动保留在 [`v0.1.48`](https://github.com/skydeadpeng/hongguo-android-cast/releases/tag/v0.1.48)）。\n- **64 位 Android TV / 盒子 / 低版本手机（推荐）**：`HongguoNative-0.1.63-tvNative-release-compatible-arm64-v8a.apk`\n- **32 位 Android TV / 盒子 / 低版本手机（含 Android 5.0–7.1）**：`HongguoNative-0.1.63-tvNative-release-compatible-armeabi-v7a.apk`\n",
+  "publishedAt": "2027-01-02T05:20:43.459Z"
 }

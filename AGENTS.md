@@ -338,6 +338,11 @@
 - **Android 6.0（API 23）本地代理回环传输修复（Issue #43）**：新增 `LoopbackCallFactory`（实现 `okhttp3.Call.Factory` 包装现有 `OkHttpClient` 供 Media3 `OkHttpDataSource.Factory` 复用），在维持 `AndroidManifest.xml` 全局 `usesCleartextTraffic="false"` 的前提下，仅当目标为 `http://localhost` / `http://127.0.0.1`、端口精确命中本进程代理当前活动端口，且系统 `NetworkSecurityPolicy` 拒绝该回环主机明文（API 23 不支持 `network_security_config.xml` 按域豁免，同步兜底异常 ROM；正常 API 24+ 与 API 21–22 零行为变化）时走直连 `127.0.0.1` HTTP/1.1 `Socket`，支持 `206 Range`、`chunked`、无长度实时流、`HEAD`/`POST`、代理内与外链 `302` 交回原 `OkHttpClient` 及 `cancel()` 即时关闭底层 Socket；同步接入 `IptvExoSurface`（`IptvMediaProxy.isActivePort`）、`TvBoxPlayerActivity`（`TvBoxHttp.playerCallFactory()`）与 `Media3VodLayer`（`SourceMediaProxy.isActivePort`）。
 - 原生 TV **0.1.62 / code 63**（标签 `v0.1.62`，`minSdk = 21`）已于 2026-12-26 正式发布（冻结提交 `0816318`，2 个分架构包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 2/2 一致，`android/update-tvnative.json` 已切至 `0.1.62` 带 `abis` 字段；手机 / TV WebView 维持 `0.13.38` 且 `update-phone.json` / `update-tv.json` 不变；`LoopbackCallFactoryTest` 10/10、`IptvTest` 507/507、`TvBoxCoreTest` 163/163、`npm run check:android` 68/68、更新清单单测 37/37 与 `lintVitalTvNativeRelease` 全部通过）；发行记录见 `docs/android-release-2026-12-26-0.1.62.md`。
 
+## 修复原生 TV IPTV 省份与运营商选择失效与 `tvNative` 0.1.63 独立发行（2027-01-02）
+
+- **IPTV 省源直连选择修复**：`TvIptvActivity.showProvinceMenu()` 改为读取 `autoConfig.optString("geoProvince")` / `optString("geoIsp")`（原误读 `province` / `isp` 导致当前省份恒为空、网格 ✓ 不动与一键加载提示未选省）；新增 `pickProvinceIsp()` 对齐 WebView 回落逻辑（当前运营商可用则沿用 → 该省首个可用运营商 → 当前运营商 → `telecom`）防空运营商被 `IptvStore.saveGeoOverride` 丢弃省份；`showIspPicker()` 未选省份先引导选省，首项标明「自动检测（清除省份锁定）」，`runStoreAction` 增加成功回调重载使保存后自动重开省源菜单即时显示更新结果。
+- 原生 TV **0.1.63 / code 64**（标签 `v0.1.63`，`minSdk = 21`）已于 2027-01-02 正式发布（冻结提交 `ebd8190`，基于 `publish/main` `445e143` 洁净 worktree 构建，2 个分架构包经 GitHub 公开 Releases API 服务端 SHA256 摘要与字节数核对 2/2 一致，`android/update-tvnative.json` 已切至 `0.1.63` 带 `abis` 字段；手机 / TV WebView 维持 `0.13.38` 且 `update-phone.json` / `update-tv.json` 不变；`npm run check:android` 68/68、更新清单单测 37/37、`IptvTest` 507/507 与 `lintVitalTvNativeRelease` 全部通过；未连接物理 TV/模拟器故未做实机点击验收）；发行记录见 `docs/android-release-2027-01-02-0.1.63.md`。
+
 ## 黄果漫剧来源（2026-11-08 接入，已于 2026-11-21 删除）
 
 - 用户已解除原「来源边界」禁令（该节已删除）；黄果漫剧接入为内置来源，设置 → 内置来源可开关，默认开启。
