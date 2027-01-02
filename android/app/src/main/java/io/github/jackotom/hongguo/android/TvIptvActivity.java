@@ -578,8 +578,8 @@ public class TvIptvActivity extends Activity {
 
     private void showProvinceMenu() {
         JSONObject autoCfg = state == null ? null : state.optJSONObject("autoConfig");
-        String curProv = autoCfg == null ? "" : autoCfg.optString("province", "");
-        String curIsp = autoCfg == null ? "" : autoCfg.optString("isp", "");
+        String curProv = autoCfg == null ? "" : autoCfg.optString("geoProvince", "");
+        String curIsp = autoCfg == null ? "" : autoCfg.optString("geoIsp", "");
         boolean provOnly = autoCfg == null || autoCfg.optBoolean("provinceOnly", true);
         String provLabel = curProv.isEmpty() ? "自动检测" : curProv;
         String ispLabel = curIsp.isEmpty() ? "自动检测" : IptvDefaults.ispLabel(curIsp);
@@ -596,7 +596,7 @@ public class TvIptvActivity extends Activity {
                 if (which == 0) showProvinceGridPicker(curProv, curIsp, provOnly);
                 else if (which == 1) showIspPicker(curProv, curIsp, provOnly);
                 else if (which == 2) {
-                    runStoreAction("正在更新模式…", () -> store.saveGeoOverride(curProv, curIsp, !provOnly));
+                    runStoreAction("正在更新模式…", () -> store.saveGeoOverride(curProv, curIsp, !provOnly), this::showProvinceMenu);
                 } else if (which == 3) {
                     if (curProv.isEmpty()) {
                         Toast.makeText(this, "请先选择所在省份", Toast.LENGTH_SHORT).show();
@@ -653,32 +653,43 @@ public class TvIptvActivity extends Activity {
         gv.setOnItemClickListener((parent, view, position, id) -> {
             dialog.dismiss();
             String picked = position == 0 ? "" : provs.get(position);
-            String nextIsp = currentIsp;
-            if (!picked.isEmpty() && provinceIsps != null) {
-                JSONArray avail = provinceIsps.optJSONArray(picked);
-                if (avail != null && avail.length() > 0) {
-                    boolean found = false;
-                    for (int i = 0; i < avail.length(); i++) {
-                        if (avail.optString(i, "").equals(nextIsp)) { found = true; break; }
-                    }
-                    if (!found) nextIsp = avail.optString(0, "");
-                }
-            }
-            final String finalIsp = nextIsp;
-            runStoreAction("正在保存省份归属…", () -> store.saveGeoOverride(picked, finalIsp, provOnly));
+            final String finalIsp = pickProvinceIsp(picked, currentIsp, provinceIsps);
+            runStoreAction("正在保存省份归属…", () -> store.saveGeoOverride(picked, finalIsp, provOnly), this::showProvinceMenu);
         });
         dialog.show();
     }
 
+    private static String pickProvinceIsp(String province, String currentIsp, JSONObject provinceIsps) {
+        if (province == null || province.isEmpty()) return "";
+        JSONArray avail = provinceIsps == null ? null : provinceIsps.optJSONArray(province);
+        if (avail != null && avail.length() > 0) {
+            if (currentIsp != null && !currentIsp.isEmpty()) {
+                for (int i = 0; i < avail.length(); i++) {
+                    if (avail.optString(i, "").equals(currentIsp)) return currentIsp;
+                }
+            }
+            String first = avail.optString(0, "");
+            if (!first.isEmpty()) return first;
+        }
+        return (currentIsp != null && !currentIsp.isEmpty()) ? currentIsp : "telecom";
+    }
+
     private void showIspPicker(String currentProvince, String currentIsp, boolean provOnly) {
+        if (currentProvince == null || currentProvince.isEmpty()) {
+            Toast.makeText(this, "请先选择所在省份", Toast.LENGTH_SHORT).show();
+            showProvinceGridPicker("", currentIsp, provOnly);
+            return;
+        }
         String[] codes = { "", "telecom", "unicom", "mobile", "broadcast" };
-        String[] labels = { "自动检测", "中国电信", "中国联通", "中国移动", "中国广电" };
+        String[] labels = { "自动检测（清除省份锁定）", "中国电信", "中国联通", "中国移动", "中国广电" };
         int sel = 0;
         for (int i = 0; i < codes.length; i++) if (codes[i].equals(currentIsp)) sel = i;
         new AlertDialog.Builder(this).setTitle("选择宽带运营商")
             .setSingleChoiceItems(labels, sel, (d, which) -> {
                 d.dismiss();
-                runStoreAction("正在保存运营商…", () -> store.saveGeoOverride(currentProvince, codes[which], provOnly));
+                String code = codes[which];
+                String nextProv = code.isEmpty() ? "" : currentProvince;
+                runStoreAction("正在保存运营商…", () -> store.saveGeoOverride(nextProv, code, provOnly), this::showProvinceMenu);
             }).setNegativeButton("取消", null).show();
     }
 
@@ -955,6 +966,10 @@ public class TvIptvActivity extends Activity {
     }
 
     private void runStoreAction(String busyMsg, StoreCallable action) {
+        runStoreAction(busyMsg, action, null);
+    }
+
+    private void runStoreAction(String busyMsg, StoreCallable action, Runnable onDone) {
         final int ticket = ++generation;
         setBusy(busyMsg, true);
         worker.execute(() -> {
@@ -963,6 +978,7 @@ public class TvIptvActivity extends Activity {
                 runOnUiThread(() -> {
                     if (!alive(ticket)) return;
                     applyState(updated);
+                    if (onDone != null) onDone.run();
                 });
             } catch (Exception err) {
                 runOnUiThread(() -> {
